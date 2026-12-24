@@ -24,3 +24,9 @@ zig build test
 zig build -Doptimize=fast
 zig-out/bin/phosphor scan /path/to/files
 ```
+
+## Output and previews (2026-12-24)
+
+- No projector lens correction: the output assumes an ideal 180-degree fisheye, and a theater's own system slices and warps it.
+- Output follows today's fulldome convention, the dome master (IMERSA's fulldome file specifications, read 2026-12-24): a square frame holding a circular equidistant azimuthal fisheye of the hemisphere, zenith at the center, the front of the dome at the bottom of the frame, rear at the top; numbered lossless frames (PNG); 4096 x 4096 usual, 8192 x 8192 for 8K theaters; 30 frames a second recommended, 60 also common; audio separate.
+- Two previews are wanted in Blender: the fisheye frame itself, and an audience view of that picture on a perfect dome (projected or LED) that the viewport camera can move around in, live.
