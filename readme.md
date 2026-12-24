@@ -1,6 +1,6 @@
 # phosphor-renderer
 
-Digistar II vector graphics: file readers, a show interpreter and a beam renderer in Zig, with a Blender add-on on top. The formats and the show language were worked out from an archive of user files and the vendor's guides.
+Digistar II vector graphics: file readers, a show interpreter and a beam renderer in Zig, with a Blender add-on on top. The formats and the show language were worked out from an archive of one theater's user files and from the vendor's guides; what a reader needs is stated here and in the source.
 
 ## Plan (2026-12-24)
 
@@ -12,7 +12,7 @@ Digistar II vector graphics: file readers, a show interpreter and a beam rendere
 - `src/model/`: the model type (`Model.zig`; right-handed, light-years, +z the north celestial pole), the ASCII reader (`vla.zig`) and the compiled reader (`vl.zig`).
 - `src/anim/`: animations (`Animation.zig`): the ASCII list (`afa.zig`) and the compiled file in both forms, frame names and packed frames (`af.zig`).
 - `src/render/`: the beam renderer. `View.zig` is the dome master's ideal equidistant fisheye; `beam.zig` deposits the spot for a dot and the spot swept at constant speed for a line (pieces of a line add up without seams); the spot is a Gaussian core with a wide faint penumbra, and defocus widens both and moves energy into the penumbra without changing the total, so a defocused object is softer and dimmer; `draw.zig` draws a model, cutting lines into pieces of half a degree; `png.zig` writes the picture (light = 1 - exp(-energy), phosphor green or white).
-- `phosphor scan DIR` reads every model and animation under a folder and counts the outcomes. On the archive: 35,939 `.vla` (35,845 with records, 94 without), 37,831 `.vl` (37,699 read; 3 hold text; 129 damaged), 344 `.afa` (32,342 frames) and 337 `.af` (334 lists, 3 packed).
+- `phosphor scan DIR` reads every model and animation under a folder and counts the outcomes. On the archive: 35,939 `.vla` (35,845 with records, 94 without), 37,831 `.vl` (37,699 read; 3 hold text; 129 damaged), 344 `.afa` (32,342 frames) and 337 `.af` (334 lists, 3 packed), which agrees with counts made independently with Python readers.
 - `phosphor render OUT.png [options] MODEL...` renders a still dome master from the origin.
 - `src/show/`: the show interpreter. `lex.zig` splits a line into time code, words and qualifiers; `words.zig` resolves abbreviations; `parse.zig` turns a line into an action (`Action.zig`); `Script.zig` is a file as timed actions with includes inserted; `Stage.zig` holds the observer, the objects and the gradual changes (`/until`, rates, tours as chained moves); `Library.zig` maps Digistar paths (the user files, `ad:`, `/digistar/data/vl/`, `set directory`) onto the copies and loads models and animations; `Player.zig` runs the files, each on its own clock (`play`, `/clock`); `paint.zig` draws the stage on the dome.
 - `phosphor scan` also parses the shows: 9,092 `.sfa` and 28 `.inc` give 542,597 commands; 284 lines are refused (unknown or ambiguous words, bad values); 16,056 commands are parsed but not interpreted yet.
