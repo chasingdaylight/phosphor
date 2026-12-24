@@ -1,0 +1,3 @@
+# LF everywhere: readers are tested byte for byte against fixtures
+* text=auto eol=lf
+*.png binary

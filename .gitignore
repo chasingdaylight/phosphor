@@ -1,3 +1,22 @@
-.zig-cache/
+# Zig
+.zig-cache*/
 zig-out/
+zig-pkg/
+*.o
+*.obj
+*.pdb
+.zigversion
+
+# Python (the Blender side)
 __pycache__/
+*.pyc
+
+# Rendered frames and local data: never commit archive files
+/out/
+/frames/
+/data/
+*.blend
+*.blend1
+
+*.log
+.direnv/
