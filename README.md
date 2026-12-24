@@ -1,26 +1,26 @@
-# convert
+# phosphor-renderer
 
-Digistar II models, animations and shows to Blender. The formats and the show language were worked out from an archive of user files and the vendor's guides.
+Digistar II vector graphics: file readers, a show interpreter and a beam renderer in Zig, with a Blender add-on on top. The formats and the show language were worked out from an archive of user files and the vendor's guides.
+
+## Plan (2026-12-24)
+
+- One core in Zig: the readers, the show interpreter and the renderer of a calligraphic (vector) display with a dome projection. It runs from the command line to replay old shows from the original files.
+- A Blender add-on in Python that uses the same core: importers and exporters for the model formats, a render engine, and a show importer, so that Blender is the place to look at models, move the camera and make new animations.
 
 ## State
 
-- `dsconvert/vla.py`: reads an ASCII model (`.vla`) into dots and strokes, right-handed, in light-years (+Z is the north celestial pole, +X is right ascension 0).
-- `blender/build_model.py`: builds a `.blend` with one object per model (loose vertices for dots, edges for lines, the attributes `brightness` and `dot`, a shape key `u` for a parametric model, the model's frame in the property `digistar_frame`) and can render a fisheye view from the origin.
+- `src/model/`: the model type (`Model.zig`; right-handed, light-years, +z the north celestial pole), the ASCII reader (`vla.zig`) and the compiled reader (`vl.zig`).
+- `phosphor scan DIR` reads every `.vla` and `.vl` under a folder and counts the outcomes. On the archive: 35,939 `.vla` (35,845 with records, 94 without) and 37,831 `.vl` (37,699 read; 3 hold text; 129 damaged), which agrees with counts made independently with Python readers.
+- `blender/build_model.py` with `dsconvert/vla.py` (Python): the first trial of the Blender side; it builds a `.blend` from `.vla` files and renders a fisheye view with Cycles (`docs/first-sky.png`). To be replaced by the add-on.
 
-Not yet: compiled models (`.vl`), animations (`.af`), shows (`.sfa`), frames, the observer, planets.
+Not yet: animations (`.af`), shows (`.sfa`, `.sf`), the renderer, the add-on. The depth-cued brightness of a `.vl` is not decoded (`raw_depth_brightness`).
 
-## Use
+## Build
 
-Blender 5.1.
+Zig 0.17.1.
 
 ```sh
-blender -b -P blender/build_model.py -- sky.blend stars.vla const88.vla --render sky.png --look 0.12 0.99 0 --fov 120
+zig build test
+zig build -Doptimize=fast
+zig-out/bin/phosphor scan /path/to/files
 ```
-
-`docs/first-sky.png` is that command's picture with `dug/1996/ad/stars.vla` (the 9,094 stars) and `const88.vla`: Orion in the middle, north up.
-
-## Choices
-
-- Everything is native Blender: no intermediate model format. A show's `.blend` is to link the model library's collections, so models are shared between shows.
-- Lines and dots get their width from the distance to the origin, so they look equally thin from there, like a vector display. This must follow the observer once shows move it.
-- One Blender unit is one light-year.
