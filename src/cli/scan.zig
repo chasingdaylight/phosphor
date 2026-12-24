@@ -1,67 +1,78 @@
-//! `phosphor scan DIR`: read every model under a folder and count
-//! the outcomes.
+//! `phosphor scan DIR`: read every model and animation under a
+//! folder and count the outcomes.
 const std = @import("std");
 const vla = @import("../model/vla.zig");
 const vl = @import("../model/vl.zig");
+const afa = @import("../anim/afa.zig");
+const af = @import("../anim/af.zig");
+
+const Format = enum { vla, vl, afa, af };
 
 const Tally = struct {
     files: usize = 0,
-    with_records: usize = 0,
+    with_items: usize = 0,
     empty: usize = 0,
+    /// Records of models, frames of animations.
+    items: usize = 0,
     skipped_lines: usize = 0,
-    records: usize = 0,
+    failures: std.array_hash_map.String(usize) = .empty,
 };
+
+fn formatOf(name: []const u8) ?Format {
+    const dot = std.mem.findScalarLast(u8, name, '.') orelse return null;
+    for (std.enums.values(Format)) |format| {
+        if (std.ascii.eqlIgnoreCase(name[dot + 1 ..], @tagName(format))) return format;
+    }
+    return null;
+}
 
 pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []const u8) !void {
     var dir = try std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true });
     defer dir.close(io);
     var walker = try dir.walk(gpa);
     defer walker.deinit();
-    var ascii: Tally = .{};
-    var binary: Tally = .{};
-    var failures: std.EnumArray(Failure, usize) = .initFill(0);
+    var tallies: std.EnumArray(Format, Tally) = .initFill(.{});
+    defer for (&tallies.values) |*tally| tally.failures.deinit(gpa);
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file) continue;
-        const is_vla = std.ascii.endsWithIgnoreCase(entry.basename, ".vla");
-        if (!is_vla and !std.ascii.endsWithIgnoreCase(entry.basename, ".vl")) continue;
+        const format = formatOf(entry.basename) orelse continue;
         const bytes = try entry.dir.readFileAlloc(io, entry.basename, gpa, .limited(1 << 30));
         defer gpa.free(bytes);
-        const tally = if (is_vla) &ascii else &binary;
+        const tally = tallies.getPtr(format);
         tally.files += 1;
-        var model = if (is_vla) try vla.parse(gpa, bytes) else vl.parse(gpa, bytes) catch |err| {
+        const items = read(gpa, format, bytes, tally) catch |err| {
             if (err == error.OutOfMemory) return err;
-            failures.getPtr(failureOf(err)).* += 1;
+            const slot = try tally.failures.getOrPutValue(gpa, @errorName(err), 0);
+            slot.value_ptr.* += 1;
             continue;
         };
-        defer model.deinit();
-        tally.records += model.records.len;
-        tally.skipped_lines += model.skipped_lines;
-        if (model.records.len > 0) tally.with_records += 1 else tally.empty += 1;
+        tally.items += items;
+        if (items > 0) tally.with_items += 1 else tally.empty += 1;
     }
-    try report(out, ".vla", ascii);
-    try report(out, ".vl", binary);
-    for (std.enums.values(Failure)) |failure| {
-        if (failures.get(failure) > 0) try out.print("  .vl {t}: {d}\n", .{ failure, failures.get(failure) });
+    for (std.enums.values(Format)) |format| {
+        const tally = tallies.get(format);
+        try out.print(".{t}: {d} files, {d} read with content, {d} without, {d} items, {d} lines skipped\n", .{
+            format, tally.files, tally.with_items, tally.empty, tally.items, tally.skipped_lines,
+        });
+        var failures = tally.failures.iterator();
+        while (failures.next()) |failure| {
+            try out.print("  {s}: {d}\n", .{ failure.key_ptr.*, failure.value_ptr.* });
+        }
     }
 }
 
-const Failure = enum { too_short, is_text, wrong_magic, offset_out_of_range, negative_count, size_mismatch, unknown_type_code };
-
-fn failureOf(err: vl.Error) Failure {
-    return switch (err) {
-        error.TooShort => .too_short,
-        error.IsText => .is_text,
-        error.WrongMagic => .wrong_magic,
-        error.OffsetOutOfRange => .offset_out_of_range,
-        error.NegativeCount => .negative_count,
-        error.SizeMismatch => .size_mismatch,
-        error.UnknownTypeCode => .unknown_type_code,
-        error.OutOfMemory => unreachable,
-    };
-}
-
-fn report(out: *std.Io.Writer, name: []const u8, tally: Tally) !void {
-    try out.print("{s}: {d} files, {d} read with records, {d} without, {d} records, {d} lines skipped\n", .{
-        name, tally.files, tally.with_records, tally.empty, tally.records, tally.skipped_lines,
-    });
+fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally) !usize {
+    switch (format) {
+        .vla, .vl => {
+            var model = if (format == .vla) try vla.parse(gpa, bytes) else try vl.parse(gpa, bytes);
+            defer model.deinit();
+            tally.skipped_lines += model.skipped_lines;
+            return model.records.len;
+        },
+        .afa, .af => {
+            var animation = if (format == .afa) try afa.parse(gpa, bytes) else try af.parse(gpa, bytes);
+            defer animation.deinit();
+            return animation.frameCount();
+        },
+    }
 }

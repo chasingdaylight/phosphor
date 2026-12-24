@@ -2,8 +2,13 @@
 pub const Model = @import("model/Model.zig");
 pub const vla = @import("model/vla.zig");
 pub const vl = @import("model/vl.zig");
+pub const Animation = @import("anim/Animation.zig");
+pub const afa = @import("anim/afa.zig");
+pub const af = @import("anim/af.zig");
 
 test {
     _ = @import("model/_test/vla_test.zig");
     _ = @import("model/_test/vl_test.zig");
+    _ = @import("anim/_test/anim_test.zig");
+    _ = @import("render/_test/render_test.zig");
 }

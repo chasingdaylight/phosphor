@@ -1,9 +1,9 @@
 //! Reader for the compiled model format (`.vl`).
 const std = @import("std");
 const Model = @import("Model.zig");
+const header = @import("header.zig");
 
 pub const magic = 0x00853453;
-pub const header_size = 160;
 
 pub const Error = error{
     OutOfMemory,
@@ -40,81 +40,74 @@ const Reader = struct {
     }
 };
 
-fn headerWord(bytes: []const u8, index: usize) i32 {
-    return std.mem.readInt(i32, bytes[index * 4 ..][0..4], .big);
-}
+/// The four record groups of a model, in file order.
+pub const Counts = struct {
+    dots: usize,
+    parametric_dots: usize,
+    lines: usize,
+    parametric_lines: usize,
 
-fn count(bytes: []const u8, index: usize) Error!usize {
-    const value = headerWord(bytes, index);
-    return if (value < 0) error.NegativeCount else @intCast(value);
-}
+    /// Reads header words 7 to 10, or the same words of a packed frame.
+    pub fn read(bytes: []const u8) error{NegativeCount}!Counts {
+        return .{
+            .dots = try header.count(bytes, 7),
+            .parametric_dots = try header.count(bytes, 8),
+            .lines = try header.count(bytes, 9),
+            .parametric_lines = try header.count(bytes, 10),
+        };
+    }
 
-/// The text at a header string offset: up to the first NUL, trimmed.
-fn string(arena: std.mem.Allocator, bytes: []const u8, index: usize, end: usize) Error![]const u8 {
-    const start = try count(bytes, index);
-    if (start < header_size or start > end) return error.OffsetOutOfRange;
-    const span = bytes[start..end];
-    const stop = std.mem.findScalar(u8, span, 0) orelse span.len;
-    return arena.dupe(u8, std.mem.trim(u8, span[0..stop], " \r\n"));
-}
+    pub fn total(counts: Counts) usize {
+        return counts.dots + counts.parametric_dots + counts.lines + counts.parametric_lines;
+    }
 
-/// Parses the bytes of a `.vl` file.
-pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Model {
-    if (bytes.len > 0 and bytes[0] != 0) return error.IsText;
-    if (bytes.len < header_size) return error.TooShort;
-    if (headerWord(bytes, 4) != magic) return error.WrongMagic;
-    const data = try count(bytes, 36);
-    if (data < header_size or data > bytes.len or data % 4 != 0) return error.OffsetOutOfRange;
-    const dots = try count(bytes, 7);
-    const parametric_dots = try count(bytes, 8);
-    const lines = try count(bytes, 9);
-    const parametric_lines = try count(bytes, 10);
-    const total = dots + parametric_dots + lines + parametric_lines;
-    if (total > bytes.len / 16) return error.SizeMismatch;
-    if (data + 16 * dots + 32 * parametric_dots + 20 * lines + 36 * parametric_lines != bytes.len)
-        return error.SizeMismatch;
+    /// The size of the records, or null if it cannot fit in `limit` bytes.
+    pub fn byteSize(counts: Counts, limit: usize) ?usize {
+        if (counts.total() > limit / 16) return null;
+        const bytes = 16 * counts.dots + 32 * counts.parametric_dots +
+            20 * counts.lines + 36 * counts.parametric_lines;
+        return if (bytes > limit) null else bytes;
+    }
+};
 
-    var model: Model = .init(gpa);
-    errdefer model.deinit();
-    const arena = model.arena.allocator();
-    model.parametric = headerWord(bytes, 1) != 0;
-    model.depth_cue = switch (headerWord(bytes, 2)) {
+/// The model settings in header words 1 to 3.
+pub fn readSettings(model: *Model, bytes: []const u8) void {
+    model.parametric = header.word(bytes, 1) != 0;
+    model.depth_cue = switch (header.word(bytes, 2)) {
         1 => 1,
         2 => 2,
         else => 0,
     };
     model.raw_depth_brightness = model.depth_cue != 0;
     // 1 and 2 are assumed to be galactic and precess in this order.
-    model.frame = switch (headerWord(bytes, 3)) {
+    model.frame = switch (header.word(bytes, 3)) {
         0 => .stellar,
         1 => .galactic,
         2 => .precess,
         3 => .obstinate,
         else => .unset,
     };
-    model.author = try string(arena, bytes, 32, data);
-    model.site = try string(arena, bytes, 33, data);
-    model.library_id = try string(arena, bytes, 34, data);
-    var comments: std.ArrayList([]const u8) = .empty;
-    var comment_lines = std.mem.splitScalar(u8, try string(arena, bytes, 35, data), '\n');
-    while (comment_lines.next()) |line| {
-        const comment = std.mem.trim(u8, line, " \r");
-        if (comment.len > 0) try comments.append(arena, comment);
-    }
-    model.comments = try comments.toOwnedSlice(arena);
+}
 
-    const records = try arena.alloc(Model.Record, total);
-    var reader: Reader = .{ .bytes = bytes, .at = data };
+/// Reads the records at `at`; the caller has checked that they fit.
+pub fn readRecords(
+    arena: std.mem.Allocator,
+    bytes: []const u8,
+    at: usize,
+    counts: Counts,
+) error{ OutOfMemory, UnknownTypeCode }![]Model.Record {
+    const records = try arena.alloc(Model.Record, counts.total());
+    var reader: Reader = .{ .bytes = bytes, .at = at };
     var next: usize = 0;
-    for (0..dots) |_| {
+    for (0..counts.dots) |_| {
         records[next] = .{ .kind = .dot, .point = reader.point() };
         next += 1;
     }
-    for (0..parametric_dots) |_| {
+    for (0..counts.parametric_dots) |_| {
         records[next] = .{ .kind = .dot, .point = reader.point(), .delta = reader.point() };
         next += 1;
     }
-    for (0..lines + parametric_lines) |i| {
+    for (0..counts.lines + counts.parametric_lines) |i| {
         const kind: Model.Kind = switch (reader.word()) {
             1, 4 => .dot,
             2, 5 => .draw,
@@ -122,9 +115,36 @@ pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Model {
             else => return error.UnknownTypeCode,
         };
         records[next] = .{ .kind = kind, .point = reader.point() };
-        if (i >= lines) records[next].delta = reader.point();
+        if (i >= counts.lines) records[next].delta = reader.point();
         next += 1;
     }
-    model.records = records;
+    return records;
+}
+
+/// Parses the bytes of a `.vl` file.
+pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Model {
+    if (bytes.len > 0 and bytes[0] != 0) return error.IsText;
+    if (bytes.len < header.size) return error.TooShort;
+    if (header.word(bytes, 4) != magic) return error.WrongMagic;
+    const data = try header.dataOffset(bytes);
+    const counts: Counts = try .read(bytes);
+    const size = counts.byteSize(bytes.len) orelse return error.SizeMismatch;
+    if (data + size != bytes.len) return error.SizeMismatch;
+
+    var model: Model = .init(gpa);
+    errdefer model.deinit();
+    const arena = model.arena.allocator();
+    readSettings(&model, bytes);
+    model.author = try header.string(arena, bytes, 32, data);
+    model.site = try header.string(arena, bytes, 33, data);
+    model.library_id = try header.string(arena, bytes, 34, data);
+    var comments: std.ArrayList([]const u8) = .empty;
+    var comment_lines = std.mem.splitScalar(u8, try header.string(arena, bytes, 35, data), '\n');
+    while (comment_lines.next()) |line| {
+        const comment = std.mem.trim(u8, line, " \r");
+        if (comment.len > 0) try comments.append(arena, comment);
+    }
+    model.comments = try comments.toOwnedSlice(arena);
+    model.records = try readRecords(arena, bytes, data, counts);
     return model;
 }
