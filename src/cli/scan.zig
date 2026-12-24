@@ -1,18 +1,19 @@
-//! `phosphor scan DIR`: read every model and animation under a
+//! `phosphor scan DIR`: read every model, animation and show under a
 //! folder and count the outcomes.
 const std = @import("std");
 const vla = @import("../model/vla.zig");
 const vl = @import("../model/vl.zig");
 const afa = @import("../anim/afa.zig");
 const af = @import("../anim/af.zig");
+const Script = @import("../show/Script.zig");
 
-const Format = enum { vla, vl, afa, af };
+const Format = enum { vla, vl, afa, af, sfa, inc };
 
 const Tally = struct {
     files: usize = 0,
     with_items: usize = 0,
     empty: usize = 0,
-    /// Records of models, frames of animations.
+    /// Records of models, frames of animations, commands of shows.
     items: usize = 0,
     skipped_lines: usize = 0,
     failures: std.array_hash_map.String(usize) = .empty,
@@ -42,8 +43,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []cons
         tally.files += 1;
         const items = read(gpa, format, bytes, tally) catch |err| {
             if (err == error.OutOfMemory) return err;
-            const slot = try tally.failures.getOrPutValue(gpa, @errorName(err), 0);
-            slot.value_ptr.* += 1;
+            try bump(gpa, tally, @errorName(err));
             continue;
         };
         tally.items += items;
@@ -61,6 +61,11 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []cons
     }
 }
 
+fn bump(gpa: std.mem.Allocator, tally: *Tally, key: []const u8) error{OutOfMemory}!void {
+    const slot = try tally.failures.getOrPutValue(gpa, key, 0);
+    slot.value_ptr.* += 1;
+}
+
 fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally) !usize {
     switch (format) {
         .vla, .vl => {
@@ -73,6 +78,16 @@ fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally
             var animation = if (format == .afa) try afa.parse(gpa, bytes) else try af.parse(gpa, bytes);
             defer animation.deinit();
             return animation.frameCount();
+        },
+        .sfa, .inc => {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const script = try Script.parse(arena.allocator(), bytes, null);
+            for (script.problems) |problem| try bump(gpa, tally, @errorName(problem.err));
+            for (script.cues) |cue| {
+                if (cue.action == .unsupported) try bump(gpa, tally, "not interpreted yet");
+            }
+            return script.cues.len;
         },
     }
 }

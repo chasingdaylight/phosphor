@@ -40,12 +40,24 @@ test "beam: a line in two pieces deposits what one piece does" {
 }
 
 test "beam: defocus spreads a dot without changing its energy" {
-    var sharp: Image = try .init(testing.allocator, 64);
+    var sharp: Image = try .init(testing.allocator, 256);
     defer sharp.deinit(testing.allocator);
-    var soft: Image = try .init(testing.allocator, 64);
+    var soft: Image = try .init(testing.allocator, 256);
     defer soft.deinit(testing.allocator);
-    beam_mod.dot(&sharp, .init(64, 2), 32, 32, 1);
-    beam_mod.dot(&soft, .init(64, 6), 32, 32, 1);
+    beam_mod.dot(&sharp, .init(256, 1), 128, 128, 1);
+    beam_mod.dot(&soft, .init(256, 3), 128, 128, 1);
     try testing.expectApproxEqRel(total(&sharp), total(&soft), 0.01);
-    try testing.expect(sharp.row(32)[32] > 5 * soft.row(32)[32]);
+    try testing.expect(sharp.row(128)[128] > 5 * soft.row(128)[128]);
+}
+
+test "beam: a defocused spot has a penumbra beyond its core" {
+    const beam: beam_mod.Beam = .init(256, 3);
+    try testing.expect(beam.penumbra.sigma > 2 * beam.core.sigma);
+    try testing.expectApproxEqAbs(@as(f32, 1), beam.core.share + beam.penumbra.share, 1e-6);
+    var soft: Image = try .init(testing.allocator, 256);
+    defer soft.deinit(testing.allocator);
+    beam_mod.dot(&soft, beam, 128, 128, 1);
+    const far: usize = @intFromFloat(128 + 4 * beam.core.sigma);
+    try testing.expect(soft.row(128)[far] > 0);
+    try testing.expect(soft.row(128)[far] < 0.2 * soft.row(128)[128]);
 }
