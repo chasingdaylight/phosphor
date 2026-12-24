@@ -6,6 +6,9 @@ pub const Animation = @import("anim/Animation.zig");
 pub const afa = @import("anim/afa.zig");
 pub const af = @import("anim/af.zig");
 pub const Script = @import("show/Script.zig");
+pub const Stage = @import("show/Stage.zig");
+pub const Library = @import("show/Library.zig");
+pub const Player = @import("show/Player.zig");
 
 test {
     _ = @import("show/_test/show_test.zig");

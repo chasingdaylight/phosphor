@@ -82,7 +82,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []cons
         else
             try vl.parse(gpa, bytes);
         defer model.deinit();
-        draw.model(&image, &view, beam, &model, 0);
+        draw.model(&image, &view, beam, &model, 0, .{});
         try out.print("{s}: {d} records\n", .{ path, model.records.len });
     }
     var file = try cwd.createFile(io, args[0], .{});
