@@ -1,0 +1,262 @@
+name: CI
+
+# Modeled on skein's and zfls's ci.yml. Every pull request into main and every
+# push to main runs the tests on each platform, the linters, and builds the
+# packages. Pushes to dev and pull requests into it are not run: dev is
+# checked as a whole by the pull request that releases it (to main). Start the
+# workflow by hand to check a branch alone (`gh workflow run CI --ref BRANCH`).
+#
+# A push to main of a version (build.zig.zon) that has no tag yet is released,
+# when something the program is made of has changed since the last release
+# (not-shipped.txt): the commit is tagged, a GitHub release gets the program
+# for each platform, and the next version is begun on dev.
+#
+# The programs are not signed.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ZIG_VERSION: 0.17.1
+  MARKDOWNLINT_CLI2_VERSION: 0.24.2
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Read the version
+        id: version
+        run: |
+          source .github/workflows/shipped.sh
+          version=$(version)
+          if [ -z "$version" ]; then
+            echo "::error::build.zig.zon has no version of the form MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] \
+            && ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            last=$(git describe --tags --abbrev=0 --match 'v*' 2> /dev/null || true)
+            if [ -z "$last" ] || [ -n "$(shipped_changes "$last")" ]; then
+              release=true
+            else
+              echo "Nothing the program is made of has changed since $last: no release." | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          {
+            echo "version=$version"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+          echo "v$version, release: $release" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Test ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      # The comparison of the GPU with the processor is skipped where there
+      # is no Vulkan 1.3, as on GitHub's machines.
+      - name: Unit tests
+        run: zig build test --summary all
+
+      - name: The program runs
+        run: |
+          zig build
+          source .github/workflows/shipped.sh
+          test "$(./zig-out/bin/phosphor --version)" = "phosphor $(version)"
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: zig fmt
+        run: zig fmt --check build.zig src
+
+      - name: Markdown
+        run: npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
+
+  package:
+    name: Package
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - name: The program for each platform
+        run: |
+          mkdir dist
+          # the Linux programs are static (musl), so they run on any distribution
+          for target in x86_64-windows aarch64-windows x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos; do
+            name="phosphor-v$VERSION-${target%-musl}"
+            zig build -Dtarget="$target" -Doptimize=fast --prefix "out/$name"
+            rm -f "out/$name/bin/"*.pdb
+            cp LICENSE readme.md "out/$name/"
+            case "$target" in
+              *windows) (cd out && zip -q -r "../dist/$name.zip" "$name") ;;
+              *) tar -C out -czf "dist/$name.tar.gz" "$name" ;;
+            esac
+          done
+          ls -l dist
+
+      - name: The packaged program runs
+        run: |
+          name="phosphor-v$VERSION-x86_64-linux"
+          tar -C "$RUNNER_TEMP" -xzf "dist/$name.tar.gz"
+          test "$("$RUNNER_TEMP/$name/bin/phosphor" --version)" = "phosphor $VERSION"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  ci:
+    name: CI
+    # the one check main's ruleset requires
+    if: always()
+    needs: [version, test, lint, package]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::a job ended as $r"; exit 1; }
+          done
+
+  release:
+    name: Release v${{ needs.version.outputs.version }}
+    needs: [version, test, lint, package]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Check the packages and sum them
+        run: |
+          for f in x86_64-windows.zip aarch64-windows.zip x86_64-linux.tar.gz aarch64-linux.tar.gz x86_64-macos.tar.gz aarch64-macos.tar.gz; do
+            [ -f "dist/phosphor-v$VERSION-$f" ] || { echo "::error::no phosphor-v$VERSION-$f"; exit 1; }
+          done
+          cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+
+      - name: Tag the tested commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "phosphor v$VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          name: phosphor v${{ needs.version.outputs.version }}
+          files: dist/*
+          body: The programs are not signed, so Windows and macOS may warn about them. The operator's window and the GPU need Windows; the other systems have the command line.
+          generate_release_notes: true
+          make_latest: true
+
+  # main keeps the version it released. A separate job, so that a push dev
+  # refuses does not fail the release.
+  begin-next-version:
+    name: Merge v${{ needs.version.outputs.version }} into dev and begin the next version
+    needs: [version, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # A fast-forward when dev has not moved, else a merge commit
+      - name: Merge into dev and begin the next version
+        run: |
+          source .github/workflows/shipped.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q --tags origin dev
+            git checkout -q -B dev origin/dev
+            if ! git merge -q -m "Merge v$VERSION into dev [skip ci]" "$GITHUB_SHA"; then
+              git merge --abort
+              echo "::error::v$VERSION conflicts with dev; merge main into dev by hand and set the next version"
+              exit 1
+            fi
+            next=$(version)
+            while git rev-parse -q --verify "refs/tags/v$next" > /dev/null; do
+              IFS=. read -r major minor patch <<< "$next"
+              next="$major.$minor.$((patch + 1))"
+            done
+            if [ "$next" != "$(version)" ]; then
+              sed -i -E "s/^(    \.version = \")[^\"]+(\",)$/\1$next\2/" build.zig.zon
+              git commit -qam "Begin v$next development [skip ci]"
+            fi
+            if git push -q origin dev; then exit 0; fi
+            echo "dev moved while merging; trying again (attempt $attempt)"
+          done
+          echo "::error::could not push to dev"
+          exit 1

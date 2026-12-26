@@ -1,0 +1,23 @@
+# Files that do not change the released program: a push to main that changes
+# nothing else since the last release makes no release. One bash `case` glob
+# per line, matched against the path from the repository root (`*` also
+# matches `/`). Lines starting with # and blank lines are ignored.
+
+*.md
+docs/*
+LICENSE
+.cspell.jsonc
+.editorconfig
+.envrc
+.gitattributes
+.github/*
+.gitignore
+.markdownlint-cli2.jsonc
+.markdownlint.jsonc
+.vscode/*
+# the first trial of the Blender side, run from the repository
+blender/*
+dsconvert/*
+# the generator of src/gpu/vk.zig; what it writes is shipped
+tools/*
+src/*/_test/*
