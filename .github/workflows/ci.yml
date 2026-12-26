@@ -201,7 +201,8 @@ jobs:
       - name: Unpack and run it
         run: |
           name="phosphor-v$VERSION-x86_64-windows"
-          unzip -q "dist/$name.zip"
+          # Git Bash has no unzip; Windows' own tar reads zips
+          "$SYSTEMROOT/System32/tar.exe" -xf "dist/$name.zip"
           test "$("./$name/bin/phosphor.exe" --version)" = "phosphor $VERSION"
 
   ci:
