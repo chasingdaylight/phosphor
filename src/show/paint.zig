@@ -15,8 +15,12 @@ const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
 const Stage = @import("Stage.zig");
 const orient = @import("attitude.zig");
+const Trail = @import("Trail.zig");
+const Model = @import("../model/Model.zig");
 
 const max_depth = 12;
+/// Of the body's own brightness. A guess.
+const trail_level = 0.5;
 
 /// Beam focus for `adjust ... focus` 0 to 3. Guesses.
 pub const focus_levels = [4]f32{ 4, 2.5, 1.6, 1 };
@@ -50,29 +54,50 @@ pub const Painter = struct {
                 // Galactic and precess are drawn as stellar for now.
                 .stellar, .galactic, .precess => sky,
             };
-            try painter.one(raster, stage, @intCast(index), base, everything, 100, 0);
+            try painter.one(raster, stage, @intCast(index), base, everything, 100, null, 0);
+        }
+        for (stage.bodies.items[1..]) |*body| if (body.trail) |*trail| {
+            const level: f32 = @floatCast(body.values.get(.brightness)[0] / 100);
+            try painter.path(raster, trail, sky, eye.values.get(.position), everything * level * trail_level);
+        };
+    }
+
+    fn path(painter: *const Painter, raster: *Raster, trail: *const Trail, sky: mat.Affine, eye: vec.Vec, level: f32) error{OutOfMemory}!void {
+        if (level <= 0 or trail.count < 2) return;
+        var records: [2]Model.Record = undefined;
+        const line: Model = .{ .arena = undefined, .records = &records };
+        for (1..trail.count) |i| {
+            for (&records, [_]Model.Kind{ .move, .draw }, i - 1..) |*record, kind, at| {
+                record.* = .{ .kind = kind, .point = .{ .pos = vec.add(trail.at(at), eye), .brightness = 1 } };
+            }
+            try draw.model(raster, &painter.view, painter.beams[3], &line, 0, .{ .map = sky, .gain = level });
         }
     }
 
-    fn one(painter: *const Painter, raster: *Raster, stage: *const Stage, index: u32, outer: mat.Affine, gain: f32, inherited: f64, depth: usize) error{OutOfMemory}!void {
+    fn one(painter: *const Painter, raster: *Raster, stage: *const Stage, index: u32, outer: mat.Affine, gain: f32, inherited: f64, phase: ?f64, depth: usize) error{OutOfMemory}!void {
         const item = &stage.bodies.items[index];
         const percent = if (item.lit) item.values.get(.brightness)[0] else inherited;
         const level = gain * @as(f32, @floatCast(percent / 100));
         if (depth > max_depth or stage.blinkedOff(item)) return;
-        const map = outer.after(placement(item));
+        var lit = phase;
+        var map = outer.after(placement(item));
+        if (stage.shown(item)) |it| {
+            map = map.after(.{ .m = it.turn });
+            if (item.rendering == .phased) lit = it.lit;
+        }
         if (level > 0) if (item.shape) |shape| {
             if (shape.frames.len > 0) {
                 const count: f64 = @floatFromInt(shape.frames.len);
                 const at: usize = @intFromFloat(@mod(@floor(item.values.get(.frame)[0]), count));
                 if (shape.frames[at]) |model| {
                     const focus = if (item.sharp) 3 else @min(item.focus, 3);
-                    const u: f32 = @floatCast(std.math.clamp(item.values.get(.parameter)[0], 0, 1));
+                    const u: f32 = @floatCast(std.math.clamp(lit orelse item.values.get(.parameter)[0], 0, 1));
                     const passes: f32 = @floatFromInt(@max(item.passes, 1));
                     try draw.model(raster, &painter.view, painter.beams[focus], model, u, .{ .map = map, .gain = level * passes });
                 }
             }
         };
-        for (item.members.items) |member| try painter.one(raster, stage, member, map, gain, percent, depth + 1);
+        for (item.members.items) |member| try painter.one(raster, stage, member, map, gain, percent, lit, depth + 1);
     }
 };
 

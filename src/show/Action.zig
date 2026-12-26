@@ -34,6 +34,10 @@ pub const Prop = enum {
 
 pub const Frame = enum { stellar, obstinate, galactic, precess };
 
+/// `disk` faces the observer; `phased` does too, with the side toward
+/// the Sun lit.
+pub const Rendering = enum { off, dot, disk, phased };
+
 pub const Set = struct {
     /// Null for the observer.
     target: ?[]const u8 = null,
@@ -56,6 +60,7 @@ pub const Job = union(enum) {
     play: []const u8,
     /// Draws the object, or erases it if it is drawn.
     object: Drawn,
+    body: struct { name: []const u8, trail: bool },
     level: u8,
     pause,
 };
@@ -102,6 +107,10 @@ pub const Action = union(enum) {
     blink: struct { name: []const u8, group: ?u8 },
     blink_group: struct { group: u8, period: f64, on: f64, offset: f64 },
     initialize: struct { definitions: bool, memberships: bool },
+    /// How a body of the solar system is drawn; null for its trail.
+    body: struct { name: []const u8, rendering: Rendering },
+    trail: struct { name: []const u8, on: bool },
+    init_bodies,
     draw: Drawn,
     erase: Drawn,
     erase_all,

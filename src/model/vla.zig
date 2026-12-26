@@ -17,6 +17,7 @@ const Raw = struct { code: u8, values: [4]f64, count: u8 };
 const Header = struct {
     full_intensity: bool = false,
     paired: bool = false,
+    trails: bool = false,
     left: bool = false,
 };
 
@@ -68,7 +69,10 @@ fn setDirective(
     } else return;
     switch (key) {
         .intensity => header.full_intensity = has(value, "f") and !has(value, "e"),
-        .parametric => header.paired = !has(value, "n") and (has(value, "p") or has(value, "s")),
+        .parametric => {
+            header.paired = !has(value, "n") and (has(value, "p") or has(value, "s"));
+            header.trails = has(value, "trail");
+        },
         .coordsys => header.left = has(value, "l"),
         .depth_cue => model.depth_cue = switch (if (value.len > 0) value[0] else '0') {
             '1' => 1,
@@ -126,6 +130,7 @@ fn assemble(
 ) error{OutOfMemory}![]Model.Record {
     const step: usize = if (header.paired) 2 else 1;
     if (header.paired and raw.len % 2 == 1) model.skipped_lines += 1;
+    if (header.trails) return trails(arena, header, raw);
     const records = try arena.alloc(Model.Record, raw.len / step);
     for (records, 0..) |*record, i| {
         const base = raw[i * step];
@@ -142,6 +147,20 @@ fn assemble(
             if (raw[i * step + 1].count < 4) delta.brightness = 0;
             record.delta = delta;
         }
+    }
+    return records;
+}
+
+/// Each pair is a line that grows from its point with the parameter,
+/// as the raster lines of the phased disks do.
+fn trails(arena: std.mem.Allocator, header: Header, raw: []const Raw) error{OutOfMemory}![]Model.Record {
+    const records = try arena.alloc(Model.Record, raw.len / 2 * 2);
+    for (0..records.len / 2) |i| {
+        const from = point(header, raw[2 * i]);
+        var delta = point(header, raw[2 * i + 1]);
+        delta.brightness = 0;
+        records[2 * i] = .{ .kind = .move, .point = from, .delta = .{ .pos = .{ 0, 0, 0 }, .brightness = 0 } };
+        records[2 * i + 1] = .{ .kind = .draw, .point = from, .delta = delta };
     }
     return records;
 }

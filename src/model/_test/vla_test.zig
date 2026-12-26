@@ -48,3 +48,18 @@ test "parametric pairs every second line as a delta" {
     try testing.expectEqual([3]f64{ 0, 2, 0 }, model.records[1].delta.?.pos);
     try testing.expectEqual(Model.Kind.draw, model.records[1].kind);
 }
+
+test "trails: a line that grows from its point" {
+    var model = try vla.parse(testing.allocator,
+        \\set parametric TRAILS
+        \\P 1 0 0 0.8
+        \\P 0 2 0 0.8
+    );
+    defer model.deinit();
+    try testing.expectEqual(@as(usize, 2), model.records.len);
+    try testing.expectEqual(Model.Kind.move, model.records[0].kind);
+    try testing.expectEqual(Model.Kind.draw, model.records[1].kind);
+    try testing.expectEqual([3]f64{ 1, 0, 0 }, model.records[1].point.pos);
+    try testing.expectEqual([3]f64{ 0, 2, 0 }, model.records[1].delta.?.pos);
+    try testing.expectEqual(@as(f32, 0), model.records[1].delta.?.brightness);
+}

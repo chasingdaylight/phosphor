@@ -6,6 +6,8 @@ const act = @import("Action.zig");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
 const orient = @import("attitude.zig");
+const Sky = @import("../sky/Sky.zig");
+const Trail = @import("Trail.zig");
 
 const Stage = @This();
 
@@ -46,6 +48,14 @@ pub const Body = struct {
     turn_base: [3]f64 = .{ 0, 0, 0 },
     blink: ?u8 = null,
     builtin: bool = false,
+    /// Of the solar system: the date moves it.
+    star: ?Sky.Name = null,
+    rendering: act.Rendering = .off,
+    trail: ?Trail = null,
+    /// The body it went to with `goto object`, and moves along with.
+    /// Shows go to the Earth, back away and let the date run to see
+    /// the planets' loops, which needs this.
+    rides: ?u32 = null,
     /// 3 is sharp, 0 the most defocused.
     focus: u8 = 3,
     sharp: bool = false,
@@ -78,6 +88,9 @@ arena: std.mem.Allocator,
 bodies: std.ArrayList(Body) = .empty,
 tweens: std.ArrayList(Tween) = .empty,
 blinks: std.AutoHashMapUnmanaged(u8, Blink) = .empty,
+sky: Sky = .{},
+/// The date the solar system stands at; null if some body is new.
+sky_date: ?f64 = null,
 now: f64 = 0,
 
 pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stage {
@@ -120,6 +133,9 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
         .brightness => if (body != observer and !item.lit) {
             item.values.set(.brightness, .{ stage.brightness(body, 0), 0, 0 });
             item.lit = true;
+        },
+        .position => if (!relative) {
+            item.rides = null;
         },
         .attitude => {
             item.facing = null;
@@ -299,7 +315,77 @@ fn move(stage: *Stage, to: f64) void {
         if (tween.prop == .turn) body.values.set(.attitude, orient.turned(body.turn_base, value));
         if (to >= tween.end) _ = stage.tweens.swapRemove(i) else i += 1;
     }
+    stage.orbit();
     for (stage.bodies.items) |*body| stage.follow(body);
+    stage.leaveTrails();
+}
+
+/// Takes the solar system from other kernels, or null for the built-in
+/// theories. What rides along keeps its place by its body.
+pub fn setKernels(stage: *Stage, kernels: ?*Sky.Kernels) void {
+    stage.sky.kernels = kernels;
+    stage.sky_date = null;
+}
+
+/// Puts the solar system where the date has it, and those that ride
+/// with a body along with it.
+pub fn orbit(stage: *Stage) void {
+    const jed = stage.bodies.items[observer].values.get(.date)[0];
+    if (stage.sky_date == jed) return;
+    for (stage.bodies.items, 0..) |*body, index| {
+        const place = stage.sky.position(body.star orelse continue, jed);
+        const way = vec.sub(place, body.values.get(.position));
+        body.values.set(.position, place);
+        stage.carry(@intCast(index), way);
+    }
+    stage.sky_date = jed;
+}
+
+fn carry(stage: *Stage, carrier: u32, way: vec.Vec) void {
+    for (stage.bodies.items, 0..) |*body, index| {
+        if (body.rides != carrier or body.star != null) continue;
+        body.values.set(.position, vec.add(body.values.get(.position), way));
+        for (stage.tweens.items) |*tween| {
+            if (tween.body != index or tween.prop != .position) continue;
+            tween.from = vec.add(tween.from, way);
+            tween.to = vec.add(tween.to, way);
+        }
+    }
+}
+
+/// Trails are what the observer sees a body do, so they are kept as
+/// seen from there.
+fn leaveTrails(stage: *Stage) void {
+    const eye = stage.bodies.items[observer].values.get(.position);
+    for (stage.bodies.items) |*body| {
+        if (body.trail) |*trail| trail.add(vec.sub(body.values.get(.position), eye));
+    }
+}
+
+/// Goes to another body, by `until` if given, and stays with it.
+pub fn goTo(stage: *Stage, index: u32, goal: u32, until: ?f64) error{OutOfMemory}!void {
+    try stage.set(index, .position, stage.bodies.items[goal].values.get(.position), false, until, false);
+    if (index != goal and stage.bodies.items[goal].star != null) stage.bodies.items[index].rides = goal;
+}
+
+/// How the body turns its own things for its rendering, and the lit
+/// part of its disk. Null if it is not turned.
+pub fn shown(stage: *const Stage, body: *const Body) ?struct { turn: mat.Mat, lit: f64 } {
+    if (body.rendering != .disk and body.rendering != .phased) return null;
+    const place = body.values.get(.position);
+    const sight = vec.normalize(vec.sub(stage.bodies.items[observer].values.get(.position), place)) orelse return null;
+    const sun = if (vec.normalize(vec.scale(place, -1))) |way| way else sight;
+    // The raster disks lie in their x-z plane, and the phased ones
+    // are lit from their -x side.
+    const dark = vec.normalize(vec.sub(vec.scale(sight, vec.dot(sun, sight)), sun)) orelse blk: {
+        const other: vec.Vec = if (@abs(sight[2]) < 0.9) .{ 0, 0, 1 } else .{ 1, 0, 0 };
+        break :blk vec.normalize(vec.cross(other, sight)).?;
+    };
+    const up = vec.cross(dark, sight);
+    return .{
+        .turn = mat.transpose(.{ dark, sight, up }),
+        .lit = if (body.rendering == .phased) (1 + vec.dot(sun, sight)) / 2 else 1,
+    };
 }
 
 pub fn busy(stage: *const Stage) bool {
@@ -317,6 +403,8 @@ pub fn resetBody(stage: *Stage, index: u32) void {
     body.lit = false;
     body.facing = null;
     body.blink = null;
+    body.rides = null;
+    if (body.star) |star| body.values.set(.position, stage.sky.position(star, stage.bodies.items[observer].values.get(.date)[0]));
     if (index == observer) body.values.set(.date, .{ default_date, 0, 0 });
 }
 
@@ -324,8 +412,20 @@ pub fn resetBody(stage: *Stage, index: u32) void {
 pub fn resetAll(stage: *Stage) void {
     for (0..stage.bodies.items.len) |index| {
         stage.resetBody(@intCast(index));
-        stage.bodies.items[index].drawn = null;
+        const body = &stage.bodies.items[index];
+        body.drawn = null;
+        body.rendering = .off;
+        body.trail = null;
     }
+    stage.orbit();
+}
+
+/// Takes away what the bodies of the solar system look like.
+pub fn initBodies(stage: *Stage) void {
+    for (stage.bodies.items) |*body| if (body.star != null) {
+        body.members.clearRetainingCapacity();
+        body.shape = null;
+    };
 }
 
 pub fn addMember(stage: *Stage, parent: u32, child: u32) error{OutOfMemory}!void {

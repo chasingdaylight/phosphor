@@ -27,7 +27,7 @@ pub const Maker = union(enum) {
     processor: OnProcessor,
 
     const OnGpu = struct { gpu: Gpu, pipelines: Pipelines, dome: Dome, back: Buffer };
-    const OnProcessor = struct { gpa: std.mem.Allocator, image: Image, table: tone.Table };
+    const OnProcessor = struct { gpa: std.mem.Allocator, image: Image, look: tone.Look, table: tone.Table };
 
     pub fn initGpu(raster: *const Raster) Gpu.Error!Maker {
         var gpu: Gpu = try .init(false);
@@ -42,7 +42,7 @@ pub const Maker = union(enum) {
     }
 
     pub fn initProcessor(gpa: std.mem.Allocator, size: u32, look: tone.Look) error{OutOfMemory}!Maker {
-        return .{ .processor = .{ .gpa = gpa, .image = try .init(gpa, size), .table = .init(look) } };
+        return .{ .processor = .{ .gpa = gpa, .image = try .init(gpa, size), .look = look, .table = .init(look) } };
     }
 
     pub fn deinit(maker: *Maker) void {
@@ -77,12 +77,46 @@ pub const Maker = union(enum) {
             },
             .processor => |*it| {
                 raster.finish(&it.image, .round);
+                if (!std.meta.eql(it.look, look)) {
+                    it.look = look;
+                    it.table = .init(look);
+                }
                 for (it.image.energy, 0..) |energy, i| {
                     const rgb = it.table.of(energy);
                     pixels[4 * i ..][0..4].* = .{ rgb[2], rgb[1], rgb[0], 0 };
                 }
             },
         }
+    }
+};
+
+/// A raster and what turns it into pixels: the GPU if it is wanted and
+/// there is one.
+pub const Studio = struct {
+    raster: Raster,
+    maker: Maker,
+    /// Why the GPU is not used.
+    refused: ?Gpu.Error = null,
+
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, look: tone.Look, gpu: bool) error{OutOfMemory}!Studio {
+        var refused: ?Gpu.Error = null;
+        if (gpu) {
+            var raster: Raster = .collector(gpa, io, size);
+            if (Maker.initGpu(&raster)) |maker| return .{ .raster = raster, .maker = maker } else |err| refused = err;
+            raster.deinit();
+        }
+        var raster: Raster = try .init(gpa, io, size);
+        errdefer raster.deinit();
+        return .{ .raster = raster, .maker = try .initProcessor(gpa, size, look), .refused = refused };
+    }
+
+    pub fn deinit(studio: *Studio) void {
+        studio.maker.deinit();
+        studio.raster.deinit();
+    }
+
+    pub fn make(studio: *Studio, look: tone.Look, pixels: []u8) Gpu.Error!void {
+        return studio.maker.make(&studio.raster, look, pixels);
     }
 };
 

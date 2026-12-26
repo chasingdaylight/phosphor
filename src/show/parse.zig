@@ -109,12 +109,18 @@ pub fn parse(line: lex.Line) Error!Parsed {
         .initialize => if (cursor.at >= line.words.len)
             .{ .initialize = .{ .definitions = true, .memberships = true } }
         else switch (try cursor.keyword(enum { bodies, definitions, memberships })) {
-            // There are no bodies yet.
-            .bodies => .ignored,
+            .bodies => .init_bodies,
             .definitions => .{ .initialize = .{ .definitions = true, .memberships = false } },
             .memberships => .{ .initialize = .{ .definitions = false, .memberships = true } },
         },
-        .body, .diurnal, .make => .unsupported,
+        .body => blk: {
+            const name = try cursor.next();
+            break :blk switch (try cursor.keyword(enum { rendering, trail })) {
+                .rendering => .{ .body = .{ .name = name, .rendering = try cursor.keyword(act.Rendering) } },
+                .trail => .{ .trail = .{ .name = name, .on = try cursor.keyword(enum { off, on }) == .on } },
+            };
+        },
+        .diurnal, .make => .unsupported,
         .buttons => .{ .buttons = try buttons(&cursor) orelse return .{ .verb = verb, .action = .ignored } },
         .show => try show(&cursor, line),
         .pause => .pause,
@@ -357,7 +363,7 @@ fn show(cursor: *Cursor, line: lex.Line) Error!Action {
     return .{ .report = .{ .what = what, .target = name } };
 }
 
-/// Null for a form without use here (`body`).
+/// Null for a form without use here (`body NAME orrery`).
 fn buttons(cursor: *Cursor) Error!?act.Buttons {
     if (cursor.at < cursor.words.len and value.number(cursor.words[cursor.at]) == null) {
         return switch (try cursor.keyword(enum { all, level, off, on })) {
@@ -374,7 +380,12 @@ fn buttons(cursor: *Cursor) Error!?act.Buttons {
         number = try cursor.small();
     }
     const job: act.Job = switch (try cursor.keyword(enum { body, clear, label, level, object, pause, play })) {
-        .body => return null,
+        .body => blk: {
+            const name = try cursor.next();
+            const how = if (cursor.at < cursor.words.len) try cursor.keyword(enum { dot, orrery, trail }) else .dot;
+            if (how == .orrery) return null;
+            break :blk .{ .body = .{ .name = name, .trail = how == .trail } };
+        },
         .clear => return .{ .clear = .{ .level = level, .number = number } },
         .label => {
             const quoted = try cursor.next();

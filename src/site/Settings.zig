@@ -2,7 +2,9 @@
 //! Digistar kept its own in, `site_info`: `setenv NAME value` lines.
 //! What Phosphor does not know there stays as it is.
 const std = @import("std");
-const Alias = @import("../show/Library.zig").Alias;
+const Library = @import("../show/Library.zig");
+const Sky = @import("../sky/Sky.zig");
+const Alias = Library.Alias;
 
 const Settings = @This();
 
@@ -13,6 +15,8 @@ pub const Field = enum {
     longitude,
     dsuser,
     ad,
+    ephemeris,
+    kernels,
 
     pub fn variable(field: Field) []const u8 {
         return switch (field) {
@@ -21,6 +25,24 @@ pub const Field = enum {
             .longitude => "DS_SITE_LONGITUDE",
             .dsuser => "PHOSPHOR_DSUSER",
             .ad => "PHOSPHOR_AD",
+            .ephemeris => "PHOSPHOR_EPHEMERIS",
+            .kernels => "PHOSPHOR_KERNELS",
+        };
+    }
+
+    /// What a new file says: the Boonshoft Museum of Discovery in
+    /// Dayton, Ohio, whose user files Phosphor was made with.
+    pub fn usual(field: Field) []const u8 {
+        return switch (field) {
+            .site => "Boonshoft Museum of Discovery",
+            .latitude => "39:46",
+            .longitude => "-84:12",
+            // Beside the current folder.
+            .dsuser => "../dsuser",
+            // The standard object library's copy in the user files.
+            .ad => Library.system_root ++ "dug/1996/ad",
+            .ephemeris => @tagName(Sky.Source.vsop87),
+            .kernels => "",
         };
     }
 };
@@ -36,13 +58,20 @@ const max_bytes = 1 << 20;
 arena: std.mem.Allocator,
 lines: std.ArrayList(Line) = .empty,
 
-/// A file that is not there gives no settings.
-pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) !Settings {
+/// Those of a site that has no file yet.
+pub fn usual(arena: std.mem.Allocator) error{OutOfMemory}!Settings {
+    var settings: Settings = .{ .arena = arena };
+    for (std.enums.values(Field)) |field| try settings.set(field.variable(), field.usual());
+    return settings;
+}
+
+/// Null if the file is not there.
+pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) !?Settings {
     const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(max_bytes)) catch |err| switch (err) {
-        error.FileNotFound => return .{ .arena = arena },
+        error.FileNotFound => return null,
         else => return err,
     };
-    return parse(arena, bytes);
+    return try parse(arena, bytes);
 }
 
 pub fn save(settings: *const Settings, io: std.Io, file: []const u8) !void {

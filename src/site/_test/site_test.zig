@@ -40,8 +40,7 @@ test "settings: a file is read, changed and written, the rest kept" {
         \\setenv maps '/dsuser/maps'
         \\
     , again);
-    const none = try Settings.load(arena.allocator(), testing.io, "no/such/file");
-    try testing.expectEqual(@as(usize, 0), none.lines.items.len);
+    try testing.expect(try Settings.load(arena.allocator(), testing.io, "no/such/file") == null);
 }
 
 test "site: the command line, the environment, the file, the usual" {
@@ -53,6 +52,13 @@ test "site: the command line, the environment, the file, the usual" {
     var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
     try testing.expectEqualStrings("../dsuser", site.dsuser);
     try testing.expectEqual(@as(usize, 0), site.fixed.count());
+    // The same whether a new file or nothing says it.
+    const new: Settings = try .usual(arena.allocator());
+    const same: Site = try .of(arena.allocator(), &new, &environ, Site.nothing);
+    try testing.expectEqualStrings("Boonshoft Museum of Discovery", same.values.get(.site));
+    try testing.expectEqual(site.position, same.position);
+    try testing.expectApproxEqAbs(@as(f64, -84.2), same.position.longitude, 1e-9);
+    try testing.expectEqualStrings(site.ad, same.ad);
     try settings.set("PHOSPHOR_DSUSER", "saved");
     try settings.set("DS_SITE_LATITUDE", "-40:30");
     try settings.set("DS_SITE_LONGITUDE", "200");
@@ -68,6 +74,53 @@ test "site: the command line, the environment, the file, the usual" {
     given.set(.dsuser, "typed");
     site = try .of(arena.allocator(), &settings, &environ, given);
     try testing.expectEqualStrings("typed", site.dsuser);
+}
+
+test "site: the object library by the Digistar's path or a real one" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    const settings: Settings = .{ .arena = arena.allocator() };
+    var given = Site.nothing;
+    given.set(.dsuser, "copy");
+    const join = std.Io.Dir.path.join;
+    for ([_][2]?[]const u8{ .{ null, "dug/1996/ad" }, .{ "/dsuser/other/ad", "other/ad" }, .{ "real/ad", null } }) |case| {
+        given.set(.ad, case[0]);
+        const site: Site = try .of(arena.allocator(), &settings, &environ, given);
+        const wanted = if (case[1]) |inside| try join(arena.allocator(), &.{ "copy", inside }) else case[0].?;
+        try testing.expectEqualStrings(wanted, site.ad);
+    }
+}
+
+test "site: the source of the planets and the kernels" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    var settings: Settings = try .usual(arena.allocator());
+    var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    try testing.expectEqual(.vsop87, site.source);
+    try testing.expectEqual(null, try site.furnish(testing.allocator, testing.io));
+    try testing.expectEqual(null, try site.complaint(arena.allocator()));
+    try settings.set("PHOSPHOR_EPHEMERIS", "spice");
+    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    try testing.expect(try site.complaint(arena.allocator()) != null);
+    try settings.set("PHOSPHOR_DSUSER", "copy");
+    try settings.set("PHOSPHOR_KERNELS", "no/such a.bsp; ;/dsuser/b.tm");
+    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    try testing.expectEqual(@as(usize, 2), site.kernels.len);
+    try testing.expectEqualStrings("no/such a.bsp", site.kernels[0]);
+    try testing.expectEqualStrings(try std.Io.Dir.path.join(arena.allocator(), &.{ "copy", "b.tm" }), site.kernels[1]);
+    var kernels = (try site.furnish(testing.allocator, testing.io)).?;
+    defer kernels.deinit();
+    try testing.expectEqual(@as(usize, 2), kernels.problems.items.len);
+    var given = Site.nothing;
+    given.set(Site.option("--ephemeris").?, "vsop88");
+    site = try .of(arena.allocator(), &settings, &environ, given);
+    try testing.expectEqual(.vsop87, site.source);
+    try testing.expectEqual(Site.Field.ephemeris, site.unreadable.?);
+    try testing.expectEqual(null, Site.option("--site"));
 }
 
 test "library: aliases of folders" {

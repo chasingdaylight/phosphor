@@ -1,7 +1,6 @@
 //! `phosphor play SHOW OUTDIR [options]`: runs a show file and writes
 //! dome master frames.
 const std = @import("std");
-const Raster = @import("../render/Raster.zig");
 const tone = @import("../render/tone.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
@@ -18,6 +17,7 @@ pub const usage =
     \\usage: phosphor play SHOW.sfa OUTDIR [--dsuser DIR] [--ad DIR] [--size N]
     \\           [--fps F] [--from S] [--to S] [--exposure E] [--white]
     \\           [--site LAT LON] [--beam PERCENT] [--cpu]
+    \\           [--ephemeris vsop87|spice] [--kernels "A.bsp;B.tm"]
     \\  Writes OUTDIR/frame-NNNNNN.png. --dsuser is the user files' folder,
     \\  --ad the standard object library. Both, and the site, are looked
     \\  for as by the window. Without --to the show runs to its end, at
@@ -62,10 +62,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     while (at + 1 < args.len) {
         at += 1;
         const arg = args[at];
-        if (std.mem.eql(u8, arg, "--dsuser")) {
-            options.given.set(.dsuser, try next(args, &at));
-        } else if (std.mem.eql(u8, arg, "--ad")) {
-            options.given.set(.ad, try next(args, &at));
+        if (Site.option(arg)) |field| {
+            options.given.set(field, try next(args, &at));
         } else if (std.mem.eql(u8, arg, "--size")) {
             options.size = @intFromFloat(std.math.clamp(try number(args, &at), 16, 16384));
         } else if (std.mem.eql(u8, arg, "--fps")) {
@@ -95,13 +93,17 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const file = try places.file(arena, init.environ_map, .config, Settings.file_name);
-    const settings: Settings = if (file) |name| try .load(arena, io, name) else .{ .arena = arena };
-    const site: Site = try .of(arena, &settings, init.environ_map, options.given);
+    const file = try places.besideProgram(arena, io, Settings.file_name);
+    const site: Site = try .fromFile(arena, io, init.environ_map, options.given, file);
     var library: Library = .init(gpa, io, site.dsuser, site.ad);
     defer library.deinit();
     library.aliases = site.aliases;
+    if (try site.complaint(arena)) |words| try out.print("{s}\n", .{words});
+    var kernels = try site.furnish(gpa, io);
+    defer if (kernels) |*it| it.deinit();
+    if (kernels) |*it| for (it.problems.items) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
+    player.stage.setKernels(if (kernels) |*it| it else null);
     const show = args[0];
     if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
         return out.print("cannot read {s}\n", .{show});
@@ -109,18 +111,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
 
     const cwd = std.Io.Dir.cwd();
     try cwd.createDirPath(io, args[1]);
-    var raster: Raster = .collector(gpa, io, options.size);
-    defer raster.deinit();
-    var maker: frames.Maker = blk: {
-        if (options.gpu) {
-            if (frames.Maker.initGpu(&raster)) |made| break :blk made else |err| {
-                try out.print("drawing without the GPU: {t}\n", .{err});
-            }
-        }
-        raster = try .init(gpa, io, options.size);
-        break :blk try .initProcessor(gpa, options.size, options.look);
-    };
-    defer maker.deinit();
+    var studio: frames.Studio = try .init(gpa, io, options.size, options.look, options.gpu);
+    defer studio.deinit();
+    if (studio.refused) |err| try out.print("drawing without the GPU: {t}\n", .{err});
     // Memory for the frames that wait to be written.
     const pixels: usize = @as(usize, options.size) * options.size;
     const waiting = std.math.clamp(waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
@@ -136,9 +129,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         if (time > end) break;
         try player.advance(time);
         if (time >= options.from) {
-            try painter.paint(&raster, &player.stage);
+            try painter.paint(&studio.raster, &player.stage);
             const name = try arena.print("{s}/frame-{d:0>6}.png", .{ args[1], frame });
-            try maker.make(&raster, options.look, try writer.room());
+            try studio.make(options.look, try writer.room());
             writer.send(name);
             written += 1;
         }
@@ -146,7 +139,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     }
     try writer.finish();
     try out.print("{d} frames written by {s}, {d:.2} s of show, {d} objects, {d} files playing or played\n", .{
-        written, maker.title(), player.stage.now, player.stage.bodies.items.len - 1, player.runners.items.len - 1,
+        written, studio.maker.title(), player.stage.now, player.stage.bodies.items.len - 1, player.runners.items.len - 1,
     });
     var notes = player.notes.iterator();
     while (notes.next()) |entry| try out.print("  {d} x {s}\n", .{ entry.value_ptr.*, entry.key_ptr.* });

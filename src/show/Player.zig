@@ -10,6 +10,8 @@ const lex = @import("lex.zig");
 const parser = @import("parse.zig");
 const report = @import("report.zig");
 const ButtonBox = @import("ButtonBox.zig");
+const Sky = @import("../sky/Sky.zig");
+const Trail = @import("Trail.zig");
 const Model = @import("../model/Model.zig");
 
 const Player = @This();
@@ -131,6 +133,15 @@ pub fn press(player: *Player, number: u8) error{OutOfMemory}!void {
             action.action = if (player.stage.bodies.items[index].drawn != null) .{ .erase = it } else .{ .draw = it };
             try player.apply(live, action);
         },
+        .body => |it| {
+            const body = &player.stage.bodies.items[try player.starOf(it.name) orelse return];
+            var action = cue;
+            action.action = if (it.trail)
+                .{ .trail = .{ .name = it.name, .on = body.trail == null } }
+            else
+                .{ .body = .{ .name = it.name, .rendering = if (body.rendering == .off) .dot else .off } };
+            try player.apply(live, action);
+        },
     }
 }
 
@@ -223,9 +234,23 @@ fn object(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
     return null;
 }
 
+/// An object that something goes to or faces.
+fn goalOf(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
+    return player.stage.find(name) orelse if (Sky.Name.find(name)) |body| try player.heavenly(name, body) else null;
+}
+
+/// A body of the solar system by its name.
+fn starOf(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
+    const index = try player.goalOf(name);
+    if (index != null and player.stage.bodies.items[index.?].star != null) return index;
+    try player.note("unknown body: {s}", .{name});
+    return null;
+}
+
 /// Makes an object of the standard library, if there is one of that
 /// name.
 fn standard(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
+    if (Sky.Name.find(name)) |which| return try player.heavenly(name, which);
     const builtin = try player.arena.print("ad:{s}", .{name});
     const shape = try player.library.shape(builtin, .{ .beside = "." }) orelse return null;
     const index = try player.stage.declare(name);
@@ -237,6 +262,19 @@ fn standard(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
         body.values.set(.brightness, .{ 0, 0, 0 });
         body.lit = true;
     }
+    return index;
+}
+
+/// A body of the solar system. What the Digistar gave it to show is
+/// not known; a dot, until the show says otherwise.
+fn heavenly(player: *Player, name: []const u8, which: Sky.Name) error{OutOfMemory}!u32 {
+    const index = try player.stage.declare(name);
+    const body = &player.stage.bodies.items[index];
+    body.star = which;
+    body.shape = try player.library.shape("ad:dot", .{ .beside = "." });
+    const jed = player.stage.bodies.items[Stage.observer].values.get(.date)[0];
+    body.values.set(.position, player.stage.sky.position(which, jed));
+    if (player.stage.sky.lacks(which, jed)) try player.note("{s} is not in the kernels at this date; it goes by the built-in theories", .{name});
     return index;
 }
 
@@ -297,8 +335,8 @@ fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!void
         },
         .goto_object => |it| {
             const body = if (it.target) |name| try player.object(name) orelse return else Stage.observer;
-            const goal = stage.find(it.name) orelse return player.note("goto object: {s}", .{it.name});
-            try stage.set(body, .position, stage.bodies.items[goal].values.get(.position), false, until, false);
+            const goal = try player.goalOf(it.name) orelse return player.note("goto object: {s}", .{it.name});
+            try stage.goTo(body, goal, until);
         },
         .turn => |it| if (try player.actor(it.target)) |body| try stage.turn(body, it.by, until),
         .slide => |it| if (try player.actor(it.target)) |body| try stage.slide(body, it.by, until),
@@ -313,7 +351,7 @@ fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!void
             stage.face(body, .{
                 .goal = switch (it.goal) {
                     .observer => .{ .body = Stage.observer },
-                    .object => |name| .{ .body = stage.find(name) orelse return player.note("face object: {s}", .{name}) },
+                    .object => |name| .{ .body = try player.goalOf(name) orelse return player.note("face object: {s}", .{name}) },
                     .point => |point| .{ .point = point },
                     .attitude => |angles| .{ .attitude = angles },
                 },
@@ -331,6 +369,15 @@ fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!void
             stage.bodies.items[body].blink = it.group;
         },
         .blink_group => |it| try stage.blinks.put(player.arena, it.group, .{ .period = it.period, .on = it.on, .offset = it.offset }),
+        .init_bodies => stage.initBodies(),
+        .body => |it| if (try player.starOf(it.name)) |body| {
+            const item = &stage.bodies.items[body];
+            item.rendering = it.rendering;
+            item.drawn = if (it.rendering == .off) null else .stellar;
+        },
+        .trail => |it| if (try player.starOf(it.name)) |body| {
+            stage.bodies.items[body].trail = if (it.on) try .init(player.arena) else null;
+        },
         .initialize => |it| stage.initialize(it.definitions, it.memberships),
         .draw => |it| if (try player.object(it.name)) |body| {
             stage.bodies.items[body].drawn = it.frame;

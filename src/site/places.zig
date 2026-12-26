@@ -1,19 +1,24 @@
-//! Where this system's programs keep their files.
+//! Where the programs keep their files.
 const std = @import("std");
 
-/// `state` is what a program remembers by itself, `config` what it is
-/// told.
-pub const Kind = enum { state, config };
+const path = std.Io.Dir.path;
 
-/// Null if the system does not say.
-pub fn file(arena: std.mem.Allocator, environ: *const std.process.Environ.Map, kind: Kind, name: []const u8) error{OutOfMemory}!?[]const u8 {
-    const join = std.Io.Dir.path.join;
-    if (environ.get("LOCALAPPDATA")) |folder| return try join(arena, &.{ folder, "phosphor", name });
-    const chosen, const usual = switch (kind) {
-        .state => .{ "XDG_STATE_HOME", ".local/state" },
-        .config => .{ "XDG_CONFIG_HOME", ".config" },
-    };
-    if (environ.get(chosen)) |folder| return try join(arena, &.{ folder, "phosphor", name });
+/// For what a program remembers by itself. Null if the system does not
+/// say.
+pub fn state(arena: std.mem.Allocator, environ: *const std.process.Environ.Map, name: []const u8) error{OutOfMemory}!?[]const u8 {
+    for ([_][]const u8{ "LOCALAPPDATA", "XDG_STATE_HOME" }) |variable| {
+        if (environ.get(variable)) |folder| return try path.join(arena, &.{ folder, "phosphor", name });
+    }
     const home = environ.get("HOME") orelse return null;
-    return try join(arena, &.{ home, usual, "phosphor", name });
+    return try path.join(arena, &.{ home, ".local/state/phosphor", name });
+}
+
+/// Next to the program itself. Null if the system does not say where
+/// that is.
+pub fn besideProgram(arena: std.mem.Allocator, io: std.Io, name: []const u8) error{OutOfMemory}!?[]const u8 {
+    const folder = std.process.executableDirPathAlloc(io, arena) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return null,
+    };
+    return try path.join(arena, &.{ folder, name });
 }

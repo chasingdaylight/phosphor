@@ -16,8 +16,8 @@ import math
 import os
 import sys
 
-import bpy
-from mathutils import Vector
+import bpy  # pyright: ignore[reportMissingImports]
+from mathutils import Vector  # pyright: ignore[reportMissingImports]
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from dsconvert import vla  # noqa: E402

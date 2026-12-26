@@ -50,6 +50,33 @@ pub const FolderChoice = extern struct {
     image: i32 = 0,
 };
 
+pub const FileChoice = extern struct {
+    size: u32 = @sizeOf(FileChoice),
+    owner: Handle,
+    instance: Handle = null,
+    /// Pairs of a name and its patterns.
+    filter: [*:0]const u16,
+    own_filter: ?[*]u16 = null,
+    own_filter_room: u32 = 0,
+    filter_index: u32 = 1,
+    file: [*]u16,
+    room: u32,
+    file_title: ?[*]u16 = null,
+    file_title_room: u32 = 0,
+    folder: ?[*:0]const u16 = null,
+    title: [*:0]const u16,
+    flags: u32,
+    file_offset: u16 = 0,
+    extension_offset: u16 = 0,
+    default_extension: ?[*:0]const u16 = null,
+    parameter: isize = 0,
+    hook: Handle = null,
+    template: ?[*:0]const u16 = null,
+    reserved: Handle = null,
+    reserved_number: u32 = 0,
+    more_flags: u32 = 0,
+};
+
 pub const Message = extern struct {
     window: Handle = null,
     id: u32 = 0,
@@ -130,8 +157,29 @@ pub const control = struct {
     /// Scrolls down too; Enter begins a line.
     pub const many_lines = 0x0020_0000 | 0x0004 | 0x0040 | 0x1000;
     pub const default_button = 0x0001;
+    /// Scrolls both ways, of any height.
+    pub const list = tab_stop | 0x0030_0000 | 0x0100;
+    /// One of a list, that drops down.
+    pub const choice = tab_stop | 0x0020_0000 | 0x0003;
     /// Of the extended styles.
     pub const sunken = 0x0000_0200;
+};
+
+pub const list_box = struct {
+    pub const insert = 0x0181;
+    pub const delete = 0x0182;
+    pub const select = 0x0186;
+    pub const selected = 0x0188;
+    pub const text = 0x0189;
+    pub const length = 0x018a;
+    pub const count = 0x018b;
+    pub const set_extent = 0x0194;
+};
+
+pub const combo_box = struct {
+    pub const add = 0x0143;
+    pub const selected = 0x0147;
+    pub const select = 0x014e;
 };
 
 pub const popup = 0x8000_0000;
@@ -146,6 +194,10 @@ pub const apartment = 2;
 /// Folders of the file system only, in the resizable window.
 pub const folders_only = 0x0001 | 0x0040;
 pub const max_path = 260;
+/// Room for the paths Windows takes beyond that.
+pub const long_path = 4096;
+/// The explorer's window, for a file that is there.
+pub const existing_file = 0x0008_0000 | 0x1000 | 0x0800 | 0x0004;
 pub const overlapped_window = 0x00cf0000;
 pub const use_default: i32 = @bitCast(@as(u32, 0x80000000));
 pub const show_maximized = 3;
@@ -169,6 +221,9 @@ pub extern "kernel32" fn GetConsoleProcessList(list: [*]u32, count: u32) callcon
 pub extern "kernel32" fn FreeConsole() callconv(.winapi) i32;
 pub extern "kernel32" fn GlobalLock(memory: Handle) callconv(.winapi) ?[*:0]const u8;
 pub extern "kernel32" fn GlobalUnlock(memory: Handle) callconv(.winapi) i32;
+
+pub extern "kernel32" fn GetCurrentDirectoryW(room: u32, path: [*]u16) callconv(.winapi) u32;
+pub extern "kernel32" fn SetCurrentDirectoryW(path: [*:0]const u16) callconv(.winapi) i32;
 
 pub extern "user32" fn SetProcessDpiAwarenessContext(context: Handle) callconv(.winapi) i32;
 pub extern "user32" fn GetDpiForWindow(window: Handle) callconv(.winapi) u32;
@@ -220,6 +275,7 @@ pub extern "user32" fn AppendMenuA(menu: Handle, flags: u32, item: usize, text: 
 pub extern "user32" fn SetMenu(window: Handle, menu: Handle) callconv(.winapi) i32;
 
 pub extern "comctl32" fn InitCommonControls() callconv(.winapi) void;
+pub extern "comdlg32" fn GetOpenFileNameW(choice: *const FileChoice) callconv(.winapi) i32;
 pub extern "ole32" fn CoInitializeEx(reserved: Handle, kind: u32) callconv(.winapi) i32;
 pub extern "ole32" fn CoUninitialize() callconv(.winapi) void;
 pub extern "ole32" fn CoTaskMemFree(memory: Handle) callconv(.winapi) void;

@@ -45,6 +45,12 @@ fn vector(args: []const []const u8, at: *usize) ArgError![3]f64 {
     return .{ try number(f64, args, at), try number(f64, args, at), try number(f64, args, at) };
 }
 
+pub fn readModel(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Model {
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(1 << 30));
+    defer gpa.free(bytes);
+    return if (std.ascii.endsWithIgnoreCase(path, ".vla")) vla.parse(gpa, bytes) else vl.parse(gpa, bytes);
+}
+
 pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []const []const u8) !void {
     if (args.len < 2) return out.writeAll(usage);
     var options: Options = .{};
@@ -79,12 +85,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []cons
     const beam: beam_mod.Beam = .init(options.size, options.focus);
     const cwd = std.Io.Dir.cwd();
     for (options.models.items) |path| {
-        const bytes = try cwd.readFileAlloc(io, path, gpa, .limited(1 << 30));
-        defer gpa.free(bytes);
-        var model: Model = if (std.ascii.endsWithIgnoreCase(path, ".vla"))
-            try vla.parse(gpa, bytes)
-        else
-            try vl.parse(gpa, bytes);
+        var model = try readModel(gpa, io, path);
         defer model.deinit();
         try draw.model(&raster, &view, beam, &model, 0, .{});
         try out.print("{s}: {d} records\n", .{ path, model.records.len });

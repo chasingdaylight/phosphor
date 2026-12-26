@@ -17,6 +17,7 @@ pub const Full = enum { none, dome, audience };
 
 pub const usage =
     \\usage: phosphor [SHOW.sfa] [--dsuser DIR] [--ad DIR] [--site LAT LON]
+    \\           [--ephemeris vsop87|spice] [--kernels "A.bsp;B.tm"]
     \\           [--exposure E] [--white] [--dome N] [--cpu]
     \\           [--theater DIAMETER TILT RIM] [--seats rows|rings|none]
     \\           [--beam PERCENT]
@@ -24,7 +25,8 @@ pub const usage =
     \\           [--full dome|audience] [--look HEADING PITCH]]
     \\  Opens the operator's window. --dsuser is the folder of the user
     \\  files; without it PHOSPHOR_DSUSER, the saved settings (File,
-    \\  Settings), or ../dsuser. --dome is the size the dome master is drawn at (default
+    \\  Settings), or ../dsuser. --kernels are SPICE kernels for the planets,
+    \\  in the order to furnish them. --dome is the size the dome master is drawn at (default
     \\  2048), --theater the audience's dome in meters and degrees, --beam
     \\  the thickness of the lines (default 100), --exposure their
     \\  brightness (default 1). --shot draws the window
@@ -77,10 +79,8 @@ fn parse(args: []const []const u8) ParseError!Options {
     var shot: Shot = .{ .file = "" };
     var reader: Reader = .{ .args = args };
     while (reader.next()) |arg| {
-        if (std.mem.eql(u8, arg, "--dsuser")) {
-            options.given.set(.dsuser, try reader.value());
-        } else if (std.mem.eql(u8, arg, "--ad")) {
-            options.given.set(.ad, try reader.value());
+        if (Site.option(arg)) |field| {
+            options.given.set(field, try reader.value());
         } else if (std.mem.eql(u8, arg, "--site")) {
             for ([_]Site.Field{ .latitude, .longitude }) |field| {
                 const text = try reader.value();
@@ -138,8 +138,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         return out.writeAll(usage);
     };
     return run_window(init, out, options, .{
-        .history = try places.file(arena, init.environ_map, .state, "history.txt"),
-        .settings = try places.file(arena, init.environ_map, .config, Settings.file_name),
+        .history = try places.state(arena, init.environ_map, "history.txt"),
+        .settings = try places.besideProgram(arena, init.io, Settings.file_name),
     });
 }
 

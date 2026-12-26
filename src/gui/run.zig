@@ -30,10 +30,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     var office: Office = try .init(arena, io, init.environ_map, options.given, files.settings);
+    defer office.deinit();
     var library: Library = .init(gpa, io, office.site.dsuser, office.site.ad);
     defer library.deinit();
     library.aliases = office.site.aliases;
     var player: Player = try .init(arena, &library, office.site.position);
+    try office.furnish(&player);
     // A shot must not depend on what was typed before, nor add to it.
     const store: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
     var app: App = try .init(gpa, io, &player, options.look, options.room, store);
@@ -47,6 +49,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         }
     }
     if (options.shot) |shot| return shoot(gpa, io, &app, shot, options);
+    office.begin();
     leaveConsole();
     var window: Window = .{};
     try window.open("Phosphor");
