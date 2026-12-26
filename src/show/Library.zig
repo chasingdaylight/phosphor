@@ -14,6 +14,12 @@ const Library = @This();
 
 const path = std.Io.Dir.path;
 
+/// Where shows expect the user files, by the Digistar's own path.
+pub const system_root = "/dsuser/";
+
+/// A name for a folder: `obj:ship` is `ship` in the folder of `obj`.
+pub const Alias = struct { name: []const u8, folder: []const u8 };
+
 /// Where a relative name is looked for.
 pub const Where = struct {
     /// The show's `set directory` value, as written; may be empty.
@@ -38,6 +44,8 @@ arena: std.heap.ArenaAllocator,
 root: []const u8,
 /// The real folder standing for `ad:` and `/digistar/data/vl`.
 ad: []const u8,
+/// The site's own, besides `ad:`.
+aliases: []const Alias = &.{},
 shapes: std.StringHashMapUnmanaged(?*const Shape) = .empty,
 models: std.ArrayList(*Model) = .empty,
 animations: std.ArrayList(*Animation) = .empty,
@@ -61,21 +69,57 @@ fn startsWith(whole: []const u8, prefix: []const u8) bool {
 
 /// The real path of an absolute or aliased Digistar path; null for
 /// a relative one and for what has no place in our copies.
-fn real(library: *Library, name: []const u8) error{OutOfMemory}!?[]const u8 {
+pub fn real(library: *Library, name: []const u8) error{OutOfMemory}!?[]const u8 {
     const arena = library.arena.allocator();
     const maps = [_]struct { []const u8, []const u8 }{
         .{ "ad:", library.ad },
         .{ "/digistar/data/vl/", library.ad },
-        .{ "/dsuser/", library.root },
+        .{ system_root, library.root },
     };
     for (maps) |map| {
         if (startsWith(name, map[0])) return try path.join(arena, &.{ map[1], name[map[0].len..] });
     }
+    const colon = std.mem.findScalar(u8, name, ':') orelse return null;
+    for (library.aliases) |alias| {
+        if (!std.ascii.eqlIgnoreCase(alias.name, name[0..colon])) continue;
+        // The folder is a path of the Digistar or one of this system.
+        const whole = try std.mem.concat(arena, u8, &.{ std.mem.trimEnd(u8, alias.folder, "/\\"), "/", std.mem.trimStart(u8, name[colon + 1 ..], "/") });
+        for (maps[1..]) |map| if (startsWith(whole, map[0])) return try path.join(arena, &.{ map[1], whole[map[0].len..] });
+        return whole;
+    }
     return null;
+}
+
+/// Changes where things are. What was not found before is looked for
+/// again; what was stays as it is.
+pub fn move(library: *Library, root: []const u8, ad: []const u8, aliases: []const Alias) void {
+    library.root = root;
+    library.ad = ad;
+    library.aliases = aliases;
+    library.shapes.clearRetainingCapacity();
 }
 
 fn isRelative(name: []const u8) bool {
     return name.len > 0 and name[0] != '/' and name[0] != '[' and std.mem.findScalar(u8, name, ':') == null;
+}
+
+/// The real folder a relative name starts from; null if the show's
+/// directory has no place in our copies.
+pub fn folder(library: *Library, where: Where) error{OutOfMemory}!?[]const u8 {
+    if (where.directory.len == 0) return where.beside;
+    const arena = library.arena.allocator();
+    if (try library.real(try std.mem.concat(arena, u8, &.{ where.directory, "/" }))) |found| return found;
+    return if (isRelative(where.directory)) try path.join(arena, &.{ where.beside, where.directory }) else null;
+}
+
+/// The name so that it means the same from anywhere: as it is if it
+/// is absolute or not found under the root.
+pub fn absolute(library: *Library, name: []const u8, where: Where) error{OutOfMemory}![]const u8 {
+    if (!isRelative(name)) return name;
+    const base = try library.folder(where) orelse return name;
+    if (!std.mem.startsWith(u8, base, library.root)) return name;
+    const inside = std.mem.trim(u8, base[library.root.len..], "/\\");
+    return std.mem.concat(library.arena.allocator(), u8, &.{ system_root, inside, if (inside.len > 0) "/" else "", name });
 }
 
 /// Real paths to try for `name`, most likely first.
@@ -90,9 +134,7 @@ fn candidates(library: *Library, name: []const u8, where: Where) error{OutOfMemo
         }
         if (!isRelative(spelling)) continue;
         if (where.directory.len > 0) {
-            const directory = try library.real(try std.mem.concat(arena, u8, &.{ where.directory, "/" })) orelse
-                if (isRelative(where.directory)) try path.join(arena, &.{ where.beside, where.directory }) else null;
-            if (directory) |folder| try list.append(arena, try path.join(arena, &.{ folder, spelling }));
+            if (try library.folder(where)) |directory| try list.append(arena, try path.join(arena, &.{ directory, spelling }));
         }
         try list.append(arena, try path.join(arena, &.{ where.beside, spelling }));
     }

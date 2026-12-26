@@ -1,6 +1,6 @@
 //! Draws models into an image through a view.
 const std = @import("std");
-const Image = @import("Image.zig");
+const Raster = @import("Raster.zig");
 const Model = @import("../model/Model.zig");
 const View = @import("View.zig");
 const beam_mod = @import("beam.zig");
@@ -13,9 +13,17 @@ pub const Placement = struct {
     gain: f32 = 1,
 };
 
-/// A line is cut so that no piece spans more than this, since a
-/// straight line in space is curved in a fisheye.
-const piece_angle = std.math.degreesToRadians(0.5);
+/// Farthest, in spot radii, that the straight pieces of a line may
+/// stray from its curve in the fisheye.
+const tolerance = 0.05;
+
+/// The angle a piece may span for that, by the arc's sagitta with a
+/// radius of curvature of half the image.
+fn pieceAngle(view: *const View, beam: beam_mod.Beam) f64 {
+    const half = @as(f64, @floatFromInt(view.size)) / 2;
+    const chord = @sqrt(8 * half * tolerance * beam.core.sigma);
+    return std.math.clamp(chord / half * view.half_field, std.math.degreesToRadians(0.25), std.math.degreesToRadians(10.0));
+}
 
 fn position(record: Model.Record, u: f64) vec.Vec {
     const delta = record.delta orelse return record.point.pos;
@@ -29,7 +37,8 @@ fn brightness(record: Model.Record, u: f32) f32 {
 
 /// Draws one model at parameter `u` (0 to 1; only parametric models
 /// change with it).
-pub fn model(image: *Image, view: *const View, beam: beam_mod.Beam, source: *const Model, u: f32, placement: Placement) void {
+pub fn model(raster: *Raster, view: *const View, beam: beam_mod.Beam, source: *const Model, u: f32, placement: Placement) error{OutOfMemory}!void {
+    const piece = pieceAngle(view, beam);
     var pen: ?vec.Vec = null;
     for (source.records) |record| {
         const point = placement.map.apply(position(record, u));
@@ -37,30 +46,38 @@ pub fn model(image: *Image, view: *const View, beam: beam_mod.Beam, source: *con
         switch (record.kind) {
             .dot => {
                 const spot = view.project(point) orelse continue;
-                if (view.inField(spot)) beam_mod.dot(image, beam, spot.x, spot.y, level);
+                if (view.inField(spot)) try raster.dot(beam, spot.x, spot.y, level);
             },
             .move => pen = point,
             .draw => {
-                if (pen) |from| stroke(image, view, beam, from, point, level);
+                if (pen) |from| try stroke(raster, view, beam, piece, from, point, level);
                 pen = point;
             },
         }
     }
 }
 
-fn stroke(image: *Image, view: *const View, beam: beam_mod.Beam, from: vec.Vec, to: vec.Vec, level: f32) void {
+fn stroke(raster: *Raster, view: *const View, beam: beam_mod.Beam, piece: f64, from: vec.Vec, to: vec.Vec, level: f32) error{OutOfMemory}!void {
     if (level <= 0) return;
-    const a = vec.normalize(vec.sub(from, view.position)) orelse return;
-    const b = vec.normalize(vec.sub(to, view.position)) orelse return;
-    const angle = std.math.acos(std.math.clamp(vec.dot(a, b), -1, 1));
-    const pieces: usize = @intFromFloat(std.math.clamp(@ceil(angle / piece_angle), 1, 720));
+    const start = vec.sub(from, view.position);
+    const end = vec.sub(to, view.position);
+    const near = vec.length(start);
+    const far = vec.length(end);
+    if (near == 0 or far == 0) return;
+    const angle = std.math.acos(std.math.clamp(vec.dot(start, end) / (near * far), -1, 1));
+    const pieces: usize = @intFromFloat(@max(1, @ceil(angle / piece)));
+    const share = angle / @as(f64, @floatFromInt(pieces));
     var last = view.project(from) orelse return;
     for (1..pieces + 1) |i| {
-        const t = @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(pieces));
+        // Equal angles, not equal lengths: a line passing close by
+        // turns fast there.
+        const t = if (i == pieces) 1 else blk: {
+            const turned = share * @as(f64, @floatFromInt(i));
+            const a = near * @sin(turned);
+            break :blk a / (a + far * @sin(angle - turned));
+        };
         const next = view.project(vec.lerp(from, to, t)) orelse return;
-        if (view.inField(last) or view.inField(next)) {
-            beam_mod.line(image, beam, last.x, last.y, next.x, next.y, level);
-        }
+        if (view.inField(last) or view.inField(next)) try raster.line(beam, last.x, last.y, next.x, next.y, level);
         last = next;
     }
 }

@@ -1,5 +1,6 @@
 Digistar
 digistar
+dsuser
 fulldome
 IMERSA
 springline

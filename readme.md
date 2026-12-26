@@ -1,6 +1,24 @@
-# phosphor-renderer
+# Phosphor
 
 Digistar II vector graphics: file readers, a show interpreter and a beam renderer in Zig, with a Blender add-on on top. The formats and the show language were worked out from an archive of one theater's user files and from the vendor's guides; what a reader needs is stated here and in the source.
+
+![The operator's window: the dome master, the audience's view, the button box and the command window](docs/images/window.png)
+
+It plays the original show files as the planetarium did, in real time or to numbered frames for a modern dome, and shows them on the dome of a theater that you can walk around in:
+
+![The same picture seen from a seat under the dome](docs/images/audience.png)
+
+| A dome master | Another |
+| --- | --- |
+| ![A swinging ship over its audience, with defocused flames](docs/images/dome-ship.png) | ![A ride with two arms inside a ring](docs/images/dome-ride.png) |
+
+The pictures are from a show about an amusement park made on a Digistar II; the show itself is not included.
+
+## Quick start
+
+- The window (Windows): `phosphor SHOW.sfa --dsuser DIR`, where DIR is a copy of the theater's user files, the Digistar's `/dsuser`; File, Settings keeps it for the next time. Type commands of the show language, F11 for the full screen, `exit` to leave.
+- Frames (Windows, Linux, macOS): `phosphor play SHOW.sfa OUTDIR --dsuser DIR --size 4096`.
+- One model: `phosphor render OUT.png MODEL.vla`.
 
 ## Plan (2026-12-24)
 
@@ -11,28 +29,69 @@ Digistar II vector graphics: file readers, a show interpreter and a beam rendere
 
 - `src/model/`: the model type (`Model.zig`; right-handed, light-years, +z the north celestial pole), the ASCII reader (`vla.zig`) and the compiled reader (`vl.zig`).
 - `src/anim/`: animations (`Animation.zig`): the ASCII list (`afa.zig`) and the compiled file in both forms, frame names and packed frames (`af.zig`).
-- `src/render/`: the beam renderer. `View.zig` is the dome master's ideal equidistant fisheye; `beam.zig` deposits the spot for a dot and the spot swept at constant speed for a line (pieces of a line add up without seams); the spot is a Gaussian core with a wide faint penumbra, and defocus widens both and moves energy into the penumbra without changing the total, so a defocused object is softer and dimmer; `draw.zig` draws a model, cutting lines into pieces of half a degree; `png.zig` writes the picture (light = 1 - exp(-energy), phosphor green or white).
+- `src/render/`: the beam renderer. `View.zig` is the dome master's ideal equidistant fisheye; `beam.zig` deposits the spot for a dot and the spot swept at constant speed for a line (pieces of a line add up without seams); the spot is a Gaussian core with a wide faint penumbra, and defocus widens both and moves energy into the penumbra without changing the total, so a defocused object is softer and dimmer; `draw.zig` draws a model, cutting lines into short pieces where the fisheye bends them; `Raster.zig` collects the marks and deposits them on all cores, wide spots at reduced size; `tone.zig` turns energy into color; `png.zig` writes the picture (light = 1 - exp(-energy), phosphor green or white).
+- `phosphor` without a subcommand opens the operator's window (Windows only for now; see below).
 - `phosphor scan DIR` reads every model and animation under a folder and counts the outcomes. On the archive: 35,939 `.vla` (35,845 with records, 94 without), 37,831 `.vl` (37,699 read; 3 hold text; 129 damaged), 344 `.afa` (32,342 frames) and 337 `.af` (334 lists, 3 packed), which agrees with counts made independently with Python readers.
 - `phosphor render OUT.png [options] MODEL...` renders a still dome master from the origin.
-- `src/show/`: the show interpreter. `lex.zig` splits a line into time code, words and qualifiers; `words.zig` resolves abbreviations; `parse.zig` turns a line into an action (`Action.zig`); `Script.zig` is a file as timed actions with includes inserted; `Stage.zig` holds the observer, the objects and the gradual changes (`/until`, rates, tours as chained moves); `Library.zig` maps Digistar paths (the user files, `ad:`, `/digistar/data/vl/`, `set directory`) onto the copies and loads models and animations; `Player.zig` runs the files, each on its own clock (`play`, `/clock`); `paint.zig` draws the stage on the dome.
-- `phosphor scan` also parses the shows: 9,092 `.sfa` and 28 `.inc` give 542,597 commands; 284 lines are refused (unknown or ambiguous words, bad values); 16,056 commands are parsed but not interpreted yet.
-- `phosphor play SHOW.sfa OUTDIR --root /path/to/files` runs a show and writes dome master frames (`frame-NNNNNN.png`), then lists what it could not do.
-- Interpreted: `declare`, `adjust` (`brightness`, `definition picture`, `ibid` and `null`, `scale`, `parameter`, `frame`, `animate`, `focus`, `sharp`, `draw`, `membership`), `draw`, `erase`, `reset`, `goto` (`cartesian`, `spherical`, `object`, `stop`, rates), `attitude` (`inertial`, `celestial` read as inertial, `terrestrial`, `stop`, rates), `backaway`, `tour`, `set zenith`, `set brightness`, `set directory`, `date` as a number and `date rate`, `play`, `include`, `end`. The standard library's objects (`stars`, `milkyway`, ...) exist without a declaration.
-- Guesses that the pictures rest on, each marked in the code: `/until` is linear; an attitude is Rz(ra) Ry(-dec) Rx(hdg); obstinate objects stand in dome space untouched by the observer; `galactic` and `precess` are drawn as `stellar`; the star field starts drawn at brightness 0; the focus levels 0 to 3 map to beam focus 4, 2.5, 1.6, 1; a `reset` keeps shapes and memberships.
+- `src/show/`: the show interpreter. `lex.zig` splits a line into time code, words and qualifiers; `words.zig` resolves abbreviations; `parse.zig` turns a line into an action (`Action.zig`); `Script.zig` is a file as timed actions with includes inserted; `Stage.zig` holds the observer, the objects and the gradual changes (`/until`, rates, tours as chained moves); `Library.zig` maps Digistar paths (the user files, `ad:`, `/digistar/data/vl/`, `set directory`) onto the copies and loads models and animations; `ButtonBox.zig` is the operator's button box; `Player.zig` takes live commands and runs the files, each on its own clock (`play`, `/clock`); `paint.zig` draws the stage on the dome.
+- `phosphor scan` also parses the shows: 9,092 `.sfa` and 28 `.inc` give 542,593 commands; 288 lines are refused (unknown or ambiguous words, bad values); 5,261 commands are parsed but not interpreted yet.
+- `src/gpu/`: the same picture on the GPU, with Vulkan 1.3. `Dome.zig` takes the marks a `Raster` collects and does what `Raster.finish` and `tone.zig` do on the processor, which stays the reference (a test compares the two) and the fallback; `Scene.zig` draws the theater; `shaders/` are written in Zig and compiled to SPIR-V by the build. `vk.zig` is generated by `tools/vk_bindings.py`. The Vulkan library is loaded at run time; only on Windows for now.
+- `src/theater/`: the room for the audience's view: dome, seats, and the visitor who sits, looks and walks.
+- `src/site/`: the settings of the site and what holds for a run (`Site.zig`).
+- `src/console/`: the command window without the window: the typed line, history and completion (`complete.zig`, with what may follow what in `grammar.zig`). `src/gui/`: the window itself on plain Windows calls, with no dependency.
+- `phosphor play SHOW.sfa OUTDIR --dsuser /path/to/dsuser` runs a show and writes dome master frames (`frame-NNNNNN.png`), then lists what it could not do. It draws on the GPU if there is one (`--cpu` for the processor) and writes the files on several cores. `--beam PERCENT` sets the thickness of the lines, as in the window. Without `--to` it runs to the show's end, at most two hours.
+- Interpreted: `declare`, `adjust` (`brightness`, `definition picture`, `characters`, `ibid` and `null`, `blink`, `scale`, `parameter`, `frame`, `animate`, `focus`, `sharp`, `draw`, `membership`), `draw`, `erase`, `reset`, `goto` (`cartesian`, `spherical`, `object`, `relative`, `stop`, rates), `attitude` (`inertial`, `celestial` read as inertial, `terrestrial`, `relative`, `stop`, rates), `face`, `backaway`, `tour`, `set zenith`, `set brightness`, `set directory`, `set blink`, `date` (a number or a conventional date) and `date rate`, `initialize`, `show message` and reports, `buttons`, `play`, `include`, `pause`, `continue`, `stop`, `end`. The standard library's objects (`stars`, `milkyway`, ...) exist without a declaration.
+- Guesses that the pictures rest on, each marked in the code: `/until` is linear; an attitude is Rz(ra) Ry(-dec) Rx(hdg); obstinate objects stand in dome space untouched by the observer; `galactic` and `precess` are drawn as `stellar`; the star field starts drawn at brightness 0; the focus levels 0 to 3 map to beam focus 4, 2.5, 1.6, 1; a `reset` keeps shapes and memberships; a member follows its parent's brightness until it is given one of its own; `face inertial` takes its first value in hours and turns the shortest way; the button box starts lit.
 - `blender/build_model.py` with `dsconvert/vla.py` (Python): the first trial of the Blender side; it builds a `.blend` from `.vla` files and renders a fisheye view with Cycles. To be replaced by the add-on.
 
-Not yet: the planets and other bodies (`body`, `goto object earth`; DE405), `face`, `attitude relative`, `goto relative`, text objects (`definition characters`), blinking, depth cueing, conventional dates, diurnal motion, locals scoped to their file, compiled shows (`.sf`), synchronization to a sound track, the add-on, a GPU path. The beam's energies and widths are first guesses, not measured against the real display. The depth-cued brightness of a `.vl` is not decoded (`raw_depth_brightness`).
+Not yet: the planets and other bodies (`body`, `goto object earth`; DE405), depth cueing, diurnal motion, `make`, the window and the GPU on other systems than Windows, live output to a second display, locals scoped to their file, compiled shows (`.sf`), synchronization to a sound track, the add-on. The beam's energies and widths are first guesses, not measured against the real display. The depth-cued brightness of a `.vl` is not decoded (`raw_depth_brightness`).
+
+## The window
+
+```sh
+phosphor [SHOW.sfa] [--dsuser /path/to/dsuser]
+```
+
+- Top left, the dome master in real time; below it, the clock, the files playing and the messages of the shows.
+- Top middle, the audience's view: the same picture on the dome of a theater. Drag to look around, click a seat to sit in it or the floor to stand there; after a click there W A S D walk, E and Q go up and down, the wheel zooms, and Esc gives the keys back to the command window.
+- Top right, the button box: 15 buttons on each level, with labels of three rows of six characters as the shows program them, and a 16th that changes the level. Below it the theater's settings: the dome's size, tilt, rim height and field, the picture's light, the beam's width and brightness (for the dome master too), and the seats (rows, rings or none). `--theater DIAMETER TILT RIM`, `--beam PERCENT` (width), `--exposure E` (brightness, 1 for 100 %) and `--seats` set them from the start.
+- F11 fills the screen the window is on with the dome master; there, Tab changes between it and the audience's view, and Esc or F11 goes back.
+- Bottom right, the command window. It takes any command of the show language at the present time. A list below the cursor offers what can come next: keywords, objects, qualifiers after `/`, and after `play` the shows and folders. Up and Down choose, Tab or a click accepts, Enter runs the line (or first finishes a file name), Esc closes the list. With no list, Up and Down go through the commands typed before, in this run and earlier ones (kept in `phosphor/history.txt` in the user's local application data). `pause` and `continue` hold the show; `exit`, `quit` or `end` closes the window.
+- `--dome N` sets the size the dome master is drawn at (default 2048), whatever size it is shown at.
+- `--shot OUT.png --at S --type TEXT` draws the window into a file instead of opening it; `--full dome` or `--full audience` draws only that.
+
+## Settings
+
+File, Settings has the site's settings. They are kept in a file of the kind the Digistar kept its own in, `site_info`: lines of `setenv NAME value`, in `phosphor/site_info` in the user's local application data (Windows) or `~/.config` (elsewhere). Lines that Phosphor does not know stay as they are.
+
+| Variable | Option | Meaning |
+| --- | --- | --- |
+| `PHOSPHOR_DSUSER` | `--dsuser DIR` | The copy of the user files, which shows call `/dsuser`; `../dsuser` if nothing says otherwise |
+| `PHOSPHOR_AD` | `--ad DIR` | The standard object library, which shows call `ad:`; `dug/1996/ad` in the user files if nothing says otherwise |
+| `DS_SITE` | | The site's name, for the window's title |
+| `DS_SITE_LATITUDE`, `DS_SITE_LONGITUDE` | `--site LAT LON` | Where `attitude terrestrial here` is, as `dd:mm:ss` or degrees; south and west are negative |
+| any other name | | An alias: `setenv obj /dsuser/shows/objects` makes `obj:` a name for that folder |
+
+The option counts before the environment variable, and that before the file. Aliases are read from the file only.
+
+## Install
+
+The [releases](https://github.com/chasingdaylight/phosphor/releases) have the program for Windows, Linux and macOS, each a single file; put it anywhere. The programs are not signed, so Windows and macOS may warn about them.
 
 ## Build
 
-Zig 0.17.1.
+Zig 0.17.1, nothing else.
 
 ```sh
 zig build test
 zig build -Doptimize=fast
-zig-out/bin/phosphor scan /path/to/files
-zig-out/bin/phosphor play /path/to/files/SHOW.sfa out --root /path/to/files
+zig-out/bin/phosphor scan /path/to/dsuser
+zig-out/bin/phosphor play /path/to/dsuser/SHOW.sfa out --dsuser /path/to/dsuser
 ```
+
+## Branches and releases
+
+Work goes to `dev`; `main` only takes releases, through a pull request from `dev`. When a merge into `main` brings a version (`build.zig.zon`) that has no tag, `.github/workflows/ci.yml` tags it, publishes the release with the program for each platform, and begins the next version on `dev`.
 
 ## Output and previews (2026-12-24)
 

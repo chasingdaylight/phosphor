@@ -1,0 +1,159 @@
+//! Finished frames: drawn on the GPU or the processor, and written as
+//! PNG files by several cores at a time.
+const std = @import("std");
+const Gpu = @import("../gpu/Gpu.zig");
+const Buffer = @import("../gpu/Buffer.zig");
+const Dome = @import("../gpu/Dome.zig");
+const Pipelines = @import("../gpu/Pipelines.zig");
+const Image = @import("../render/Image.zig");
+const Raster = @import("../render/Raster.zig");
+const png = @import("../render/png.zig");
+const tone = @import("../render/tone.zig");
+
+/// Four bytes per pixel: blue, green, red and one unused.
+pub const Rows = struct {
+    pixels: []const u8,
+    width: usize,
+
+    pub fn row(rows: *const Rows, y: u32, rgb: []u8) void {
+        const from = rows.pixels[y * rows.width * 4 ..][0 .. rows.width * 4];
+        for (0..rows.width) |x| rgb[3 * x ..][0..3].* = .{ from[4 * x + 2], from[4 * x + 1], from[4 * x] };
+    }
+};
+
+/// Turns the marks of a raster into pixels.
+pub const Maker = union(enum) {
+    gpu: OnGpu,
+    processor: OnProcessor,
+
+    const OnGpu = struct { gpu: Gpu, pipelines: Pipelines, dome: Dome, back: Buffer };
+    const OnProcessor = struct { gpa: std.mem.Allocator, image: Image, table: tone.Table };
+
+    pub fn initGpu(raster: *const Raster) Gpu.Error!Maker {
+        var gpu: Gpu = try .init(false);
+        errdefer gpu.deinit();
+        var pipelines: Pipelines = try .init(&gpu);
+        errdefer pipelines.deinit(&gpu);
+        var dome: Dome = try .init(&gpu, raster, false);
+        errdefer dome.deinit(&gpu);
+        var back: Buffer = .{ .use = .download };
+        try back.reserve(&gpu, dome.picture.byteCount());
+        return .{ .gpu = .{ .gpu = gpu, .pipelines = pipelines, .dome = dome, .back = back } };
+    }
+
+    pub fn initProcessor(gpa: std.mem.Allocator, size: u32, look: tone.Look) error{OutOfMemory}!Maker {
+        return .{ .processor = .{ .gpa = gpa, .image = try .init(gpa, size), .table = .init(look) } };
+    }
+
+    pub fn deinit(maker: *Maker) void {
+        switch (maker.*) {
+            .gpu => |*it| {
+                it.back.deinit(&it.gpu);
+                it.dome.deinit(&it.gpu);
+                it.pipelines.deinit(&it.gpu);
+                it.gpu.deinit();
+            },
+            .processor => |*it| it.image.deinit(it.gpa),
+        }
+    }
+
+    pub fn title(maker: *const Maker) []const u8 {
+        return switch (maker.*) {
+            .gpu => |*it| it.gpu.title(),
+            .processor => "the processor",
+        };
+    }
+
+    /// Fills `pixels` as `Rows` has them.
+    pub fn make(maker: *Maker, raster: *Raster, look: tone.Look, pixels: []u8) Gpu.Error!void {
+        switch (maker.*) {
+            .gpu => |*it| {
+                _ = try it.gpu.begin();
+                try it.dome.draw(&it.gpu, &it.pipelines, raster, look, .round);
+                it.dome.picture.copyTo(&it.gpu, &it.back);
+                try it.gpu.submit(.none, .none);
+                try it.gpu.wait();
+                @memcpy(pixels, it.back.bytes[0..pixels.len]);
+            },
+            .processor => |*it| {
+                raster.finish(&it.image, .round);
+                for (it.image.energy, 0..) |energy, i| {
+                    const rgb = it.table.of(energy);
+                    pixels[4 * i ..][0..4].* = .{ rgb[2], rgb[1], rgb[0], 0 };
+                }
+            },
+        }
+    }
+};
+
+/// Frames being written, each by a task of its own.
+pub const Writer = struct {
+    const Slot = struct {
+        pixels: []u8,
+        name: []const u8 = "",
+        task: ?std.Io.Future(WriteError!void) = null,
+    };
+    const WriteError = std.Io.Writer.Error || std.Io.File.OpenError || error{OutOfMemory};
+
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    size: u32,
+    slots: []Slot,
+    next: usize = 0,
+
+    /// `count` frames can wait at a time.
+    pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, count: usize) error{OutOfMemory}!Writer {
+        const slots = try gpa.alloc(Slot, @max(count, 1));
+        errdefer gpa.free(slots);
+        for (slots, 0..) |*slot, i| {
+            errdefer for (slots[0..i]) |made| gpa.free(made.pixels);
+            slot.* = .{ .pixels = try gpa.alloc(u8, @as(usize, size) * size * 4) };
+        }
+        return .{ .gpa = gpa, .io = io, .size = size, .slots = slots };
+    }
+
+    /// Call `finish` first; what is still being written is dropped.
+    pub fn deinit(writer: *Writer) void {
+        for (writer.slots) |*slot| {
+            if (slot.task) |*task| task.cancel(writer.io) catch {};
+            writer.gpa.free(slot.pixels);
+        }
+        writer.gpa.free(writer.slots);
+    }
+
+    /// Room for the next frame, once there is some.
+    pub fn room(writer: *Writer) WriteError![]u8 {
+        const slot = &writer.slots[writer.next];
+        if (slot.task) |*task| {
+            defer slot.task = null;
+            try task.await(writer.io);
+        }
+        return slot.pixels;
+    }
+
+    /// Starts writing what was put in `room`. `name` must live until
+    /// it is done.
+    pub fn send(writer: *Writer, name: []const u8) void {
+        const slot = &writer.slots[writer.next];
+        slot.name = name;
+        slot.task = writer.io.async(write, .{ writer.gpa, writer.io, name, slot.pixels, writer.size });
+        writer.next = (writer.next + 1) % writer.slots.len;
+    }
+
+    pub fn finish(writer: *Writer) WriteError!void {
+        for (0..writer.slots.len) |_| {
+            _ = try writer.room();
+            writer.next = (writer.next + 1) % writer.slots.len;
+        }
+    }
+
+    fn write(gpa: std.mem.Allocator, io: std.Io, name: []const u8, pixels: []const u8, size: u32) WriteError!void {
+        var file = try std.Io.Dir.cwd().createFile(io, name, .{});
+        defer file.close(io);
+        var buffer: [1 << 16]u8 = undefined;
+        var out = file.writerStreaming(io, &buffer);
+        const rows: Rows = .{ .pixels = pixels, .width = size };
+        try png.encode(gpa, &out.interface, size, size, &rows);
+        try out.interface.flush();
+    }
+};

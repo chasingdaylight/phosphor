@@ -7,13 +7,14 @@
 //! at heading 0, +z is north, so that south is at the front (QRG
 //! p. 29). The axis choices beyond that are guesses.
 const std = @import("std");
-const Image = @import("../render/Image.zig");
+const Raster = @import("../render/Raster.zig");
 const View = @import("../render/View.zig");
 const beam_mod = @import("../render/beam.zig");
 const draw = @import("../render/draw.zig");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
 const Stage = @import("Stage.zig");
+const orient = @import("attitude.zig");
 
 const max_depth = 12;
 
@@ -25,15 +26,20 @@ pub const Painter = struct {
     beams: [4]beam_mod.Beam,
 
     pub fn init(size: u32) Painter {
-        var beams: [4]beam_mod.Beam = undefined;
-        for (&beams, focus_levels) |*beam, focus| beam.* = .init(size, focus);
-        return .{
+        var painter: Painter = .{
             .view = View.init(.{ 0, 0, 1 }, .{ 0, -1, 0 }, 180, size) catch unreachable,
-            .beams = beams,
+            .beams = undefined,
         };
+        painter.setWidth(1);
+        return painter;
     }
 
-    pub fn paint(painter: *const Painter, image: *Image, stage: *const Stage) void {
+    /// How thick the beam is; 1 is usual.
+    pub fn setWidth(painter: *Painter, width: f32) void {
+        for (&painter.beams, focus_levels) |*beam, focus| beam.* = .ofWidth(painter.view.size, focus, width);
+    }
+
+    pub fn paint(painter: *const Painter, raster: *Raster, stage: *const Stage) error{OutOfMemory}!void {
         const eye = &stage.bodies.items[Stage.observer];
         const everything: f32 = @floatCast(eye.values.get(.brightness)[0] / 100);
         const sky = skyToDome(eye);
@@ -44,16 +50,17 @@ pub const Painter = struct {
                 // Galactic and precess are drawn as stellar for now.
                 .stellar, .galactic, .precess => sky,
             };
-            painter.one(image, stage, @intCast(index), base, everything, 0);
+            try painter.one(raster, stage, @intCast(index), base, everything, 100, 0);
         }
     }
 
-    fn one(painter: *const Painter, image: *Image, stage: *const Stage, index: u32, outer: mat.Affine, gain: f32, depth: usize) void {
+    fn one(painter: *const Painter, raster: *Raster, stage: *const Stage, index: u32, outer: mat.Affine, gain: f32, inherited: f64, depth: usize) error{OutOfMemory}!void {
         const item = &stage.bodies.items[index];
-        const level = gain * @as(f32, @floatCast(item.values.get(.brightness)[0] / 100));
-        if (level <= 0 or depth > max_depth) return;
+        const percent = if (item.lit) item.values.get(.brightness)[0] else inherited;
+        const level = gain * @as(f32, @floatCast(percent / 100));
+        if (depth > max_depth or stage.blinkedOff(item)) return;
         const map = outer.after(placement(item));
-        if (item.shape) |shape| {
+        if (level > 0) if (item.shape) |shape| {
             if (shape.frames.len > 0) {
                 const count: f64 = @floatFromInt(shape.frames.len);
                 const at: usize = @intFromFloat(@mod(@floor(item.values.get(.frame)[0]), count));
@@ -61,11 +68,11 @@ pub const Painter = struct {
                     const focus = if (item.sharp) 3 else @min(item.focus, 3);
                     const u: f32 = @floatCast(std.math.clamp(item.values.get(.parameter)[0], 0, 1));
                     const passes: f32 = @floatFromInt(@max(item.passes, 1));
-                    draw.model(image, &painter.view, painter.beams[focus], model, u, .{ .map = map, .gain = level * passes });
+                    try draw.model(raster, &painter.view, painter.beams[focus], model, u, .{ .map = map, .gain = level * passes });
                 }
             }
-        }
-        for (item.members.items) |member| painter.one(image, stage, member, map, level, depth + 1);
+        };
+        for (item.members.items) |member| try painter.one(raster, stage, member, map, gain, percent, depth + 1);
     }
 };
 
@@ -73,21 +80,17 @@ fn radians(degrees: f64) f64 {
     return std.math.degreesToRadians(degrees);
 }
 
-pub fn attitude(angles: [3]f64) mat.Mat {
-    return mat.mul(mat.rotZ(radians(angles[0])), mat.mul(mat.rotY(-radians(angles[1])), mat.rotX(radians(angles[2]))));
-}
-
 /// An object's own space to its parent's.
 fn placement(body: *const Stage.Body) mat.Affine {
     return .{
-        .m = mat.scaled(attitude(body.values.get(.attitude)), body.values.get(.scale)),
+        .m = mat.scaled(orient.toMatrix(body.values.get(.attitude)), body.values.get(.scale)),
         .t = body.values.get(.position),
     };
 }
 
 /// Stellar space to dome space for the observer.
 fn skyToDome(eye: *const Stage.Body) mat.Affine {
-    const turn = mat.transpose(attitude(eye.values.get(.attitude)));
+    const turn = mat.transpose(orient.toMatrix(eye.values.get(.attitude)));
     const position = eye.values.get(.position);
     // Observer space: zenith +x, east +y, north +z; backing away
     // moves the observer down the zenith line.

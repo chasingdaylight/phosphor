@@ -1,7 +1,7 @@
 .{
     .name = .phosphor_renderer,
-    .version = "0.0.0",
+    .version = "1.0.0",
     .fingerprint = 0xfbdb9c9d296fe666,
     .minimum_zig_version = "0.17.1",
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "LICENSE", "readme.md" },
 }

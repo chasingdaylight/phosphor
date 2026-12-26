@@ -57,6 +57,19 @@ pub fn rotZ(angle: f64) Mat {
     return .{ .{ c, -s, 0 }, .{ s, c, 0 }, .{ 0, 0, 1 } };
 }
 
+/// The rotation by an angle in radians about a unit axis.
+pub fn about(axis: vec.Vec, angle: f64) Mat {
+    const c = @cos(angle);
+    const s = @sin(angle);
+    const x, const y, const z = axis;
+    const k = 1 - c;
+    return .{
+        .{ c + x * x * k, x * y * k - z * s, x * z * k + y * s },
+        .{ y * x * k + z * s, c + y * y * k, y * z * k - x * s },
+        .{ z * x * k - y * s, z * y * k + x * s, c + z * z * k },
+    };
+}
+
 /// The map p -> m p + t.
 pub const Affine = struct {
     m: Mat = identity,

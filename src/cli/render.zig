@@ -6,7 +6,9 @@ const Model = @import("../model/Model.zig");
 const View = @import("../render/View.zig");
 const beam_mod = @import("../render/beam.zig");
 const draw = @import("../render/draw.zig");
+const Raster = @import("../render/Raster.zig");
 const png = @import("../render/png.zig");
+const tone = @import("../render/tone.zig");
 const vla = @import("../model/vla.zig");
 const vl = @import("../model/vl.zig");
 
@@ -24,7 +26,7 @@ const Options = struct {
     up: [3]f64 = .{ 0, 0, 1 },
     front: [3]f64 = .{ 0, -1, 0 },
     focus: f32 = 1,
-    look: png.Look = .{},
+    look: tone.Look = .{},
     models: std.ArrayList([]const u8) = .empty,
 };
 
@@ -72,6 +74,8 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []cons
     const view: View = try .init(options.up, options.front, options.fov, options.size);
     var image: Image = try .init(gpa, options.size);
     defer image.deinit(gpa);
+    var raster: Raster = try .init(gpa, io, options.size);
+    defer raster.deinit();
     const beam: beam_mod.Beam = .init(options.size, options.focus);
     const cwd = std.Io.Dir.cwd();
     for (options.models.items) |path| {
@@ -82,9 +86,10 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []cons
         else
             try vl.parse(gpa, bytes);
         defer model.deinit();
-        draw.model(&image, &view, beam, &model, 0, .{});
+        try draw.model(&raster, &view, beam, &model, 0, .{});
         try out.print("{s}: {d} records\n", .{ path, model.records.len });
     }
+    raster.finish(&image, .square);
     var file = try cwd.createFile(io, args[0], .{});
     defer file.close(io);
     var buffer: [1 << 16]u8 = undefined;

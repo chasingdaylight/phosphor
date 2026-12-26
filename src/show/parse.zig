@@ -4,6 +4,7 @@ const lex = @import("lex.zig");
 const words = @import("words.zig");
 const value = @import("value.zig");
 const act = @import("Action.zig");
+const calendar = @import("calendar.zig");
 
 const Action = act.Action;
 
@@ -104,8 +105,22 @@ pub fn parse(line: lex.Line) Error!Parsed {
             .end => .tour_end,
         },
         .end => .end,
-        .body, .diurnal, .face, .initialize, .make => .unsupported,
-        .advance, .buttons, .clear, .@"continue", .dials, .main, .output, .pause, .pmoon, .projector, .psun, .save, .show, .stop, .synchronize => .ignored,
+        .face => try face(&cursor, line),
+        .initialize => if (cursor.at >= line.words.len)
+            .{ .initialize = .{ .definitions = true, .memberships = true } }
+        else switch (try cursor.keyword(enum { bodies, definitions, memberships })) {
+            // There are no bodies yet.
+            .bodies => .ignored,
+            .definitions => .{ .initialize = .{ .definitions = true, .memberships = false } },
+            .memberships => .{ .initialize = .{ .definitions = false, .memberships = true } },
+        },
+        .body, .diurnal, .make => .unsupported,
+        .buttons => .{ .buttons = try buttons(&cursor) orelse return .{ .verb = verb, .action = .ignored } },
+        .show => try show(&cursor, line),
+        .pause => .pause,
+        .@"continue" => .@"continue",
+        .stop => .stop,
+        .advance, .clear, .dials, .main, .output, .pmoon, .projector, .psun, .save, .synchronize => .ignored,
     };
     return .{ .verb = verb, .action = action };
 }
@@ -119,9 +134,18 @@ fn adjust(cursor: *Cursor, line: lex.Line) Error!Action {
         .brightness => .brightness,
         .frame => .frame,
         .parameter => .parameter,
-        .blink, .depth => return .unsupported,
+        .depth => return .unsupported,
+        .blink => {
+            if (cursor.accept("off")) return .{ .blink = .{ .name = name, .group = null } };
+            const group = if (cursor.accept("on")) 1 else try cursor.small();
+            return .{ .blink = .{ .name = name, .group = group } };
+        },
         .definition => return switch (try cursor.keyword(enum { characters, ibid, null, picture })) {
-            .characters => .unsupported,
+            .characters => {
+                const quoted = try cursor.next();
+                if (quoted[0] != '\'') return error.BadValue;
+                return .{ .characters = .{ .name = name, .text = quoted[1..] } };
+            },
             .ibid => .{ .ibid = .{ .name = name, .other = try cursor.next() } },
             .null => .{ .undefine = name },
             .picture => .{ .picture = .{ .name = name, .path = try cursor.next() } },
@@ -166,8 +190,18 @@ fn attitude(cursor: *Cursor, line: lex.Line) Error!Action {
                 .relative = line.option(.relative) != null,
             } };
         },
-        .relative => return .unsupported,
-        .stop => return .{ .set = .{ .target = target(line), .prop = .attitude_rate, .value = .{ 0, 0, 0 } } },
+        .relative => {
+            const rate = cursor.accept("rate");
+            const by: [3]f64 = .{ try cursor.angle(), try cursor.angle(), try cursor.angle() };
+            if (!rate) return .{ .turn = .{ .target = target(line), .by = by } };
+            return .{ .set = .{
+                .target = target(line),
+                .prop = .turn_rate,
+                .value = by,
+                .relative = line.option(.relative) != null,
+            } };
+        },
+        .stop => return .{ .attitude_stop = target(line) },
         .terrestrial => {
             if (cursor.accept("here")) return .{ .terrestrial = .{ .here = true } };
             return .{ .terrestrial = .{
@@ -177,6 +211,33 @@ fn attitude(cursor: *Cursor, line: lex.Line) Error!Action {
             } };
         },
     }
+}
+
+fn rollOf(line: lex.Line) Error!?f64 {
+    const option = line.option(.roll) orelse return null;
+    // `/roll rate` is not followed.
+    if (option.args.len != 1) return null;
+    return value.angle(option.args[0]) orelse error.BadValue;
+}
+
+fn face(cursor: *Cursor, line: lex.Line) Error!Action {
+    const goal: act.Goal = switch (try cursor.keyword(enum { cartesian, inertial, object, observer, spherical, stop })) {
+        .stop => return .{ .face_stop = target(line) },
+        .observer => .observer,
+        .object => .{ .object = try cursor.next() },
+        .inertial => .{ .attitude = .{ 15 * try cursor.angle(), try cursor.angle(), try cursor.angle() } },
+        .cartesian => .{ .point = .{ try cursor.distance(), try cursor.distance(), try cursor.distance() } },
+        .spherical => .{ .point = try spherical(cursor) },
+    };
+    return .{ .face = .{ .target = target(line), .goal = goal, .roll = try rollOf(line) } };
+}
+
+/// Right ascension, declination and distance as a position.
+fn spherical(cursor: *Cursor) Error![3]f64 {
+    const ra = std.math.degreesToRadians(15 * try cursor.angle());
+    const dec = std.math.degreesToRadians(try cursor.angle());
+    const radius = try cursor.distance();
+    return .{ radius * @cos(dec) * @cos(ra), radius * @cos(dec) * @sin(ra), radius * @sin(dec) };
 }
 
 fn goto(cursor: *Cursor, line: lex.Line) Error!Action {
@@ -191,14 +252,7 @@ fn goto(cursor: *Cursor, line: lex.Line) Error!Action {
         },
         .spherical => {
             if (cursor.accept("rate")) return .unsupported;
-            const ra = std.math.degreesToRadians(15 * try cursor.angle());
-            const dec = std.math.degreesToRadians(try cursor.angle());
-            const radius = try cursor.distance();
-            return .{ .set = .{
-                .target = target(line),
-                .prop = .position,
-                .value = .{ radius * @cos(dec) * @cos(ra), radius * @cos(dec) * @sin(ra), radius * @sin(dec) },
-            } };
+            return .{ .set = .{ .target = target(line), .prop = .position, .value = try spherical(cursor) } };
         },
         .object => {
             const name = try cursor.next();
@@ -206,8 +260,13 @@ fn goto(cursor: *Cursor, line: lex.Line) Error!Action {
             if (cursor.at < cursor.words.len) return .unsupported;
             return .{ .goto_object = .{ .target = target(line), .name = name } };
         },
-        .relative => return .unsupported,
-        .stop => return .{ .set = .{ .target = target(line), .prop = .position_rate, .value = .{ 0, 0, 0 } } },
+        .relative => {
+            const rate = cursor.accept("rate");
+            const by: [3]f64 = .{ try cursor.distance(), try cursor.distance(), try cursor.distance() };
+            if (!rate) return .{ .slide = .{ .target = target(line), .by = by } };
+            return .{ .set = .{ .target = target(line), .prop = .slide_rate, .value = by } };
+        },
+        .stop => return .{ .goto_stop = target(line) },
     }
 }
 
@@ -215,7 +274,12 @@ fn set(cursor: *Cursor, line: lex.Line) Error!Action {
     _ = line;
     switch (try cursor.keyword(enum { advance, blink, brightness, directory, showtime, target, update, zenith })) {
         .advance, .showtime, .update, .target => return .ignored,
-        .blink => return .unsupported,
+        .blink => return .{ .blink_group = .{
+            .group = try cursor.small(),
+            .period = try cursor.number(),
+            .on = try cursor.number(),
+            .offset = if (cursor.at < cursor.words.len) try cursor.number() else 0,
+        } },
         .brightness => {
             if (cursor.accept("trails")) return .unsupported;
             return .{ .set = .{ .prop = .brightness, .value = .{ try cursor.number(), 0, 0 } } };
@@ -231,6 +295,103 @@ fn set(cursor: *Cursor, line: lex.Line) Error!Action {
     }
 }
 
+const Shown = enum {
+    all,
+    backaway,
+    bayer,
+    blink,
+    bodies,
+    brightness,
+    bs,
+    cartesian,
+    celestial,
+    date,
+    declination,
+    definition,
+    directory,
+    distance,
+    dm,
+    draw,
+    english,
+    flamsteed,
+    galactic,
+    gc,
+    globals,
+    hd,
+    inertial,
+    info,
+    jed,
+    locals,
+    memberships,
+    message,
+    obstinate,
+    parallax,
+    parent,
+    precess,
+    ra,
+    resultant,
+    sao,
+    scale,
+    showtime,
+    spectral,
+    spherical,
+    starnumber,
+    stellar,
+    synchronize,
+    trails,
+    update,
+    vmag,
+    zenith,
+};
+
+fn show(cursor: *Cursor, line: lex.Line) Error!Action {
+    // A quote may be glued to nothing; an unknown form is no error,
+    // since none of them changes the picture.
+    const kind = cursor.keyword(Shown) catch return .ignored;
+    if (kind == .message) {
+        const quoted = try cursor.next();
+        return .{ .message = if (quoted[0] == '\'') quoted[1..] else quoted };
+    }
+    const what = std.meta.stringToEnum(act.Report, @tagName(kind)) orelse .other;
+    const name = if (cursor.at < cursor.words.len) try cursor.next() else target(line);
+    return .{ .report = .{ .what = what, .target = name } };
+}
+
+/// Null for a form without use here (`body`).
+fn buttons(cursor: *Cursor) Error!?act.Buttons {
+    if (cursor.at < cursor.words.len and value.number(cursor.words[cursor.at]) == null) {
+        return switch (try cursor.keyword(enum { all, level, off, on })) {
+            .all => .clear_all,
+            .level => .{ .level = try cursor.small() },
+            .off => .off,
+            .on => .on,
+        };
+    }
+    var level: u8 = 1;
+    var number = try cursor.small();
+    if (cursor.at < cursor.words.len and value.number(cursor.words[cursor.at]) != null) {
+        level = number;
+        number = try cursor.small();
+    }
+    const job: act.Job = switch (try cursor.keyword(enum { body, clear, label, level, object, pause, play })) {
+        .body => return null,
+        .clear => return .{ .clear = .{ .level = level, .number = number } },
+        .label => {
+            const quoted = try cursor.next();
+            return .{ .label = .{ .level = level, .number = number, .text = if (quoted[0] == '\'') quoted[1..] else quoted } };
+        },
+        .level => .{ .level = try cursor.small() },
+        .object => blk: {
+            const name = try cursor.next();
+            const framed = cursor.at < cursor.words.len;
+            break :blk .{ .object = .{ .name = name, .frame = if (framed) try cursor.keyword(act.Frame) else .stellar } };
+        },
+        .pause => .pause,
+        .play => .{ .play = try cursor.next() },
+    };
+    return .{ .job = .{ .level = level, .number = number, .job = job } };
+}
+
 fn date(cursor: *Cursor, line: lex.Line) Error!Action {
     if (cursor.accept("rate")) {
         const word = try cursor.next();
@@ -242,6 +403,7 @@ fn date(cursor: *Cursor, line: lex.Line) Error!Action {
     if (cursor.words.len == 2) {
         if (value.number(cursor.words[1])) |jed| return .{ .set = .{ .prop = .date, .value = .{ jed, 0, 0 } } };
     }
-    // Conventional dates, `now`, `today` and `step`.
+    if (calendar.julianDate(cursor.words[1..])) |jd| return .{ .set = .{ .prop = .date, .value = .{ jd, 0, 0 } } };
+    // `now`, `today` and `step`.
     return .unsupported;
 }

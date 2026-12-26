@@ -81,8 +81,6 @@ test "script: clock, until and includes" {
 }
 
 const Stage = @import("../Stage.zig");
-const paint = @import("../paint.zig");
-const mat = @import("../../render/mat.zig");
 
 test "stage: a gradual change, a rate and a chained tour" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -107,16 +105,4 @@ test "stage: a gradual change, a rate and a chained tour" {
     try testing.expectApproxEqAbs(@as(f64, 2), stage.bodies.items[drop].values.get(.position)[1], 1e-9);
     stage.resetAll();
     try testing.expectEqual(@as(f64, 0), stage.bodies.items[drop].values.get(.position)[1]);
-}
-
-test "paint: an attitude turns +x to its right ascension and declination" {
-    const m = paint.attitude(.{ 90, 30, 0 });
-    const x = mat.apply(m, .{ 1, 0, 0 });
-    try testing.expectApproxEqAbs(@as(f64, 0), x[0], 1e-12);
-    try testing.expectApproxEqAbs(@cos(std.math.degreesToRadians(30.0)), x[1], 1e-12);
-    try testing.expectApproxEqAbs(@as(f64, 0.5), x[2], 1e-12);
-    const back = mat.mul(mat.transpose(m), m);
-    for (back, mat.identity) |row, want| {
-        for (row, want) |a, b| try testing.expectApproxEqAbs(b, a, 1e-12);
-    }
 }
