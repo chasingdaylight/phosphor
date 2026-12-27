@@ -5,6 +5,7 @@ const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Console = @import("../console/Console.zig");
 const TextView = @import("TextView.zig");
+const clear = @import("pane.zig").clear;
 const theme = @import("theme.zig");
 
 const ConsolePane = @This();
@@ -73,9 +74,7 @@ pub fn charNear(pane: *const ConsolePane, x: i32) usize {
 
 pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_on: bool) void {
     const font = pane.font;
-    canvas.fill(pane.box, theme.background);
-    canvas.fill(.{ .x = pane.box.x, .y = pane.box.y, .width = pane.box.width, .height = 1 }, theme.edge);
-    const inner = pane.box.inset(pane.gap);
+    const inner = clear(canvas, pane.box, pane.gap);
     canvas.text(font, inner.x, inner.y, inner, theme.faint, "COMMANDS");
     const top = inner.y + font.height + pane.gap;
     const rows: usize = @intCast(@max(1, @divTrunc(inner.bottom() - top, font.height)));

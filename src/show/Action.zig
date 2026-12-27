@@ -141,7 +141,8 @@ pub const Synchronize = union(enum) {
 /// To run the show fast up to a time; `hold` is to stop there.
 pub const Forward = struct { seconds: f64, hold: bool };
 
-/// What the operator's dials turn; the words are kept as they are.
+/// What the operator's dials turn. The words are kept as they are for
+/// `dials/variable.zig`, which knows what a dial can have.
 pub const Dials = union(enum) {
     on,
     off,

@@ -80,7 +80,7 @@ fn light(entry: Entry) f64 {
 }
 
 fn apart(entry: *const Entry, way: vec.Vec) f64 {
-    return vec.length(vec.sub(Stars.toward(entry.ra, entry.dec), way));
+    return vec.length(vec.sub(vec.direction(entry.ra, entry.dec), way));
 }
 
 pub fn merge(arena: std.mem.Allocator, stars: *const Stars, entries: []const Entry) error{OutOfMemory}!Merged {
@@ -98,7 +98,7 @@ pub fn merge(arena: std.mem.Allocator, stars: *const Stars, entries: []const Ent
 fn change(arena: std.mem.Allocator, star: *Star, entry: *const Entry) error{OutOfMemory}!void {
     const before = vec.length(star.place);
     const distance = entry.distance orelse before;
-    const way = Stars.toward(entry.ra, entry.dec);
+    const way = vec.direction(entry.ra, entry.dec);
     star.place = vec.scale(way, distance);
     if (entry.motion) |motion| {
         const east: vec.Vec = .{ -@sin(entry.ra), @cos(entry.ra), 0 };

@@ -30,6 +30,9 @@ def build(name, records, parametric):
     )
     lines = mesh.attributes.new(marks.LINE_LEVEL, 'FLOAT', 'EDGE')
     lines.data.foreach_set('value', records[ends, 4].copy())
+    if np.any(records[ends - 1, 4] != records[ends, 4]):
+        starts = mesh.attributes.new(marks.LINE_START, 'FLOAT', 'EDGE')
+        starts.data.foreach_set('value', records[ends - 1, 4].copy())
     # A pen move that no line follows is no dot.
     dots = mesh.attributes.new(marks.DOT_LEVEL, 'FLOAT', 'POINT')
     dots.data.foreach_set(

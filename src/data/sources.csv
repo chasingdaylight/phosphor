@@ -32,6 +32,7 @@ Orbits,"Eris, Sedna, Hyakutake",Small-Body Database (JPL),https://ssd.jpl.nasa.g
 Orbits,Halley,Horizons (JPL),https://ssd.jpl.nasa.gov/horizons/,None stated; JPL asks to be cited,jpl-no-terms-stated,,
 Orbits,Unnamed asteroids and comets,As a Digistar II has them,,None stated,other-data-no-terms-stated,digistar,
 Earth,Precession,"IAU 2006 precession (Capitaine, Wallace and Chapront 2003)",https://doi.org/10.1051/0004-6361:20031539,None stated; a published standard,other-data-no-terms-stated,,
+Time,Time zones,"IANA Time Zone Database",https://data.iana.org/time-zones/tzdb/tzdata.zi,Public domain,iana-time-zone-database-public-domain,time-zones,
 Art,Moon: maria,CGI Moon Kit (NASA Scientific Visualization Studio),https://svs.gsfc.nasa.gov/4720,NASA content,nasa-and-usgs-public-domain-or-public-use-permitted,drawings moon-map,
 Art,Moon: craters,Gazetteer of Planetary Nomenclature (IAU and USGS),https://planetarynames.wr.usgs.gov/,Public domain,nasa-and-usgs-public-domain-or-public-use-permitted,drawings moon-map,
 Art,Earth: coastlines and lakes,"Natural Earth 5.1.2, 1:110 million",https://www.naturalearthdata.com/,Public domain,natural-earth-public-domain,drawings,

@@ -1,0 +1,126 @@
+//! Days and times as the source files of the IANA Time Zone Database write
+//! them: `Mar lastSun 2:00s`, words shortened as far as they stay clear.
+const std = @import("std");
+const calendar = @import("../../show/calendar.zig");
+const physical = @import("../../constants/physical.zig");
+
+pub const Error = error{Malformed};
+
+pub const Clock = enum {
+    /// As people see it, summer time included.
+    wall,
+    standard,
+    universal,
+};
+
+const Day = union(enum) {
+    date: i64,
+    /// The last such weekday of the month; Sunday is 0.
+    last: i64,
+    from: struct { weekday: i64, date: i64 },
+    until: struct { weekday: i64, date: i64 },
+};
+
+/// A time in any year.
+pub const When = struct {
+    month: u8 = 1,
+    day: Day = .{ .date = 1 },
+    /// In seconds from midnight; it may be on another day.
+    time: i64 = 0,
+    clock: Clock = .wall,
+
+    /// Month, day and time; what is missing is the first.
+    pub fn parse(words: []const []const u8) Error!When {
+        var when: When = .{};
+        if (words.len > 3) return error.Malformed;
+        if (words.len > 0) when.month = 1 + try indexOf(calendar.Month, words[0]);
+        if (words.len > 1) when.day = try readDay(words[1]);
+        if (words.len > 2) {
+            const word = words[2];
+            const clock: ?Clock = switch (word[word.len - 1]) {
+                'w' => .wall,
+                's' => .standard,
+                'u', 'g', 'z' => .universal,
+                else => null,
+            };
+            when.clock = clock orelse .wall;
+            when.time = try readTime(if (clock == null) word else word[0 .. word.len - 1]);
+        }
+        return when;
+    }
+
+    /// By its own clock, in seconds from the beginning of 1970.
+    pub fn in(when: When, year: i64) i64 {
+        const first = dayNumber(year, when.month);
+        const day = switch (when.day) {
+            .date => |date| first + date - 1,
+            .last => |weekday| before(weekday, (if (when.month == 12) dayNumber(year + 1, 1) else dayNumber(year, when.month + 1)) - 1),
+            .from => |it| before(it.weekday, first + it.date - 1 + 6),
+            .until => |it| before(it.weekday, first + it.date - 1),
+        };
+        return day * std.time.s_per_day + when.time;
+    }
+};
+
+const Weekday = enum { sunday, monday, tuesday, wednesday, thursday, friday, saturday };
+
+/// Whether a word is `whole`, or the beginning of it.
+pub fn short(word: []const u8, whole: []const u8) bool {
+    return word.len > 0 and std.ascii.startsWithIgnoreCase(whole, word);
+}
+
+/// The number of the only name in `Names` that begins so.
+fn indexOf(comptime Names: type, word: []const u8) Error!u8 {
+    var found: ?u8 = null;
+    for (@typeInfo(Names).@"enum".field_names, 0..) |name, i| if (short(word, name)) {
+        if (found != null) return error.Malformed;
+        found = @intCast(i);
+    };
+    return found orelse error.Malformed;
+}
+
+fn readDay(word: []const u8) Error!Day {
+    if (std.ascii.startsWithIgnoreCase(word, "last")) return .{ .last = try indexOf(Weekday, word[4..]) };
+    if (std.mem.findScalar(u8, word, '=')) |equals| {
+        if (equals == 0) return error.Malformed;
+        const weekday = try indexOf(Weekday, word[0 .. equals - 1]);
+        const date = try readDate(word[equals + 1 ..]);
+        return switch (word[equals - 1]) {
+            '>' => .{ .from = .{ .weekday = weekday, .date = date } },
+            '<' => .{ .until = .{ .weekday = weekday, .date = date } },
+            else => error.Malformed,
+        };
+    }
+    return .{ .date = try readDate(word) };
+}
+
+fn readDate(word: []const u8) Error!i64 {
+    const date = std.fmt.parseInt(u8, word, 10) catch return error.Malformed;
+    return if (date >= 1 and date <= 31) date else error.Malformed;
+}
+
+/// `h`, `h:m` or `h:m:s`, perhaps with a minus, in seconds; `-` is 0.
+pub fn readTime(word: []const u8) Error!i64 {
+    if (std.mem.eql(u8, word, "-")) return 0;
+    const negative = word.len > 0 and word[0] == '-';
+    var each = std.mem.splitScalar(u8, if (negative) word[1..] else word, ':');
+    var total: i64 = 0;
+    var unit: i64 = std.time.s_per_hour;
+    while (each.next()) |digits| : (unit = @divTrunc(unit, 60)) {
+        if (unit == 0) return error.Malformed;
+        const number = std.fmt.parseInt(u8, digits, 10) catch return error.Malformed;
+        total += unit * number;
+    }
+    return if (negative) -total else total;
+}
+
+/// The last such weekday that is not after `day`.
+fn before(weekday: i64, day: i64) i64 {
+    // 1970 began on a Thursday.
+    return day - @mod(day + 4 - weekday, 7);
+}
+
+/// The first of a month, in days from the beginning of 1970.
+fn dayNumber(year: i64, month: u8) i64 {
+    return @intFromFloat(calendar.midnight(@floatFromInt(year), month, 1) - physical.unix_epoch);
+}

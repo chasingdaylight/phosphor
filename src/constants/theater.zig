@@ -4,7 +4,7 @@ const seating = @import("../theater/seating.zig");
 
 const Part = seating.Part;
 
-/// See `Settings` in `../theater/Theater.zig`.
+/// See `../theater/Settings.zig`.
 pub const usual = struct {
     pub const diameter = 15;
     pub const tilt = 0;

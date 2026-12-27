@@ -75,7 +75,7 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Sta
         const ra = std.math.degreesToRadians(csv.number("ra_deg") orelse continue);
         const dec = std.math.degreesToRadians(csv.number("dec_deg") orelse continue);
         const star: Star = .{
-            .place = vec.scale(toward(ra, dec), csv.number("distance_ly") orelse continue),
+            .place = vec.scale(vec.direction(ra, dec), csv.number("distance_ly") orelse continue),
             .velocity = .{ csv.number("vx") orelse 0, csv.number("vy") orelse 0, csv.number("vz") orelse 0 },
             .magnitude = csv.number("vmag") orelse continue,
             .spectral = csv.text("spectral"),
@@ -109,11 +109,6 @@ pub fn of(arena: std.mem.Allocator, list: []const Star, names: []const Named) er
     for (sorted, list) |*seen, *star| seen.* = .{ .way = vec.normalize(star.place) orelse .{ 0, 0, 0 }, .star = star };
     std.mem.sort(Seen, sorted, {}, southOf);
     return .{ .list = list, .by_north = sorted, .names = names };
-}
-
-/// A direction of length 1, from radians.
-pub fn toward(ra: f64, dec: f64) vec.Vec {
-    return .{ @cos(dec) * @cos(ra), @cos(dec) * @sin(ra), @sin(dec) };
 }
 
 fn southOf(_: void, a: Seen, b: Seen) bool {
@@ -159,7 +154,7 @@ fn mended(way: vec.Vec) ?vec.Vec {
     const minute = 60 * @floor((time + matching.rounding) / 60);
     const seconds = time - minute;
     if (seconds > matching.most_seconds) return null;
-    return toward((minute + 10 * seconds) * per_second, std.math.asin(std.math.clamp(way[2], -1, 1)));
+    return vec.direction((minute + 10 * seconds) * per_second, std.math.asin(std.math.clamp(way[2], -1, 1)));
 }
 
 fn compareNorth(north: f64, seen: Seen) std.math.Order {

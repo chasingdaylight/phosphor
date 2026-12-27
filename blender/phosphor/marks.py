@@ -4,18 +4,20 @@ lines, and vertices without an edge are dots."""
 import numpy as np  # pyright: ignore[reportMissingImports]
 
 LINE_LEVEL = 'line_brightness'  # on edges
+# On edges of lines that fade: the brightness at the first vertex.
+LINE_START = 'line_start_brightness'
 DOT_LEVEL = 'dot_brightness'  # on vertices
 TYPES = {'MESH', 'CURVE', 'SURFACE', 'FONT'}
 
 
-def levels(mesh, name, domain, count):
+def levels(mesh, name, domain, count, usual=1):
     attribute = mesh.attributes.get(name)
     if (
         attribute is None
         or attribute.domain != domain
         or attribute.data_type != 'FLOAT'
     ):
-        return np.ones(count, np.float32)
+        return np.full(count, usual, np.float32)
     made = np.empty(count, np.float32)
     attribute.data.foreach_get('value', made)
     return made
@@ -37,9 +39,11 @@ def of_mesh(mesh):
             np.zeros(np.count_nonzero(alone), np.float32),
         )
     )
+    end = levels(mesh, LINE_LEVEL, 'EDGE', lines)
+    start = levels(mesh, LINE_START, 'EDGE', lines, end)
     level = np.concatenate(
         (
-            np.repeat(levels(mesh, LINE_LEVEL, 'EDGE', lines), 2),
+            np.column_stack((start, end)).ravel(),
             levels(mesh, DOT_LEVEL, 'POINT', len(points))[alone],
         )
     )

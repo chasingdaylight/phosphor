@@ -1,8 +1,9 @@
 """The band of the Milky Way as seen from the Earth.
 
 Slanted strokes across the band, as in an engraving, brighten and fade with
-the glow: strong in the star clouds, faint or absent in the dark rifts. All of
-it is worked out in galactic coordinates.
+the glow: strong in the star clouds, faint or absent in the dark rifts. They
+are a degree apart, so that they run together when out of focus. All of it is
+worked out in galactic coordinates.
 """
 
 import numpy as np
@@ -23,13 +24,14 @@ FOREGROUND = 0.05
 EDGE = 23
 # The hatching, in degrees: distance between strokes along the galactic plane,
 # their slant to it, how far from it they reach, and how often they may change.
-SPACING = 1.5
+SPACING = 1.125
 SLANT = 62
 REACH = 26
-SAMPLE = 2
-# The glow where the brightness steps up, and the brightness from there on.
-CUTS = [0.12, 0.35, 0.62]
-SHADES = [0.25, 0.55, 1]
+SAMPLE = 1
+# The brightness by the glow, and its steps, too small to be seen.
+GLOW = [0.06, 0.2, 0.45, 0.75]
+SHADES = [0, 0.29, 0.63, 0.98]
+SHADE_STEP = 0.07
 # The Magellanic Clouds: center, then ellipses as (brightness, semi-major,
 # semi-minor axis, position angle, sides), after their published sizes.
 LARGE_CLOUD = ((80.9, -69.75), [(0.4, 3.9, 3.2, 170, 14),
@@ -98,12 +100,12 @@ def hatching(glow):
         middle = sphere.around((start, 0), (along[1:, None] - SAMPLE / 2)
                                * way)
         level = np.array([soft[pixel(spot)] for spot in middle])
-        shade = np.searchsorted(CUTS, level)
+        shade = np.round(np.interp(level, GLOW, SHADES) / SHADE_STEP)
         first = 0
         for last in range(1, len(shade) + 1):
             if last == len(shade) or shade[last] != shade[first]:
                 if shade[first] > 0:
-                    lines.append((SHADES[shade[first] - 1],
+                    lines.append((shade[first] * SHADE_STEP,
                                   path[[first, last]]))
                 first = last
     return lines

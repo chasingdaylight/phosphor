@@ -9,7 +9,7 @@ const testing = std.testing;
 const Bench = @This();
 
 /// 2026-11-18, 03:00 UT; it is 20:00 on the day before at the site.
-pub const evening: Moment = .{ .seconds = 1794970800, .offset = -7 * 3600 };
+pub const evening: Moment = .{ .seconds = 1794970800, .zone = .{ .fixed = -7 * 3600 } };
 
 arena: std.heap.ArenaAllocator,
 library: Library,

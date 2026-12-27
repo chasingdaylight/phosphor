@@ -26,9 +26,9 @@ test "devices: every form is taken" {
     }) |line| try bench.enter(line);
     try bench.expectNoNotes();
     const devices = &bench.player.devices;
-    try testing.expectEqual(2, devices.dials.count());
-    try testing.expectEqualStrings("sun", devices.dials.get(1).?.object.?);
-    try testing.expect(!devices.dials_on and devices.output == null);
+    try testing.expectEqualStrings("sun", devices.dials.dials[0].object.?.name);
+    try testing.expectEqual(5, devices.dials.scales[1].?);
+    try testing.expect(!devices.dials.on and devices.output == null);
     try testing.expectEqualStrings("sun", devices.target.?);
     try bench.expectSaid("psun", "sun projector: beam on, automatic iris off, elevator down, attitude 1 2 3, attitude_rate 1 2 3, picture 4");
     try bench.expectSaid("pmoon status", "moon projector: beam off, automatic iris off, elevator up, color 10 20 30");

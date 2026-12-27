@@ -176,7 +176,7 @@ fn start(server: *Server, file: []const u8) !void {
     const arena = server.arena.allocator();
     var player: Player = try .init(arena, &server.library, server.site.position);
     player.stage.setSky(server.sky);
-    player.wall = .{ .show = .now(server.io) };
+    player.wall = .{ .show = .now(server.io, server.site.position.zone) };
     if (!try player.play(path.basename(kept), .{ .beside = try arena.dupe(u8, path.dirname(kept) orelse ".") }, 1)) return error.ShowNotRead;
     server.show = .{ .file = try arena.dupe(u8, kept), .player = player };
 }

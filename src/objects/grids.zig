@@ -6,6 +6,7 @@ const sun = @import("../constants/sun.zig");
 const Model = @import("../model/Model.zig");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
+const calendar = @import("../show/calendar.zig");
 const ecliptic = @import("../sky/ecliptic.zig");
 const Pen = @import("Pen.zig");
 
@@ -34,7 +35,7 @@ const Grid = struct {
     to_sky: mat.Mat = mat.identity,
 
     fn at(grid: Grid, longitude: f64, latitude: f64) vec.Vec {
-        return vec.scale(mat.apply(grid.to_sky, Pen.direction(radians(longitude), radians(latitude))), distance);
+        return vec.scale(mat.apply(grid.to_sky, vec.direction(radians(longitude), radians(latitude))), distance);
     }
 
     fn parallel(grid: Grid, latitude: f64) Error!void {
@@ -146,7 +147,14 @@ fn fromEcliptic() mat.Mat {
     return mat.transpose(.{ ecliptic.toEquator(.{ 1, 0, 0 }), ecliptic.toEquator(.{ 0, 1, 0 }), ecliptic.toEquator(.{ 0, 0, 1 }) });
 }
 
-const months = [physical.days_in_month.len][]const u8{ "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
+/// `JAN` to `DEC`.
+const months = names: {
+    var made: [physical.days_in_month.len][3]u8 = undefined;
+    for (&made, std.enums.values(calendar.Month)) |*short, month| {
+        for (short, @tagName(month)[0..3]) |*capital, small| capital.* = std.ascii.toUpper(small);
+    }
+    break :names made;
+};
 
 /// Where the Sun is on the ecliptic, in degrees, as many days after J2000.
 fn sunAt(days: f64) f64 {
@@ -161,7 +169,7 @@ pub fn sunsWay(gpa: std.mem.Allocator) Error!Model {
     const grid: Grid = .{ .pen = &pen, .to_sky = fromEcliptic() };
     try grid.parallel(0);
     var day: f64 = 0;
-    for (months, physical.days_in_month) |month, days| {
+    for (&months, physical.days_in_month) |*month, days| {
         const count: f64 = @floatFromInt(days);
         for (0..days) |i| {
             const size: f64 = if (i == 0) 2 * tick.large else if ((i + 1) % 10 == 0) tick.large else tick.small;
@@ -177,8 +185,8 @@ pub fn sunsWay(gpa: std.mem.Allocator) Error!Model {
 pub fn galacticEquator(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
-    const pole = Pen.direction(radians(physical.galaxy.pole_ra), radians(physical.galaxy.pole_dec));
-    const center = Pen.direction(radians(physical.galaxy.center_ra), radians(physical.galaxy.center_dec));
+    const pole = vec.direction(radians(physical.galaxy.pole_ra), radians(physical.galaxy.pole_dec));
+    const center = vec.direction(radians(physical.galaxy.center_ra), radians(physical.galaxy.center_dec));
     const grid: Grid = .{ .pen = &pen, .to_sky = mat.transpose(.{ center, vec.cross(pole, center), pole }) };
     try grid.parallel(0);
     for (0..360) |i| {

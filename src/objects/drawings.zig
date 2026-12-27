@@ -39,5 +39,5 @@ fn number(words: *Words) ?f64 {
 fn pair(words: *Words, radius: f64) ?vec.Vec {
     const longitude = number(words) orelse return null;
     const latitude = number(words) orelse return null;
-    return vec.scale(Pen.direction(std.math.degreesToRadians(longitude), std.math.degreesToRadians(latitude)), radius);
+    return vec.scale(vec.direction(std.math.degreesToRadians(longitude), std.math.degreesToRadians(latitude)), radius);
 }

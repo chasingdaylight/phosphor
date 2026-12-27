@@ -51,7 +51,7 @@ fn draw(gpa: std.mem.Allocator, constellation: ?[]const u8) error{OutOfMemory}!M
 
 fn placeOf(point: []const u8) ?vec.Vec {
     const ascension, const declination = std.mem.cutScalar(u8, point, ' ') orelse return null;
-    return vec.scale(Pen.direction(angle(ascension) orelse return null, angle(declination) orelse return null), grids.distance);
+    return vec.scale(vec.direction(angle(ascension) orelse return null, angle(declination) orelse return null), grids.distance);
 }
 
 fn angle(word: []const u8) ?f64 {

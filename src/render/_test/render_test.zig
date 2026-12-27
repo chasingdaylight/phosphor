@@ -4,6 +4,8 @@ const Image = @import("../Image.zig");
 const View = @import("../View.zig");
 const Raster = @import("../Raster.zig");
 const beam_mod = @import("../beam.zig");
+const draw = @import("../draw.zig");
+const Model = @import("../../model/Model.zig");
 
 const testing = std.testing;
 
@@ -54,9 +56,9 @@ test "beam: a line in two pieces deposits what one piece does" {
     defer whole.deinit();
     var pieces: Marks = try .init(64);
     defer pieces.deinit();
-    try whole.raster.line(beam, 12, 20, 50, 41, 1);
-    try pieces.raster.line(beam, 12, 20, 31, 30.5, 1);
-    try pieces.raster.line(beam, 31, 30.5, 50, 41, 1);
+    try whole.raster.line(beam, 12, 20, 50, 41, .{ 1, 1 });
+    try pieces.raster.line(beam, 12, 20, 31, 30.5, .{ 1, 1 });
+    try pieces.raster.line(beam, 31, 30.5, 50, 41, .{ 1, 1 });
     for (whole.finish().energy, pieces.finish().energy) |a, b| try testing.expectApproxEqAbs(a, b, 1e-3);
 }
 
@@ -111,13 +113,66 @@ test "raster: a wide line at reduced size matches one at full size" {
     var marks: Marks = try .init(300);
     defer marks.deinit();
     const beam: beam_mod.Beam = .init(300, 4);
-    try marks.raster.line(beam, 40, 60, 250, 190, 1);
+    try marks.raster.line(beam, 40, 60, 250, 190, .{ 1, 1 });
     var direct: Image = try .init(testing.allocator, 300);
     defer direct.deinit(testing.allocator);
     for (beam.parts()) |part| {
-        beam_mod.linePart(&direct, .{ 0, 300 }, part.sigma, 40, 60, 250, 190, beam.linePeak(part, 1));
+        beam_mod.linePart(&direct, .{ 0, 300 }, part.sigma, 40, 60, 250, 190, @splat(beam.linePeak(part, 1)));
     }
     var peak: f32 = 0;
     for (direct.energy) |value| peak = @max(peak, value);
     for (direct.energy, marks.finish().energy) |a, b| try testing.expectApproxEqAbs(a, b, 0.03 * peak);
+}
+
+test "beam: a line fades evenly, in one piece as in many" {
+    for ([_]f32{ 1, 4 }) |focus| {
+        const beam: beam_mod.Beam = .init(300, focus);
+        var whole: Marks = try .init(300);
+        defer whole.deinit();
+        var pieces: Marks = try .init(300);
+        defer pieces.deinit();
+        var half: Marks = try .init(300);
+        defer half.deinit();
+        // Light, not brightness, goes evenly within one.
+        const steps = 40;
+        try whole.raster.line(beam, 30, 150.5, 270, 150.5, .{ 1, 0 });
+        for (0..steps) |i| {
+            const a = @as(f32, @floatFromInt(i)) / steps;
+            const b = @as(f32, @floatFromInt(i + 1)) / steps;
+            const power = 1.0 / display.response;
+            try pieces.raster.line(beam, 30 + 240 * a, 150.5, 30 + 240 * b, 150.5, .{ std.math.pow(f32, 1 - a, power), std.math.pow(f32, 1 - b, power) });
+        }
+        try half.raster.line(beam, 30, 150.5, 270, 150.5, @splat(1));
+        const one = whole.finish();
+        const full = half.finish();
+        const peak = full.row(150)[150];
+        for (one.energy, pieces.finish().energy) |a, b| try testing.expectApproxEqAbs(a, b, 0.01 * peak);
+        try testing.expectApproxEqRel(0.5 * total(full), total(one), 0.01);
+        try testing.expectApproxEqAbs(0.75 * peak, one.row(150)[90], 0.01 * peak);
+        try testing.expectApproxEqAbs(0.25 * peak, one.row(150)[210], 0.01 * peak);
+    }
+}
+
+test "draw: a line fades from point to point" {
+    const view: View = try .init(.{ 0, 0, 1 }, .{ 0, 1, 0 }, 180, 400);
+    const beam: beam_mod.Beam = .init(400, 1);
+    var pictures: [3]Marks = undefined;
+    for (&pictures, [_][2]f32{ .{ 1, 0 }, .{ 0, 1 }, .{ 0.5, 0.5 } }) |*it, levels| {
+        it.* = try .init(400);
+        var records = [_]Model.Record{
+            .{ .kind = .move, .point = .{ .pos = .{ -1, 0, 1 }, .brightness = levels[0] } },
+            .{ .kind = .draw, .point = .{ .pos = .{ 1, 0, 1 }, .brightness = levels[1] } },
+        };
+        const model: Model = .{ .arena = .init(testing.allocator), .records = &records };
+        try draw.model(&it.raster, &view, beam, &model, 0, .{});
+        _ = it.finish();
+    }
+    defer for (&pictures) |*it| it.deinit();
+    const falling = pictures[0].image.row(200);
+    const rising = pictures[1].image.row(200);
+    const even = pictures[2].image.row(200);
+    try testing.expect(falling[110] > 10 * falling[280]);
+    // Halfway they are all as bright, and one is the mirror of the other.
+    try testing.expectApproxEqRel(even[200], falling[200], 0.03);
+    for (0..400) |x| try testing.expectApproxEqAbs(falling[x], rising[399 - x], 0.01);
 }

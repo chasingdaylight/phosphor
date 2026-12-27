@@ -3,6 +3,7 @@
 //! lost. Its lines end as they did.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
+const files = @import("../files.zig");
 
 const Document = @This();
 
@@ -108,15 +109,8 @@ pub fn save(document: *Document, io: std.Io, text: []const u16, force: bool) err
         const same = if (now) |it| std.mem.eql(u8, it, document.bytes orelse return .differs) else document.bytes == null;
         if (!same) return .differs;
     }
-    document.write(io, bytes) catch |err| return .{ .failed = err };
+    files.save(io, document.file, bytes, .expect) catch |err| return .{ .failed = err };
     document.bytes = bytes;
     document.mixed = false;
     return .done;
-}
-
-fn write(document: *const Document, io: std.Io, bytes: []const u8) !void {
-    var made = try std.Io.Dir.cwd().createFileAtomic(io, document.file, .{ .replace = true });
-    defer made.deinit(io);
-    try made.file.writeStreamingAll(io, bytes);
-    try made.replace(io);
 }

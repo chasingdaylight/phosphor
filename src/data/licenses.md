@@ -126,6 +126,10 @@ Letters, numbers, spectral types and names of stars, and names of constellations
 
 The coastlines and lakes of the Earth. Made with Natural Earth. Its terms: <https://www.naturalearthdata.com/about/terms-of-use/>.
 
+## IANA Time Zone Database (public domain)
+
+The time zones, vendored fallback file from release 2026f. Its LICENSE file puts all but a few files of its code, which Phosphor does not use, in the public domain: <https://www.iana.org/time-zones>.
+
 ## NASA and USGS (public domain or public use permitted)
 
 NASA content generally is not subject to copyright in the United States, and NASA asks to be acknowledged as the source: <https://www.nasa.gov/nasa-brand-center/images-and-media/>. NASA does not endorse Phosphor.

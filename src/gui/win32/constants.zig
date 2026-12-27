@@ -175,6 +175,8 @@ pub const control = struct {
     pub const read_only = 0x0800;
     /// One of a list, that drops down.
     pub const choice = tab_stop | 0x0020_0000 | 0x0003;
+    /// The same, but anything can be typed.
+    pub const typed_choice = tab_stop | 0x0020_0000 | 0x0040 | 0x0002;
     /// A list that tells what is chosen and need not show whole lines.
     pub const list = 0x0020_0000 | 0x0100 | 0x0001;
     /// A list whose rows its window draws; it still keeps their texts.
@@ -208,6 +210,18 @@ pub const combo_box = struct {
     pub const add = 0x0143;
     pub const selected = 0x0147;
     pub const select = 0x014e;
+};
+
+/// A slider.
+pub const track_bar = struct {
+    pub const class = "msctls_trackbar32";
+    /// Without marks.
+    pub const style = control.tab_stop | 0x0010;
+    pub const place = 0x0400;
+    pub const set_place = 0x0405;
+    pub const set_least = 0x0407;
+    pub const set_most = 0x0408;
+    pub const set_page = 0x0415;
 };
 
 /// Numbers of `DrawItem.state`.

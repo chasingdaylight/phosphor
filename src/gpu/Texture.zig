@@ -179,6 +179,23 @@ pub fn copyFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
     texture.readable(gpu);
 }
 
+/// Copies only this part of it; the rest stays.
+pub const Part = struct { x: u32, y: u32, width: u32, height: u32 };
+
+/// `buffer` is laid out for the whole picture.
+pub fn copyPartsFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer, parts: []const Part) void {
+    texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, false);
+    for (parts) |part| {
+        var copy = texture.whole();
+        copy[0].buffer_offset = (@as(u64, part.y) * texture.width + part.x) * 4;
+        copy[0].buffer_row_length = texture.width;
+        copy[0].image_offset = .{ .x = @intCast(part.x), .y = @intCast(part.y) };
+        copy[0].image_extent = .{ .width = part.width, .height = part.height, .depth = 1 };
+        gpu.d.vkCmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, 1, &copy);
+    }
+    texture.readable(gpu);
+}
+
 pub fn copyTo(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
     texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, false);
     gpu.d.vkCmdCopyImageToBuffer(gpu.commands, texture.image, texture.layout, buffer.handle, 1, &texture.whole());

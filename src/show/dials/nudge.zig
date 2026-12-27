@@ -1,0 +1,61 @@
+//! Changes a value beside what a show does with it: it is moved over, and
+//! a change in progress goes on from there and ends moved over as well.
+const std = @import("std");
+const Stage = @import("../Stage.zig");
+const mat = @import("../../render/mat.zig");
+const orient = @import("../attitude.zig");
+const vec = @import("../../render/vec.zig");
+
+fn limited(prop: Stage.Prop, value: [3]f64) [3]f64 {
+    const most: f64 = switch (prop) {
+        .brightness, .trails => 100,
+        .parameter => 1,
+        else => return value,
+    };
+    return .{ std.math.clamp(value[0], 0, most), value[1], value[2] };
+}
+
+pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
+    const body = &stage.bodies.items[index];
+    switch (prop) {
+        .brightness => stage.ownBrightness(index),
+        .attitude => hold(body, by),
+        .attitude_rate => stage.halt(index, .turn_rate),
+        .turn_rate => stage.halt(index, .attitude_rate),
+        .position_rate => stage.halt(index, .slide_rate),
+        .slide_rate => stage.halt(index, .position_rate),
+        .date_rate => stage.date_step = null,
+        else => {},
+    }
+    const value = limited(prop, vec.add(body.values.get(prop), by));
+    body.values.set(prop, value);
+    for (stage.tweens.items) |*tween| {
+        if (tween.body != index) continue;
+        if (tween.prop == prop) {
+            tween.from = limited(prop, vec.add(tween.from, by));
+            tween.to = limited(prop, vec.add(tween.to, by));
+        } else if (prop == .attitude and tween.prop == .turn) {
+            // What it turns from, so that it is here now.
+            const turned = orient.toMatrix(body.values.get(.turn));
+            body.turn_base = orient.fromMatrix(mat.mul(orient.toMatrix(value), mat.transpose(turned)));
+        }
+    }
+    if (prop == .date) stage.orbit();
+}
+
+/// What faces something can only be rolled, or it lets go.
+fn hold(body: *Stage.Body, by: [3]f64) void {
+    const facing = if (body.facing) |*it| it else return;
+    if (by[0] != 0 or by[1] != 0) {
+        body.facing = null;
+        return;
+    }
+    facing.from[2] += by[2];
+    if (facing.roll) |*roll| if (!roll.rate) {
+        roll.angle += by[2];
+    };
+    switch (facing.goal) {
+        .attitude => |*angles| angles[2] += by[2],
+        .body, .point => {},
+    }
+}

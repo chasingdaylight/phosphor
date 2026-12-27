@@ -1,5 +1,4 @@
-//! The error function, for `../render/beam.zig` and, on the GPU,
-//! `../gpu/shaders/mark.zig`: 1 - (f1 t + f2 t^2 + ... + f5 t^5) exp(-x^2),
+//! The error function, for `../render/gaussian.zig`: 1 - (f1 t + f2 t^2 + ... + f5 t^5) exp(-x^2),
 //! where t = 1 / (1 + inner x). The absolute error is under 1.5e-7.
 //!
 //! Source: Abramowitz and Stegun, "Handbook of Mathematical Functions",

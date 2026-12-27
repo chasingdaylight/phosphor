@@ -15,6 +15,8 @@ pub const checked_bytes = 1 << 28;
 pub const edited_bytes = 1 << 26;
 /// Bytes of the settings, and of the table of asteroids and comets.
 pub const settings_bytes = 1 << 20;
+/// Bytes of the time zones' file; that of 2026 has a tenth.
+pub const time_zone_bytes = 1 << 20;
 /// Bytes of the file of the commands typed before, and the lines that are
 /// kept when it is tidied.
 pub const history_bytes = 1 << 22;

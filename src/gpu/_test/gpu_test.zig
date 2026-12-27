@@ -18,8 +18,8 @@ fn addMarks(raster: *Raster) !void {
         const beam: beam_mod.Beam = .init(raster.size, focus);
         const y: f32 = 60 + 60 * @as(f32, @floatFromInt(i));
         try raster.dot(beam, 90.3, y, 0.8);
-        try raster.line(beam, 60, y, 140.5, y + 31, 0.7);
-        try raster.line(beam, 140.5, y + 31, 190, y - 20, 0.7);
+        try raster.line(beam, 60, y, 140.5, y + 31, .{ 0.7, 0.7 });
+        try raster.line(beam, 140.5, y + 31, 190, y - 20, .{ 0.7, 0 });
     }
 }
 

@@ -8,7 +8,7 @@ const count = physical.calendar_count;
 /// Taken from a sum of years, months and days to get the day number.
 const days_before = count.days_before_julian_date + count.days_at_march;
 
-const Month = enum { january, february, march, april, may, june, july, august, september, october, november, december };
+pub const Month = enum { january, february, march, april, may, june, july, august, september, october, november, december };
 
 fn monthNamed(word: []const u8) ?u8 {
     if (word.len < 3) return null;
@@ -42,13 +42,18 @@ pub fn julianDate(words: []const []const u8) ?f64 {
     if (rest.len > 1) return null;
     const hours = if (rest.len == 1) value.angle(rest[0]) orelse return null else 0;
 
+    return midnight(year, month, day) + hours / 24;
+}
+
+/// The Julian date at which a day begins. The year is the astronomical one.
+pub fn midnight(year: f64, month: u8, day: f64) f64 {
     const early = month <= 2;
     const y = if (early) year - 1 else year;
     const m: f64 = @floatFromInt(if (early) month + 12 else month);
     const julian = @floor(physical.days_per_julian_year * (y + count.years_before_zero)) + @floor(count.days_per_month * (m + 1)) + day - days_before - 0.5;
     const century = @floor(y / 100);
     const gregorian = julian + 2 - century + @floor(century / 4);
-    return (if (gregorian >= physical.gregorian_calendar) gregorian else julian) + hours / 24;
+    return if (gregorian >= physical.gregorian_calendar) gregorian else julian;
 }
 
 /// A Julian date as `November 20, 1981 06:20:49`.

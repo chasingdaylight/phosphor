@@ -7,6 +7,7 @@ const dome_text = @import("dome_text.zig");
 const names = @import("names.zig");
 const report = @import("report.zig");
 const star_report = @import("star_report.zig");
+const Dials = @import("dials/Dials.zig");
 const Player = @import("Player.zig");
 const Script = @import("Script.zig");
 const Stage = @import("Stage.zig");
@@ -147,7 +148,10 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         },
         .reset => |target| if (target) |name| {
             if (try names.object(player, name)) |body| stage.resetBody(body);
-        } else stage.resetAll(),
+        } else {
+            stage.resetAll();
+            player.devices.dials.home();
+        },
         .directory => |directory| player.runners.items[index].where.directory = directory,
         .play => |it| if (!try player.play(it.path, runner.where, it.clock * runner.rate)) {
             try player.note("show not found: {s}", .{it.path});
@@ -165,7 +169,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         },
         .clear => |slot| if (slot) |number| dome_text.clear(stage, number),
         .buttons => |change| try buttons.program(player, change, runner.where),
-        .dials => |change| try player.devices.turn(player.arena, change),
+        .dials => |change| try Dials.apply(player, change),
         .beam => |on| stage.beam_on = on,
         .lens_cover => |open| stage.cover.wanted = if (open) .open else .closed,
         .disc => |it| {

@@ -94,7 +94,7 @@ pub fn update(dialog: *NotesDialog, arena: std.mem.Allocator) error{OutOfMemory}
         switch (link.target) {
             .note => |note| dialog.showNote(note),
             .license => |license| return license,
-            .address => |address| _ = w.ShellExecuteW(dialog.form.handle, w.wide("open"), try Form.wideOf(arena, address), null, null, w.show_normal),
+            .address => |address| try Form.browse(arena, dialog.form.handle, address),
         }
     }
     if (dialog.form.answer != .none) dialog.close();

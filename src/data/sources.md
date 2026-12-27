@@ -108,6 +108,12 @@ The drawings of the standard objects, the files `*.lines` and `*.dots`, are gene
 
 The infrared, radio and gamma-ray maps and those for the Milky Way were fetched through NASA's SkyView, which describes each survey: <https://skyview.gsfc.nasa.gov/current/cgi/survey.pl>.
 
+## Time zones
+
+`tzdata.zi` is the database as published, but for the lines at its top that say where it is from: every zone with all its names, also earlier ones such as US/Central, and the rules for summer time of every year. Phosphor reads the rules itself. Zones that have agreed since 1970 are one there, so that before then some have the clocks of a neighbor.
+
+It is what Phosphor falls back on. The window looks at each start whether there is a newer release, and keeps that for the next time.
+
 ## Moon map
 
 The maria are contours of the 2025 color map, from the Lunar Reconnaissance Orbiter Camera. The craters are drawn from their centers and diameters. The rays and the rings of Mare Orientale are drawn by hand.

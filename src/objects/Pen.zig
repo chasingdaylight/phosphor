@@ -83,9 +83,3 @@ pub fn write(pen: *Pen, text: []const u8, center: vec.Vec, right: vec.Vec, up: v
         try if (it.begins) pen.move(place) else pen.draw(place);
     }
 }
-
-/// Unit vector to a right ascension and a declination, or the longitude and
-/// latitude of any such grid, in radians.
-pub fn direction(longitude: f64, latitude: f64) vec.Vec {
-    return .{ @cos(latitude) * @cos(longitude), @cos(latitude) * @sin(longitude), @sin(latitude) };
-}

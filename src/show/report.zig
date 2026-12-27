@@ -1,7 +1,6 @@
 //! The text of the `show` commands that report on the stage.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
-const physical = @import("../constants/physical.zig");
 const act = @import("Action.zig");
 const attitude_mod = @import("attitude.zig");
 const calendar = @import("calendar.zig");
@@ -14,7 +13,7 @@ const Stage = @import("Stage.zig");
 const Error = error{OutOfMemory};
 
 fn hours(degrees: f64) f64 {
-    return @mod(plain(degrees), 360) / physical.degrees_per_hour;
+    return value.hours(plain(degrees));
 }
 
 /// Below what is told of an angle.
@@ -22,7 +21,7 @@ const no_angle = 5e-5;
 
 /// Without the sign of a zero.
 fn plain(degrees: f64) f64 {
-    return if (@abs(degrees) < no_angle) 0 else degrees;
+    return value.plain(degrees, no_angle);
 }
 
 const Time = struct {

@@ -3,6 +3,7 @@
 //! first line names the columns.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
+const files = @import("../files.zig");
 const Csv = @import("Csv.zig");
 const Name = @import("Name.zig").Name;
 const Orbit = @import("Orbit.zig");
@@ -153,11 +154,5 @@ pub fn write(slots: *const Slots, out: *std.Io.Writer) std.Io.Writer.Error!void 
 }
 
 pub fn save(slots: *const Slots, io: std.Io, file: []const u8) !void {
-    var made = try std.Io.Dir.cwd().createFileAtomic(io, file, .{ .make_path = true, .replace = true });
-    defer made.deinit(io);
-    var buffer: [4096]u8 = undefined;
-    var writer = made.file.writerStreaming(io, &buffer);
-    try slots.write(&writer.interface);
-    try writer.interface.flush();
-    try made.replace(io);
+    return files.saveFrom(io, file, slots, .make);
 }

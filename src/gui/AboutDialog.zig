@@ -2,6 +2,7 @@
 //! and buttons for the sources of its data and for the licenses.
 const std = @import("std");
 const version = @import("build_options").version;
+const links = @import("../constants/links.zig");
 const w = @import("win32/constants.zig");
 const Form = @import("Form.zig");
 const NotesDialog = @import("NotesDialog.zig");
@@ -34,7 +35,7 @@ const lines = [_][]const u8{
     "",
     "Copyright (c) 2026 Randy Eckman/Chasing Daylight Technologies LLC",
     "MIT license.",
-    "https://github.com/chasingdaylight/phosphor",
+    links.home,
     "",
     "The stars, orbits and drawings that are built in come from the",
     "sources in the table.",

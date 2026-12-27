@@ -33,7 +33,7 @@ pub fn fromParent(name: Name, ticks: f64) ?vec.Vec {
     });
     const ra, const dec = .{ radians(moon.pole_ra), radians(moon.pole_dec) };
     const zero: vec.Vec = .{ -@sin(ra), @cos(ra), 0 };
-    const pole: vec.Vec = .{ @cos(dec) * @cos(ra), @cos(dec) * @sin(ra), @sin(dec) };
+    const pole = vec.direction(ra, dec);
     return vec.add(vec.scale(zero, place[0]), vec.add(vec.scale(vec.cross(pole, zero), place[1]), vec.scale(pole, place[2])));
 }
 

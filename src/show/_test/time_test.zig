@@ -12,14 +12,14 @@ fn jd(words: []const []const u8) f64 {
 }
 
 test "moment: the Julian date, and local hours of the present day" {
-    const noon: Moment = .{ .seconds = 946728000, .offset = 3600 };
+    const noon: Moment = .{ .seconds = 946728000, .zone = .{ .fixed = 3600 } };
     try testing.expectEqual(2451545, noon.julianDate());
     // 13:00 local time.
     try testing.expectApproxEqAbs(2451545, noon.today(13), second / 10.0);
     // It is after midnight there already.
-    const late: Moment = .{ .seconds = 946728000 + 11.5 * 3600, .offset = 3600 };
+    const late: Moment = .{ .seconds = 946728000 + 11.5 * 3600, .zone = .{ .fixed = 3600 } };
     try testing.expectApproxEqAbs(jd(&.{ "jan", "1", "2000", "23:00" }), late.today(0), second / 10.0);
-    try testing.expect(@abs(Moment.now(testing.io).offset) <= 14 * 3600);
+    try testing.expect(@abs(Moment.now(testing.io, .computer).zone.offsetAt(0)) <= 14 * 3600);
 }
 
 test "calendar: a date as text" {

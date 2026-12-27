@@ -5,8 +5,8 @@
 //! of a flashlight beam. The total energy does not change.
 const std = @import("std");
 const display = @import("../constants/display.zig");
-const by = @import("../constants/erf.zig");
 const Image = @import("Image.zig");
+const gaussian = @import("gaussian.zig");
 
 /// The spot of an object as far out of focus as it goes, at focus
 /// `display.most_focus`. In between, it changes evenly.
@@ -92,7 +92,7 @@ const table_steps = display.spot_steps;
 /// exp(-x^2 / 2) and its running integral (0 to 1), by x in sigmas
 /// from -`reach` to `reach`.
 const Tables = struct {
-    bell: [table_steps + 2]f32,
+    spot: [table_steps + 2]f32,
     sweep: [table_steps + 2]f32,
 };
 
@@ -101,19 +101,22 @@ const tables: Tables = blk: {
     var made: Tables = undefined;
     for (0..table_steps + 2) |i| {
         const x: f64 = (@as(f64, @floatFromInt(i)) / table_steps * 2 - 1) * reach;
-        made.bell[i] = @floatCast(@exp(-0.5 * x * x));
-        made.sweep[i] = @floatCast(0.5 * (1 + erf(x / std.math.sqrt2)));
+        made.spot[i] = @floatCast(gaussian.at(x));
+        made.sweep[i] = @floatCast(gaussian.integral(x));
     }
     break :blk made;
 };
 
-fn erf(x: f64) f64 {
-    const t = 1 / (1 + by.inner * @abs(x));
-    const f = by.factors;
-    const poly = t * (f[0] + t * (f[1] + t * (f[2] + t * (f[3] + t * f[4]))));
-    const value = 1 - poly * @exp(-x * x);
-    return if (x < 0) -value else value;
-}
+/// `gaussian.zig` by the tables.
+const quick = struct {
+    pub fn at(x: f32) f32 {
+        return lookUp(&tables.spot, x);
+    }
+
+    pub fn integral(x: f32) f32 {
+        return lookUp(&tables.sweep, x);
+    }
+};
 
 fn lookUp(table: *const [table_steps + 2]f32, x: f32) f32 {
     const at = std.math.clamp((x + reach) * (table_steps / (2 * reach)), 0, table_steps);
@@ -129,17 +132,17 @@ pub fn dotPart(image: *Image, rows: [2]u32, sigma: f32, x: f32, y: f32, peak: f3
     const inverse = 1 / sigma;
     for (@max(rows[0], near[0])..@max(@min(rows[1], near[1]), rows[0], near[0])) |j| {
         const pixels = image.row(@intCast(j));
-        const across = peak * lookUp(&tables.bell, (@as(f32, @floatFromInt(j)) + 0.5 - y) * inverse);
+        const across = peak * quick.at((@as(f32, @floatFromInt(j)) + 0.5 - y) * inverse);
         for (columns[0]..columns[1]) |i| {
-            pixels[i] += across * lookUp(&tables.bell, (@as(f32, @floatFromInt(i)) + 0.5 - x) * inverse);
+            pixels[i] += across * quick.at((@as(f32, @floatFromInt(i)) + 0.5 - x) * inverse);
         }
     }
 }
 
 /// Adds a spot swept from one pixel position to another: its energy
 /// integrated along the way, so that joined pieces add up without
-/// seams.
-pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f32, y1: f32, peak: f32) void {
+/// seams. The peak goes evenly from the first of `peaks` to the last.
+pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f32, y1: f32, peaks: [2]f32) void {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = @sqrt(dx * dx + dy * dy);
@@ -167,8 +170,8 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
             const px = @as(f32, @floatFromInt(i)) + 0.5 - x0;
             const t = (px * ux + py * uy) * inverse;
             const d = (px * uy - py * ux) * inverse;
-            const sweep = lookUp(&tables.sweep, t) - lookUp(&tables.sweep, t - len * inverse);
-            out[i] += peak * lookUp(&tables.bell, d) * sweep;
+            const beside = quick.at(d);
+            out[i] += gaussian.swept(quick, t, len * inverse, peaks[0] * beside, peaks[1] * beside);
         }
     }
 }

@@ -8,9 +8,7 @@ const vec = @import("../render/vec.zig");
 const clock = @import("../sky/clock.zig");
 const precession = @import("../sky/precession.zig");
 
-fn radians(degrees: f64) f64 {
-    return std.math.degreesToRadians(degrees);
-}
+const radians = std.math.degreesToRadians;
 
 pub fn toMatrix(angles: [3]f64) mat.Mat {
     return mat.mul(
@@ -64,9 +62,7 @@ pub fn toward(direction: vec.Vec) ?[2]f64 {
 
 /// The opposite: `distance` along right ascension and declination.
 pub fn away(ra: f64, dec: f64, distance: f64) vec.Vec {
-    const a = radians(ra);
-    const d = radians(dec);
-    return vec.scale(.{ @cos(d) * @cos(a), @cos(d) * @sin(a), @sin(d) }, distance);
+    return vec.scale(vec.direction(radians(ra), radians(dec)), distance);
 }
 
 /// The attitude a fraction `t` of the shortest way from `a` to `b`.

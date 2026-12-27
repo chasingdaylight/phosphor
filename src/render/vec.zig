@@ -31,6 +31,12 @@ pub fn normalize(a: Vec) ?Vec {
     return if (len == 0) null else scale(a, 1 / len);
 }
 
+/// Unit vector to a right ascension and a declination, or the longitude and
+/// latitude of any such grid, in radians.
+pub fn direction(longitude: f64, latitude: f64) Vec {
+    return .{ @cos(latitude) * @cos(longitude), @cos(latitude) * @sin(longitude), @sin(latitude) };
+}
+
 pub fn lerp(a: Vec, b: Vec, t: f64) Vec {
     return add(a, scale(sub(b, a), t));
 }

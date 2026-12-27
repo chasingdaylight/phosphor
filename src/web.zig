@@ -1,0 +1,74 @@
+//! Fetches files from the web.
+const std = @import("std");
+
+const glance: std.Io.Duration = .fromMilliseconds(100);
+const piece = 1 << 16;
+
+pub const Limits = struct {
+    /// More is an error.
+    bytes: usize,
+    /// A server that sends nothing for so long is given up.
+    patience: std.Io.Duration,
+};
+
+/// What is at `address`, for the caller to free. `received` counts the bytes
+/// as they come.
+pub fn get(gpa: std.mem.Allocator, io: std.Io, address: []const u8, limits: Limits, received: *std.atomic.Value(usize)) ![]u8 {
+    received.store(0, .monotonic);
+    var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .most = limits.bytes, .received = received };
+    var work = try io.concurrent(Attempt.make, .{&attempt});
+    errdefer if (attempt.result) |bytes| gpa.free(bytes) else |_| {};
+    defer work.cancel(io);
+    var seen: usize = 0;
+    var since = std.Io.Clock.awake.now(io);
+    while (!attempt.ended.load(.acquire)) {
+        try io.sleep(glance, .awake);
+        const count = received.load(.monotonic);
+        const now = std.Io.Clock.awake.now(io);
+        if (count != seen) {
+            seen = count;
+            since = now;
+        } else if (since.durationTo(now).toNanoseconds() > limits.patience.toNanoseconds()) return error.NoAnswer;
+    }
+    return attempt.result;
+}
+
+/// Runs beside the one that watches it.
+const Attempt = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    address: []const u8,
+    most: usize,
+    received: *std.atomic.Value(usize),
+    ended: std.atomic.Value(bool) = .init(false),
+    result: anyerror![]u8 = error.NoAnswer,
+
+    fn make(attempt: *Attempt) void {
+        attempt.result = attempt.fetch();
+        attempt.ended.store(true, .release);
+    }
+
+    fn fetch(attempt: *Attempt) ![]u8 {
+        var client: std.http.Client = .{ .allocator = attempt.gpa, .io = attempt.io };
+        defer client.deinit();
+        // As it is stored: a packed file stays packed.
+        var request = try client.request(.GET, try .parse(attempt.address), .{ .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });
+        defer request.deinit();
+        try request.sendBodiless();
+        var redirects: [8 * 1024]u8 = undefined;
+        var response = try request.receiveHead(&redirects);
+        if (response.head.status != .ok) return error.NotFound;
+        var buffer: [4096]u8 = undefined;
+        const reader = response.reader(&buffer);
+        var bytes: std.Io.Writer.Allocating = .init(attempt.gpa);
+        defer bytes.deinit();
+        while (true) {
+            const count = reader.stream(&bytes.writer, .limited(piece)) catch |err| switch (err) {
+                error.EndOfStream => break,
+                else => |other| return other,
+            };
+            if (attempt.received.fetchAdd(count, .monotonic) + count > attempt.most) return error.StreamTooLong;
+        }
+        return bytes.toOwnedSlice();
+    }
+};

@@ -49,6 +49,16 @@ pub fn wrapped(degrees: f64) f64 {
     return if (@abs(left) > 180) left - std.math.copysign(@as(f64, 360), left) else left;
 }
 
+/// A right ascension in hours, from 0 to 24.
+pub fn hours(degrees: f64) f64 {
+    return @mod(degrees, 360) / physical.degrees_per_hour;
+}
+
+/// 0 for less than `least`, so that no zero is told with a sign.
+pub fn plain(degrees: f64, least: f64) f64 {
+    return if (@abs(degrees) < least) 0 else degrees;
+}
+
 /// A distance in light years at `words[at.*]`, with its unit glued
 /// on or in the next word; advances `at` past what it used.
 pub fn distance(words: []const []const u8, at: *usize) ?f64 {
@@ -57,15 +67,15 @@ pub fn distance(words: []const []const u8, at: *usize) ?f64 {
     var split = word.len;
     while (split > 0 and std.ascii.isAlphabetic(word[split - 1])) split -= 1;
     // An exponent's `e` is a letter too.
-    if (number(word)) |plain| {
+    if (number(word)) |only| {
         at.* += 1;
         if (at.* < words.len) {
             if (unitSize(words[at.*])) |size| {
                 at.* += 1;
-                return plain * size;
+                return only * size;
             }
         }
-        return plain;
+        return only;
     }
     const value = number(word[0..split]) orelse return null;
     const size = unitSize(word[split..]) orelse return null;

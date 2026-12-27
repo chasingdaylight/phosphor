@@ -4,6 +4,7 @@
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const dark = @import("win32/dark.zig");
+const user_data = @import("win32/user_data.zig");
 const theme = @import("theme.zig");
 const Document = @import("Document.zig");
 const Form = @import("Form.zig");
@@ -126,7 +127,7 @@ fn makeWindow(editor: *Editor, owner: w.Handle) error{WindowSystem}!void {
     _ = w.AppendMenuA(bar, w.menu_popup, @intFromPtr(menu), "&File");
     editor.handle = w.CreateWindowExW(0, class_name, w.wide(""), w.overlapped_window | w.clip_children, over.left + editor.at(120), over.top + editor.at(90), editor.at(900), editor.at(640), null, bar, instance, null) orelse return error.WindowSystem;
     dark.window(editor.handle);
-    _ = w.SetWindowLongPtrA(editor.handle, w.user_data, @bitCast(@intFromPtr(editor)));
+    user_data.set(editor.handle, editor);
     editor.fonts = .{
         w.CreateFontA(-editor.at(14), 0, 0, 0, w.font.normal, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Consolas"),
         w.CreateFontA(-editor.at(12), 0, 0, 0, w.font.normal, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Segoe UI"),
@@ -143,7 +144,7 @@ fn makeWindow(editor: *Editor, owner: w.Handle) error{WindowSystem}!void {
 
 fn destroyWindow(editor: *Editor) void {
     if (editor.handle) |handle| {
-        _ = w.SetWindowLongPtrA(handle, w.user_data, 0);
+        user_data.clear(handle);
         _ = w.DestroyWindow(handle);
     }
     editor.handle = null;
@@ -350,9 +351,7 @@ fn save(editor: *Editor) error{OutOfMemory}!bool {
 const class_name = w.wide("phosphor-editor");
 
 fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
-    const address: usize = @bitCast(w.GetWindowLongPtrA(handle, w.user_data));
-    if (address == 0) return w.DefWindowProcW(handle, id, wparam, lparam);
-    const editor: *Editor = @ptrFromInt(address);
+    const editor = user_data.of(Editor, handle) orelse return w.DefWindowProcW(handle, id, wparam, lparam);
     if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.wm.close => editor.requests.close = true,

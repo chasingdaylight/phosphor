@@ -3,6 +3,9 @@ const std = @import("std");
 
 const path = std.Io.Dir.path;
 
+/// The time zones that were downloaded, for `state`.
+pub const time_zones = "tzdata.zi";
+
 /// For what a program remembers by itself. Null if the system does not
 /// say.
 pub fn state(arena: std.mem.Allocator, environ: *const std.process.Environ.Map, name: []const u8) error{OutOfMemory}!?[]const u8 {

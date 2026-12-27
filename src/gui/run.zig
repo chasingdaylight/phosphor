@@ -5,8 +5,11 @@ const AboutDialog = @import("AboutDialog.zig");
 const App = @import("App.zig");
 const OpenEditors = @import("OpenEditors.zig");
 const Renderer = @import("Renderer.zig");
+const Form = @import("Form.zig");
 const Window = @import("Window.zig");
 const cli = @import("../cli/gui.zig");
+const dials = @import("../constants/dials.zig");
+const links = @import("../constants/links.zig");
 const Rows = @import("../cli/frames.zig").Rows;
 const History = @import("../console/History.zig");
 const Buffer = @import("../gpu/Buffer.zig");
@@ -40,7 +43,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     player.stage.setSky(.{ .slots = preferences.slots });
     // A shot must not depend on what was typed before, nor add to it.
     const store: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
-    var app: App = try .init(gpa, io, &player, options.look, options.room, store);
+    var app: App = try .init(gpa, io, &player, options.look, preferences.site.theater, store);
     defer app.deinit();
     try app.console.say(.answer, "Type a command. Tab completes, Up and Down choose or go through earlier commands, exit quits.");
     try app.console.say(.answer, "F11 fills the screen with the dome, Shift+F11 with the audience's view; Tab changes between them, Esc goes back.");
@@ -87,7 +90,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
             app.console.ended = false;
             try app.console.say(.problem, "A file being edited is not saved.");
         }
-        for (window.poll()) |event| {
+        const events = window.poll();
+        app.dial_share = if (window.held[w.key.shift]) dials.fine else if (window.held[w.key.control]) dials.coarse else 1;
+        for (events) |event| {
             switch (event) {
                 .cut, .copy => try copy(gpa, &window, &app, event == .cut),
                 .paste => try paste(gpa, &window, &app),
@@ -95,12 +100,14 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                 .menu => |command| switch (command) {
                     .settings => try preferences.openSettings(&window),
                     .planets => try preferences.openPlanets(&window),
+                    .theater => try preferences.openTheater(&window, &app),
                     .exit => window.closed = true,
                     .cut, .copy => try copy(gpa, &window, &app, command == .cut),
                     .paste => try paste(gpa, &window, &app),
                     .select_all => try app.handle(.select_all),
                     .full_dome => app.toggleFull(.dome),
                     .full_audience => app.toggleFull(.audience),
+                    .documentation => try Form.browse(arena, window.handle, links.documentation),
                     .about => try about.open(arena, window.handle, window.scale()),
                     _ => {},
                 },

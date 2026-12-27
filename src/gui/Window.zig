@@ -3,6 +3,7 @@ const std = @import("std");
 const w = @import("win32/constants.zig");
 const Canvas = @import("Canvas.zig");
 const dark = @import("win32/dark.zig");
+const user_data = @import("win32/user_data.zig");
 const Form = @import("Form.zig");
 const menu = @import("menu.zig");
 const Full = @import("../cli/gui.zig").Full;
@@ -21,6 +22,8 @@ pub const Event = union(enum) {
     select_all,
     /// The right mouse button.
     context: At,
+    /// The keys go elsewhere.
+    blur,
     /// F11, with Shift for the audience's view.
     full: Full,
     menu: menu.Command,
@@ -67,13 +70,13 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     window.bar = menu.make();
     window.handle = w.CreateWindowExA(0, class.name, title, w.overlapped_window, at, at, at, at, null, window.bar, instance, null) orelse return error.WindowSystem;
     dark.window(window.handle);
-    _ = w.SetWindowLongPtrA(window.handle, w.user_data, @bitCast(@intFromPtr(window)));
+    user_data.set(window.handle, window);
     _ = w.ShowWindow(window.handle, w.show_maximized);
 }
 
 pub fn close(window: *Window) void {
     if (window.handle) |handle| {
-        _ = w.SetWindowLongPtrA(handle, w.user_data, 0);
+        user_data.clear(handle);
         _ = w.DestroyWindow(handle);
     }
     window.handle = null;
@@ -216,9 +219,7 @@ fn place(lparam: isize) Event.At {
 const lines_per_notch = 3;
 
 fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
-    const address: usize = @bitCast(w.GetWindowLongPtrA(handle, w.user_data));
-    if (address == 0) return w.DefWindowProcA(handle, id, wparam, lparam);
-    const window: *Window = @ptrFromInt(address);
+    const window = user_data.of(Window, handle) orelse return w.DefWindowProcA(handle, id, wparam, lparam);
     if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.wm.close => window.closed = true,
@@ -235,7 +236,10 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
             if (wparam == w.key.f11) window.push(.{ .full = if (w.GetKeyState(w.key.shift) < 0) .audience else .dome }) else if (keyOf(wparam)) |key| window.push(if (w.GetKeyState(w.key.shift) < 0 and key.moves()) .{ .mark = key } else .{ .key = key });
         },
         w.wm.key_up => window.held[wparam & 0xff] = false,
-        w.wm.kill_focus => window.held = @splat(false),
+        w.wm.kill_focus => {
+            window.held = @splat(false);
+            window.push(.blur);
+        },
         w.wm.mouse_move => window.push(.{ .move = place(lparam) }),
         w.wm.char => switch (wparam) {
             w.char_cut => window.push(.cut),

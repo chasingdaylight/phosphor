@@ -155,6 +155,7 @@ jobs:
             zig build -Dtarget="$target" -Doptimize=fast --prefix "out/$name"
             rm -f "out/$name/bin/"*.pdb
             cp LICENSE readme.md src/data/sources.csv src/data/sources.md src/data/licenses.md "out/$name/"
+            cp -r docs "out/$name/"
             case "$target" in
               *windows) (cd out && zip -q -r "../dist/$name.zip" "$name") ;;
               *) tar -C out -czf "dist/$name.tar.gz" "$name" ;;

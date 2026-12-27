@@ -2,6 +2,7 @@
 //! master and the audience's view.
 const std = @import("std");
 const App = @import("App.zig");
+const Screen = @import("Screen.zig");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Buffer = @import("../gpu/Buffer.zig");
@@ -19,6 +20,9 @@ const Raster = @import("../render/Raster.zig");
 const Painter = @import("../show/paint.zig").Painter;
 
 const Renderer = @This();
+
+/// Of `Canvas.parts`.
+const most_parts = Screen.most_parts;
 
 gpu: Gpu,
 pipelines: Pipelines,
@@ -109,16 +113,40 @@ fn record(renderer: *Renderer, app: *App, changed: ?*Canvas) Gpu.Error!void {
         if (renderer.panes.width != canvas.width or renderer.panes.height != canvas.height) {
             renderer.panes.deinit(gpu);
             renderer.panes = try .init(gpu, .{ .width = canvas.width, .height = canvas.height });
+            canvas.parts = null;
         }
-        const bytes = std.mem.sliceAsBytes(canvas.pixels);
-        try renderer.upload.reserve(gpu, bytes.len);
-        @memcpy(renderer.upload.bytes[0..bytes.len], bytes);
-        renderer.panes.copyFrom(gpu, &renderer.upload);
+        try renderer.sendPanes(canvas);
     }
     if (app.audienceBox()) |box| {
         try renderer.scene.resize(gpu, @intCast(box.width), @intCast(box.height));
         try renderer.scene.draw(gpu, &renderer.pipelines, &app.theater, &renderer.dome.picture, app.lids());
     }
+}
+
+/// Only what was drawn anew: the clock and the dials change with every
+/// frame, and all of a large window would take its time.
+fn sendPanes(renderer: *Renderer, canvas: *const Canvas) Gpu.Error!void {
+    const gpu = &renderer.gpu;
+    const bytes = std.mem.sliceAsBytes(canvas.pixels);
+    try renderer.upload.reserve(gpu, bytes.len);
+    const boxes = canvas.parts orelse {
+        @memcpy(renderer.upload.bytes[0..bytes.len], bytes);
+        return renderer.panes.copyFrom(gpu, &renderer.upload);
+    };
+    var parts: [most_parts]Texture.Part = undefined;
+    var count: usize = 0;
+    for (boxes[0..@min(boxes.len, most_parts)]) |box| {
+        const seen = canvas.within(box);
+        if (seen.left == seen.right or seen.top == seen.bottom) continue;
+        for (seen.top..seen.bottom) |y| {
+            const from = (y * canvas.width + seen.left) * 4;
+            const to = (y * canvas.width + seen.right) * 4;
+            @memcpy(renderer.upload.bytes[from..to], bytes[from..to]);
+        }
+        parts[count] = .{ .x = seen.left, .y = seen.top, .width = seen.right - seen.left, .height = seen.bottom - seen.top };
+        count += 1;
+    }
+    if (count > 0) renderer.panes.copyPartsFrom(gpu, &renderer.upload, parts[0..count]);
 }
 
 fn compose(renderer: *Renderer, app: *App, view: vk.ImageView, width: u32, height: u32) void {

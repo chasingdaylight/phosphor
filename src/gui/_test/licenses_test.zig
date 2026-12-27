@@ -10,10 +10,10 @@ test "licenses: the contents lead to every license, and each is whole" {
     const contents = try licenses.contents(arena.allocator(), texts);
     try testing.expectEqualStrings("Phosphor (MIT)\rERFA (BSD 3-Clause)\rZig (MIT)\rVulkan registry (MIT)\r" ++
         "IAU Catalog of Star Names (CC BY)\rIAU constellations (CC BY 4.0)\rWikidata (CC0)\rNatural Earth (public domain)\r" ++
-        "NASA and USGS (public domain or public use permitted)\rOlder works (public domain in the United States)\r" ++
+        "IANA Time Zone Database (public domain)\rNASA and USGS (public domain or public use permitted)\rOlder works (public domain in the United States)\r" ++
         "JPL (no terms stated)\rOther data (no terms stated)", contents.text);
     try testing.expectEqual(texts.text.len, try std.unicode.calcUtf16LeLen(texts.text));
-    try testing.expectEqual(12, contents.links.len);
+    try testing.expectEqual(13, contents.links.len);
     for (contents.links[0..4], [_][]const u8{ "Randy Eckman/Chasing Daylight Technologies LLC", "NumFOCUS Foundation", "Zig contributors", "The Khronos Group Inc." }) |link, holder| {
         const head = texts.heads[link.target.note];
         const next = if (link.target.note + 1 < texts.heads.len) texts.heads[link.target.note + 1].start else texts.text.len;

@@ -3,7 +3,7 @@
 const std = @import("std");
 const sizes = @import("../constants/theater.zig");
 const Block = @import("../gpu/shared.zig").Block;
-const Settings = @import("Theater.zig").Settings;
+const Settings = @import("Settings.zig");
 
 pub const Plan = enum {
     /// All facing the front.

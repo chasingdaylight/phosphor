@@ -4,8 +4,9 @@ const cover = @import("cover.zig");
 pub const Vec2 = @Vector(2, f32);
 pub const Vec4 = @Vector(4, f32);
 
-/// One spot, resting or swept, as `Raster` collects it.
-pub const Mark = extern struct { x0: f32, y0: f32, x1: f32, y1: f32, sigma: f32, peak: f32 };
+/// One spot, resting or swept, as `Raster` collects it. The peak goes evenly
+/// from one end to the other.
+pub const Mark = extern struct { x0: f32, y0: f32, x1: f32, y1: f32, sigma: f32, peaks: [2]f32 };
 
 /// A box in the theater: a seat's part, or the projector's.
 pub const Block = extern struct {

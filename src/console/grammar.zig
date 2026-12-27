@@ -115,7 +115,7 @@ pub fn after(before: []const []const u8) Next {
         .advance => if (rest.len == 0) .{ .hint = "<seconds or m:s>" } else .{},
         .pause => if (rest.len == 0) .{ .hint = "<seconds>, or nothing" } else .{},
         .synchronize => if (rest.len == 0) .{ .keywords = &.{ "follow", "ignore", "lock" }, .hint = "<time code>" } else .{},
-        .dials => if (rest.len == 0) .{ .keywords = &.{ "off", "on" }, .hint = "<column> <command>" } else .{ .hint = "<command>" },
+        .dials => if (rest.len == 0) .{ .keywords = &.{ "off", "on" }, .hint = "<1 or 2> <command>" } else if (rest.len == 1 and (is(rest[0], "1") or is(rest[0], "2"))) .{ .keywords = &.{ "adjust", "attitude", "backaway", "date", "goto", "scale" } } else .{},
         .output => if (rest.len == 0) .{ .keywords = &.{"stop"}, .hint = "<time>" } else .{},
         .psun, .pmoon => disc(rest),
         .tour => if (rest.len == 0) .{ .keywords = &.{ "begin", "end" } } else .{},

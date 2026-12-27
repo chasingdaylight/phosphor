@@ -4,6 +4,9 @@ const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Player = @import("../show/Player.zig");
 const TextView = @import("TextView.zig");
+const show_clock = @import("show_clock.zig");
+const clear = @import("pane.zig").clear;
+const Stage = @import("../show/Stage.zig");
 const theme = @import("theme.zig");
 
 const MessagePane = @This();
@@ -16,6 +19,34 @@ view: TextView,
 playing: TextView,
 playing_buffer: [2048]u8 = undefined,
 playing_length: usize = 0,
+/// The line above it, as drawn last: the clock of the show, and at the
+/// right that of the sky.
+status: Status = .{},
+
+const Status = struct {
+    buffer: [96]u8 = undefined,
+    length: usize = 0,
+    sky_buffer: show_clock.Buffer = undefined,
+    sky_length: usize = 0,
+
+    fn of(player: *const Player, rate: f64) Status {
+        var status: Status = .{};
+        var out: std.Io.Writer = .fixed(&status.buffer);
+        writeClock(&out, player, rate) catch {};
+        status.length = out.buffered().len;
+        const date = player.stage.bodies.items[Stage.observer].values.get(.date)[0];
+        status.sky_length = show_clock.text(&status.sky_buffer, date, player.site.zone).len;
+        return status;
+    }
+
+    fn text(status: *const Status) []const u8 {
+        return status.buffer[0..status.length];
+    }
+
+    pub fn sky(status: *const Status) []const u8 {
+        return status.sky_buffer[0..status.sky_length];
+    }
+};
 
 /// The one line on what is playing.
 pub const Playing = struct {
@@ -48,15 +79,11 @@ pub const Source = struct {
 };
 
 pub fn draw(pane: *MessagePane, canvas: *Canvas, player: *const Player, rate: f64) void {
-    canvas.fill(pane.box, theme.background);
-    canvas.fill(.{ .x = pane.box.x, .y = pane.box.y, .width = pane.box.width, .height = 1 }, theme.edge);
-    const inner = pane.box.inset(pane.gap);
+    const inner = clear(canvas, pane.box, pane.gap);
     var buffer: [2048]u8 = undefined;
     const font = pane.font;
+    pane.drawStatus(canvas, player, rate);
     var out: std.Io.Writer = .fixed(&buffer);
-    writeClock(&out, player, rate) catch {};
-    canvas.text(font, inner.x, inner.y, inner, theme.phosphor, out.buffered());
-    out = .fixed(&buffer);
     writePlaying(&out, player) catch {};
     pane.setPlaying(out.buffered());
     const below = inner.y + font.height;
@@ -70,6 +97,29 @@ pub fn draw(pane: *MessagePane, canvas: *Canvas, player: *const Player, rate: f6
     const room: usize = @intCast(@max(0, @divTrunc(inner.bottom() - top, font.height)));
     const rows: i32 = @intCast(pane.view.count(source, inner.width, room));
     pane.view.draw(canvas, .{ .x = inner.x, .y = top, .width = inner.width, .height = rows * font.height }, pane.box.edgeBar(top, pane.gap), source);
+}
+
+pub fn statusBox(pane: *const MessagePane) Box {
+    const inner = pane.box.inset(pane.gap);
+    return .{ .x = inner.x, .y = inner.y, .width = inner.width, .height = pane.font.height };
+}
+
+/// Whether the status line is another than the one drawn last.
+pub fn statusChanged(pane: *const MessagePane, player: *const Player, rate: f64) bool {
+    const now: Status = .of(player, rate);
+    return !std.mem.eql(u8, now.text(), pane.status.text()) or !std.mem.eql(u8, now.sky(), pane.status.sky());
+}
+
+pub fn drawStatus(pane: *MessagePane, canvas: *Canvas, player: *const Player, rate: f64) void {
+    pane.status = .of(player, rate);
+    const box = pane.statusBox();
+    const width = pane.font.width;
+    const words = pane.status.text();
+    const sky = pane.status.sky();
+    canvas.fill(box, theme.background);
+    canvas.text(pane.font, box.x, box.y, box, theme.phosphor, words);
+    const after = box.x + @as(i32, @intCast(words.len + 2)) * width;
+    canvas.text(pane.font, @max(after, box.right() - @as(i32, @intCast(sky.len)) * width), box.y, box, theme.text, sky);
 }
 
 /// Another text ends the selection in the one before.

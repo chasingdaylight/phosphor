@@ -2,7 +2,6 @@
 //! is the middle of the floor, z is up and -y the front, so that the
 //! audience's right is -x.
 const std = @import("std");
-const display = @import("../constants/display.zig");
 const sizes = @import("../constants/theater.zig");
 const Block = @import("../gpu/shared.zig").Block;
 const seating = @import("seating.zig");
@@ -11,52 +10,7 @@ const Theater = @This();
 
 pub const Vec = [3]f64;
 
-pub const Settings = struct {
-    diameter: f64 = sizes.usual.diameter,
-    /// Degrees the dome and the floor lean to the front.
-    tilt: f64 = sizes.usual.tilt,
-    /// Height of the dome's rim over the middle of the floor.
-    rim: f64 = sizes.usual.rim,
-    /// Degrees of sky the dome shows.
-    field: f64 = sizes.usual.field,
-    /// Percent.
-    light: f64 = sizes.usual.light,
-    /// Thickness of the projector's beam in percent.
-    beam: f64 = sizes.usual.beam,
-    /// Its brightness in percent.
-    brightness: f64 = sizes.usual.brightness,
-    seats: seating.Plan = sizes.usual.seats,
-
-    pub fn radius(settings: Settings) f64 {
-        return settings.diameter / 2;
-    }
-
-    /// The beam's thickness, 1 being `display.sharp_sigma`.
-    pub fn beamWidth(settings: Settings) f32 {
-        return @floatCast(settings.beam / 100);
-    }
-
-    pub fn beamBrightness(settings: Settings) f32 {
-        return @floatCast(settings.brightness / 100);
-    }
-
-    /// Rise of the floor per meter toward the back.
-    pub fn slope(settings: Settings) f64 {
-        return @tan(std.math.degreesToRadians(settings.tilt));
-    }
-
-    fn within(settings: Settings) Settings {
-        var kept = settings;
-        kept.diameter = std.math.clamp(settings.diameter, sizes.least.diameter, sizes.most.diameter);
-        kept.tilt = std.math.clamp(settings.tilt, sizes.least.tilt, sizes.most.tilt);
-        kept.rim = std.math.clamp(settings.rim, sizes.least.rim, kept.diameter * sizes.most.rim_share);
-        kept.field = std.math.clamp(settings.field, sizes.least.field, sizes.most.field);
-        kept.light = std.math.clamp(settings.light, sizes.least.percent, sizes.most.percent);
-        kept.beam = std.math.clamp(settings.beam, 100 * display.least_width, 100 * display.most_width);
-        kept.brightness = std.math.clamp(settings.brightness, sizes.least.percent, sizes.most.percent);
-        return kept;
-    }
-};
+pub const Settings = @import("Settings.zig");
 
 settings: Settings = .{},
 seats: std.ArrayList(seating.Seat) = .empty,

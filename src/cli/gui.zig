@@ -8,11 +8,16 @@ const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
 const Slots = @import("../sky/Slots.zig");
 const places = @import("../site/places.zig");
-const Theater = @import("../theater/Theater.zig");
+const Number = @import("../theater/Settings.zig").Number;
 const seating = @import("../theater/seating.zig");
 
 /// Where they are kept across runs; null for nowhere.
-pub const Files = struct { history: ?[]const u8, settings: ?[]const u8, planets: ?[]const u8 };
+pub const Files = struct {
+    history: ?[]const u8,
+    settings: ?[]const u8,
+    planets: ?[]const u8,
+    time_zones: ?[]const u8,
+};
 
 /// What fills the window.
 pub const Full = enum { none, dome, audience };
@@ -28,8 +33,9 @@ pub const usage =
     \\  files; without it PHOSPHOR_DSUSER, the saved settings (File,
     \\  Settings), or ../dsuser. --dome is the size the dome master is
     \\  drawn at (default 2048), --theater the audience's dome in meters and degrees, --beam
-    \\  the thickness of the lines (default 60), --exposure their
-    \\  brightness (default 0.75). --shot draws the window
+    \\  the thickness of the lines in percent, --exposure their
+    \\  brightness, 1 for 100 percent; without them what View, Theater
+    \\  saved. --shot draws the window
     \\  at --at seconds, after typing TEXT, into a file instead of opening
     \\  it.
     \\
@@ -44,8 +50,12 @@ pub const Options = struct {
     gpu: bool = true,
     /// Pixels across the dome master.
     dome: u32 = 2048,
-    room: Theater.Settings = .{},
     shot: ?Shot = null,
+
+    /// The nearest value that can be.
+    fn setTheater(options: *Options, arena: std.mem.Allocator, number: Number, value: f64) error{OutOfMemory}!void {
+        options.given.set(Settings.theaterField(number), try arena.print("{d}", .{number.clamp(value)}));
+    }
 };
 
 const ParseError = error{ MissingValue, BadNumber, UnknownOption };
@@ -74,7 +84,7 @@ const Reader = struct {
     }
 };
 
-fn parse(args: []const []const u8) ParseError!Options {
+fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || error{OutOfMemory})!Options {
     var options: Options = .{};
     var shot: Shot = .{ .file = "" };
     var reader: Reader = .{ .args = args };
@@ -88,7 +98,7 @@ fn parse(args: []const []const u8) ParseError!Options {
                 options.given.set(field, text);
             }
         } else if (std.mem.eql(u8, arg, "--exposure")) {
-            options.room.brightness = 100 * try reader.number();
+            try options.setTheater(arena, .brightness, 100 * try reader.number());
         } else if (std.mem.eql(u8, arg, "--white")) {
             options.look.color = .{ 1, 1, 1 };
         } else if (std.mem.eql(u8, arg, "--shot")) {
@@ -101,13 +111,13 @@ fn parse(args: []const []const u8) ParseError!Options {
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
         } else if (std.mem.eql(u8, arg, "--theater")) {
-            options.room.diameter = try reader.number();
-            options.room.tilt = try reader.number();
-            options.room.rim = try reader.number();
+            for ([_]Number{ .diameter, .tilt, .rim }) |number| try options.setTheater(arena, number, try reader.number());
         } else if (std.mem.eql(u8, arg, "--seats")) {
-            options.room.seats = std.meta.stringToEnum(seating.Plan, try reader.value()) orelse return error.UnknownOption;
+            const text = try reader.value();
+            if (std.meta.stringToEnum(seating.Plan, text) == null) return error.UnknownOption;
+            options.given.set(.theater_seats, text);
         } else if (std.mem.eql(u8, arg, "--beam")) {
-            options.room.beam = try reader.number();
+            try options.setTheater(arena, .beam, try reader.number());
         } else if (std.mem.eql(u8, arg, "--full")) {
             shot.full = std.meta.stringToEnum(Full, try reader.value()) orelse return error.UnknownOption;
         } else if (std.mem.eql(u8, arg, "--look")) {
@@ -133,12 +143,13 @@ pub fn wanted(args: []const []const u8) bool {
 
 pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
     const arena = init.arena.allocator();
-    const options = parse(args) catch |err| {
+    const options = parse(arena, args) catch |err| {
         try out.print("{t}\n", .{err});
         return out.writeAll(usage);
     };
     return run_window(init, out, options, .{
         .history = try places.state(arena, init.environ_map, "history.txt"),
+        .time_zones = try places.state(arena, init.environ_map, places.time_zones),
         .settings = try places.besideProgram(arena, init.io, Settings.file_name),
         .planets = try places.besideProgram(arena, init.io, Slots.file_name),
     });
@@ -149,10 +160,17 @@ fn unavailable(_: std.process.Init, out: *std.Io.Writer, _: Options, _: Files) !
 }
 
 test "window options" {
-    const options = try parse(&.{ "main.sfa", "--site", "30", "-95", "--shot", "a.png", "--at", "2" });
+    var state: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer state.deinit();
+    const arena = state.allocator();
+    const options = try parse(arena, &.{ "main.sfa", "--site", "30", "-95", "--shot", "a.png", "--at", "2", "--exposure", "0.5", "--theater", "20", "10", "3.5", "--beam", "9000" });
     try std.testing.expectEqualStrings("main.sfa", options.show.?);
     try std.testing.expectEqualStrings("-95", options.given.get(.longitude).?);
     try std.testing.expectEqual(@as(f64, 2), options.shot.?.at);
-    try std.testing.expectError(error.UnknownOption, parse(&.{"--rot"}));
+    try std.testing.expectEqualStrings("50", options.given.get(.beam_brightness).?);
+    try std.testing.expectEqualStrings("3.5", options.given.get(.theater_rim).?);
+    try std.testing.expectEqualStrings("300", options.given.get(.beam_width).?);
+    try std.testing.expect(options.given.get(.theater_light) == null);
+    try std.testing.expectError(error.UnknownOption, parse(arena, &.{"--rot"}));
     try std.testing.expect(!wanted(&.{ "play", "x" }));
 }

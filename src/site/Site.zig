@@ -6,9 +6,13 @@ const lines_kept = @import("../constants/scrollback.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 const Settings = @import("Settings.zig");
+const Zones = @import("tz/Zones.zig");
+const places = @import("places.zig");
 const Defocus = @import("../render/beam.zig").Defocus;
 const angle = @import("../show/value.zig").angle;
 const Source = @import("../sky/catalogs/source.zig").Source;
+const TheaterSettings = @import("../theater/Settings.zig");
+const seating = @import("../theater/seating.zig");
 
 const Site = @This();
 
@@ -32,6 +36,8 @@ aliases: []const Library.Alias,
 defocus: Defocus = .{},
 /// Lines of text that the window keeps.
 scrollback: usize = lines_kept.usual,
+/// The audience's theater and the projector's beam.
+theater: TheaterSettings = .{},
 stars: Library.StarChoice = .{},
 /// What cannot be read; the usual value is used.
 unreadable: ?Field = null,
@@ -68,6 +74,11 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
         }
     }
     if (readScrollback(orUsual(&values, .scrollback))) |lines| site.scrollback = lines else site.unreadable = .scrollback;
+    for (std.enums.values(TheaterSettings.Number)) |number| {
+        const field = Settings.theaterField(number);
+        if (number.read(orUsual(&values, field))) |value| number.in(&site.theater).* = value else site.unreadable = field;
+    }
+    if (std.meta.stringToEnum(seating.Plan, orUsual(&values, .theater_seats))) |plan| site.theater.seats = plan else site.unreadable = .theater_seats;
     for ([_]Field{ .latitude, .longitude }) |field| {
         const text = values.get(field);
         if (text.len == 0) continue;
@@ -82,7 +93,19 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
 pub fn fromFile(arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Given, file: ?[]const u8) !Site {
     const saved: ?Settings = if (file) |name| try Settings.load(arena, io, name) else null;
     const settings: Settings = saved orelse try .usual(arena);
-    return .of(arena, &settings, environ, given);
+    var site: Site = try .of(arena, &settings, environ, given);
+    const zones: Zones = try .load(arena, io, try places.state(arena, environ, places.time_zones));
+    try site.settle(arena, &zones);
+    return site;
+}
+
+/// Finds the time zone; until then it is this computer's.
+pub fn settle(site: *Site, arena: std.mem.Allocator, zones: *const Zones) error{OutOfMemory}!void {
+    const name = site.values.get(.time_zone);
+    if (site.unreadable == .time_zone) site.unreadable = null;
+    site.position.zone = .computer;
+    if (name.len == 0) return;
+    if (try zones.find(arena, name)) |zone| site.position.zone = .{ .named = zone } else site.unreadable = .time_zone;
 }
 
 /// The real folder for a path that may be the Digistar's, `/dsuser/...`.
@@ -106,8 +129,10 @@ pub fn option(arg: []const u8) ?Field {
     return switch (field) {
         .dsuser, .ad => field,
         // `--site` is the place, two numbers.
-        .site, .latitude, .longitude, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
+        .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
         .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
+        // These have options of their own.
+        .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_seats, .beam_width, .beam_brightness => null,
     };
 }
 

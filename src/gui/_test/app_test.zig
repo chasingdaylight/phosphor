@@ -1,20 +1,15 @@
 const std = @import("std");
 const App = @import("../App.zig");
+const Bench = @import("Bench.zig");
 const StatusBar = @import("../StatusBar.zig");
-const Library = @import("../../show/Library.zig");
-const Player = @import("../../show/Player.zig");
 
 const testing = std.testing;
 
 test "app: the full screen is the dome master or the audience's view" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, "no", "");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
-    var app: App = try .init(testing.allocator, testing.io, &player, .{}, .{}, .{ .io = testing.io });
-    defer app.deinit();
-    try app.resize(800, 600, 1);
+    var bench: Bench = undefined;
+    try bench.init(800, 600);
+    defer bench.deinit();
+    const app = &bench.app;
     try app.handle(.{ .full = .audience });
     try testing.expectEqual(.audience, app.full);
     // The keys walk, and the window is the view but for the line below.
@@ -45,14 +40,11 @@ test "status bar: the last line of a message" {
 }
 
 test "app: the arrows below the button box turn through its levels" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, "no", "");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
-    var app: App = try .init(testing.allocator, testing.io, &player, .{}, .{}, .{ .io = testing.io });
-    defer app.deinit();
-    try app.resize(1600, 900, 1);
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
     const pane = &app.screen.?.buttons;
     const row = pane.box.bottom() - 12;
     const left = pane.box.x + 20;
@@ -67,15 +59,11 @@ test "app: the arrows below the button box turn through its levels" {
 }
 
 test "app: text is selected with the mouse, copied and scrolled" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, "no", "");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
-    var app: App = try .init(testing.allocator, testing.io, &player, .{}, .{}, .{ .io = testing.io });
-    defer app.deinit();
-    try app.resize(1600, 900, 1);
-    for (0..200) |i| try app.console.say(.answer, try arena.allocator().print("line {d}", .{i}));
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    for (0..200) |i| try app.console.say(.answer, try bench.arena.allocator().print("line {d}", .{i}));
     _ = try app.draw();
     const view = &app.screen.?.console.view;
     const row = view.font.height;
@@ -86,7 +74,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try app.handle(.{ .move = .{ .x = left + 50 * view.font.width, .y = bottom - 2 } });
     try app.advance(0);
     try app.handle(.up);
-    try expectCopied(&app, "198\r\nline 199");
+    try expectCopied(app, "198\r\nline 199");
 
     // What one reads stays in place when there are new lines.
     try app.handle(.{ .key = .page_up });
@@ -95,7 +83,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try app.console.say(.answer, "new");
     _ = try app.draw();
     try testing.expectEqual(before + 1, view.scroll);
-    try expectCopied(&app, "198\r\nline 199");
+    try expectCopied(app, "198\r\nline 199");
     // The bar goes to the oldest line that is kept.
     app.scrollback = 100;
     app.touched = true;
@@ -109,33 +97,30 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try testing.expectEqual(0, view.scroll);
     try testing.expectEqual(null, try app.copy(testing.allocator));
     try app.handle(.select_all);
-    try expectCopied(&app, "draw stars");
+    try expectCopied(app, "draw stars");
     try app.cut();
     try testing.expectEqual(0, app.console.line.items.len);
 }
 
-fn expectCopied(app: *const App, wanted: []const u8) !void {
+fn expectCopied(app: *App, wanted: []const u8) !void {
     const words = (try app.copy(testing.allocator)).?;
     defer testing.allocator.free(words);
     try testing.expectEqualStrings(wanted, words);
 }
 
 test "app: many files playing take more lines, and give them back" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, "no", "");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
-    var app: App = try .init(testing.allocator, testing.io, &player, .{}, .{}, .{ .io = testing.io });
-    defer app.deinit();
-    try app.resize(1600, 900, 1);
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
     try player.command("show message 'hello'");
     _ = try app.draw();
     const pane = &app.screen.?.messages;
     const top = pane.view.box.y;
     const row = pane.font.height;
     try testing.expectEqual(row, pane.playing.box.height);
-    for (0..20) |i| try player.playText(try arena.allocator().print("shows/number{d}/main", .{i}), "9:00\tend\n");
+    for (0..20) |i| try player.playText(try bench.arena.allocator().print("shows/number{d}/main", .{i}), "9:00\tend\n");
     app.touched = true;
     _ = try app.draw();
     try testing.expect(pane.playing.box.height >= 3 * row);
@@ -148,14 +133,11 @@ test "app: many files playing take more lines, and give them back" {
 }
 
 test "app: the line on what is playing is copied" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, "no", "");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
-    var app: App = try .init(testing.allocator, testing.io, &player, .{}, .{}, .{ .io = testing.io });
-    defer app.deinit();
-    try app.resize(1600, 900, 1);
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
     try player.playText("shows/long/main", "9:00\tend\n");
     _ = try app.draw();
     const view = &app.screen.?.messages.playing;
@@ -164,9 +146,9 @@ test "app: the line on what is playing is copied" {
     try app.advance(0);
     // The clock goes on, the selection stays.
     _ = try app.draw();
-    try expectCopied(&app, "shows/long/main");
+    try expectCopied(app, "shows/long/main");
     try app.handle(.select_all);
-    try expectCopied(&app, "playing shows/long/main");
+    try expectCopied(app, "playing shows/long/main");
     // Another text begins anew, also while the button is held.
     try player.command("stop");
     app.touched = true;

@@ -43,6 +43,9 @@ pub const days_per_century = 100 * days_per_julian_year;
 /// The mean year of the calendar, by which `date` counts.
 pub const days_per_gregorian_year = 365.2425;
 pub const days_per_gregorian_century = 100 * days_per_gregorian_year;
+/// The calendar begins anew after so many years, weekdays included.
+pub const years_per_gregorian_cycle = 400;
+pub const days_per_gregorian_cycle = 146097;
 /// The year that the planet editor's orbits are counted in: the tropical
 /// year, rounded.
 pub const days_per_tropical_year = 365.2422;

@@ -1,10 +1,12 @@
 const std = @import("std");
+const Bench = @import("Bench.zig");
 const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
 const Library = @import("../../show/Library.zig");
 const Defocus = @import("../../render/beam.zig").Defocus;
 
 const Source = @import("../../sky/catalogs/source.zig").Source;
+const TheaterSettings = @import("../../theater/Settings.zig");
 
 const testing = std.testing;
 
@@ -47,17 +49,17 @@ test "settings: a file is read, changed and written, the rest kept" {
 }
 
 test "site: the command line, the environment, the file, the usual" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var environ: std.process.Environ.Map = .init(testing.allocator);
-    defer environ.deinit();
-    var settings: Settings = .{ .arena = arena.allocator() };
-    var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const settings = &bench.settings;
+    var site: Site = try bench.site(Site.nothing);
     try testing.expectEqualStrings("../dsuser", site.dsuser);
     try testing.expectEqual(@as(usize, 0), site.fixed.count());
     // The same whether a new file or nothing says it.
-    const new: Settings = try .usual(arena.allocator());
-    const same: Site = try .of(arena.allocator(), &new, &environ, Site.nothing);
+    const new: Settings = try .usual(arena);
+    const same: Site = try .of(arena, &new, &bench.environ, Site.nothing);
     try testing.expectEqualStrings("Boonshoft Museum of Discovery", same.values.get(.site));
     try testing.expectEqual(site.position, same.position);
     try testing.expectApproxEqAbs(@as(f64, -84.2), same.position.longitude, 1e-9);
@@ -65,82 +67,82 @@ test "site: the command line, the environment, the file, the usual" {
     try settings.set("PHOSPHOR_DSUSER", "saved");
     try settings.set("DS_SITE_LATITUDE", "-40:30");
     try settings.set("DS_SITE_LONGITUDE", "200");
-    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    site = try bench.site(Site.nothing);
     try testing.expectEqualStrings("saved", site.dsuser);
     try testing.expectEqual(@as(f64, -40.5), site.position.latitude);
     try testing.expectEqual(Site.Field.longitude, site.unreadable.?);
-    try environ.put("PHOSPHOR_DSUSER", "outside");
-    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    try bench.environ.put("PHOSPHOR_DSUSER", "outside");
+    site = try bench.site(Site.nothing);
     try testing.expectEqualStrings("outside", site.dsuser);
     try testing.expect(site.fixed.contains(.dsuser) and !site.fixed.contains(.latitude));
     var given = Site.nothing;
     given.set(.dsuser, "typed");
-    site = try .of(arena.allocator(), &settings, &environ, given);
+    site = try bench.site(given);
     try testing.expectEqualStrings("typed", site.dsuser);
 }
 
 test "site: the object library by the Digistar's path or a real one" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var environ: std.process.Environ.Map = .init(testing.allocator);
-    defer environ.deinit();
-    const settings: Settings = .{ .arena = arena.allocator() };
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
     var given = Site.nothing;
     given.set(.dsuser, "copy");
     const join = std.Io.Dir.path.join;
     for ([_][2]?[]const u8{ .{ null, null }, .{ "/dsuser/other/ad", "other/ad" }, .{ "real/ad", null } }) |case| {
         given.set(.ad, case[0]);
-        const site: Site = try .of(arena.allocator(), &settings, &environ, given);
-        const wanted = if (case[1]) |inside| try join(arena.allocator(), &.{ "copy", inside }) else case[0] orelse "";
+        const site: Site = try bench.site(given);
+        const wanted = if (case[1]) |inside| try join(arena, &.{ "copy", inside }) else case[0] orelse "";
         try testing.expectEqualStrings(wanted, site.ad);
     }
 }
 
 test "site: how far the beam goes out of focus" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var environ: std.process.Environ.Map = .init(testing.allocator);
-    defer environ.deinit();
-    var settings: Settings = .{ .arena = arena.allocator() };
-    var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const settings = &bench.settings;
+    var site: Site = try bench.site(Site.nothing);
     // The usual values are the beam's own.
     try testing.expectEqual(Defocus{}, site.defocus);
-    try testing.expectEqual(null, try site.complaint(arena.allocator()));
+    try testing.expectEqual(null, try site.complaint(arena));
     try settings.set("PHOSPHOR_DEFOCUS_CORE", "4");
     try settings.set("PHOSPHOR_DEFOCUS_SHARE", "50");
-    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    site = try bench.site(Site.nothing);
     try testing.expectEqual(Defocus{ .core = 4, .share = 0.5 }, site.defocus);
     for ([_][]const u8{ "0", "100", "nan", "wide" }) |text| {
         try settings.set("PHOSPHOR_DEFOCUS_CORE", text);
-        site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+        site = try bench.site(Site.nothing);
         try testing.expectEqual(Site.Field.defocus_core, site.unreadable.?);
         try testing.expectEqual(@as(f32, 12), site.defocus.core);
     }
 }
 
 test "settings: the star catalog, its file and its mirrors" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var environ: std.process.Environ.Map = .init(testing.allocator);
-    defer environ.deinit();
-    var settings: Settings = try .usual(arena.allocator());
-    var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const settings = &bench.settings;
+    settings.* = try .usual(arena);
+    var site: Site = try bench.site(Site.nothing);
     try testing.expectEqual(.sao, site.stars.source);
-    try testing.expectEqual(Source.hyg.mirrors().ptr, (try settings.mirrors(arena.allocator(), .hyg)).ptr);
-    settings = try .parse(arena.allocator(),
+    try testing.expectEqual(Source.hyg.mirrors().ptr, (try settings.mirrors(arena, .hyg)).ptr);
+    settings.* = try .parse(arena,
         \\setenv PHOSPHOR_STARS hyg
         \\setenv PHOSPHOR_STARS_HYG D:/hyg.csv
         \\setenv PHOSPHOR_STARS_HYG_MIRRORS 'https://one/hyg.csv  https://two/hyg.csv.gz'
     );
-    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    site = try bench.site(Site.nothing);
     try testing.expectEqual(.hyg, site.stars.source);
     try testing.expectEqualStrings("D:/hyg.csv", site.stars.file);
-    const mirrors = try settings.mirrors(arena.allocator(), .hyg);
+    const mirrors = try settings.mirrors(arena, .hyg);
     try testing.expectEqual(2, mirrors.len);
     try testing.expectEqualStrings("https://two/hyg.csv.gz", mirrors[1]);
-    try testing.expectEqual(Source.yale.mirrors().ptr, (try settings.mirrors(arena.allocator(), .yale)).ptr);
+    try testing.expectEqual(Source.yale.mirrors().ptr, (try settings.mirrors(arena, .yale)).ptr);
     try settings.set("PHOSPHOR_STARS", "messier");
-    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    site = try bench.site(Site.nothing);
     try testing.expectEqual(Site.Field.stars, site.unreadable.?);
     try testing.expectEqual(.sao, site.stars.source);
 }
@@ -173,4 +175,27 @@ test "library: aliases of folders" {
 test "site: the lines kept to scroll back to" {
     try testing.expectEqual(250, Site.readScrollback("250"));
     for ([_][]const u8{ "", "0", "99", "1000001", "-500", "many" }) |text| try testing.expectEqual(null, Site.readScrollback(text));
+}
+
+test "site: the theater and the beam" {
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const settings = &bench.settings;
+    settings.* = try .usual(arena);
+    var site: Site = try bench.site(Site.nothing);
+    try testing.expectEqual(TheaterSettings{}, site.theater);
+    try settings.set("PHOSPHOR_THEATER_RIM", "3.1");
+    try settings.set("PHOSPHOR_THEATER_SEATS", "rings");
+    try settings.set("PHOSPHOR_BEAM_WIDTH", "80");
+    var given = Site.nothing;
+    given.set(.beam_width, "120");
+    site = try bench.site(given);
+    try testing.expectEqual(TheaterSettings{ .rim = 3.1, .seats = .rings, .beam = 120 }, site.theater);
+    try testing.expect(site.unreadable == null);
+    try settings.set("PHOSPHOR_THEATER_DIAMETER", "nan");
+    site = try bench.site(Site.nothing);
+    try testing.expectEqual(.theater_diameter, site.unreadable.?);
+    try testing.expectEqual(15, site.theater.diameter);
 }

@@ -121,5 +121,5 @@ pub fn irregular(gpa: std.mem.Allocator) Error!Model {
 /// A unit vector, no direction being likelier than another.
 pub fn anyWay(random: std.Random) vec.Vec {
     const height = 2 * random.float(f64) - 1;
-    return Pen.direction(std.math.tau * random.float(f64), std.math.asin(height));
+    return vec.direction(std.math.tau * random.float(f64), std.math.asin(height));
 }

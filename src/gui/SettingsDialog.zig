@@ -9,6 +9,7 @@ const StarChoices = @import("StarChoices.zig");
 const Alias = @import("../show/Library.zig").Alias;
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
+const Zones = @import("../site/tz/Zones.zig");
 const Defocus = @import("../render/beam.zig").Defocus;
 
 const SettingsDialog = @This();
@@ -19,12 +20,13 @@ const id_field = 100;
 const id_browse = 200;
 const field_count = @typeInfo(Field).@"enum".field_names.len;
 
-const rows = [_]struct { field: Field, label: []const u8, browse: bool = false }{
+const rows = [_]struct { field: Field, label: []const u8, kind: enum { text, folder, zone } = .text }{
     .{ .field = .site, .label = "Site name" },
     .{ .field = .latitude, .label = "Latitude (dd:mm:ss, south is negative)" },
     .{ .field = .longitude, .label = "Longitude (dd:mm:ss, west is negative)" },
-    .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.usual(.dsuser), .browse = true },
-    .{ .field = .ad, .label = "Object library (ad:); if empty, the built-in one", .browse = true },
+    .{ .field = .time_zone, .label = "Time zone; if empty, this computer's", .kind = .zone },
+    .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.usual(.dsuser), .kind = .folder },
+    .{ .field = .ad, .label = "Object library (ad:); if empty, the built-in one", .kind = .folder },
     .{ .field = .defocus_core, .label = "Most defocus: width, times the sharp beam's" },
     .{ .field = .defocus_penumbra, .label = "Defocus: width of the glow, times the beam's" },
     .{ .field = .defocus_share, .label = "Most defocus: light in the glow, percent" },
@@ -47,13 +49,15 @@ aliases: w.Handle = null,
 stars: StarChoices = .{},
 gpa: std.mem.Allocator = undefined,
 io: std.Io = undefined,
+zones: *const Zones = undefined,
 
-/// `dialog` must not move while it is open.
-pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, owner: w.Handle, scale: f64, settings: *const Settings, site: *const Site, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
+/// `dialog` and `zones` must not move while it is open.
+pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, owner: w.Handle, scale: f64, settings: *const Settings, site: *const Site, zones: *const Zones, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
     const form = &dialog.form;
     if (form.handle != null) return;
     dialog.gpa = gpa;
     dialog.io = io;
+    dialog.zones = zones;
     const height = 2 * margin + (rows.len + 3) * line_height + StarChoices.height + alias_height;
     try form.open(owner, scale, w.wide("Settings"), .{ .width = width, .height = height });
     errdefer form.close();
@@ -61,15 +65,21 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     var top: i32 = margin;
     for (rows) |row| {
         const field_id: usize = @backingInt(row.field);
-        const taken: i32 = if (row.browse) button_width + 8 else 0;
+        const taken: i32 = if (row.kind == .folder) button_width + 8 else 0;
         const room = width - 2 * margin - label_width - taken;
         _ = try form.child(arena, "STATIC", row.label, 0, .{ margin, top + 3, label_width, box_height }, 0);
         // What the command line or the environment decides is only shown.
         const fixed = site.fixed.contains(row.field);
         const locked = lock(site, row.field);
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
-        dialog.boxes.set(row.field, try form.child(arena, "EDIT", text, w.control.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id));
-        if (row.browse) _ = try form.child(arena, "BUTTON", "Browse...", w.control.tab_stop | locked, .{ width - margin - button_width, top, button_width, box_height }, id_browse + field_id);
+        const box = if (row.kind == .zone)
+            // The height is that of the list when it is down.
+            try form.child(arena, "COMBOBOX", "", w.control.typed_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
+        else
+            try form.child(arena, "EDIT", text, w.control.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id);
+        dialog.boxes.set(row.field, box);
+        if (row.kind == .zone) try fillZones(arena, zones, box, text);
+        if (row.kind == .folder) _ = try form.child(arena, "BUTTON", "Browse...", w.control.tab_stop | locked, .{ width - margin - button_width, top, button_width, box_height }, id_browse + field_id);
         top += line_height;
     }
     try dialog.stars.open(form, arena, environ, settings, site, margin, top + 4, width - 2 * margin);
@@ -88,6 +98,15 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     top += note_height + 8;
     _ = try form.addAnswers(arena, width - margin, top, "OK");
     form.show(dialog.boxes.get(.site));
+}
+
+/// All names, and `text` in the field.
+fn fillZones(arena: std.mem.Allocator, zones: *const Zones, box: w.Handle, text: []const u8) error{OutOfMemory}!void {
+    for (try zones.list(arena)) |name| {
+        const words = try Form.wideOf(arena, name);
+        _ = w.SendMessageW(box, w.combo_box.add, 0, @bitCast(@intFromPtr(words.ptr)));
+    }
+    _ = w.SetWindowTextW(box, try Form.wideOf(arena, text));
 }
 
 /// Gives a download up, too.
@@ -123,14 +142,16 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
             }),
             .scrollback => if (Site.readScrollback(text) == null) return dialog.form.rejectInput(box, comptime rangeWords(scrollback.range, 1)),
             .latitude, .longitude => if (Site.readPlace(row.field, text) == null) return dialog.form.rejectInput(box, "That is not a latitude or longitude; write 40:46:00 or -111.88."),
+            .time_zone => if (try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),
             .dsuser, .ad => {
                 // The box of the user files comes first.
                 const path = if (row.field == .dsuser) text else try Site.real(arena, text, try dialog.dsuser(arena));
                 var folder = std.Io.Dir.cwd().openDir(io, path, .{}) catch return dialog.form.rejectInput(box, "There is no such folder.");
                 folder.close(io);
             },
-            // `StarChoices` has them.
+            // `StarChoices` and `TheaterDialog` have them.
             .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => unreachable,
+            .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_seats, .beam_width, .beam_brightness => unreachable,
         }
     }
     var list: std.ArrayList(Alias) = .empty;

@@ -27,6 +27,7 @@ test {
     _ = @import("show/_test/scope_test.zig");
     _ = @import("show/_test/paint_test.zig");
     _ = @import("show/_test/devices_test.zig");
+    _ = @import("show/dials/_test/dials_test.zig");
     _ = @import("show/_test/system_buttons_test.zig");
     _ = @import("show/_test/report_test.zig");
     _ = @import("show/_test/library_test.zig");
@@ -37,6 +38,7 @@ test {
     _ = @import("cli/_test/serve_test.zig");
     _ = @import("gui/layout.zig");
     _ = @import("site/_test/site_test.zig");
+    _ = @import("site/tz/_test/time_zone_test.zig");
     _ = @import("gpu/_test/gpu_test.zig");
     _ = @import("sky/_test/sky_test.zig");
     _ = @import("sky/_test/stars_test.zig");
@@ -45,7 +47,13 @@ test {
     _ = @import("theater/_test/theater_test.zig");
     _ = @import("gui/_test/sources_test.zig");
     _ = @import("gui/_test/licenses_test.zig");
-    if (@import("builtin").target.os.tag == .windows) _ = @import("gui/_test/app_test.zig");
+    if (@import("builtin").target.os.tag == .windows) {
+        _ = @import("gui/_test/app_test.zig");
+        _ = @import("gui/TheaterDialog.zig");
+        _ = @import("gui/_test/dial_pane_test.zig");
+        _ = @import("gui/show_clock.zig");
+        _ = @import("gui/ValueField.zig");
+    }
     _ = @import("objects/_test/objects_test.zig");
     _ = @import("objects/_test/figures_test.zig");
     _ = @import("objects/_test/boundaries_test.zig");

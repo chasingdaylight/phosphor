@@ -20,7 +20,12 @@ pub const lamp_dim = 0x6b4a14;
 pub const lamp_pressed = 0x58d848;
 pub const lamp_empty = 0x2a2214;
 pub const on_lamp = 0x1a1206;
-/// The system's buttons beside it.
+/// The dials.
+pub const knob = 0x4a4f4c;
+pub const knob_dim = 0x262b28;
+pub const knob_rim = 0x5f6963;
+pub const knob_notch = 0xf2f5f2;
+/// The system's buttons beside the box.
 pub const system_lamp = 0x5ab4f0;
 pub const system_dark = 0x16303f;
 pub const on_system_lamp = 0x08141c;

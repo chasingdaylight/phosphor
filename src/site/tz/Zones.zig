@@ -1,0 +1,228 @@
+//! The IANA Time Zone Database, from its source: the file `tzdata.zi`, or
+//! any of the files that it is made of.
+const std = @import("std");
+const compile = @import("compile.zig");
+const when = @import("when.zig");
+const limits = @import("../../constants/limits.zig");
+const physical = @import("../../constants/physical.zig");
+const years = @import("../../constants/time_zones.zig").years;
+
+const Zones = @This();
+
+pub const Error = when.Error || error{OutOfMemory};
+
+const built_in = @embedFile("../../data/tzdata.zi");
+const version_mark = "# version ";
+/// In seconds.
+const cycle = physical.days_per_gregorian_cycle * std.time.s_per_day;
+
+/// The release, such as `2026f`.
+version: []const u8,
+origin: enum { built_in, kept } = .built_in,
+rules: []const compile.Rule,
+eras: []const compile.Era,
+zones: std.array_hash_map.String(Entry),
+/// The last year that a rule or an era names.
+last_year: i64,
+
+const Entry = union(enum) {
+    /// Its lines, in `eras`.
+    eras: struct { from: usize, to: usize },
+    /// Another name for this one.
+    link: []const u8,
+};
+
+pub const Zone = struct {
+    /// Before the first change.
+    first: i64,
+    changes: []const compile.Change,
+    /// The changes go on for good; the last years stand for all after them.
+    repeats: bool,
+
+    /// How far local time is ahead of Universal Time, in seconds, at a time
+    /// in seconds from the beginning of 1970.
+    pub fn offsetAt(zone: Zone, seconds: i64) i64 {
+        if (zone.changes.len == 0) return zone.first;
+        const last = zone.changes[zone.changes.len - 1].time;
+        const time = if (seconds <= last or !zone.repeats) seconds else last - @mod(last - seconds, cycle);
+        const after = std.sort.upperBound(compile.Change, zone.changes, time, struct {
+            fn compare(wanted: i64, change: compile.Change) std.math.Order {
+                return std.math.order(wanted, change.time);
+            }
+        }.compare);
+        return if (after == 0) zone.first else zone.changes[after - 1].offset;
+    }
+};
+
+/// The one that is built in.
+pub fn builtIn(arena: std.mem.Allocator) error{OutOfMemory}!Zones {
+    return parse(arena, built_in) catch |err| switch (err) {
+        error.OutOfMemory => |it| it,
+        // A test reads all of it.
+        error.Malformed => unreachable,
+    };
+}
+
+/// The one kept in `file`, unless there is none, it cannot be read, or the
+/// built-in one is newer.
+pub fn load(arena: std.mem.Allocator, io: std.Io, file: ?[]const u8) error{OutOfMemory}!Zones {
+    const own = try builtIn(arena);
+    const text = std.Io.Dir.cwd().readFileAlloc(io, file orelse return own, arena, .limited(limits.time_zone_bytes)) catch |err| switch (err) {
+        error.OutOfMemory => |it| return it,
+        else => return own,
+    };
+    var kept = parse(arena, text) catch |err| switch (err) {
+        error.OutOfMemory => |it| return it,
+        error.Malformed => return own,
+    };
+    if (!isNewer(kept.version, own.version)) return own;
+    kept.origin = .kept;
+    return kept;
+}
+
+/// Of two releases, a year and a letter.
+pub fn isNewer(version: []const u8, than: []const u8) bool {
+    return std.mem.order(u8, version, than) == .gt;
+}
+
+/// `text` must stay.
+pub fn parse(arena: std.mem.Allocator, text: []const u8) Error!Zones {
+    var rules: std.ArrayList(compile.Rule) = .empty;
+    var eras: std.ArrayList(compile.Era) = .empty;
+    var made: Zones = .{ .version = "", .rules = &.{}, .eras = &.{}, .zones = .empty, .last_year = years[0] };
+    // The zone whose lines go on.
+    var open: ?[]const u8 = null;
+    var lines = std.mem.tokenizeAny(u8, text, "\r\n");
+    while (lines.next()) |raw| {
+        if (made.version.len == 0 and std.mem.startsWith(u8, raw, version_mark)) made.version = std.mem.trim(u8, raw[version_mark.len..], " ");
+        var buffer: [12][]const u8 = undefined;
+        const words = try split(raw, &buffer);
+        if (words.len == 0) continue;
+        if (open) |name| {
+            open = if (try made.addEra(arena, &eras, name, words)) name else null;
+        } else if (when.short(words[0], "Rule")) {
+            try rules.append(arena, try made.readRule(words[1..]));
+        } else if (when.short(words[0], "Zone")) {
+            if (words.len < 3) return error.Malformed;
+            try made.zones.put(arena, words[1], .{ .eras = .{ .from = eras.items.len, .to = eras.items.len } });
+            if (try made.addEra(arena, &eras, words[1], words[2..])) open = words[1];
+        } else if (when.short(words[0], "Link")) {
+            if (words.len != 3) return error.Malformed;
+            try made.zones.put(arena, words[2], .{ .link = words[1] });
+        } else return error.Malformed;
+    }
+    if (open != null or made.version.len == 0 or made.zones.count() == 0) return error.Malformed;
+    made.rules = rules.items;
+    made.eras = eras.items;
+    return made;
+}
+
+/// The words of a line, without what is after `#`.
+fn split(line: []const u8, buffer: *[12][]const u8) when.Error![]const []const u8 {
+    var count: usize = 0;
+    var each = std.mem.tokenizeAny(u8, line, " \t");
+    while (each.next()) |word| : (count += 1) {
+        if (word[0] == '#') break;
+        if (count == buffer.len) return error.Malformed;
+        buffer[count] = word;
+    }
+    return buffer[0..count];
+}
+
+/// Name, first and last year, a blank, month, day, time, what is saved, and
+/// letters.
+fn readRule(zones: *Zones, words: []const []const u8) when.Error!compile.Rule {
+    if (words.len < 8) return error.Malformed;
+    const first = try zones.readYear(words[1], null);
+    var save = words[7];
+    // It may say whether it counts as summer time.
+    if (save.len > 1 and (save[save.len - 1] == 's' or save[save.len - 1] == 'd')) save = save[0 .. save.len - 1];
+    return .{
+        .name = words[0],
+        .first = first,
+        .last = try zones.readYear(words[2], first),
+        .when = try .parse(words[4..7]),
+        .save = try when.readTime(save),
+    };
+}
+
+fn readYear(zones: *Zones, word: []const u8, first: ?i64) when.Error!i64 {
+    if (first) |year| if (when.short(word, "only")) return year;
+    if (word.len > 1 and when.short(word, "minimum")) return years[0];
+    if (word.len > 1 and when.short(word, "maximum")) return std.math.maxInt(i64);
+    const year = std.fmt.parseInt(i64, word, 10) catch return error.Malformed;
+    if (year < years[0] or year > years[1]) return error.Malformed;
+    zones.last_year = @max(zones.last_year, year);
+    return year;
+}
+
+/// Standard time, rules, a name, and until when. True if it does not hold
+/// for good.
+fn addEra(zones: *Zones, arena: std.mem.Allocator, eras: *std.ArrayList(compile.Era), name: []const u8, words: []const []const u8) Error!bool {
+    if (words.len < 3) return error.Malformed;
+    const rules = words[1];
+    const fixed = rules[0] == '-' or std.ascii.isDigit(rules[0]);
+    try eras.append(arena, .{
+        .standard = try when.readTime(words[0]),
+        .saving = if (fixed) .{ .fixed = try when.readTime(rules) } else .{ .rules = rules },
+        .until = if (words.len > 3) .{ .year = try zones.readYear(words[3], null), .when = try .parse(words[4..]) } else null,
+    });
+    zones.zones.getPtr(name).?.eras.to = eras.items.len;
+    return words.len > 3;
+}
+
+/// By any of its names, such as `US/Central` or `America/Chicago`, in small
+/// letters or large. Null if there is no such zone.
+pub fn find(zones: *const Zones, arena: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?Zone {
+    const place = for (zones.zones.keys(), 0..) |one, i| {
+        if (std.ascii.eqlIgnoreCase(one, name)) break i;
+    } else return null;
+    var entry = zones.zones.values()[place];
+    // A link may lead to another.
+    for (0..4) |_| switch (entry) {
+        .link => |to| entry = zones.zones.get(to) orelse return null,
+        .eras => |it| {
+            const eras = zones.eras[it.from..it.to];
+            const last_year = zones.last_year + 1 + physical.years_per_gregorian_cycle;
+            const made = try compile.changes(arena, eras, zones.rules, last_year);
+            return .{
+                .first = eras[0].standard + switch (eras[0].saving) {
+                    .fixed => |save| save,
+                    .rules => 0,
+                },
+                .changes = made,
+                .repeats = made.len > 0 and made[made.len - 1].time > (when.When{}).in(zones.last_year + 2),
+            };
+        },
+    };
+    return null;
+}
+
+/// All names, in the order of the alphabet, but for `Factory`, which stands
+/// for a zone that is not set.
+pub fn list(zones: *const Zones, arena: std.mem.Allocator) error{OutOfMemory}![]const []const u8 {
+    var all: std.ArrayList([]const u8) = try .initCapacity(arena, zones.zones.count());
+    for (zones.zones.keys()) |name| if (!std.mem.eql(u8, name, "Factory")) all.appendAssumeCapacity(name);
+    const names = all.items;
+    std.mem.sortUnstable([]const u8, names, {}, struct {
+        fn before(_: void, a: []const u8, b: []const u8) bool {
+            return std.ascii.lessThanIgnoreCase(a, b);
+        }
+    }.before);
+    return names;
+}
+
+/// Whether all rules and links are there: a file cut short may still read
+/// well.
+pub fn check(zones: *const Zones) when.Error!void {
+    for (zones.eras) |era| switch (era.saving) {
+        .fixed => {},
+        .rules => |name| for (zones.rules) |rule| {
+            if (std.mem.eql(u8, rule.name, name)) break;
+        } else return error.Malformed,
+    };
+    for (zones.zones.values()) |entry| switch (entry) {
+        .eras => {},
+        .link => |to| if (!zones.zones.contains(to)) return error.Malformed,
+    };
+}

@@ -6,10 +6,14 @@ const Files = @import("../cli/gui.zig").Files;
 const Form = @import("Form.zig");
 const PlanetEditor = @import("PlanetEditor.zig");
 const SettingsDialog = @import("SettingsDialog.zig");
+const TheaterDialog = @import("TheaterDialog.zig");
 const Window = @import("Window.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
+const Update = @import("../site/tz/Update.zig");
+const Zones = @import("../site/tz/Zones.zig");
 const Slots = @import("../sky/Slots.zig");
+const Number = @import("../theater/Settings.zig").Number;
 const version = @import("build_options").version;
 
 const Preferences = @This();
@@ -27,12 +31,16 @@ site: Site,
 unread: ?anyerror = null,
 /// There is no file yet.
 new: bool = false,
+/// The world's time zones.
+zones: Zones,
+zones_update: Update,
 /// The operator's asteroids and comets.
 slots: Slots,
 /// Their file; null if there is no place for one.
 slots_file: ?[]const u8,
 dialog: SettingsDialog = .{},
 editor: PlanetEditor = .{},
+theater: TheaterDialog = .{},
 
 pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Site.Given, files: Files) error{OutOfMemory}!Preferences {
     var settings: Settings = try .usual(arena);
@@ -44,19 +52,30 @@ pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, enviro
             if (found) |saved| settings = saved else new = true;
         } else |err| unread = err;
     }
-    const site: Site = try .of(arena, &settings, environ, given);
+    var site: Site = try .of(arena, &settings, environ, given);
+    const zones: Zones = try .load(arena, io, files.time_zones);
+    try site.settle(arena, &zones);
     const slots: Slots = if (files.planets) |name| try .load(arena, io, name) else .{};
-    return .{ .slots = slots, .slots_file = files.planets, .gpa = gpa, .arena = arena, .io = io, .environ = environ, .given = given, .file = file, .settings = settings, .site = site, .unread = unread, .new = new };
+    const update_zones: Update = .{ .gpa = gpa, .io = io, .file = files.time_zones, .version = zones.version };
+    return .{ .zones = zones, .zones_update = update_zones, .slots = slots, .slots_file = files.planets, .gpa = gpa, .arena = arena, .io = io, .environ = environ, .given = given, .file = file, .settings = settings, .site = site, .unread = unread, .new = new };
 }
 
 pub fn close(preferences: *Preferences) void {
+    preferences.zones_update.stop();
     preferences.dialog.close();
     preferences.editor.form.close();
+    // There is no one left to tell if it fails.
+    const changed = preferences.takeTheater() catch false;
+    preferences.theater.form.close();
+    const file = preferences.file orelse return;
+    if (changed and preferences.unread == null) preferences.settings.save(preferences.io, file) catch {};
 }
 
-/// Writes the file the first time. If that fails there is time to say
-/// so when something is changed.
+/// Writes the file the first time, and looks for newer time zones. If it
+/// cannot be written there is time to say so when something is changed.
+/// `preferences` must not move from then on.
 pub fn begin(preferences: *Preferences) void {
+    preferences.zones_update.start();
     if (preferences.new) preferences.settings.save(preferences.io, preferences.file.?) catch {};
     preferences.new = false;
 }
@@ -89,7 +108,7 @@ pub fn title(preferences: *const Preferences, window: *Window) error{OutOfMemory
 }
 
 pub fn openSettings(preferences: *Preferences, window: *Window) error{OutOfMemory}!void {
-    preferences.dialog.open(preferences.gpa, preferences.arena, preferences.io, preferences.environ, window.handle, window.scale(), &preferences.settings, &preferences.site, preferences.file) catch |err| switch (err) {
+    preferences.dialog.open(preferences.gpa, preferences.arena, preferences.io, preferences.environ, window.handle, window.scale(), &preferences.settings, &preferences.site, &preferences.zones, preferences.file) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => {},
     };
@@ -102,9 +121,18 @@ pub fn openPlanets(preferences: *Preferences, window: *Window) error{OutOfMemory
     };
 }
 
-/// Does what the open dialog was told since the last call.
+pub fn openTheater(preferences: *Preferences, window: *Window, app: *const App) error{OutOfMemory}!void {
+    preferences.theater.open(preferences.arena, window.handle, window.scale(), app.theater.settings, preferences.file) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.WindowSystem => {},
+    };
+}
+
+/// Does what the open dialogs were told since the last call.
 pub fn update(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemory}!void {
     try preferences.dialog.update();
+    try preferences.updateTheater(app);
+    try preferences.updateZones(app);
     for ([_]*Form{ &preferences.dialog.form, &preferences.editor.form }) |form| {
         const answer = form.answer;
         form.answer = .none;
@@ -122,6 +150,60 @@ fn takeSettings(preferences: *Preferences, window: *Window, app: *App) error{Out
     try preferences.apply(window, app);
     try preferences.save(app);
     return true;
+}
+
+/// Takes newer time zones when they have come.
+fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
+    const arena = preferences.arena;
+    const words = switch (preferences.zones_update.poll() orelse return) {
+        .current => return,
+        .failed => try arena.print("The latest time zone data could not be downloaded; release {s}, {s}, is used.", .{ preferences.zones.version, switch (preferences.zones.origin) {
+            .kept => "downloaded before",
+            .built_in => "built in",
+        } }),
+        .newer => |text| blk: {
+            defer preferences.gpa.free(text);
+            preferences.zones = Zones.parse(arena, try arena.dupe(u8, text)) catch |err| switch (err) {
+                error.OutOfMemory => |it| return it,
+                // It was read before it was sent here.
+                error.Malformed => return,
+            };
+            preferences.zones.origin = .kept;
+            try preferences.site.settle(arena, &preferences.zones);
+            app.player.site.zone = preferences.site.position.zone;
+            break :blk try arena.print("Time zone data: release {s} is downloaded.", .{preferences.zones.version});
+        },
+    };
+    try app.player.say(.message, words);
+}
+
+fn updateTheater(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
+    const dialog = &preferences.theater;
+    if (dialog.update()) try app.setTheater(dialog.settings);
+    if (dialog.form.answer == .none) return;
+    const changed = try preferences.takeTheater();
+    dialog.form.close();
+    if (changed) try preferences.save(app);
+}
+
+/// Puts what was changed in the theater's dialog into the settings, and
+/// not what only the command line or the environment says. True if
+/// anything was.
+fn takeTheater(preferences: *Preferences) error{OutOfMemory}!bool {
+    const dialog = &preferences.theater;
+    if (dialog.form.handle == null) return false;
+    var changed = false;
+    for (std.enums.values(Number)) |number| {
+        const value = number.in(&dialog.settings).*;
+        if (value == number.in(&dialog.before).*) continue;
+        try preferences.settings.set(Settings.theaterField(number).variable(), try preferences.arena.print("{d}", .{value}));
+        changed = true;
+    }
+    if (dialog.settings.seats != dialog.before.seats) {
+        try preferences.settings.set(Site.Field.variable(.theater_seats), @tagName(dialog.settings.seats));
+        changed = true;
+    }
+    return changed;
 }
 
 fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
@@ -144,6 +226,7 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
 
 fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemory}!void {
     preferences.site = try .of(preferences.arena, &preferences.settings, preferences.environ, preferences.given);
+    try preferences.site.settle(preferences.arena, &preferences.zones);
     app.player.library.move(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
     app.player.library.chooseStars(preferences.site.stars);
     app.player.resettle(preferences.site.position);

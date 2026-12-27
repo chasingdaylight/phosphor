@@ -140,6 +140,7 @@ Ashlesha
 Ashtaroth
 Ashvini
 Asich
+astc
 Astronomisches
 Asuia
 Asuusiha
@@ -553,7 +554,9 @@ mk
 Monkar
 moonnrp
 moonproj
+msctls
 msftedit
+MSYS
 Mufrid
 Mufride
 Muhlif
@@ -665,6 +668,7 @@ Rasalegti
 Rasalgethi
 Rasalhague
 Rasalnaqa
+rasterizer
 Rayet
 rdfs
 Rechen-Institut
@@ -740,6 +744,7 @@ Septentrionalis
 sexagesimal
 sfa
 sfl
+SFLOAT
 Shakata
 Shakh
 Shamaliyy
@@ -773,6 +778,7 @@ SPIR-V
 spirv
 spondylus
 springline
+SRGB
 Stellarium
 Stellio
 Stephanos
@@ -851,11 +857,13 @@ Turais
 Tureis
 Tusizuo
 tweens
+tzcode
 Udang
 Udkadua
 Ukdah
 Ulfskeptr
 unblank
+UNORM
 Unuk
 Unukalhai
 Unukalhay

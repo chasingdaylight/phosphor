@@ -108,9 +108,7 @@ pub const Painter = struct {
     }
 };
 
-fn radians(degrees: f64) f64 {
-    return std.math.degreesToRadians(degrees);
-}
+const radians = std.math.degreesToRadians;
 
 /// An object's own space to its parent's.
 pub fn placement(body: *const Stage.Body) mat.Affine {

@@ -142,10 +142,7 @@ fn dropTweens(stage: *Stage, body: u32, prop: ?Prop) void {
 pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, until: ?f64, chain: bool) error{OutOfMemory}!void {
     const item = &stage.bodies.items[body];
     switch (prop) {
-        .brightness => if (body != observer and !item.lit) {
-            item.values.set(.brightness, .{ stage.brightness(body, 0), 0, 0 });
-            item.lit = true;
-        },
+        .brightness => stage.ownBrightness(body),
         .position => if (!relative) {
             item.rides = null;
         },
@@ -188,9 +185,18 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
     try stage.tweens.append(stage.arena, .{ .body = body, .prop = prop, .from = from, .to = to, .start = @min(start, end), .end = end });
 }
 
-fn halt(stage: *Stage, body: u32, prop: Prop) void {
+/// Ends a motion or a rate at once.
+pub fn halt(stage: *Stage, body: u32, prop: Prop) void {
     stage.dropTweens(body, prop);
     stage.bodies.items[body].values.set(prop, .{ 0, 0, 0 });
+}
+
+/// Gives a body the brightness it has as a member, for its own.
+pub fn ownBrightness(stage: *Stage, index: u32) void {
+    const body = &stage.bodies.items[index];
+    if (index == observer or body.lit) return;
+    body.values.set(.brightness, .{ stage.brightness(index, 0), 0, 0 });
+    body.lit = true;
 }
 
 /// Percent; a body without a brightness of its own has that of the

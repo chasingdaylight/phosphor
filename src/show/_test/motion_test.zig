@@ -3,9 +3,8 @@ const orient = @import("../attitude.zig");
 const calendar = @import("../calendar.zig");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
-const Library = @import("../Library.zig");
-const Player = @import("../Player.zig");
 const Stage = @import("../Stage.zig");
+const Bench = @import("Bench.zig");
 const mat = @import("../../render/mat.zig");
 
 const testing = std.testing;
@@ -101,11 +100,11 @@ test "stage: relative turns and drifts, facing and blinking" {
 }
 
 test "player: stop ends the other files, not the one that says it" {
-    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
-    defer arena.deinit();
-    var library: Library = .init(testing.allocator, testing.io, ".", ".");
-    defer library.deinit();
-    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const player = &bench.player;
+    player.holds = false;
     try player.playText("long", " dec g ship\n1:00 end\n");
     try player.playText("short", "1 stop\n adj ship bri 40\n9 end\n");
     try player.advance(2);

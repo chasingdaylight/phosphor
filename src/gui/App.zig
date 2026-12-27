@@ -8,8 +8,8 @@ const Canvas = @import("Canvas.zig");
 const ConsolePane = @import("ConsolePane.zig");
 const Fallback = @import("Fallback.zig");
 const MessagePane = @import("MessagePane.zig");
-const RoomPane = @import("RoomPane.zig");
-const StatusBar = @import("StatusBar.zig");
+const Screen = @import("Screen.zig");
+const ValueField = @import("ValueField.zig");
 const layout = @import("layout.zig");
 const theme = @import("theme.zig");
 const lines_kept = @import("../constants/scrollback.zig");
@@ -20,6 +20,7 @@ const Defocus = @import("../render/beam.zig").Defocus;
 const tone = @import("../render/tone.zig");
 const Lids = @import("../gpu/cover.zig").Lids;
 const Player = @import("../show/Player.zig");
+const DialInput = @import("../show/dials/Input.zig");
 const Theater = @import("../theater/Theater.zig");
 
 const App = @This();
@@ -28,57 +29,6 @@ pub const Error = Canvas.Error || error{OutOfMemory};
 
 /// What F11 fills the window with.
 pub const Full = @import("../cli/gui.zig").Full;
-
-/// What depends on the window's size.
-const Screen = struct {
-    canvas: Canvas,
-    font: Canvas.Font,
-    dome: Box,
-    audience: Box,
-    messages: MessagePane,
-    buttons: ButtonPane,
-    room: RoomPane,
-    console: ConsolePane,
-
-    fn init(width: u32, height: u32, scale: f64) Error!Screen {
-        const panes = layout.of(width, height, scale);
-        const gap: i32 = @intFromFloat(@round(8 * scale));
-        var canvas: Canvas = try .init(width, height);
-        errdefer canvas.deinit();
-        const font = try canvas.newFont(@intFromFloat(@round(18 * scale)), false);
-        errdefer font.deinit();
-        return .{
-            .canvas = canvas,
-            .font = font,
-            .dome = panes.dome,
-            .audience = panes.audience,
-            .messages = .{ .box = panes.messages, .font = font, .gap = gap, .view = .{ .font = font }, .playing = .{ .font = font } },
-            .buttons = try .init(&canvas, panes.buttons, font, gap),
-            .room = .{ .box = panes.room, .font = font, .gap = gap },
-            .console = .{ .box = panes.console, .font = font, .gap = gap, .view = .{ .font = font } },
-        };
-    }
-
-    /// Of the line below the audience's view.
-    fn lineHeight(screen: *const Screen) i32 {
-        return screen.font.height + 4;
-    }
-
-    fn statusBar(screen: *const Screen) StatusBar {
-        const height = screen.lineHeight();
-        return .{
-            .box = .{ .y = @as(i32, @intCast(screen.canvas.height)) - height, .width = @intCast(screen.canvas.width), .height = height },
-            .font = screen.font,
-            .gap = screen.messages.gap,
-        };
-    }
-
-    fn deinit(screen: *Screen) void {
-        screen.buttons.deinit();
-        screen.font.deinit();
-        screen.canvas.deinit();
-    }
-};
 
 /// A mouse button held in the audience's view.
 const Drag = struct { last: Event.At, far: i32 = 0 };
@@ -112,6 +62,11 @@ text: Text = .line,
 /// Where the mouse is while it selects or holds a scroll bar.
 pulled: ?Event.At = null,
 pressed: ?ButtonPane.Button = null,
+/// Dials outside the program turn those here through it, from their own
+/// thread.
+dial_input: DialInput = .{},
+/// What Shift or Ctrl make of the turn of a dial.
+dial_share: f64 = 1,
 /// Pictures per second, smoothed.
 rate: f64 = 0,
 /// Time since the last key, for the cursor.
@@ -122,7 +77,8 @@ stale: bool = true,
 touched: bool = true,
 drawn: Seen = .{},
 
-/// What the panes show that changes by itself.
+/// What the panes show that changes by itself. Between the tenths of a
+/// second only the status line and the dials are drawn.
 const Seen = struct { tenths: i64 = -1, rate: i64 = 0, messages: usize = 0, playing: usize = 0, blink: bool = false, beam: bool = false, lens_closed: bool = false, paused: bool = false };
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, player: *Player, look: tone.Look, room: Theater.Settings, history: History) error{OutOfMemory}!App {
@@ -200,10 +156,16 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
         .move => |at| return app.moved(at),
         .full => |view| return app.toggleFull(view),
         .cut, .copy, .paste, .context, .menu => return,
+        .blur => {
+            if (screen.dials.leave(app.player)) app.stale = true;
+            app.touched = true;
+            return;
+        },
         else => {},
     }
     app.idle = 0;
     app.touched = true;
+    if (app.full == .none and screen.dials.busy() and app.toDials(screen, event)) return;
     switch (event) {
         .char => |char| if (!app.walking and app.full == .none) {
             app.typing(screen);
@@ -241,6 +203,7 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
         .up => {
             app.pressed = null;
             app.pulled = null;
+            screen.dials.release();
             screen.messages.view.held = .nothing;
             screen.messages.playing.held = .nothing;
             screen.console.view.held = .nothing;
@@ -248,11 +211,30 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
         },
         .down => |at| try app.pressedAt(screen, at),
         .wheel => |it| try app.wheeled(screen, it.at, it.lines),
-        .move, .full, .cut, .copy, .paste, .context, .menu => {},
+        .move, .full, .cut, .copy, .paste, .context, .menu, .blur => {},
     }
 }
 
+/// Keys, while the dials take them. False if it is another event.
+fn toDials(app: *App, screen: *Screen, event: Event) bool {
+    const field = screen.dials.editing();
+    switch (event) {
+        .char => |char| if (field) |it| it.insert(&.{char}),
+        .select_all => if (field) |it| it.selectAll(),
+        .key, .mark => |key| if (screen.dials.key(app.player, key, event == .mark)) {
+            app.stale = true;
+        },
+        else => return false,
+    }
+    return true;
+}
+
 fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
+    if (app.full == .none and screen.dials.press(app.player, at.x, at.y)) {
+        app.walking = false;
+        app.stale = true;
+        return;
+    }
     if (app.audienceBox()) |box| if (box.holds(at.x, at.y)) {
         app.walking = true;
         app.drag = .{ .last = at };
@@ -264,7 +246,6 @@ fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
         app.walking = false;
         return app.console.accept(index);
     }
-    if (screen.room.at(at.x, at.y)) |change| return app.configure(change);
     if (screen.buttons.at(at.x, at.y)) |button| {
         app.pressed = button;
         return switch (button) {
@@ -336,13 +317,21 @@ fn pull(app: *App) error{OutOfMemory}!void {
 /// True over the messages and the command window.
 pub fn overText(app: *const App, at: Event.At) bool {
     const screen = if (app.screen) |*it| it else return false;
-    return app.full == .none and (screen.messages.box.holds(at.x, at.y) or screen.console.box.holds(at.x, at.y));
+    if (app.full != .none) return false;
+    if (screen.dials.editsAt(at.x, at.y)) return true;
+    return (screen.messages.box.holds(at.x, at.y) or screen.console.box.holds(at.x, at.y));
+}
+
+/// The value of a dial that is being changed.
+fn dialField(app: *App) ?*ValueField {
+    return if (app.screen) |*screen| screen.dials.editing() else null;
 }
 
 /// What is selected, for the caller to free; null if nothing is.
-pub fn copy(app: *const App, gpa: std.mem.Allocator) error{OutOfMemory}!?[]u8 {
+pub fn copy(app: *App, gpa: std.mem.Allocator) error{OutOfMemory}!?[]u8 {
     const screen = if (app.screen) |*it| it else return null;
     if (app.full != .none) return null;
+    if (app.dialField()) |field| return if (field.selected().len > 0) try gpa.dupe(u8, field.selected()) else null;
     return switch (app.text) {
         .line => if (app.console.selected()) |it| try gpa.dupe(u8, app.console.line.items[it[0]..it[1]]) else null,
         .commands => screen.console.view.copy(gpa, app.commands()),
@@ -353,35 +342,48 @@ pub fn copy(app: *const App, gpa: std.mem.Allocator) error{OutOfMemory}!?[]u8 {
 
 /// Only what is typed can be taken away.
 pub fn cut(app: *App) error{OutOfMemory}!void {
-    if (app.text == .line) try app.console.removeSelected();
     app.touched = true;
+    if (app.dialField()) |field| return field.remove();
+    if (app.text == .line) try app.console.removeSelected();
 }
 
 pub fn paste(app: *App, words: []const u8) error{OutOfMemory}!void {
     const screen = if (app.screen) |*it| it else return;
     if (app.full != .none) return;
+    app.idle = 0;
+    app.touched = true;
+    if (screen.dials.editing()) |field| return field.insert(words);
     app.walking = false;
     app.typing(screen);
     try app.console.paste(words);
-    app.idle = 0;
-    app.touched = true;
 }
 
-fn configure(app: *App, what: RoomPane.Change) error{OutOfMemory}!void {
+pub fn setTheater(app: *App, settings: Theater.Settings) error{OutOfMemory}!void {
     app.stale = true;
-    return app.theater.configure(app.gpa, RoomPane.apply(app.theater.settings, what));
+    return app.theater.configure(app.gpa, settings);
 }
 
 fn wheeled(app: *App, screen: *Screen, at: Event.At, lines: i32) error{OutOfMemory}!void {
     if (app.audienceBox()) |box| if (box.holds(at.x, at.y)) return app.theater.zoom(@floatFromInt(lines));
     if (app.full != .none) return;
-    if (screen.room.wheel(at.x, at.y, lines)) |change| return app.configure(change);
+    switch (screen.dials.wheel(app.player, at.x, at.y, lines, app.dial_share)) {
+        .turned => {
+            app.stale = true;
+            return;
+        },
+        .here => return,
+        .elsewhere => {},
+    }
     if (screen.console.box.holds(at.x, at.y)) screen.console.wheel(&app.console, at.x, at.y, lines);
     if (screen.messages.box.holds(at.x, at.y)) screen.messages.view.scrollBy(app.messages(), lines);
 }
 
 fn moved(app: *App, at: Event.At) void {
     if (app.pulled != null) app.pulled = at;
+    if (app.full == .none) if (app.screen) |*screen| {
+        if (screen.dials.moved(app.player, at.x, at.y, app.dial_share)) app.stale = true;
+        if (screen.dials.busy()) app.touched = true;
+    };
     const box = app.audienceBox() orelse return;
     const drag = if (app.drag) |*it| it else return;
     const dx = at.x - drag.last.x;
@@ -427,6 +429,7 @@ pub fn lookNow(app: *const App) tone.Look {
 pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
     app.idle += seconds;
     try app.pull();
+    if (app.dial_input.apply(&app.player.devices.dials, &app.player.stage, seconds)) app.stale = true;
     if (app.player.paused and app.player.nap == null and !app.player.stage.cover.moving()) return;
     try app.player.advance(app.player.time + seconds);
     app.stale = true;
@@ -436,21 +439,23 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
 /// `resize`.
 pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
     const screen = if (app.screen) |*it| it else return null;
+    const blink = @mod(app.idle, cursor_period) < cursor_period / 2.0;
     const seen: Seen = .{
         .tenths = @intFromFloat(app.player.stage.now * 10),
-        .rate = @intFromFloat(@round(app.rate)),
+        .rate = if (app.full == .audience) @intFromFloat(@round(app.rate)) else 0,
         .messages = app.player.messages.items.len,
         .playing = app.player.playing(),
-        .blink = !app.walking and @mod(app.idle, cursor_period) < cursor_period / 2.0,
+        .blink = blink and !app.walking and !screen.dials.busy(),
         .beam = app.player.stage.beam_on,
         .lens_closed = app.player.stage.cover.wanted == .closed,
         .paused = app.player.paused,
     };
     const dome_here = app.fallback != null and app.stale;
-    if (!app.touched and !dome_here and std.meta.eql(seen, app.drawn)) return null;
+    if (!app.touched and !dome_here and std.meta.eql(seen, app.drawn)) return if (app.full == .none) screen.drawLive(app.player, app.rate, blink) else null;
     app.touched = false;
     app.drawn = seen;
     const canvas = &screen.canvas;
+    canvas.parts = null;
     if (app.full != .none) {
         canvas.fill(.{ .width = @intCast(canvas.width), .height = @intCast(canvas.height) }, 0);
         if (app.full == .audience) screen.statusBar().draw(canvas, app.player, app.rate);
@@ -459,9 +464,10 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         screen.console.view.limit = app.scrollback;
         screen.messages.draw(canvas, app.player, app.rate);
         screen.buttons.draw(canvas, app.player, app.pressed);
-        screen.room.draw(canvas, app.theater.settings);
         screen.console.draw(canvas, &app.console, seen.blink);
-        app.drawAudienceLine(screen);
+        screen.drawAudienceLine(app.fallback == null, app.walking);
+        // Its list lies over the others.
+        screen.dials.draw(canvas, app.player, blink);
     }
     canvas.sync();
     if (app.fallback) |*fallback| if (app.domeBox()) |box| {
@@ -470,17 +476,4 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         app.stale = false;
     };
     return canvas;
-}
-
-fn drawAudienceLine(app: *App, screen: *Screen) void {
-    const canvas = &screen.canvas;
-    const box = screen.audience;
-    canvas.fill(box, theme.background);
-    const words = if (app.fallback != null)
-        "The audience's view needs Vulkan 1.3."
-    else if (app.walking)
-        "W A S D E Q move, wheel zooms, Backspace resets, Esc back to typing"
-    else
-        "AUDIENCE  drag to look, click a seat or the floor to go there";
-    canvas.text(screen.font, box.x + screen.messages.gap, box.bottom() - screen.font.height - 2, box, if (app.walking) theme.phosphor else theme.faint, words);
 }

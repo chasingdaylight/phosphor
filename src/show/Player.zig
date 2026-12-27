@@ -15,6 +15,7 @@ const ButtonBox = @import("ButtonBox.zig");
 const Devices = @import("Devices.zig");
 const Library = @import("Library.zig");
 const Moment = @import("../site/Moment.zig");
+const Zone = @import("../site/time_zone.zig").Zone;
 const Runner = @import("Runner.zig");
 const Script = @import("Script.zig");
 const Stage = @import("Stage.zig");
@@ -22,7 +23,7 @@ const TimeCode = @import("TimeCode.zig");
 
 const Player = @This();
 
-pub const Site = struct { latitude: f64, longitude: f64 };
+pub const Site = struct { latitude: f64, longitude: f64, zone: Zone = .computer };
 
 /// A line for the operator.
 pub const Message = struct {
@@ -106,7 +107,7 @@ pub fn tell(player: *Player, words: []const u8, dome: ?u8) error{OutOfMemory}!vo
 
 pub fn wallClock(player: *const Player) Moment {
     return switch (player.wall) {
-        .system => .now(player.library.io),
+        .system => .now(player.library.io, player.site.zone),
         .show => |moment| moment.later(player.stage.now),
     };
 }

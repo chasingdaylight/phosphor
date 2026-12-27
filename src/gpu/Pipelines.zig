@@ -34,7 +34,7 @@ const Kind = struct {
 
 const mark_attributes = [_]vk.VertexInputAttributeDescription{
     .{ .location = 0, .format = vk.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(shared.Mark, "x0") },
-    .{ .location = 1, .format = vk.VK_FORMAT_R32G32_SFLOAT, .offset = @offsetOf(shared.Mark, "sigma") },
+    .{ .location = 1, .format = vk.VK_FORMAT_R32G32B32_SFLOAT, .offset = @offsetOf(shared.Mark, "sigma") },
 };
 const block_attributes = [_]vk.VertexInputAttributeDescription{
     .{ .location = 0, .format = vk.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(shared.Block, "center") },

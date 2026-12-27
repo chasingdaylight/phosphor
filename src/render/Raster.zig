@@ -58,16 +58,23 @@ pub fn sideOf(raster: *const Raster, k: usize) u32 {
 pub fn dot(raster: *Raster, beam: beam_mod.Beam, x: f32, y: f32, brightness: f32) error{OutOfMemory}!void {
     for (beam.parts()) |part| {
         if (part.share <= 0) continue;
-        try raster.add(.{ .x0 = x, .y0 = y, .x1 = x, .y1 = y, .sigma = part.sigma, .peak = beam.dotPeak(part, brightness) });
+        try raster.add(.{ .x0 = x, .y0 = y, .x1 = x, .y1 = y, .sigma = part.sigma, .peaks = @splat(beam.dotPeak(part, brightness)) });
     }
 }
 
-/// A line between two pixel positions.
-pub fn line(raster: *Raster, beam: beam_mod.Beam, x0: f32, y0: f32, x1: f32, y1: f32, brightness: f32) error{OutOfMemory}!void {
+/// Shorter than this, in sigmas, a sweep does not show that it fades.
+const least_fade = 0.25;
+
+/// A line between two pixel positions, with the brightness at each. Its
+/// light goes evenly from one to the other.
+pub fn line(raster: *Raster, beam: beam_mod.Beam, x0: f32, y0: f32, x1: f32, y1: f32, brightness: [2]f32) error{OutOfMemory}!void {
     if (x0 == x1 and y0 == y1) return;
+    const length = std.math.hypot(x1 - x0, y1 - y0);
     for (beam.parts()) |part| {
         if (part.share <= 0) continue;
-        try raster.add(.{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .sigma = part.sigma, .peak = beam.linePeak(part, brightness) });
+        var peaks: [2]f32 = .{ beam.linePeak(part, brightness[0]), beam.linePeak(part, brightness[1]) };
+        if (length < least_fade * part.sigma) peaks = @splat((peaks[0] + peaks[1]) / 2);
+        try raster.add(.{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .sigma = part.sigma, .peaks = peaks });
     }
 }
 
@@ -81,7 +88,7 @@ fn add(raster: *Raster, mark: Mark) error{OutOfMemory}!void {
         .x1 = mark.x1 * scale,
         .y1 = mark.y1 * scale,
         .sigma = mark.sigma * scale,
-        .peak = mark.peak,
+        .peaks = mark.peaks,
     });
 }
 
@@ -134,9 +141,9 @@ fn band(target: *Image, wider: ?Image, marks: []const Mark, first: u32, last: u3
         const reach = display.reach * mark.sigma;
         if (@max(mark.y0, mark.y1) + reach < low or @min(mark.y0, mark.y1) - reach > high) continue;
         if (mark.x0 == mark.x1 and mark.y0 == mark.y1) {
-            beam_mod.dotPart(target, .{ first, last }, mark.sigma, mark.x0, mark.y0, mark.peak);
+            beam_mod.dotPart(target, .{ first, last }, mark.sigma, mark.x0, mark.y0, mark.peaks[0]);
         } else {
-            beam_mod.linePart(target, .{ first, last }, mark.sigma, mark.x0, mark.y0, mark.x1, mark.y1, mark.peak);
+            beam_mod.linePart(target, .{ first, last }, mark.sigma, mark.x0, mark.y0, mark.x1, mark.y1, mark.peaks);
         }
     }
     if (round) for (first..last) |y| {

@@ -1,8 +1,10 @@
 //! What the dialogs share: a window with its controls, a line for words
 //! to the operator, and OK and Cancel. It does not stop the show: the
-//! main window goes on drawing, but takes no input until it is closed.
+//! main window goes on drawing, but takes no input until it is closed,
+//! unless the dialog is shown beside it.
 const std = @import("std");
 const dark = @import("win32/dark.zig");
+const user_data = @import("win32/user_data.zig");
 const w = @import("win32/constants.zig");
 
 const Form = @This();
@@ -13,9 +15,16 @@ pub const Answer = enum { none, ok, cancel };
 const max_text = 4096;
 pub const box_height = 24;
 pub const button_width = 86;
+/// From a dialog in the corner to the main window's edges.
+const corner_gap = 24;
 
 /// A dialog's own size, at 100 percent.
-pub const Size = struct { width: i32, height: i32 };
+pub const Size = struct {
+    width: i32,
+    height: i32,
+    /// Of the main window: its middle, or the bottom right.
+    place: enum { middle, corner } = .middle,
+};
 
 handle: w.Handle = null,
 owner: w.Handle = null,
@@ -23,6 +32,8 @@ font: w.Handle = null,
 scale: f64 = 1,
 status: w.Handle = null,
 answer: Answer = .none,
+/// It took the input from the main window.
+modal: bool = false,
 /// Told of every other button by its number.
 on_button: *const fn (*Form, usize) void,
 /// Gets the other notifications of the controls, WM_NOTIFY.
@@ -53,11 +64,14 @@ pub fn open(form: *Form, owner: w.Handle, scale: f64, title: [*:0]const u16, siz
     _ = w.GetWindowRect(owner, &over);
     const wide = frame.right - frame.left;
     const high = frame.bottom - frame.top;
-    const x = @divTrunc(over.left + over.right - wide, 2);
-    const y = @divTrunc(over.top + over.bottom - high, 2);
+    const edge = form.at(corner_gap);
+    const x, const y = switch (size.place) {
+        .middle => .{ @divTrunc(over.left + over.right - wide, 2), @divTrunc(over.top + over.bottom - high, 2) },
+        .corner => .{ over.right - wide - edge, over.bottom - high - edge },
+    };
     form.handle = w.CreateWindowExW(0, class_name, title, style, x, y, wide, high, owner, null, instance, null) orelse return error.WindowSystem;
     dark.window(form.handle);
-    _ = w.SetWindowLongPtrA(form.handle, w.user_data, @bitCast(@intFromPtr(form)));
+    user_data.set(form.handle, form);
     form.font = w.CreateFontA(-form.at(12), 0, 0, 0, w.font.normal, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Segoe UI");
 }
 
@@ -80,16 +94,22 @@ pub fn isOne(handle: w.Handle) bool {
 /// Shows it, and takes the input from the main window.
 pub fn show(form: *Form, first: w.Handle) void {
     _ = w.EnableWindow(form.owner, 0);
+    form.modal = true;
+    form.showBeside(first);
+}
+
+/// Shows it, and leaves the main window its input.
+pub fn showBeside(form: *Form, first: w.Handle) void {
     _ = w.ShowWindow(form.handle, w.show_normal);
     _ = w.SetFocus(first);
 }
 
-/// Gives the input back to the main window.
+/// Gives the input back to the main window if it was taken.
 pub fn close(form: *Form) void {
     const handle = form.handle orelse return;
     // First, or the system activates another program's window.
-    _ = w.EnableWindow(form.owner, 1);
-    _ = w.SetWindowLongPtrA(handle, w.user_data, 0);
+    if (form.modal) _ = w.EnableWindow(form.owner, 1);
+    user_data.clear(handle);
     _ = w.DestroyWindow(handle);
     if (form.font != null) _ = w.DeleteObject(form.font);
     form.* = .{ .on_button = form.on_button, .on_notify = form.on_notify };
@@ -120,7 +140,7 @@ pub fn child(form: *Form, arena: std.mem.Allocator, comptime class: []const u8, 
     const words = try wideOf(arena, text);
     const extended: u32 = if (comptime std.mem.eql(u8, class, "EDIT")) w.control.sunken else 0;
     const made = w.CreateWindowExW(extended, w.wide(class), words, w.control.visible_child | more, form.at(box[0]), form.at(box[1]), form.at(box[2]), form.at(box[3]), form.handle, @ptrFromInt(id), w.GetModuleHandleA(null), null) orelse return error.WindowSystem;
-    dark.control(made, if (comptime std.mem.eql(u8, class, "BUTTON")) .button else if (comptime std.mem.eql(u8, class, "STATIC")) .other else if (more & w.control.many_lines == w.control.many_lines) .other else .box);
+    dark.control(made, if (comptime std.mem.eql(u8, class, "BUTTON")) .button else if (comptime std.mem.eql(u8, class, "STATIC") or std.mem.eql(u8, class, w.track_bar.class)) .other else if (more & w.control.many_lines == w.control.many_lines) .other else .box);
     _ = w.SendMessageW(made, w.wm.set_font, @intFromPtr(form.font), 0);
     return made;
 }
@@ -131,6 +151,11 @@ pub fn wideOf(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}![:0
         error.OutOfMemory => error.OutOfMemory,
         error.InvalidUtf8 => w.wide(""),
     };
+}
+
+/// Shows a page in the browser. `over` is the window that asks.
+pub fn browse(arena: std.mem.Allocator, over: w.Handle, address: []const u8) error{OutOfMemory}!void {
+    _ = w.ShellExecuteW(over, w.wide("open"), try wideOf(arena, address), null, null, w.show_normal);
 }
 
 pub fn textOf(arena: std.mem.Allocator, box: w.Handle) error{OutOfMemory}![]const u8 {
@@ -155,9 +180,7 @@ const class_name = w.wide("phosphor-dialog");
 const style = w.caption | w.system_menu | w.popup | w.clip_children;
 
 fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
-    const address: usize = @bitCast(w.GetWindowLongPtrA(handle, w.user_data));
-    if (address == 0) return w.DefWindowProcW(handle, id, wparam, lparam);
-    const form: *Form = @ptrFromInt(address);
+    const form = user_data.of(Form, handle) orelse return w.DefWindowProcW(handle, id, wparam, lparam);
     if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.wm.erase_background => return erase(handle, wparam),

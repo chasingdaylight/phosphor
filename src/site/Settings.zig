@@ -6,10 +6,13 @@ const display = @import("../constants/display.zig");
 const limits = @import("../constants/limits.zig");
 const scrollback = @import("../constants/scrollback.zig");
 const usual_site = @import("../constants/site.zig");
+const usual_theater = @import("../constants/theater.zig").usual;
 const variables = @import("../constants/variables.zig");
+const files = @import("../files.zig");
 const Library = @import("../show/Library.zig");
 const Alias = Library.Alias;
 const Source = @import("../sky/catalogs/source.zig").Source;
+const Number = @import("../theater/Settings.zig").Number;
 
 const Settings = @This();
 
@@ -18,6 +21,8 @@ pub const Field = enum {
     site,
     latitude,
     longitude,
+    /// By its name, `US/Central`; empty for this computer's.
+    time_zone,
     dsuser,
     ad,
     defocus_core,
@@ -25,6 +30,14 @@ pub const Field = enum {
     defocus_share,
     /// Lines of text that the window keeps.
     scrollback,
+    theater_diameter,
+    theater_tilt,
+    theater_rim,
+    theater_field,
+    theater_light,
+    theater_seats,
+    beam_width,
+    beam_brightness,
     /// Which star catalog, by its name in `Source`.
     stars,
     stars_hyg,
@@ -37,12 +50,21 @@ pub const Field = enum {
             .site => variables.site,
             .latitude => variables.latitude,
             .longitude => variables.longitude,
+            .time_zone => variables.time_zone,
             .dsuser => variables.dsuser,
             .ad => variables.ad,
             .defocus_core => variables.defocus_core,
             .defocus_penumbra => variables.defocus_penumbra,
             .defocus_share => variables.defocus_share,
             .scrollback => variables.scrollback,
+            .theater_diameter => variables.theater_diameter,
+            .theater_tilt => variables.theater_tilt,
+            .theater_rim => variables.theater_rim,
+            .theater_field => variables.theater_field,
+            .theater_light => variables.theater_light,
+            .theater_seats => variables.theater_seats,
+            .beam_width => variables.beam_width,
+            .beam_brightness => variables.beam_brightness,
             .stars => variables.stars,
             .stars_hyg => variables.stars_hyg,
             .stars_gaia => variables.stars_gaia,
@@ -62,9 +84,18 @@ pub const Field = enum {
             .defocus_penumbra => std.fmt.comptimePrint("{d}", .{display.defocus.penumbra}),
             .defocus_share => std.fmt.comptimePrint("{d}", .{100 * display.defocus.share}),
             .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
+            .theater_diameter => std.fmt.comptimePrint("{d}", .{usual_theater.diameter}),
+            .theater_tilt => std.fmt.comptimePrint("{d}", .{usual_theater.tilt}),
+            .theater_rim => std.fmt.comptimePrint("{d}", .{usual_theater.rim}),
+            .theater_field => std.fmt.comptimePrint("{d}", .{usual_theater.field}),
+            .theater_light => std.fmt.comptimePrint("{d}", .{usual_theater.light}),
+            .theater_seats => @tagName(usual_theater.seats),
+            .beam_width => std.fmt.comptimePrint("{d}", .{usual_theater.beam}),
+            .beam_brightness => std.fmt.comptimePrint("{d}", .{usual_theater.brightness}),
             .stars => @tagName(usual_site.stars),
-            // Without a folder there are the built-in objects.
-            .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
+            // Without a folder there are the built-in objects, and without a
+            // zone it is this computer's.
+            .time_zone, .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
         };
     }
 };
@@ -77,6 +108,19 @@ pub fn starFile(source: Source) ?Field {
         .gaia => .stars_gaia,
         .hipparcos => .stars_hipparcos,
         .yale => .stars_yale,
+    };
+}
+
+/// The setting with a number of the theater.
+pub fn theaterField(number: Number) Field {
+    return switch (number) {
+        .diameter => .theater_diameter,
+        .tilt => .theater_tilt,
+        .rim => .theater_rim,
+        .field => .theater_field,
+        .light => .theater_light,
+        .beam => .beam_width,
+        .brightness => .beam_brightness,
     };
 }
 
@@ -107,13 +151,7 @@ pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) !?Settings {
 }
 
 pub fn save(settings: *const Settings, io: std.Io, file: []const u8) !void {
-    var made = try std.Io.Dir.cwd().createFileAtomic(io, file, .{ .make_path = true, .replace = true });
-    defer made.deinit(io);
-    var buffer: [4096]u8 = undefined;
-    var writer = made.file.writerStreaming(io, &buffer);
-    try settings.write(&writer.interface);
-    try writer.interface.flush();
-    try made.replace(io);
+    return files.saveFrom(io, file, settings, .make);
 }
 
 pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Settings {

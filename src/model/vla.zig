@@ -230,7 +230,7 @@ fn trails(arena: std.mem.Allocator, header: Header, raw: []const Raw) error{OutO
     for (0..records.len / 2) |i| {
         const from = point(header, raw[2 * i]);
         var delta = point(header, raw[2 * i + 1]);
-        // The point is a move, often dark; the line's light is on its own.
+        // The growing end has its own light; the start is often dark.
         const start: Model.Point = .{ .pos = from.pos, .brightness = delta.brightness };
         delta.brightness = 0;
         records[2 * i] = .{ .kind = .move, .point = from, .delta = .{ .pos = .{ 0, 0, 0 }, .brightness = 0 } };

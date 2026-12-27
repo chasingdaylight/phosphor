@@ -12,7 +12,6 @@ const Site = @import("../site/Site.zig");
 const Slots = @import("../sky/Slots.zig");
 const Settings = @import("../site/Settings.zig");
 const places = @import("../site/places.zig");
-const Theater = @import("../theater/Theater.zig");
 
 const path = std.Io.Dir.path;
 
@@ -23,14 +22,11 @@ pub const usage =
     \\  Writes OUTDIR/frame-NNNNNN.png. --dsuser is the user files' folder,
     \\  --ad the standard object library. Both, and the site, are looked
     \\  for as by the window. Without --to the show runs to its end, at
-    \\  most two hours. --beam is the thickness of the lines
-    \\  (default 60), --exposure their brightness (default 0.75). --cpu
-    \\  draws without the GPU.
+    \\  most two hours. --beam is the thickness of the lines in percent,
+    \\  --exposure their brightness, 1 for 100 percent; without them what
+    \\  the window saved, or 60 and 0.75. --cpu draws without the GPU.
     \\
 ;
-
-/// The window's usual beam.
-const room: Theater.Settings = .{};
 
 const Options = struct {
     given: Site.Given = Site.nothing,
@@ -38,9 +34,10 @@ const Options = struct {
     fps: f64 = 30,
     from: f64 = 0,
     to: ?f64 = null,
-    look: tone.Look = .{ .exposure = room.beamBrightness() },
-    /// The beam's thickness, 1 being `display.sharp_sigma`.
-    width: f32 = room.beamWidth(),
+    look: tone.Look = .{},
+    /// The beam's; null for the saved ones. The width 1 is `display.sharp_sigma`.
+    exposure: ?f32 = null,
+    width: ?f32 = null,
     gpu: bool = true,
 };
 
@@ -76,7 +73,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         } else if (std.mem.eql(u8, arg, "--to")) {
             options.to = try number(args, &at);
         } else if (std.mem.eql(u8, arg, "--exposure")) {
-            options.look.exposure = @floatCast(try number(args, &at));
+            options.exposure = @floatCast(try number(args, &at));
         } else if (std.mem.eql(u8, arg, "--white")) {
             options.look.color = .{ 1, 1, 1 };
         } else if (std.mem.eql(u8, arg, "--site")) {
@@ -98,6 +95,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const arena = arena_state.allocator();
     const file = try places.besideProgram(arena, io, Settings.file_name);
     const site: Site = try .fromFile(arena, io, init.environ_map, options.given, file);
+    options.look.exposure = options.exposure orelse site.theater.beamBrightness();
     var library: Library = .init(gpa, io, site.dsuser, site.ad);
     defer library.deinit();
     library.aliases = site.aliases;
@@ -107,7 +105,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
     player.stage.setSky(.{ .slots = slots });
-    player.wall = .{ .show = .now(io) };
+    player.wall = .{ .show = .now(io, site.position.zone) };
     const show = args[0];
     if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
         return out.print("cannot read {s}\n", .{show});
@@ -124,7 +122,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     var writer: frames.Writer = try .init(gpa, io, options.size, waiting);
     defer writer.deinit();
     var painter: paint.Painter = .init(options.size);
-    painter.setBeam(options.width, site.defocus);
+    painter.setBeam(options.width orelse site.theater.beamWidth(), site.defocus);
     const end = options.to orelse limits.show_seconds;
     var frame: usize = 0;
     var written: usize = 0;

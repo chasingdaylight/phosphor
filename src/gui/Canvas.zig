@@ -27,6 +27,8 @@ previous: w.Handle,
 pixels: []u32,
 width: u32,
 height: u32,
+/// What was drawn last, if it was not all.
+parts: ?[]const Box = null,
 
 pub fn init(width: u32, height: u32) Error!Canvas {
     const context = w.CreateCompatibleDC(null) orelse return error.WindowSystem;
@@ -73,12 +75,25 @@ pub fn row(canvas: *Canvas, y: u32) []u32 {
 
 pub fn fill(canvas: *Canvas, box: Box, color: Color) void {
     canvas.sync();
-    const left = std.math.clamp(box.x, 0, @as(i32, @intCast(canvas.width)));
-    const right = std.math.clamp(box.right(), left, @as(i32, @intCast(canvas.width)));
-    const top = std.math.clamp(box.y, 0, @as(i32, @intCast(canvas.height)));
-    const bottom = std.math.clamp(box.bottom(), top, @as(i32, @intCast(canvas.height)));
-    var y = top;
-    while (y < bottom) : (y += 1) @memset(canvas.row(@intCast(y))[@intCast(left)..@intCast(right)], color);
+    const seen = canvas.within(box);
+    for (seen.top..seen.bottom) |y| @memset(canvas.row(@intCast(y))[seen.left..seen.right], color);
+}
+
+/// Of pixels; `right` and `bottom` are the first ones outside.
+pub const Part = struct { left: u32, top: u32, right: u32, bottom: u32 };
+
+/// What of a box is on the canvas; without width or height if nothing is.
+pub fn within(canvas: *const Canvas, box: Box) Part {
+    const width: i32 = @intCast(canvas.width);
+    const height: i32 = @intCast(canvas.height);
+    const left = std.math.clamp(box.x, 0, width);
+    const top = std.math.clamp(box.y, 0, height);
+    return .{
+        .left = @intCast(left),
+        .top = @intCast(top),
+        .right = @intCast(std.math.clamp(box.right(), left, width)),
+        .bottom = @intCast(std.math.clamp(box.bottom(), top, height)),
+    };
 }
 
 pub fn outline(canvas: *Canvas, box: Box, color: Color) void {

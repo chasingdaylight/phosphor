@@ -1,0 +1,204 @@
+const std = @import("std");
+const App = @import("../App.zig");
+const Bench = @import("Bench.zig");
+const Box = @import("../Box.zig");
+const Renderer = @import("../Renderer.zig");
+const Buffer = @import("../../gpu/Buffer.zig");
+const show_clock = @import("../show_clock.zig");
+const usual = @import("../../constants/dials.zig");
+const Stage = @import("../../show/Stage.zig");
+
+const testing = std.testing;
+
+fn read(bench: *Bench, index: usize) f64 {
+    return bench.player.devices.dials.read(&bench.player.stage, index).?;
+}
+
+test "dials: dragged around, wheeled, and turned off" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    const dials = &bench.player.devices.dials;
+    dials.choose(0, .diurnal, null);
+    const before = read(&bench, 0);
+    const box = app.screen.?.dials.knobBox(0);
+    const middle_x = box.x + @divTrunc(box.width, 2);
+    const middle_y = box.y + @divTrunc(box.height, 2);
+    // From the top to the right: a quarter, clockwise.
+    try app.handle(.{ .down = .{ .x = middle_x, .y = box.y + 2 } });
+    try app.handle(.{ .move = .{ .x = box.right() - 2, .y = middle_y } });
+    try testing.expectApproxEqAbs(before + usual.diurnal / 4.0, read(&bench, 0), usual.diurnal * 0.02);
+    try testing.expectApproxEqAbs(0.25, dials.dials[0].angle, 0.02);
+    // Without the button nothing turns.
+    try app.handle(.up);
+    const there = read(&bench, 0);
+    try app.handle(.{ .move = .{ .x = middle_x, .y = box.bottom() - 2 } });
+    try testing.expectEqual(there, read(&bench, 0));
+    try app.handle(.{ .wheel = .{ .at = .{ .x = middle_x, .y = middle_y }, .lines = 3 } });
+    try testing.expectApproxEqAbs(there + usual.diurnal * 3 * usual.line, read(&bench, 0), 1e-6);
+    try bench.click(app.screen.?.dials.switchBox());
+    try testing.expect(!dials.on);
+    const off = read(&bench, 0);
+    try app.handle(.{ .wheel = .{ .at = .{ .x = middle_x, .y = middle_y }, .lines = 3 } });
+    try testing.expectEqual(off, read(&bench, 0));
+}
+
+test "dials: a value is typed, pasted, dropped, and applied on leaving" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    bench.player.devices.dials.choose(4, .diurnal, null);
+    const field = app.screen.?.dials.valueBox(4);
+    try bench.click(field);
+    for ("250") |char| try app.handle(.{ .char = char });
+    // Not into the command line.
+    try testing.expectEqual(0, app.console.line.items.len);
+    try app.handle(.{ .key = .enter });
+    try testing.expectApproxEqAbs(250, read(&bench, 4), 1e-9);
+    try bench.click(field);
+    const words = (try app.copy(testing.allocator)).?;
+    defer testing.allocator.free(words);
+    try testing.expectEqualStrings("250", words);
+    try app.paste("99");
+    try app.handle(.{ .key = .escape });
+    try testing.expectApproxEqAbs(250, read(&bench, 4), 1e-9);
+    try bench.click(field);
+    try app.paste("-40");
+    try app.handle(.blur);
+    try testing.expectApproxEqAbs(-40, read(&bench, 4), 1e-9);
+    try bench.click(field);
+    try app.paste("7");
+    try bench.click(app.screen.?.console.box);
+    try testing.expectApproxEqAbs(7, read(&bench, 4), 1e-9);
+    // What is no number is not taken.
+    try bench.click(field);
+    try app.paste("seven");
+    try app.handle(.{ .key = .enter });
+    try testing.expect(app.screen.?.dials.edit != null);
+    try app.handle(.blur);
+    try testing.expectApproxEqAbs(7, read(&bench, 4), 1e-9);
+}
+
+test "dials: the menus choose an object and a variable" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    const dials = &bench.player.devices.dials;
+    _ = try bench.player.stage.declare("ship");
+    const pane = &app.screen.?.dials;
+    try bench.click(pane.menuBox(1));
+    _ = try app.draw();
+    // The first entry leads to the objects, where the observer is first.
+    try app.handle(.{ .key = .home });
+    try app.handle(.{ .key = .enter });
+    try testing.expectEqual(.objects, pane.choice.?.page);
+    try app.handle(.{ .key = .end });
+    try app.handle(.{ .key = .enter });
+    try testing.expectEqualStrings("ship", dials.dials[1].object.?.name);
+    // It goes on with the object's variables.
+    try testing.expectEqual(.variables, pane.choice.?.page);
+    _ = try app.draw();
+    const list = pane.choice.?.box;
+    try app.handle(.{ .down = .{ .x = list.x + 5, .y = list.y + pane.face.height + 2 } });
+    try testing.expect(pane.choice == null);
+    try testing.expectEqualStrings("ship", dials.dials[1].object.?.name);
+    // A click elsewhere closes it.
+    try bench.click(pane.menuBox(6));
+    try bench.click(pane.knobBox(6));
+    try testing.expect(pane.choice == null);
+}
+
+test "dials: what changes with each picture is drawn apart" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    const stage = &bench.player.stage;
+    bench.player.devices.dials.choose(0, .diurnal, null);
+    bench.player.devices.dials.choose(1, .date, null);
+    _ = try app.draw();
+    try testing.expectEqual(null, try app.draw());
+    _ = bench.player.devices.dials.set(stage, 0, 12);
+    const canvas = (try app.draw()).?;
+    try testing.expectEqual(1, canvas.parts.?.len);
+    try testing.expectEqual(app.screen.?.dials.box, canvas.parts.?[0]);
+    // The clock goes with the date.
+    _ = bench.player.devices.dials.set(stage, 1, 2460000);
+    try testing.expectEqual(2, (try app.draw()).?.parts.?.len);
+    var buffer: show_clock.Buffer = undefined;
+    try testing.expectEqualStrings(show_clock.text(&buffer, 2460000, .computer), app.screen.?.messages.status.sky());
+}
+
+test "dials: turned from another thread" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    const dials = &bench.player.devices.dials;
+    dials.choose(7, .diurnal, null);
+    const before = read(&bench, 7);
+    const Box8 = struct {
+        fn run(app_there: *App) void {
+            // One turn and a quarter, a count at a time.
+            for (0..320) |_| app_there.dial_input.add(7, 1, 256);
+            app_there.dial_input.add(8, 100, 256);
+        }
+    };
+    const thread = try std.Thread.spawn(.{}, Box8.run, .{app});
+    thread.join();
+    bench.player.paused = true;
+    try app.advance(0.1);
+    try testing.expectApproxEqAbs(before + 1.25 * usual.diurnal, read(&bench, 7), 1e-6);
+    try testing.expectApproxEqAbs(0.25, dials.dials[7].angle, 1e-9);
+    // While they are off, nothing is saved up.
+    dials.on = false;
+    app.dial_input.add(7, 64, 256);
+    try app.advance(0.1);
+    dials.on = true;
+    try app.advance(0.1);
+    try testing.expectApproxEqAbs(before + 1.25 * usual.diurnal, read(&bench, 7), 1e-6);
+}
+
+test "dials: the GPU gets the same picture from the parts" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    _ = try bench.app.draw();
+    defer bench.deinit();
+    const app = &bench.app;
+    const dials = &bench.player.devices.dials;
+    var renderer = Renderer.init(testing.allocator, testing.io, 256, false) catch |err| switch (err) {
+        error.NoVulkan => return error.SkipZigTest,
+        else => return err,
+    };
+    defer renderer.deinit();
+    var parts: Buffer = .{ .use = .download };
+    defer parts.deinit(&renderer.gpu);
+    var whole: Buffer = .{ .use = .download };
+    defer whole.deinit(&renderer.gpu);
+    dials.choose(0, .diurnal, null);
+    dials.choose(1, .date, null);
+    try bench.click(app.screen.?.dials.menuBox(5));
+    app.touched = true;
+    try renderer.shoot(app, &parts, 1600, 900);
+    const size = 1600 * 900 * 4;
+    const before = try testing.allocator.dupe(u8, parts.bytes[0..size]);
+    defer testing.allocator.free(before);
+    _ = dials.turn(&bench.player.stage, 0, 0.2, 1000);
+    _ = dials.set(&bench.player.stage, 1, 2460000);
+    app.screen.?.canvas.parts = null;
+    try renderer.shoot(app, &parts, 1600, 900);
+    try testing.expectEqual(3, app.screen.?.canvas.parts.?.len);
+    app.touched = true;
+    try renderer.shoot(app, &whole, 1600, 900);
+    try testing.expectEqual(null, app.screen.?.canvas.parts);
+    try testing.expect(!std.mem.eql(u8, before, parts.bytes[0..size]));
+    try testing.expect(std.mem.eql(u8, whole.bytes[0..size], parts.bytes[0..size]));
+}
