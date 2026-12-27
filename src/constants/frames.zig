@@ -6,12 +6,17 @@ const std = @import("std");
 pub const shot_step = 1.0 / 30.0;
 /// Between two frames when none is drawn, as in a minimized window.
 pub const undrawn_wait: std.Io.Duration = .fromMilliseconds(16);
+/// Nanoseconds between two frames of the operator window.
+pub const window_period = std.time.ns_per_s / 60;
 /// Milliseconds between two frames while the system runs its own loop, as for
 /// a menu.
 pub const waiting_period = 16;
 /// Nanoseconds to wait for a picture: the system may give none back for a
 /// window that cannot be seen.
 pub const patience = 100 * std.time.ns_per_ms;
+/// Nanoseconds the GPU must have shown the panes to be started again after an
+/// error.
+pub const least_kept = 10 * std.time.ns_per_s;
 /// Milliseconds in which a process ends after its window is gone.
 pub const end_wait = 1000;
 /// Weight of one frame in the pictures per second that are shown.

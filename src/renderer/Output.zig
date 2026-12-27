@@ -58,7 +58,7 @@ fn open(output: *Output, windows: *const WindowThread, gpu: *Gpu, wish: WindowTh
     output.handle = windows.create(&wish) orelse return error.WindowSystem;
     errdefer output.close(windows, gpu);
     user_data.set(output.handle, output);
-    output.chain = try .init(gpu, w.GetModuleHandleA(null), output.handle);
+    output.chain = try .init(gpu, w.GetModuleHandleA(null), output.handle, .drawings);
 }
 
 pub fn close(output: *Output, windows: *const WindowThread, gpu: *Gpu) void {

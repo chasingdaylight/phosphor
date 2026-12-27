@@ -1,5 +1,7 @@
-//! Compares the GPU with the processor. Skipped without Vulkan.
+//! Compares the GPU with the processor. Skipped without Vulkan, unless built
+//! with `-Drequire-gpu`.
 const std = @import("std");
+const require_gpu = @import("test_options").require_gpu;
 const Gpu = @import("../Gpu.zig");
 const Buffer = @import("../Buffer.zig");
 const Dome = @import("../Dome.zig");
@@ -45,7 +47,7 @@ test "cover: the lids open from the line between east and west" {
 fn compare(lids: Lids) !void {
     const size = 255;
     var gpu = Gpu.init(false) catch |err| switch (err) {
-        error.NoVulkan => return error.SkipZigTest,
+        error.NoVulkan => return if (require_gpu) err else error.SkipZigTest,
         else => return err,
     };
     defer gpu.deinit();

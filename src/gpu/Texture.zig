@@ -159,13 +159,18 @@ fn corner(texture: *const Texture, level: u32) vk.Offset3D {
 }
 
 fn whole(texture: *const Texture) [1]vk.BufferImageCopy {
+    return wholeOf(texture.width, texture.height, texture.aspect);
+}
+
+/// All of an image of that size, without gaps in the buffer.
+pub fn wholeOf(width: u32, height: u32, aspect: vk.ImageAspectFlags) [1]vk.BufferImageCopy {
     return .{.{
         .buffer_offset = 0,
         .buffer_row_length = 0,
         .buffer_image_height = 0,
-        .image_subresource = .{ .aspect_mask = texture.aspect, .mip_level = 0, .base_array_layer = 0, .layer_count = 1 },
+        .image_subresource = .{ .aspect_mask = aspect, .mip_level = 0, .base_array_layer = 0, .layer_count = 1 },
         .image_offset = .{ .x = 0, .y = 0, .z = 0 },
-        .image_extent = .{ .width = texture.width, .height = texture.height, .depth = 1 },
+        .image_extent = .{ .width = width, .height = height, .depth = 1 },
     }};
 }
 

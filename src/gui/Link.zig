@@ -311,7 +311,10 @@ fn listen(link: *Link, app: *App) Error!void {
         var reader: wire.Reader = .{ .arena = brief.allocator(), .left = bytes };
         switch (reader.get(message.FromRenderer, &link.shapes) catch |err| return link.misread(app, err)) {
             .ready => link.state = .draws,
-            .refused => |why| {
+            // It worked before: `watch` starts another.
+            .refused => |why| if (link.shows()) {
+                try app.console.say(.problem, try app.console.arena.allocator().print("The renderer failed: {s}", .{why}));
+            } else {
                 link.state = .no_gpu;
                 app.fallback = .{ .table = .init(app.look) };
                 try app.console.say(.problem, try app.console.arena.allocator().print("Drawing without the GPU: {s}", .{why}));

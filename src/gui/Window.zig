@@ -6,6 +6,7 @@ const Canvas = @import("Canvas.zig");
 const dark = @import("win32/dark.zig");
 const user_data = @import("win32/user_data.zig");
 const Form = @import("Form.zig");
+const Surface = @import("Surface.zig");
 const menu = @import("menu.zig");
 const timing = @import("../constants/frames.zig");
 const Full = @import("../cli/gui.zig").Full;
@@ -48,6 +49,8 @@ bar: w.Handle = null,
 closed: bool = false,
 /// What was last shown, for when the system asks for it again.
 shown: ?*Canvas = null,
+/// Null: GDI copies the canvas to the window.
+surface: ?Surface = null,
 wheel: i32 = 0,
 /// Keys held down, by system code; letters are capitals.
 held: [256]bool = @splat(false),
@@ -87,11 +90,23 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
 }
 
 pub fn close(window: *Window) void {
+    window.dropSurface();
     if (window.handle) |handle| {
         user_data.clear(handle);
         _ = w.DestroyWindow(handle);
     }
     window.handle = null;
+}
+
+/// Shows the canvas through the GPU from now on. Needed if another process
+/// draws in this window.
+pub fn useGpu(window: *Window) Surface.Error!void {
+    window.surface = try .init(w.GetModuleHandleA(null), window.handle);
+}
+
+fn dropSurface(window: *Window) void {
+    if (window.surface) |*surface| surface.deinit();
+    window.surface = null;
 }
 
 /// Width and height inside the frame; null if minimized.
@@ -148,17 +163,18 @@ pub fn poll(window: *Window) []const Event {
     return window.events[0..window.count];
 }
 
-/// Shows what is new on the canvas and waits for the next screen refresh. The
-/// pictures of the renderer lie over it. False if the system cannot say when
-/// the refresh is.
-pub fn present(window: *Window, canvas: *Canvas, changed: bool) bool {
+/// Shows what is new on the canvas. The pictures of the renderer lie over it.
+/// After an error, GDI goes on.
+pub fn present(window: *Window, canvas: *Canvas, changed: bool) Surface.Error!void {
     window.shown = canvas;
-    if (changed) {
+    if (window.surface) |*surface| {
+        errdefer window.dropSurface();
+        try surface.show(canvas, changed);
+    } else if (changed) {
         const context = w.GetDC(window.handle);
         if (canvas.parts) |parts| for (parts) |box| blit(context, canvas, box) else blit(context, canvas, canvas.whole());
         _ = w.ReleaseDC(window.handle, context);
     }
-    return w.DwmFlush() == 0;
 }
 
 fn blit(context: w.Handle, canvas: *Canvas, box: Box) void {
@@ -246,7 +262,7 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
         w.wm.paint => {
             var paint: w.Paint = .{};
             const context = w.BeginPaint(handle, &paint);
-            if (window.shown) |canvas| blit(context, canvas, canvas.whole());
+            if (window.surface) |*surface| surface.owed = true else if (window.shown) |canvas| blit(context, canvas, canvas.whole());
             _ = w.EndPaint(handle, &paint);
         },
         w.wm.key_down => {

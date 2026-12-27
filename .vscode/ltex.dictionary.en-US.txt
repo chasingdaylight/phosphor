@@ -301,6 +301,7 @@ Enmesharra
 ephemerides
 ephemeris
 equidistant
+ERASEBKGND
 erf
 ERFA
 eridani
@@ -358,6 +359,7 @@ Gigir
 Ginan
 Gliese
 Gmag
+GMEM
 GMST
 Gnosia
 goanna
@@ -394,6 +396,7 @@ Heng
 Heryibwia
 Heze
 himalia
+HKLM
 Hoedus
 Hoerikwaggo
 Hoffleit
@@ -411,8 +414,10 @@ Icalurus
 Iclarkrau
 ICRS
 IDAT
+IDCANCEL
 Idigna
 idname
+IDOK
 IEND
 IERS
 IHDR
@@ -490,6 +495,7 @@ Libertas
 Ligong
 Lilii
 Lintangkumba
+llvmpipe
 Lockman
 Lokono
 Longomontanus
@@ -598,6 +604,7 @@ Nicolaus
 Nihal
 Ninnisig
 Niyat
+NMHDR
 nosuch
 Notii
 NTIS

@@ -27,6 +27,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     addImports(b, test_mod, shaders, vulkan);
+    const test_options = b.addOptions();
+    test_options.addOption(bool, "require_gpu", b.option(bool, "require-gpu", "Fail the GPU test without Vulkan 1.3 instead of skipping it") orelse false);
+    test_mod.addOptions("test_options", test_options);
     const tests = b.addTest(.{ .root_module = test_mod });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }

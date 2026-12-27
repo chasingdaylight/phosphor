@@ -84,7 +84,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         app.renderer = .{ .state = .no_gpu };
         app.fallback = .{ .table = .init(options.look) };
     }
+    if (linked) window.useGpu() catch |err| try app.console.say(.problem, try app.console.arena.allocator().print("The GPU cannot show the panes ({t}): they may lag.", .{err}));
     var frames: Frames = .init(io, &app, &window, if (linked) &link else null);
+    defer frames.deinit();
     frames.goOnWaiting();
     defer window.waiting = null;
     while (true) {

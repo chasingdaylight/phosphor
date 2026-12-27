@@ -38,6 +38,11 @@ defaults:
 env:
   ZIG_VERSION: 0.17.1
   MARKDOWNLINT_CLI2_VERSION: 0.24.2
+  # Vulkan without a graphics card, for the tests only; not shipped
+  MESA_VERSION: 26.3.3
+  MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+  VULKAN_LOADER_VERSION: 1.4.370.0
+  VULKAN_LOADER_SHA256: c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f
 
 jobs:
   version:
@@ -96,10 +101,25 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
 
-      # The comparison of the GPU with the processor is skipped where there
-      # is no Vulkan 1.3, as on GitHub's machines.
+      # GitHub's machines have no graphics card: lavapipe, from Mesa, runs
+      # Vulkan on the processor.
+      - name: Software Vulkan
+        run: |
+          mkdir "$RUNNER_TEMP/vulkan" && cd "$RUNNER_TEMP/vulkan"
+          curl -sSfL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_VERSION/mesa3d-$MESA_VERSION-release-msvc.7z"
+          curl -sSfL --retry 3 -o loader.zip "https://sdk.lunarg.com/sdk/download/$VULKAN_LOADER_VERSION/windows/vulkan-runtime-components.zip"
+          echo "$MESA_SHA256 *mesa.7z" | sha256sum -c
+          echo "$VULKAN_LOADER_SHA256 *loader.zip" | sha256sum -c
+          7z e -y mesa.7z x64/vulkan_lvp.dll x64/lvp_icd.x86_64.json
+          unzip -qjo loader.zip '*/x64/vulkan-1.dll' '*/x64/vulkaninfo.exe'
+          # The loader ignores VK_DRIVER_FILES for an administrator, as here.
+          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$PWD/lvp_icd.x86_64.json")" /t REG_DWORD /d 0 /f
+          cygpath -w "$PWD" >> "$GITHUB_PATH"
+          ./vulkaninfo.exe --summary | tee summary.txt
+          grep -q llvmpipe summary.txt
+
       - name: Unit tests
-        run: zig build test --summary all
+        run: zig build test -Drequire-gpu --summary all
 
       - name: The program runs
         run: |

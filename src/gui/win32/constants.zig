@@ -347,6 +347,17 @@ pub const text_clipped = 4;
 pub const clipboard_text = 1;
 /// Memory that the clipboard can take over.
 pub const movable = 0x0002;
+
+/// For `Pace.zig`. A timer good to under a millisecond, not the usual 16.
+pub const exact_timer = 0x0002;
+/// The rights to set the timer and to wait for it.
+pub const timer_access = 0x0002 | 0x0010_0000;
+/// Keys, mouse buttons, and posted messages such as menu commands.
+pub const waking_input = 0x0001 | 0x0004 | 0x0008;
+/// Input that was there before the wait counts too.
+pub const also_waiting_input = 0x0004;
+pub const forever = 0xffff_ffff;
+pub const wait_failed = 0xffff_ffff;
 pub const arrow: ?*const anyopaque = @ptrFromInt(32512);
 /// Per monitor, version 2.
 pub const dpi_per_monitor: Handle = @ptrFromInt(@as(usize, @bitCast(@as(isize, -4))));
@@ -477,4 +488,8 @@ pub extern "gdi32" fn GdiFlush() callconv(.winapi) i32;
 pub extern "uxtheme" fn SetWindowTheme(window: Handle, name: ?[*:0]const u16, ids: ?[*:0]const u16) callconv(.winapi) i32;
 
 pub extern "dwmapi" fn DwmSetWindowAttribute(window: Handle, attribute: u32, value: *const anyopaque, size: u32) callconv(.winapi) i32;
-pub extern "dwmapi" fn DwmFlush() callconv(.winapi) i32;
+
+pub extern "kernel32" fn CreateWaitableTimerExW(security: ?*const anyopaque, name: ?[*:0]const u16, flags: u32, access: u32) callconv(.winapi) Handle;
+pub extern "kernel32" fn SetWaitableTimer(timer: Handle, due: *const i64, period: i32, call: ?*const anyopaque, context: ?*anyopaque, wakes: i32) callconv(.winapi) i32;
+pub extern "user32" fn MsgWaitForMultipleObjectsEx(count: u32, handles: [*]const Handle, milliseconds: u32, input: u32, flags: u32) callconv(.winapi) u32;
+pub extern "kernel32" fn CloseHandle(handle: Handle) callconv(.winapi) i32;

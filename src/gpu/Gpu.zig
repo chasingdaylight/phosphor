@@ -36,9 +36,15 @@ sampler: vk.Sampler,
 /// For energies: 32 bits if they can be blended and filtered.
 energy_format: vk.Format,
 
+/// Says what Vulkan reported, since the caller only learns that it failed.
+pub fn failed(err: anyerror) Error {
+    std.log.err("Vulkan: {t}", .{err});
+    return error.GpuFailed;
+}
+
 /// Passes on what a call returned.
 pub fn check(result: anytype) Error!@typeInfo(@TypeOf(result)).error_union.payload {
-    return result catch error.GpuFailed;
+    return result catch |err| failed(err);
 }
 
 /// `for_window` requests what showing pictures in a window needs.

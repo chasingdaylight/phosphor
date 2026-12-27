@@ -21,10 +21,14 @@ width: u32 = 0,
 height: u32 = 0,
 /// No longer fits the window.
 stale: bool = false,
+filled: Filled,
+
+/// How its pictures are made: drawn, or copied from a buffer.
+pub const Filled = enum { drawings, copies };
 
 /// `window` and `instance` are system handles.
-pub fn init(gpu: *Gpu, instance: ?*anyopaque, window: ?*anyopaque) Gpu.Error!Swapchain {
-    var chain: Swapchain = .{ .surface = .null };
+pub fn init(gpu: *Gpu, instance: ?*anyopaque, window: ?*anyopaque, filled: Filled) Gpu.Error!Swapchain {
+    var chain: Swapchain = .{ .surface = .null, .filled = filled };
     chain.surface = try Gpu.check(gpu.i.createWin32SurfaceKHR(gpu.instance, &.{
         .hinstance = @ptrCast(instance orelse return error.NoVulkan),
         .hwnd = @ptrCast(window orelse return error.NoVulkan),
@@ -34,6 +38,17 @@ pub fn init(gpu: *Gpu, instance: ?*anyopaque, window: ?*anyopaque) Gpu.Error!Swa
     if (supported == .false or !try chain.hasFormat(gpu)) return error.NoVulkan;
     chain.free = try Gpu.check(gpu.d.createSemaphore(gpu.device, &.{}, null));
     return chain;
+}
+
+/// Neither tears. The show waits for the screen, so that no picture of it is
+/// dropped; copies are dropped for a newer one if possible, so that none waits.
+fn mode(chain: *const Swapchain, gpu: *Gpu) Gpu.Error!vk.PresentModeKHR {
+    if (chain.filled == .drawings) return .fifo_khr;
+    var modes: [16]vk.PresentModeKHR = undefined;
+    var count: u32 = modes.len;
+    _ = try Gpu.check(gpu.i.getPhysicalDeviceSurfacePresentModesKHR(gpu.physical, chain.surface, &count, &modes));
+    for (modes[0..count]) |it| if (it == .mailbox_khr) return it;
+    return .fifo_khr;
 }
 
 fn hasFormat(chain: *const Swapchain, gpu: *Gpu) Gpu.Error!bool {
@@ -69,6 +84,12 @@ fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
     const able = try Gpu.check(gpu.i.getPhysicalDeviceSurfaceCapabilitiesKHR(gpu.physical, chain.surface));
     // The two may differ while a window is being resized.
     if (able.current_extent.width != width or able.current_extent.height != height) return false;
+    const usage: vk.ImageUsageFlags = switch (chain.filled) {
+        .drawings => .{ .color_attachment = true },
+        // Needed too, since the pictures get views.
+        .copies => .{ .color_attachment = true, .transfer_dst = true },
+    };
+    if (!able.supported_usage_flags.contains(usage)) return error.NoVulkan;
     chain.drop(gpu);
     const old = chain.chain;
     const wanted = @max(able.min_image_count, 3);
@@ -80,12 +101,11 @@ fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
         .image_color_space = .srgb_nonlinear_khr,
         .image_extent = able.current_extent,
         .image_array_layers = 1,
-        .image_usage = .{ .color_attachment = true },
+        .image_usage = usage,
         .image_sharing_mode = .exclusive,
         .pre_transform = able.current_transform,
         .composite_alpha = .{ .opaque_khr = true },
-        // Waits for the screen, never drops or tears.
-        .present_mode = .fifo_khr,
+        .present_mode = try chain.mode(gpu),
         .clipped = .true,
         .old_swapchain = old,
     }, null));
@@ -114,7 +134,7 @@ pub fn next(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u3
             chain.stale = true;
             return null;
         },
-        else => return error.GpuFailed,
+        else => return Gpu.failed(err),
     };
     // The other success codes mean that no picture is ready.
     return if (got.result == .success or got.result == .suboptimal_khr) got.image_index else null;
@@ -130,7 +150,7 @@ pub fn show(chain: *Swapchain, gpu: *Gpu, index: u32) Gpu.Error!void {
         .p_image_indices = &.{index},
     }) catch |err| switch (err) {
         error.OutOfDateKHR => .suboptimal_khr,
-        else => return error.GpuFailed,
+        else => return Gpu.failed(err),
     };
     if (result == .suboptimal_khr) chain.stale = true;
 }

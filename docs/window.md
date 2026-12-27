@@ -44,7 +44,7 @@ A separate process draws the dome and the audience view, so motion on the dome c
 - `IN SYNC` turns to `LATE` for a moment when a command arrives too late to be drawn in time. The renderer then gets the whole state of the show again; a press sends it at once.
 - `RESTART RENDER` starts a new renderer, which continues where the show is.
 
-A renderer that ends by itself is restarted, unless it ran for less than ten seconds. If the window crashes, the picture stays in a window of its own. Start Phosphor again to take it over, or close it to end it. The show files that were playing do not continue.
+A renderer that ends by itself is restarted, unless it ran for less than ten seconds. After an error of the GPU, as when its driver was reset, the window starts over with it too, and says so in the command window. If the window crashes, the picture stays in a window of its own. Start Phosphor again to take it over, or close it to end it. The show files that were playing do not continue.
 
 Only one renderer runs at a time. If another Phosphor window is using it, or it does not answer or is another version, Phosphor asks before ending it. Closing the window ends the renderer too.
 

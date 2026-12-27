@@ -4,6 +4,8 @@
 const std = @import("std");
 const App = @import("App.zig");
 const Link = @import("Link.zig");
+const Pace = @import("Pace.zig");
+const Surface = @import("Surface.zig");
 const Window = @import("Window.zig");
 const timing = @import("../constants/frames.zig");
 const Event = Window.Event;
@@ -16,15 +18,22 @@ window: *Window,
 /// Null if this window draws the dome.
 link: ?*Link,
 last: std.Io.Timestamp,
+pace: Pace,
 /// Since the last call of `takePassed`.
 passed: f64 = 0,
 /// A frame is in progress.
 busy: bool = false,
+/// When the GPU last failed to show the panes.
+lost: ?std.Io.Timestamp = null,
 /// An error from while the system blocked the main loop of the program.
 failed: ?anyerror = null,
 
 pub fn init(io: std.Io, app: *App, window: *Window, link: ?*Link) Frames {
-    return .{ .io = io, .app = app, .window = window, .link = link, .last = std.Io.Clock.awake.now(io) };
+    return .{ .io = io, .app = app, .window = window, .link = link, .pace = .init(), .last = std.Io.Clock.awake.now(io) };
+}
+
+pub fn deinit(frames: *Frames) void {
+    frames.pace.deinit();
 }
 
 /// Lets the window draw frames while a menu, a system dialog, or a window
@@ -42,7 +51,7 @@ fn whileWaiting(context: *anyopaque) void {
     };
 }
 
-/// Runs one frame and waits for the screen, or about as long.
+/// Runs one frame and waits until the next is due, or for input.
 pub fn next(frames: *Frames) !void {
     if (frames.failed) |err| return err;
     if (!try frames.step()) try frames.io.sleep(timing.undrawn_wait, .awake);
@@ -63,7 +72,7 @@ pub fn handle(frames: *Frames, event: Event) error{OutOfMemory}!void {
     if (idle) frames.last = frames.last.addDuration(before.durationTo(std.Io.Clock.awake.now(frames.io)));
 }
 
-/// False if nothing was shown, so there was no wait for the screen.
+/// False if nothing was shown, so there was no wait.
 fn step(frames: *Frames) !bool {
     frames.busy = true;
     defer frames.busy = false;
@@ -85,7 +94,26 @@ fn step(frames: *Frames) !bool {
         try link.update(app, now);
     }
     const changed = try app.draw() != null;
-    return window.present(&app.screen.?.canvas, changed);
+    window.present(&app.screen.?.canvas, changed) catch |err| {
+        if (err == error.OutOfMemory) return error.OutOfMemory;
+        try frames.regain(err);
+    };
+    return frames.pace.wait(std.Io.Clock.awake.now(frames.io).toNanoseconds());
+}
+
+/// The GPU failed, as after a reset of its driver: starts over with it, unless
+/// it failed just before.
+fn regain(frames: *Frames, err: Surface.Error) error{OutOfMemory}!void {
+    const console = &frames.app.console;
+    const words = console.arena.allocator();
+    const again = if (frames.lost) |time| time.durationTo(frames.last).toNanoseconds() > timing.least_kept else true;
+    frames.lost = frames.last;
+    // Everything must be shown anew.
+    frames.app.touched = true;
+    if (again) if (frames.window.useGpu()) {
+        return console.say(.problem, try words.print("The GPU failed to show the panes ({t}), and was started again.", .{err}));
+    } else |_| {};
+    try console.say(.problem, try words.print("The GPU no longer shows the panes ({t}): they may lag.", .{err}));
 }
 
 fn walk(app: *App, window: *const Window, seconds: f64) void {
