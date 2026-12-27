@@ -9,7 +9,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const shaders = compileShaders(b);
-    addImports(b, mod, shaders);
+    const vulkan = b.dependency("vulkan", .{ .registry = b.dependency("vulkan_headers", .{}).path("registry/vk.xml") }).module("vulkan-zig");
+    addImports(b, mod, shaders, vulkan);
     const options = b.addOptions();
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
     mod.addOptions("build_options", options);
@@ -17,19 +18,22 @@ pub fn build(b: *std.Build) void {
     // Left out where programs have no resources.
     mod.addWin32ResourceFile(.{ .file = b.path("src/gui/phosphor.rc") });
     b.installArtifact(exe);
+    // The window opens it from the Help menu.
+    b.installFile("docs/constellations.html", "docs/constellations.html");
 
     const test_mod = b.createModule(.{
         .root_source_file = b.path("src/__root__.zig"),
         .target = target,
         .optimize = optimize,
     });
-    addImports(b, test_mod, shaders);
+    addImports(b, test_mod, shaders, vulkan);
     const tests = b.addTest(.{ .root_module = test_mod });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }
 
 /// What the program and its tests import by name.
-fn addImports(b: *std.Build, mod: *std.Build.Module, shaders: std.Build.LazyPath) void {
+fn addImports(b: *std.Build, mod: *std.Build.Module, shaders: std.Build.LazyPath, vulkan: *std.Build.Module) void {
+    mod.addImport("vulkan", vulkan);
     mod.addAnonymousImport("shaders.spv", .{ .root_source_file = shaders });
     mod.addAnonymousImport("erf", .{ .root_source_file = b.path("src/constants/erf.zig") });
     mod.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });

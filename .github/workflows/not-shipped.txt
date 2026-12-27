@@ -18,6 +18,6 @@ LICENSE
 # the first trial of the Blender side, run from the repository
 blender/build_model.py
 dsconvert/*
-# the generator of src/gpu/vk.zig; what it writes is shipped
+# generators; what they write is shipped
 tools/*
 src/*/_test/*

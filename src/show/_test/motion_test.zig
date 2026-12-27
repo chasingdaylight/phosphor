@@ -58,7 +58,7 @@ test "parse: relative motion, face, blink and text" {
     try testing.expectEqual(@as(f64, 0.25), group.on);
 }
 
-test "stage: a member follows its parent's brightness until it has its own" {
+test "stage: a member follows the brightness of its parent until it has its own" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var stage: Stage = try .init(arena.allocator());

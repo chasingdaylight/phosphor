@@ -4,7 +4,7 @@
 phosphor [SHOW.sfa] [--dsuser /path/to/dsuser]
 ```
 
-![The operator's window](images/window.png)
+![The operator window](images/window.png)
 
 ## The dome master
 
@@ -111,6 +111,7 @@ Changes are saved when it closes, and `phosphor play` uses the saved beam too. F
 ## Help
 
 - Documentation opens these pages in the browser.
+- Constellations opens [a page with the built-in figures](constellations.html) in the browser. It is in the `docs` folder that comes with the program, and works offline.
 - Statistics shows how much data there is (stars, names, constellations, planets, standard objects, time zones) and where to change it. Its notes compare the stars with Hipparcos (ESA), the planets and moons with Horizons (JPL), and the standard objects with those of a Digistar II, with the ten largest errors of each. Star errors are always for the built-in stars, even if another catalog is chosen.
 - About shows the version. Sources lists where the built-in data is from and its terms, with links to the source, the license, and the notes. Licenses shows the license of Phosphor and the [third-party licenses](../src/data/licenses.md).
 

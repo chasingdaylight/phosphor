@@ -1,10 +1,12 @@
 //! A window that shows a picture, and what it needs for that: either inside
 //! the operator window or on its own.
+const std = @import("std");
 const w = @import("../gui/win32/constants.zig");
 const user_data = @import("../gui/win32/user_data.zig");
 const Box = @import("../gui/Box.zig");
 const Gpu = @import("../gpu/Gpu.zig");
 const Swapchain = @import("../gpu/Swapchain.zig");
+const WindowThread = @import("WindowThread.zig");
 
 const Output = @This();
 
@@ -18,8 +20,8 @@ chain: ?Swapchain = null,
 box: Box = .{},
 /// Its last known place on the screen.
 last: ?w.Rect = null,
-/// The operator closed it.
-closed: bool = false,
+/// The operator closed it; its thread says so.
+closed: std.atomic.Value(bool) = .init(false),
 
 pub fn begin() error{WindowSystem}!void {
     _ = w.SetProcessDpiAwarenessContext(w.dpi_per_monitor);
@@ -30,10 +32,10 @@ pub fn begin() error{WindowSystem}!void {
 
 /// Puts it at `box` in the operator window, which keeps the mouse and the
 /// keys. `output` must not move afterward.
-pub fn place(output: *Output, gpu: *Gpu, parent: w.Handle, box: Box) Error!void {
+pub fn place(output: *Output, windows: *const WindowThread, gpu: *Gpu, parent: w.Handle, box: Box) Error!void {
     const rect: w.Rect = .{ .left = box.x, .top = box.y, .right = box.right(), .bottom = box.bottom() };
     if (output.handle == null) {
-        try output.open(gpu, w.quiet_child, "", w.control.visible_child | w.control.disabled, rect, parent);
+        try output.open(windows, gpu, .{ .extended = w.quiet_child, .class = class_name, .title = "", .style = w.control.visible_child | w.control.disabled, .rect = rect, .parent = parent });
     } else if (output.box.x != box.x or output.box.y != box.y or output.box.width != box.width or output.box.height != box.height) {
         _ = w.SetWindowPos(output.handle, null, box.x, box.y, box.width, box.height, w.keep_order | w.keep_focus);
     }
@@ -44,28 +46,27 @@ pub fn place(output: *Output, gpu: *Gpu, parent: w.Handle, box: Box) Error!void 
 
 /// Opens a separate window around that part of the screen. `output` must not
 /// move afterward.
-pub fn standAlone(output: *Output, gpu: *Gpu, title: [*:0]const u8, inside: w.Rect, framed: bool) Error!void {
+pub fn standAlone(output: *Output, windows: *const WindowThread, gpu: *Gpu, title: [*:0]const u8, inside: w.Rect, framed: bool) Error!void {
     const style: u32 = if (framed) w.overlapped_window else w.popup;
     var rect = inside;
     if (framed) _ = w.AdjustWindowRectEx(&rect, style, 0, 0);
-    try output.open(gpu, 0, title, style | w.shown, rect, null);
+    try output.open(windows, gpu, .{ .extended = 0, .class = class_name, .title = title, .style = style | w.shown, .rect = rect, .parent = null });
 }
 
-fn open(output: *Output, gpu: *Gpu, extended: u32, title: [*:0]const u8, style: u32, rect: w.Rect, parent: w.Handle) Error!void {
-    const instance = w.GetModuleHandleA(null);
-    output.closed = false;
-    output.handle = w.CreateWindowExA(extended, class_name, title, style, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, parent, null, instance, null) orelse return error.WindowSystem;
-    errdefer output.close(gpu);
+fn open(output: *Output, windows: *const WindowThread, gpu: *Gpu, wish: WindowThread.Wish) Error!void {
+    output.closed.store(false, .monotonic);
+    output.handle = windows.create(&wish) orelse return error.WindowSystem;
+    errdefer output.close(windows, gpu);
     user_data.set(output.handle, output);
-    output.chain = try .init(gpu, instance, output.handle);
+    output.chain = try .init(gpu, w.GetModuleHandleA(null), output.handle);
 }
 
-pub fn close(output: *Output, gpu: *Gpu) void {
+pub fn close(output: *Output, windows: *const WindowThread, gpu: *Gpu) void {
     if (output.chain) |*chain| chain.deinit(gpu);
     output.chain = null;
     const handle = output.handle orelse return;
     user_data.clear(handle);
-    _ = w.DestroyWindow(handle);
+    windows.destroy(handle);
     output.handle = null;
 }
 
@@ -80,7 +81,7 @@ pub fn size(output: *const Output) ?[2]u32 {
 fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const output = user_data.of(Output, handle) orelse return w.DefWindowProcA(handle, id, wparam, lparam);
     switch (id) {
-        w.wm.close => output.closed = true,
+        w.wm.close => output.closed.store(true, .monotonic),
         w.wm.erase_background => return 1,
         else => return w.DefWindowProcA(handle, id, wparam, lparam),
     }

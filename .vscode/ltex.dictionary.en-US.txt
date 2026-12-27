@@ -774,6 +774,7 @@ Shengong
 Shenqi
 Shiliak
 Shimu
+shlwapi
 Shugi
 Shuja
 Siguai
@@ -899,6 +900,7 @@ Virginis
 VizieR
 vla
 Vmag
+Voetter
 vsop
 vtable
 Vulkan

@@ -302,6 +302,8 @@ pub const font = struct {
 pub const popup = 0x8000_0000;
 pub const shown = 0x1000_0000;
 /// Extended style: the parent is not told of its events.
+/// As a parent: a window that is only for messages.
+pub const message_only: Handle = @ptrFromInt(std.math.maxInt(usize) - 2);
 pub const quiet_child = 0x0000_0004;
 pub const caption = 0x00c0_0000;
 pub const system_menu = 0x0008_0000;
@@ -309,6 +311,18 @@ pub const clip_children = 0x0200_0000;
 pub const menu_popup = 0x0010;
 pub const show_normal = 1;
 pub const show_restored = 9;
+
+/// For `AssocQueryStringW`.
+pub const association = struct {
+    /// The name is a protocol, not a file extension.
+    pub const protocol = 0x1000;
+    pub const executable = 2;
+};
+
+/// Whether `ShellExecuteW` succeeded; up to 32 its result is an error code.
+pub fn opened(result: Handle) bool {
+    return @intFromPtr(result) > 32;
+}
 /// The system dialog color, as a brush.
 pub const dialog_background: Handle = @ptrFromInt(16);
 pub const apartment = 2;
@@ -338,82 +352,10 @@ pub const arrow: ?*const anyopaque = @ptrFromInt(32512);
 pub const dpi_per_monitor: Handle = @ptrFromInt(@as(usize, @bitCast(@as(isize, -4))));
 
 /// The control for long texts.
-pub const rich_edit = struct {
-    pub const message = struct {
-        pub const line_count = 0x00ba;
-        pub const line_index = 0x00bb;
-        pub const first_line = 0x00ce;
-        pub const char_from_point = 0x00d7;
-        pub const scroll_to_caret = 0x00b7;
-        pub const scroll_lines = 0x00b6;
-        pub const select = 0x00b1;
-        pub const line_of = wm.user + 54;
-        pub const limit = wm.user + 53;
-        pub const interface = wm.user + 60;
-        pub const paste_special = wm.user + 64;
-        pub const back_color = wm.user + 67;
-        pub const select_range = wm.user + 55;
-        pub const format = wm.user + 68;
-        pub const event_mask = wm.user + 69;
-        pub const get_text = wm.user + 94;
-        pub const set_text = wm.user + 97;
-    };
-
-    /// Tells its window of changes and keys.
-    pub const changes_and_keys = 0x0001 | 0x0001_0000;
-    /// Tells its window of clicks on links.
-    pub const links = 0x0400_0000;
-    pub const changed = 0x0300;
-    pub const key_pressed = 0x0700;
-    pub const link_event = 0x070b;
-    /// What a format applies to (the selection or all), and what it changes.
-    pub const of_selection = 1;
-    pub const of_all = 4;
-    pub const link = 0x0020;
-    pub const bold = 0x0001;
-    pub const text_color = 0x4000_0000;
-    pub const utf16 = 1200;
-    pub const unicode_text = 13;
-    pub const style = control.visible_child | 0x0020_0000 | 0x0004 | 0x0040 | 0x0100 | 0x1000;
-    /// Scrolls sideways instead of wrapping.
-    pub const across = 0x0010_0000 | 0x0080;
-    pub const read_only = 0x0800;
-
-    /// Function numbers in the interface tables of the control.
-    pub const call = struct {
-        pub const freeze = 18;
-        pub const unfreeze = 19;
-        pub const undo = 22;
-        pub const range = 24;
-        pub const font = 18;
-        pub const set_range = 28;
-        pub const text_color = 25;
-        pub const underline = 59;
-    };
-    pub const suspend_undo = -9999995;
-    pub const resume_undo = -9999994;
-    pub const wave = 8;
-    pub const document_id: [16]u8 = .{ 0xc0, 0x97, 0xc4, 0x8c, 0xdf, 0xa1, 0xce, 0x11, 0x80, 0x98, 0x00, 0xaa, 0x00, 0x47, 0xbe, 0x5d };
-};
+pub const rich_edit = @import("rich_edit.zig");
 
 /// The dialog for choosing a folder or a file.
-pub const file_dialog = struct {
-    pub const class: [16]u8 = .{ 0x9c, 0x5a, 0x1c, 0xdc, 0x8a, 0xe8, 0xde, 0x4d, 0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7 };
-    pub const id: [16]u8 = .{ 0x88, 0x72, 0x7c, 0xd5, 0xad, 0xd4, 0x68, 0x47, 0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60 };
-
-    /// Function numbers in the tables of the dialog and of the chosen item.
-    pub const call = struct {
-        pub const show = 3;
-        pub const set_options = 9;
-        pub const set_title = 17;
-        pub const result = 20;
-        pub const name = 5;
-    };
-    /// Only folders, and only those of the file system.
-    pub const folders_only = 0x0020 | 0x0040;
-    pub const files_only = 0x0040 | 0x1000;
-    pub const file_path: i32 = @bitCast(@as(u32, 0x8005_8000));
-};
+pub const file_dialog = @import("file_dialog.zig");
 
 /// Numbers of the functions that begin the table of every object.
 pub const object = struct {
@@ -461,6 +403,9 @@ pub extern "user32" fn SetWindowLongPtrA(window: Handle, index: i32, value: isiz
 pub extern "user32" fn GetWindowLongPtrA(window: Handle, index: i32) callconv(.winapi) isize;
 pub extern "user32" fn SetTimer(window: Handle, id: usize, milliseconds: u32, call: ?*const anyopaque) callconv(.winapi) usize;
 pub extern "user32" fn PeekMessageW(message: *Message, window: Handle, first: u32, last: u32, remove: u32) callconv(.winapi) i32;
+/// Waits for one; 0 for the last.
+pub extern "user32" fn GetMessageW(message: *Message, window: Handle, first: u32, last: u32) callconv(.winapi) i32;
+pub extern "user32" fn PostQuitMessage(code: i32) callconv(.winapi) void;
 pub extern "user32" fn TranslateMessage(message: *const Message) callconv(.winapi) i32;
 pub extern "user32" fn DispatchMessageW(message: *const Message) callconv(.winapi) isize;
 pub extern "user32" fn GetWindowPlacement(window: Handle, placement: *Placement) callconv(.winapi) i32;
@@ -507,6 +452,7 @@ pub extern "user32" fn AppendMenuA(menu: Handle, flags: u32, item: usize, text: 
 pub extern "user32" fn SetMenu(window: Handle, menu: Handle) callconv(.winapi) i32;
 
 pub extern "shell32" fn ShellExecuteW(window: Handle, verb: [*:0]const u16, file: [*:0]const u16, arguments: ?[*:0]const u16, folder: ?[*:0]const u16, how: i32) callconv(.winapi) Handle;
+pub extern "shlwapi" fn AssocQueryStringW(flags: u32, what: u32, association: [*:0]const u16, verb: ?[*:0]const u16, text: [*:0]u16, room: *u32) callconv(.winapi) i32;
 pub extern "comctl32" fn InitCommonControls() callconv(.winapi) void;
 pub extern "ole32" fn CoInitializeEx(reserved: Handle, kind: u32) callconv(.winapi) i32;
 pub extern "ole32" fn CoUninitialize() callconv(.winapi) void;

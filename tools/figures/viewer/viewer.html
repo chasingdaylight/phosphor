@@ -1,63 +1,69 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Constellations</title>
-    <style>
-/* style */
-    </style>
-  </head>
-  <body>
-    <header>
-      <button id="back" hidden>Gallery</button>
-      <button id="prev" hidden aria-label="Previous constellation">&larr;</button>
-      <button id="next" hidden aria-label="Next constellation">&rarr;</button>
-      <h1 id="title" aria-live="polite"></h1>
-      <div class="controls">
-        <label>Stars to magnitude <output id="stars-said"></output><input id="stars" type="range" min="0" max="6" step="0.1"></label>
-        <label>Labels to magnitude <output id="labels-said"></output><input id="labels" type="range" min="0" max="6" step="0.1"></label>
-        <label><input type="checkbox" id="names" checked> Names</label>
-        <label><input type="checkbox" id="letters" checked> Letters</label>
-        <label><input type="checkbox" id="lines" checked> Figures</label>
-        <label><input type="checkbox" id="others" checked> Neighbors</label>
-        <label><input type="checkbox" id="titles" checked> Constellation names</label>
-        <label><input type="checkbox" id="borders" checked> Borders</label>
-      </div>
-    </header>
-    <main id="gallery">
-      <div id="tiles"></div>
-    </main>
-    <main id="view" hidden>
-      <aside>
-        <p id="said"></p>
-        <ul id="list" class="stars" aria-label="The labeled stars, their names and what they mean"></ul>
-        <p id="legend" class="legend" aria-label="The languages of the names"></p>
-        <p class="hint">Drag to look around, use the wheel or two fingers to zoom, and click another constellation to go there.</p>
-      </aside>
-      <div id="stage">
-        <canvas id="sky" aria-label="The sky around the constellation"></canvas>
-        <div id="card" hidden></div>
-        <div id="zoom">
-          <button id="in" aria-label="Zoom in">+</button>
-          <button id="out" aria-label="Zoom out">&minus;</button>
-          <button id="fit">Fit</button>
-        </div>
-      </div>
-    </main>
-    <footer>
-      <p>
-        Made with <a href="https://github.com/chasingdaylight/phosphor">Phosphor</a>, whose figures of the constellations these are: Randy Eckman/Chasing Daylight Technologies LLC, MIT license. Star names and meanings: IAU Catalog of Star Names, CC BY, and Allen (1899). Names and borders of the constellations: International Astronomical Union, CC BY 4.0.
-      </p>
-      <details id="sources">
-        <summary>All sources and licenses</summary>
-        <p>The data comes from <a href="https://github.com/chasingdaylight/phosphor">Phosphor's repository</a>; the files that the notes name are there.</p>
-<!-- sources -->
-      </details>
-    </footer>
-    <script>
-/* data */
-/* script */
-    </script>
-  </body>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Constellations</title>
+		<style>
+			/* style */
+		</style>
+	</head>
+	<body>
+		<header>
+			<button id="back" hidden>Gallery</button>
+			<button id="prev" hidden aria-label="Previous constellation">&larr;</button>
+			<button id="next" hidden aria-label="Next constellation">&rarr;</button>
+			<h1 id="title" aria-live="polite"></h1>
+			<div class="controls">
+				<label>Stars to magnitude <output id="stars-said"></output><input id="stars" type="range" min="0" max="6" step="0.1"></label>
+				<label>Labels to magnitude <output id="labels-said"></output><input id="labels" type="range" min="0" max="6" step="0.1"></label>
+				<label><input type="checkbox" id="names" checked>
+				Names</label>
+				<label><input type="checkbox" id="letters" checked>
+				Letters</label>
+				<label><input type="checkbox" id="lines" checked>
+				Figures</label>
+				<label><input type="checkbox" id="others" checked>
+				Neighbors</label>
+				<label><input type="checkbox" id="titles" checked>
+				Constellation names</label>
+				<label><input type="checkbox" id="borders" checked>
+				Borders</label>
+			</div>
+		</header>
+		<main id="gallery">
+			<div id="tiles"></div>
+		</main>
+		<main id="view" hidden>
+			<aside>
+				<p id="said"></p>
+				<ul id="list" class="stars" aria-label="The labeled stars, their names and what they mean"></ul>
+				<p id="legend" class="legend" aria-label="The languages of the names"></p>
+				<p class="hint">Drag to look around, use the wheel or two fingers to zoom, and click another constellation to go there.</p>
+			</aside>
+			<div id="stage">
+				<canvas id="sky" aria-label="The sky around the constellation"></canvas>
+				<div id="card" hidden></div>
+				<div id="zoom">
+					<button id="in" aria-label="Zoom in">+</button>
+					<button id="out" aria-label="Zoom out">&minus;</button>
+					<button id="fit">Fit</button>
+				</div>
+			</div>
+		</main>
+		<footer>
+			<p>
+				Made with <a href="https://github.com/chasingdaylight/phosphor">Phosphor</a>, whose figures of the constellations these are: Randy Eckman/Chasing Daylight Technologies LLC, MIT license. Star names and meanings: IAU Catalog of Star Names, CC BY, and Allen (1899). Names and borders of the constellations: International Astronomical Union, CC BY 4.0.
+			</p>
+			<details id="sources">
+				<summary>All sources and licenses</summary>
+				<p>The data comes from the <a href="https://github.com/chasingdaylight/phosphor">Phosphor repository</a>; the files that the notes name are there.</p>
+				<!-- sources -->
+			</details>
+		</footer>
+		<script>
+			/* data */
+			/* script */
+		</script>
+	</body>
 </html>

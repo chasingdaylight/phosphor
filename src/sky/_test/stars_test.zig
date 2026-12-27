@@ -165,7 +165,7 @@ fn modelOf(points: []const vec.Vec) !Model {
     return model;
 }
 
-test "stars: the library's points are moved to the stars" {
+test "stars: the points of the library are moved to the stars" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const stars: Stars = try .init(arena.allocator());
@@ -181,7 +181,7 @@ test "stars: the library's points are moved to the stars" {
     for ([_]vec.Vec{ aldebaran.place, off, tiny, .{ 0, 0, 0 } }, model.records) |wanted, record| try testing.expectEqual(wanted, record.point.pos);
 }
 
-test "stars: the whole library is moved, each star to its own place or its companion's" {
+test "stars: the whole library is moved, each star to its own place or that of its companion" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const stars: Stars = try .init(arena.allocator());

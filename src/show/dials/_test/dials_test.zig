@@ -18,7 +18,7 @@ fn turn(bench: *Bench, index: usize, turns: f64) !void {
     try testing.expect(try dials.turn(stage, index, turns, dials.perTurn(stage, index)));
 }
 
-test "dials: the commands of the archive's shows" {
+test "dials: the commands of the shows in the archive" {
     const Case = struct { []const []const u8, variables.Column };
     for ([_]Case{
         .{ &.{ "at", "in" }, .{ .attitude_ra, .attitude_dec, .attitude_heading, .none } },

@@ -1,14 +1,14 @@
 //! A picture on the GPU, drawn to or read by shaders.
 const std = @import("std");
-const vk = @import("vk.zig");
+const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 const Buffer = @import("Buffer.zig");
 
 const Texture = @This();
 
-pub const color_format = vk.VK_FORMAT_B8G8R8A8_UNORM;
-const light_format = vk.VK_FORMAT_B8G8R8A8_SRGB;
-pub const depth_format = vk.VK_FORMAT_D32_SFLOAT;
+pub const color_format: vk.Format = .b8g8r8a8_unorm;
+const light_format: vk.Format = .b8g8r8a8_srgb;
+pub const depth_format: vk.Format = .d32_sfloat;
 
 pub const Options = struct {
     width: u32,
@@ -20,14 +20,14 @@ pub const Options = struct {
     levels: bool = false,
 };
 
-image: vk.Image = .none,
-memory: vk.DeviceMemory = .none,
+image: vk.Image = .null,
+memory: vk.DeviceMemory = .null,
 /// `view` has all levels, for shaders; `target` the first, to draw to.
-view: vk.ImageView = .none,
-target: vk.ImageView = .none,
-set: vk.DescriptorSet = .none,
-layout: vk.ImageLayout = vk.VK_IMAGE_LAYOUT_UNDEFINED,
-aspect: vk.ImageAspectFlags = vk.VK_IMAGE_ASPECT_COLOR_BIT,
+view: vk.ImageView = .null,
+target: vk.ImageView = .null,
+set: vk.DescriptorSet = .null,
+layout: vk.ImageLayout = .undefined,
+aspect: vk.ImageAspectFlags = .{ .color = true },
 width: u32 = 0,
 height: u32 = 0,
 levels: u32 = 1,
@@ -39,116 +39,115 @@ pub fn init(gpu: *Gpu, options: Options) Gpu.Error!Texture {
         .width = options.width,
         .height = options.height,
         .levels = if (options.levels) std.math.log2_int(u32, @max(options.width, options.height)) + 1 else 1,
-        .aspect = if (depth) vk.VK_IMAGE_ASPECT_DEPTH_BIT else vk.VK_IMAGE_ASPECT_COLOR_BIT,
+        .aspect = if (depth) .{ .depth = true } else .{ .color = true },
     };
     errdefer texture.deinit(gpu);
     const read_format = if (options.levels) light_format else options.format;
-    const copied = vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT | vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    const drawn = vk.VK_IMAGE_USAGE_SAMPLED_BIT | vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    try Gpu.check(d.vkCreateImage(gpu.device, &.{
-        .flags = if (options.levels) vk.VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT else 0,
-        .image_type = vk.VK_IMAGE_TYPE_2D,
+    texture.image = try Gpu.check(d.createImage(gpu.device, &.{
+        .flags = .{ .mutable_format = options.levels },
+        .image_type = .@"2d",
         .format = read_format,
         .extent = .{ .width = options.width, .height = options.height, .depth = 1 },
         .mip_levels = texture.levels,
         .array_layers = 1,
-        .samples = vk.VK_SAMPLE_COUNT_1_BIT,
-        .tiling = vk.VK_IMAGE_TILING_OPTIMAL,
-        .usage = if (depth) vk.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT else copied | drawn,
-    }, null, &texture.image));
-    var needs: vk.MemoryRequirements = .{};
-    d.vkGetImageMemoryRequirements(gpu.device, texture.image, &needs);
-    texture.memory = try gpu.allocate(needs, vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
-    try Gpu.check(d.vkBindImageMemory(gpu.device, texture.image, texture.memory, 0));
+        .samples = .{ .@"1" = true },
+        .tiling = .optimal,
+        .usage = if (depth) .{ .depth_stencil_attachment = true } else .{ .transfer_src = true, .transfer_dst = true, .sampled = true, .color_attachment = true },
+        .sharing_mode = .exclusive,
+        .initial_layout = .undefined,
+    }, null));
+    const needs = d.getImageMemoryRequirements(gpu.device, texture.image);
+    texture.memory = try gpu.allocate(needs, .{ .device_local = true }, .{});
+    try Gpu.check(d.bindImageMemory(gpu.device, texture.image, texture.memory, 0));
     texture.target = try viewOf(gpu, texture.image, options.format, texture.aspect, 1);
     if (depth) return texture;
     texture.view = try viewOf(gpu, texture.image, read_format, texture.aspect, texture.levels);
-    try Gpu.check(d.vkAllocateDescriptorSets(gpu.device, &.{
+    try Gpu.check(d.allocateDescriptorSets(gpu.device, &.{
         .descriptor_pool = gpu.sets,
         .descriptor_set_count = 1,
         .p_set_layouts = &.{gpu.set_layout},
     }, (&texture.set)[0..1]));
-    const read: vk.DescriptorImageInfo = .{ .sampler = gpu.sampler, .image_view = texture.view, .image_layout = vk.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-    d.vkUpdateDescriptorSets(gpu.device, 1, &.{.{
+    const read: vk.DescriptorImageInfo = .{ .sampler = gpu.sampler, .image_view = texture.view, .image_layout = .shader_read_only_optimal };
+    d.updateDescriptorSets(gpu.device, &.{.{
         .dst_set = texture.set,
+        .dst_binding = 0,
+        .dst_array_element = 0,
         .descriptor_count = 1,
-        .descriptor_type = vk.VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptor_type = .combined_image_sampler,
         .p_image_info = @ptrCast(&read),
-    }}, 0, &.{});
+    }}, null);
     return texture;
 }
 
 pub fn viewOf(gpu: *Gpu, image: vk.Image, format: vk.Format, aspect: vk.ImageAspectFlags, levels: u32) Gpu.Error!vk.ImageView {
-    var view: vk.ImageView = .none;
-    try Gpu.check(gpu.d.vkCreateImageView(gpu.device, &.{
+    return Gpu.check(gpu.d.createImageView(gpu.device, &.{
         .image = image,
-        .view_type = vk.VK_IMAGE_VIEW_TYPE_2D,
+        .view_type = .@"2d",
         .format = format,
-        .subresource_range = .{ .aspect_mask = aspect, .level_count = levels, .layer_count = 1 },
-    }, null, &view));
-    return view;
+        .components = .{ .r = .identity, .g = .identity, .b = .identity, .a = .identity },
+        .subresource_range = .{ .aspect_mask = aspect, .base_mip_level = 0, .level_count = levels, .base_array_layer = 0, .layer_count = 1 },
+    }, null));
 }
 
 pub fn deinit(texture: *Texture, gpu: *Gpu) void {
     const d = &gpu.d;
-    if (texture.set != .none) _ = d.vkFreeDescriptorSets(gpu.device, gpu.sets, 1, &.{texture.set});
-    d.vkDestroyImageView(gpu.device, texture.view, null);
-    d.vkDestroyImageView(gpu.device, texture.target, null);
-    d.vkDestroyImage(gpu.device, texture.image, null);
-    d.vkFreeMemory(gpu.device, texture.memory, null);
+    if (texture.set != .null) d.freeDescriptorSets(gpu.device, gpu.sets, &.{texture.set}) catch {};
+    d.destroyImageView(gpu.device, texture.view, null);
+    d.destroyImageView(gpu.device, texture.target, null);
+    d.destroyImage(gpu.device, texture.image, null);
+    d.freeMemory(gpu.device, texture.memory, null);
     texture.* = .{};
 }
 
 /// Makes some levels of an image ready for `to`, after all earlier work.
 pub fn barrier(gpu: *Gpu, image: vk.Image, aspect: vk.ImageAspectFlags, first: u32, levels: u32, from: vk.ImageLayout, to: vk.ImageLayout) void {
-    const every = vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    const all = vk.VK_ACCESS_2_MEMORY_READ_BIT | vk.VK_ACCESS_2_MEMORY_WRITE_BIT;
+    const every: vk.PipelineStageFlags2 = .{ .all_commands = true };
     const change = [_]vk.ImageMemoryBarrier2{.{
         .src_stage_mask = every,
-        .src_access_mask = vk.VK_ACCESS_2_MEMORY_WRITE_BIT,
+        .src_access_mask = .{ .memory_write = true },
         .dst_stage_mask = every,
-        .dst_access_mask = all,
+        .dst_access_mask = .{ .memory_read = true, .memory_write = true },
         .old_layout = from,
         .new_layout = to,
-        .src_queue_family_index = vk.VK_QUEUE_FAMILY_IGNORED,
-        .dst_queue_family_index = vk.VK_QUEUE_FAMILY_IGNORED,
+        .src_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
+        .dst_queue_family_index = vk.QUEUE_FAMILY_IGNORED,
         .image = image,
-        .subresource_range = .{ .aspect_mask = aspect, .base_mip_level = first, .level_count = levels, .layer_count = 1 },
+        .subresource_range = .{ .aspect_mask = aspect, .base_mip_level = first, .level_count = levels, .base_array_layer = 0, .layer_count = 1 },
     }};
-    gpu.d.vkCmdPipelineBarrier2(gpu.commands, &.{ .image_memory_barrier_count = 1, .p_image_memory_barriers = &change });
+    gpu.d.cmdPipelineBarrier2(gpu.commands, &.{ .image_memory_barrier_count = 1, .p_image_memory_barriers = &change });
 }
 
 /// Prepares all levels for a use. `fresh` discards the contents.
 pub fn become(texture: *Texture, gpu: *Gpu, layout: vk.ImageLayout, fresh: bool) void {
-    barrier(gpu, texture.image, texture.aspect, 0, texture.levels, if (fresh) vk.VK_IMAGE_LAYOUT_UNDEFINED else texture.layout, layout);
+    barrier(gpu, texture.image, texture.aspect, 0, texture.levels, if (fresh) vk.ImageLayout.undefined else texture.layout, layout);
     texture.layout = layout;
 }
 
 pub fn drawable(texture: *Texture, gpu: *Gpu) void {
-    texture.become(gpu, if (texture.aspect == vk.VK_IMAGE_ASPECT_DEPTH_BIT) vk.VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL else vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, true);
+    texture.become(gpu, if (texture.aspect.depth) vk.ImageLayout.depth_attachment_optimal else vk.ImageLayout.color_attachment_optimal, true);
 }
 
 pub fn readable(texture: *Texture, gpu: *Gpu) void {
-    texture.become(gpu, vk.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, false);
+    texture.become(gpu, vk.ImageLayout.shader_read_only_optimal, false);
 }
 
 /// Fills the reduced copies from the first level and leaves all readable.
 pub fn reduce(texture: *Texture, gpu: *Gpu) void {
-    const color = vk.VK_IMAGE_ASPECT_COLOR_BIT;
-    const source = vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    const target = vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    const color: vk.ImageAspectFlags = .{ .color = true };
+    const source = vk.ImageLayout.transfer_src_optimal;
+    const target = vk.ImageLayout.transfer_dst_optimal;
     texture.become(gpu, target, false);
     for (1..texture.levels) |k| {
         const level: u32 = @intCast(k);
         barrier(gpu, texture.image, color, level - 1, 1, target, source);
-        gpu.d.vkCmdBlitImage(gpu.commands, texture.image, source, texture.image, target, 1, &.{.{
-            .src_subresource = .{ .aspect_mask = color, .mip_level = level - 1, .layer_count = 1 },
-            .src_offsets = .{ .{}, texture.corner(level - 1) },
-            .dst_subresource = .{ .aspect_mask = color, .mip_level = level, .layer_count = 1 },
-            .dst_offsets = .{ .{}, texture.corner(level) },
-        }}, vk.VK_FILTER_LINEAR);
+        gpu.d.cmdBlitImage(gpu.commands, texture.image, source, texture.image, target, &.{.{
+            .src_subresource = .{ .aspect_mask = color, .mip_level = level - 1, .base_array_layer = 0, .layer_count = 1 },
+            .src_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.corner(level - 1) },
+            .dst_subresource = .{ .aspect_mask = color, .mip_level = level, .base_array_layer = 0, .layer_count = 1 },
+            .dst_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.corner(level) },
+        }}, vk.Filter.linear);
     }
-    const readable_layout = vk.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    const readable_layout = vk.ImageLayout.shader_read_only_optimal;
     if (texture.levels > 1) barrier(gpu, texture.image, color, 0, texture.levels - 1, source, readable_layout);
     barrier(gpu, texture.image, color, texture.levels - 1, 1, target, readable_layout);
     texture.layout = readable_layout;
@@ -161,7 +160,11 @@ fn corner(texture: *const Texture, level: u32) vk.Offset3D {
 
 fn whole(texture: *const Texture) [1]vk.BufferImageCopy {
     return .{.{
-        .image_subresource = .{ .aspect_mask = texture.aspect, .layer_count = 1 },
+        .buffer_offset = 0,
+        .buffer_row_length = 0,
+        .buffer_image_height = 0,
+        .image_subresource = .{ .aspect_mask = texture.aspect, .mip_level = 0, .base_array_layer = 0, .layer_count = 1 },
+        .image_offset = .{ .x = 0, .y = 0, .z = 0 },
         .image_extent = .{ .width = texture.width, .height = texture.height, .depth = 1 },
     }};
 }
@@ -172,12 +175,12 @@ pub fn byteCount(texture: *const Texture) usize {
 }
 
 pub fn copyFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
-    texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, true);
-    gpu.d.vkCmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, 1, &texture.whole());
+    texture.become(gpu, vk.ImageLayout.transfer_dst_optimal, true);
+    gpu.d.cmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, &texture.whole());
     texture.readable(gpu);
 }
 
 pub fn copyTo(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
-    texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, false);
-    gpu.d.vkCmdCopyImageToBuffer(gpu.commands, texture.image, texture.layout, buffer.handle, 1, &texture.whole());
+    texture.become(gpu, vk.ImageLayout.transfer_src_optimal, false);
+    gpu.d.cmdCopyImageToBuffer(gpu.commands, texture.image, texture.layout, buffer.handle, &texture.whole());
 }

@@ -31,6 +31,8 @@ Changes are kept only in that browser. "Save to a file" downloads the changed fi
 
 "Export a gallery page" downloads `constellations.html`, a page to share with the current figures. It has no editor and no other sets, and works offline.
 
+`docs/constellations.html` is such a page. Don't edit it; when the figures change, export it again with only the built-in set loaded.
+
 - Click a figure to see it in the sky. There, drag to look around, zoom with the wheel or two fingers, and click another constellation to go to it. The arrow keys go to the previous and the next, Esc goes back.
 - The sliders set the faintest magnitude shown and labeled. Boxes hide the names, letters, figures, neighbors, constellation names, and borders.
 - The sources and licenses are at the foot. Leave them in when you share the page.

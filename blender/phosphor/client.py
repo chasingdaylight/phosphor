@@ -40,7 +40,7 @@ def program():
     found = shutil.which('phosphor')
     if found:
         return found
-    raise PhosphorError("Set the Phosphor program in the add-on's preferences")
+    raise PhosphorError("Set the Phosphor program in the add-on preferences")
 
 
 class Client:

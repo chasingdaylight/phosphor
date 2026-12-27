@@ -20,13 +20,13 @@ const rows = [_]struct { number: Number, label: []const u8, step: f64 }{
     .{ .number = .field, .label = "Dome: sky it shows (degrees)", .step = 5 },
     .{ .number = .beam, .label = "Projector: beam width (%)", .step = 5 },
     .{ .number = .brightness, .label = "Projector: beam brightness (%)", .step = 5 },
-    .{ .number = .light, .label = "Audience's view: picture light (%)", .step = 5 },
+    .{ .number = .light, .label = "Audience view: picture light (%)", .step = 5 },
 };
 const plans = std.enums.values(seating.Plan);
 
 const about =
-    "The projector's beam is drawn that way everywhere, in the dome master too. " ++
-    "The picture light only makes the finished picture brighter or darker in the audience's view, with the room that it lights.";
+    "The projector beam is drawn that way everywhere, in the dome master too. " ++
+    "The picture light only makes the finished picture brighter or darker in the audience view, with the room that it lights.";
 
 // Sizes at 100 percent.
 const width = 600;

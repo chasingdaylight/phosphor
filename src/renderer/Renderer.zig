@@ -15,7 +15,7 @@ const Texture = @import("../gpu/Texture.zig");
 const pass = @import("../gpu/pass.zig");
 const shared = @import("../gpu/shared.zig");
 const Lids = @import("../gpu/cover.zig").Lids;
-const vk = @import("../gpu/vk.zig");
+const vk = @import("vulkan");
 const Raster = @import("../render/Raster.zig");
 const Painter = @import("../show/paint.zig").Painter;
 const Stage = @import("../show/Stage.zig");
@@ -58,7 +58,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, for_window: bool) Gpu
 
 pub fn deinit(renderer: *Renderer) void {
     const gpu = &renderer.gpu;
-    _ = gpu.d.vkDeviceWaitIdle(gpu.device);
+    gpu.d.deviceWaitIdle(gpu.device) catch {};
     renderer.scene.deinit(gpu);
     renderer.dome.deinit(gpu);
     renderer.raster.deinit();
@@ -99,14 +99,14 @@ pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) G
     }
     _ = try gpu.begin();
     try renderer.drawDome(frame);
-    const color = vk.VK_IMAGE_ASPECT_COLOR_BIT;
-    const drawing = vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    const color: vk.ImageAspectFlags = .{ .color = true };
+    const drawing = vk.ImageLayout.color_attachment_optimal;
     for (ready[0..count]) |it| {
         const target = it.target;
         const image = target.chain.images[it.index];
-        Texture.barrier(gpu, image, color, 0, 1, vk.VK_IMAGE_LAYOUT_UNDEFINED, drawing);
+        Texture.barrier(gpu, image, color, 0, 1, vk.ImageLayout.undefined, drawing);
         try renderer.draw(frame, target.picture, target.chain.views[it.index], target.width, target.height);
-        Texture.barrier(gpu, image, color, 0, 1, drawing, vk.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+        Texture.barrier(gpu, image, color, 0, 1, drawing, vk.ImageLayout.present_src_khr);
     }
     try gpu.submit(free[0..count], drawn[0..count]);
     for (ready[0..count]) |it| try it.target.chain.show(gpu, it.index);
@@ -153,7 +153,7 @@ fn draw(renderer: *Renderer, frame: *const Frame, picture: View.Picture, target:
 /// shown as glass over it.
 fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids: Lids) void {
     const gpu = &renderer.gpu;
-    if (picture.set == .none) return;
+    if (picture.set == .null) return;
     pass.within(gpu, .{ .x = box.x, .y = box.y, .width = @intCast(box.width), .height = @intCast(box.height) });
     var push: shared.PicturePush = .{ .light = if (picture.levels > 1) 1 else 0, .lids = lids };
     if (bezel) |color| {
@@ -161,5 +161,5 @@ fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids
         push.pixel = 1 / @as(f32, @floatFromInt(box.width));
     }
     renderer.pipelines.use(gpu, renderer.pipelines.picture, &push, picture);
-    gpu.d.vkCmdDraw(gpu.commands, 3, 1, 0, 0);
+    gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
 }

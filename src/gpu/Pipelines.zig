@@ -1,7 +1,7 @@
 //! The pipelines: which shaders run on what, and how their output is
 //! combined.
 const std = @import("std");
-const vk = @import("vk.zig");
+const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 const Texture = @import("Texture.zig");
 const shared = @import("shared.zig");
@@ -33,27 +33,26 @@ const Kind = struct {
 };
 
 const mark_attributes = [_]vk.VertexInputAttributeDescription{
-    .{ .location = 0, .format = vk.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(shared.Mark, "x0") },
-    .{ .location = 1, .format = vk.VK_FORMAT_R32G32B32_SFLOAT, .offset = @offsetOf(shared.Mark, "sigma") },
+    .{ .location = 0, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Mark, "x0") },
+    .{ .location = 1, .binding = 0, .format = .r32g32b32_sfloat, .offset = @offsetOf(shared.Mark, "sigma") },
 };
 const block_attributes = [_]vk.VertexInputAttributeDescription{
-    .{ .location = 0, .format = vk.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(shared.Block, "center") },
-    .{ .location = 1, .format = vk.VK_FORMAT_R32G32B32A32_SFLOAT, .offset = @offsetOf(shared.Block, "half") },
+    .{ .location = 0, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Block, "center") },
+    .{ .location = 1, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Block, "half") },
 };
 
 pub fn init(gpu: *Gpu) Gpu.Error!Pipelines {
     const d = &gpu.d;
-    var module: vk.ShaderModule = .none;
-    try Gpu.check(d.vkCreateShaderModule(gpu.device, &.{ .code_size = code.len, .p_code = @ptrCast(&code) }, null, &module));
-    defer d.vkDestroyShaderModule(gpu.device, module, null);
+    const module = try Gpu.check(d.createShaderModule(gpu.device, &.{ .code_size = code.len, .p_code = @ptrCast(&code) }, null));
+    defer d.destroyShaderModule(gpu.device, module, null);
     var all: Pipelines = undefined;
-    const constants = [_]vk.PushConstantRange{.{ .stage_flags = push_stages, .size = shared.push_size }};
-    try Gpu.check(d.vkCreatePipelineLayout(gpu.device, &.{
+    const constants = [_]vk.PushConstantRange{.{ .stage_flags = push_stages, .offset = 0, .size = shared.push_size }};
+    all.layout = try Gpu.check(d.createPipelineLayout(gpu.device, &.{
         .set_layout_count = 1,
         .p_set_layouts = &.{gpu.set_layout},
         .push_constant_range_count = 1,
         .p_push_constant_ranges = &constants,
-    }, null, &all.layout));
+    }, null));
     const energy = gpu.energy_format;
     all.mark = try make(gpu, module, all.layout, .{ .vertex = "mark_vertex", .fragment = "mark_fragment", .format = energy, .add = true, .stride = @sizeOf(shared.Mark), .attributes = &mark_attributes, .strip = true });
     all.enlarge = try make(gpu, module, all.layout, .{ .fragment = "enlarge_fragment", .format = energy });
@@ -66,19 +65,19 @@ pub fn init(gpu: *Gpu) Gpu.Error!Pipelines {
 
 pub fn deinit(all: *Pipelines, gpu: *Gpu) void {
     for ([_]vk.Pipeline{ all.mark, all.enlarge, all.tone, all.picture, all.theater, all.block }) |pipeline| {
-        gpu.d.vkDestroyPipeline(gpu.device, pipeline, null);
+        gpu.d.destroyPipeline(gpu.device, pipeline, null);
     }
-    gpu.d.vkDestroyPipelineLayout(gpu.device, all.layout, null);
+    gpu.d.destroyPipelineLayout(gpu.device, all.layout, null);
 }
 
-const push_stages = vk.VK_SHADER_STAGE_VERTEX_BIT | vk.VK_SHADER_STAGE_FRAGMENT_BIT;
+const push_stages: vk.ShaderStageFlags = .{ .vertex = true, .fragment = true };
 
 fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kind) Gpu.Error!vk.Pipeline {
     const stages = [_]vk.PipelineShaderStageCreateInfo{
-        .{ .stage = vk.VK_SHADER_STAGE_VERTEX_BIT, .module = module, .p_name = kind.vertex },
-        .{ .stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, .module = module, .p_name = kind.fragment },
+        .{ .stage = .{ .vertex = true }, .module = module, .p_name = kind.vertex },
+        .{ .stage = .{ .fragment = true }, .module = module, .p_name = kind.fragment },
     };
-    const binding = [_]vk.VertexInputBindingDescription{.{ .stride = kind.stride, .input_rate = vk.VK_VERTEX_INPUT_RATE_INSTANCE }};
+    const binding = [_]vk.VertexInputBindingDescription{.{ .binding = 0, .stride = kind.stride, .input_rate = .instance }};
     const input: vk.PipelineVertexInputStateCreateInfo = .{
         .vertex_binding_description_count = @intFromBool(kind.stride > 0),
         .p_vertex_binding_descriptions = &binding,
@@ -86,35 +85,60 @@ fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kin
         .p_vertex_attribute_descriptions = kind.attributes.ptr,
     };
     const assembly: vk.PipelineInputAssemblyStateCreateInfo = .{
-        .topology = if (kind.strip) vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP else vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+        .topology = if (kind.strip) .triangle_strip else .triangle_list,
+        .primitive_restart_enable = .false,
     };
     const viewport: vk.PipelineViewportStateCreateInfo = .{ .viewport_count = 1, .scissor_count = 1 };
     const raster: vk.PipelineRasterizationStateCreateInfo = .{
-        .polygon_mode = vk.VK_POLYGON_MODE_FILL,
-        .cull_mode = vk.VK_CULL_MODE_NONE,
+        .depth_clamp_enable = .false,
+        .rasterizer_discard_enable = .false,
+        .polygon_mode = .fill,
+        .cull_mode = .{},
+        .front_face = .counter_clockwise,
+        .depth_bias_enable = .false,
+        .depth_bias_constant_factor = 0,
+        .depth_bias_clamp = 0,
+        .depth_bias_slope_factor = 0,
         .line_width = 1,
     };
-    const samples: vk.PipelineMultisampleStateCreateInfo = .{ .rasterization_samples = vk.VK_SAMPLE_COUNT_1_BIT };
-    const depth: vk.PipelineDepthStencilStateCreateInfo = .{
-        .depth_test_enable = @intFromBool(kind.depth == .used),
-        .depth_write_enable = @intFromBool(kind.depth == .used),
-        .depth_compare_op = vk.VK_COMPARE_OP_LESS,
+    const samples: vk.PipelineMultisampleStateCreateInfo = .{
+        .rasterization_samples = .{ .@"1" = true },
+        .sample_shading_enable = .false,
+        .min_sample_shading = 0,
+        .alpha_to_coverage_enable = .false,
+        .alpha_to_one_enable = .false,
     };
-    const one = vk.VK_BLEND_FACTOR_ONE;
+    const no_stencil: vk.StencilOpState = .{ .fail_op = .keep, .pass_op = .keep, .depth_fail_op = .keep, .compare_op = .always, .compare_mask = 0, .write_mask = 0, .reference = 0 };
+    const depth: vk.PipelineDepthStencilStateCreateInfo = .{
+        .depth_test_enable = .fromBool(kind.depth == .used),
+        .depth_write_enable = .fromBool(kind.depth == .used),
+        .depth_compare_op = .less,
+        .depth_bounds_test_enable = .false,
+        .stencil_test_enable = .false,
+        .front = no_stencil,
+        .back = no_stencil,
+        .min_depth_bounds = 0,
+        .max_depth_bounds = 1,
+    };
+    const one = vk.BlendFactor.one;
     const blend = [_]vk.PipelineColorBlendAttachmentState{.{
-        .blend_enable = @intFromBool(kind.add),
+        .blend_enable = .fromBool(kind.add),
         .src_color_blend_factor = one,
         .dst_color_blend_factor = one,
+        .color_blend_op = .add,
         .src_alpha_blend_factor = one,
         .dst_alpha_blend_factor = one,
-        .color_write_mask = 0xf,
+        .alpha_blend_op = .add,
+        .color_write_mask = .{ .r = true, .g = true, .b = true, .a = true },
     }};
-    const dynamic = [_]vk.DynamicState{ vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR };
+    const dynamic = [_]vk.DynamicState{ .viewport, .scissor };
     const colors = [_]vk.Format{kind.format};
     const target: vk.PipelineRenderingCreateInfo = .{
+        .view_mask = 0,
         .color_attachment_count = 1,
         .p_color_attachment_formats = &colors,
-        .depth_attachment_format = if (kind.depth == .none) vk.VK_FORMAT_UNDEFINED else Texture.depth_format,
+        .depth_attachment_format = if (kind.depth == .none) .undefined else Texture.depth_format,
+        .stencil_attachment_format = .undefined,
     };
     const info = [_]vk.GraphicsPipelineCreateInfo{.{
         .p_next = &target,
@@ -126,20 +150,22 @@ fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kin
         .p_rasterization_state = &raster,
         .p_multisample_state = &samples,
         .p_depth_stencil_state = &depth,
-        .p_color_blend_state = &.{ .attachment_count = 1, .p_attachments = &blend },
+        .p_color_blend_state = &.{ .logic_op_enable = .false, .logic_op = .copy, .attachment_count = 1, .p_attachments = &blend, .blend_constants = @splat(0) },
         .p_dynamic_state = &.{ .dynamic_state_count = dynamic.len, .p_dynamic_states = &dynamic },
         .layout = layout,
+        .subpass = 0,
+        .base_pipeline_index = -1,
     }};
-    var pipeline: vk.Pipeline = .none;
-    try Gpu.check(gpu.d.vkCreateGraphicsPipelines(gpu.device, .none, 1, &info, null, (&pipeline)[0..1]));
+    var pipeline: vk.Pipeline = .null;
+    _ = try Gpu.check(gpu.d.createGraphicsPipelines(gpu.device, .null, &info, null, (&pipeline)[0..1]));
     return pipeline;
 }
 
 /// Selects a pipeline and sets its constants and picture.
 pub fn use(all: *const Pipelines, gpu: *Gpu, pipeline: vk.Pipeline, constants: anytype, picture: ?*const Texture) void {
     const d = &gpu.d;
-    d.vkCmdBindPipeline(gpu.commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    d.cmdBindPipeline(gpu.commands, .graphics, pipeline);
     const bytes = std.mem.asBytes(constants);
-    if (bytes.len > 0) d.vkCmdPushConstants(gpu.commands, all.layout, push_stages, 0, @intCast(bytes.len), bytes.ptr);
-    if (picture) |texture| d.vkCmdBindDescriptorSets(gpu.commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, all.layout, 0, 1, &.{texture.set}, 0, &.{});
+    if (bytes.len > 0) d.cmdPushConstants(gpu.commands, all.layout, push_stages, 0, @intCast(bytes.len), bytes.ptr);
+    if (picture) |texture| d.cmdBindDescriptorSets(gpu.commands, .graphics, all.layout, 0, &.{texture.set}, null);
 }

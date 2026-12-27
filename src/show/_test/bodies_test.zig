@@ -96,7 +96,7 @@ test "bodies: a changed solar system takes the observer along" {
     try testing.expect(vec.length(vec.sub(eye.values.get(.position), place)) < 1e-9 * vec.length(place));
 }
 
-test "bodies: the Moon's phase" {
+test "bodies: the phase of the Moon" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();
@@ -109,7 +109,7 @@ test "bodies: the Moon's phase" {
     }
 }
 
-test "bodies: the Sun's disk faces one who has backed away from it" {
+test "bodies: the disk of the Sun faces one who has backed away from it" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();
@@ -121,7 +121,7 @@ test "bodies: the Sun's disk faces one who has backed away from it" {
     for (turn, wanted) |row, part| try testing.expectApproxEqAbs(part, row[1], 1e-6);
 }
 
-test "bodies: the Sun's disk stays whole while one moves with the Earth" {
+test "bodies: the disk of the Sun stays whole while one moves with the Earth" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();
@@ -136,7 +136,7 @@ test "bodies: the Sun's disk stays whole while one moves with the Earth" {
     }
 }
 
-test "bodies: a dot's space is its orbit" {
+test "bodies: the space of a dot is its orbit" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();
@@ -208,7 +208,7 @@ test "frames: only stellar ones come nearer when the observer travels" {
     try testing.expect(vec.length(vec.sub(paint.frameToDome(eye, .precess).apply(place), galactic)) < 1e-6);
 }
 
-test "bodies: the operator's own, changed while they are gone to" {
+test "bodies: those of the operator, changed while they are gone to" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();
@@ -223,7 +223,7 @@ test "bodies: the operator's own, changed while they are gone to" {
     try testing.expect(vec.length(vec.sub(sky.position(.comet1, start), eye.values.get(.position))) < 1e-9 * vec.length(eye.values.get(.position)));
 }
 
-test "attitude terrestrial: the zenith and the north of a site, by another program's figures" {
+test "attitude terrestrial: the zenith and the north of a site, by figures of another program" {
     var it: Fixture = undefined;
     try it.init();
     defer it.deinit();

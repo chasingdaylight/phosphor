@@ -1,14 +1,14 @@
 //! Memory visible to both the processor and the GPU.
 const std = @import("std");
-const vk = @import("vk.zig");
+const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 
 const Buffer = @This();
 
 pub const Use = enum { vertices, upload, download };
 
-handle: vk.Buffer = .none,
-memory: vk.DeviceMemory = .none,
+handle: vk.Buffer = .null,
+memory: vk.DeviceMemory = .null,
 bytes: []align(16) u8 = &.{},
 use: Use,
 
@@ -19,28 +19,26 @@ pub fn reserve(buffer: *Buffer, gpu: *Gpu, size: usize) Gpu.Error!void {
     buffer.deinit(gpu);
     const d = &gpu.d;
     const room = @max(size + size / 2, 1 << 16);
-    try Gpu.check(d.vkCreateBuffer(gpu.device, &.{ .size = room, .usage = switch (buffer.use) {
-        .vertices => vk.VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-        .upload => vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-        .download => vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-    } }, null, &buffer.handle));
+    buffer.handle = try Gpu.check(d.createBuffer(gpu.device, &.{ .size = room, .sharing_mode = .exclusive, .usage = switch (buffer.use) {
+        .vertices => .{ .vertex_buffer = true },
+        .upload => .{ .transfer_src = true },
+        .download => .{ .transfer_dst = true },
+    } }, null));
     errdefer buffer.deinit(gpu);
-    var needs: vk.MemoryRequirements = .{};
-    d.vkGetBufferMemoryRequirements(gpu.device, buffer.handle, &needs);
-    const seen = vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    const needs = d.getBufferMemoryRequirements(gpu.device, buffer.handle);
+    const seen: vk.MemoryPropertyFlags = .{ .host_visible = true, .host_coherent = true };
     // Reading uncached memory is very slow.
-    const liked: vk.MemoryPropertyFlags = if (buffer.use == .download) vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT else vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    const liked: vk.MemoryPropertyFlags = if (buffer.use == .download) .{ .host_cached = true } else .{ .device_local = true };
     buffer.memory = try gpu.allocate(needs, seen, liked);
-    try Gpu.check(d.vkBindBufferMemory(gpu.device, buffer.handle, buffer.memory, 0));
-    var start: ?*anyopaque = null;
-    try Gpu.check(d.vkMapMemory(gpu.device, buffer.memory, 0, vk.VK_WHOLE_SIZE, 0, &start));
+    try Gpu.check(d.bindBufferMemory(gpu.device, buffer.handle, buffer.memory, 0));
+    const start = try Gpu.check(d.mapMemory(gpu.device, buffer.memory, 0, vk.WHOLE_SIZE, .{}));
     const first: [*]align(16) u8 = @ptrCast(@alignCast(start orelse return error.GpuFailed));
     buffer.bytes = first[0..room];
 }
 
 pub fn deinit(buffer: *Buffer, gpu: *Gpu) void {
-    gpu.d.vkDestroyBuffer(gpu.device, buffer.handle, null);
-    gpu.d.vkFreeMemory(gpu.device, buffer.memory, null);
+    gpu.d.destroyBuffer(gpu.device, buffer.handle, null);
+    gpu.d.freeMemory(gpu.device, buffer.memory, null);
     buffer.* = .{ .use = buffer.use };
 }
 

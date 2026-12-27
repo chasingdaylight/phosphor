@@ -5,6 +5,7 @@
 const std = @import("std");
 const Output = @import("Output.zig");
 const Outputs = @import("Outputs.zig");
+const WindowThread = @import("WindowThread.zig");
 const Renderer = @import("Renderer.zig");
 const timing = @import("../constants/frames.zig");
 const Sizes = @import("../constants/link.zig").Sizes;
@@ -29,7 +30,7 @@ const Drawing = struct {
     /// For message contents that nothing keeps.
     brief: *std.heap.ArenaAllocator,
     theater: Theater,
-    outputs: Outputs = .{},
+    outputs: Outputs,
     /// The window to show the outputs in; null once they are there.
     wanted: w.Handle = null,
     /// The process in charge.
@@ -104,11 +105,14 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
     defer follower.deinit();
     var brief: std.heap.ArenaAllocator = .init(gpa);
     defer brief.deinit();
-    var it: Drawing = .{ .gpa = gpa, .space = space, .shapes = &shapes, .follower = &follower, .brief = &brief, .theater = try .init(gpa, .{}), .master = master };
+    try Output.begin();
+    var windows: WindowThread = .{};
+    try windows.begin(io);
+    defer windows.end();
+    var it: Drawing = .{ .outputs = .{ .windows = &windows }, .gpa = gpa, .space = space, .shapes = &shapes, .follower = &follower, .brief = &brief, .theater = try .init(gpa, .{}), .master = master };
     defer it.theater.deinit(gpa);
     defer _ = win32.CloseHandle(it.master);
 
-    try Output.begin();
     var renderer = Renderer.init(gpa, io, size, true) catch |err| return it.answer(.{ .refused = @errorName(err) }, null);
     defer renderer.deinit();
     defer it.outputs.close(&renderer.gpu);
@@ -131,7 +135,6 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
             it.alone = true;
             it.stale = true;
         }
-        Outputs.pump();
         const now = std.Io.Clock.awake.now(io);
         if (try follower.advance(@intCast(now.toNanoseconds()))) it.stale = true;
         if (follower.late and !asked) try it.answer(.late, null);

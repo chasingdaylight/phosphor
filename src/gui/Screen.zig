@@ -101,7 +101,7 @@ pub fn drawAudienceLine(screen: *Screen, has_gpu: bool, walking: bool) void {
     const box = screen.audience;
     canvas.fill(box, theme.background);
     const words = if (!has_gpu)
-        "The audience's view needs Vulkan 1.3."
+        "The audience view needs Vulkan 1.3."
     else if (walking)
         "W A S D E Q move, wheel zooms, Backspace resets, Esc back to typing"
     else

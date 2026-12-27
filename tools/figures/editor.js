@@ -1,6 +1,6 @@
 // The big drawing, its star list and its boxes.
 
-const HINT = `<b>Draw a line:</b> drag from one star to another. <b>Put a line in or out:</b> click it or its box; Shift-click takes the longer of two. A group's name does all of its lines. <b>Zoom:</b> the wheel; drag empty sky to move.`;
+const HINT = `<b>Draw a line:</b> drag from one star to another. <b>Put a line in or out:</b> click it or its box; Shift-click takes the longer of two. The name of a group does all of its lines. <b>Zoom:</b> the wheel; drag empty sky to move.`;
 
 /** The slider and the labeled stars, their names and what they mean. */
 function starList(figure, light, paint) {

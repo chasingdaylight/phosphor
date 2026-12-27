@@ -1,7 +1,7 @@
 //! Draws the dome master on the GPU from the marks a `Raster` collected, as
 //! `Raster.finish` and tone.zig do on the processor.
 const std = @import("std");
-const vk = @import("vk.zig");
+const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 const Buffer = @import("Buffer.zig");
 const Texture = @import("Texture.zig");
@@ -45,7 +45,7 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
     for (raster.levels) |level| total += level.marks.items.len;
     try dome.marks.reserve(gpu, total * @sizeOf(shared.Mark));
     const room = dome.marks.items(shared.Mark);
-    gpu.d.vkCmdBindVertexBuffers(gpu.commands, 0, 1, &.{dome.marks.handle}, &.{0});
+    gpu.d.cmdBindVertexBuffers(gpu.commands, 0, &.{dome.marks.handle}, &.{0});
     var first: usize = 0;
     const top = raster.topLevel();
     var k = top + 1;
@@ -60,11 +60,11 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
             const wider = &dome.energy[k + 1];
             const step = 0.5 / @as(f32, @floatFromInt(wider.width));
             pipelines.use(gpu, pipelines.enlarge, &shared.EnlargePush{ .step = .{ step, step } }, wider);
-            gpu.d.vkCmdDraw(gpu.commands, 3, 1, 0, 0);
+            gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
         }
         if (marks.len > 0) {
             pipelines.use(gpu, pipelines.mark, &shared.MarkPush{ .side = @floatFromInt(target.width) }, null);
-            gpu.d.vkCmdDraw(gpu.commands, 4, @intCast(marks.len), 0, @intCast(first));
+            gpu.d.cmdDraw(gpu.commands, 4, @intCast(marks.len), 0, @intCast(first));
         }
         pass.end(gpu);
         target.readable(gpu);
@@ -81,7 +81,7 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
         .round = if (shape == .round) 1 else 0,
         .lids = lids,
     }, &dome.energy[0]);
-    gpu.d.vkCmdDraw(gpu.commands, 3, 1, 0, 0);
+    gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
     pass.end(gpu);
     if (dome.picture.levels > 1) dome.picture.reduce(gpu) else dome.picture.readable(gpu);
 }

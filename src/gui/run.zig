@@ -9,6 +9,7 @@ const Form = @import("Form.zig");
 const Frames = @import("Frames.zig");
 const View = @import("View.zig");
 const Window = @import("Window.zig");
+const constellation_page = @import("constellation_page.zig");
 const cli = @import("../cli/gui.zig");
 const dials = @import("../constants/dials.zig");
 const shot_step = @import("../constants/frames.zig").shot_step;
@@ -46,7 +47,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     var app: App = try .init(gpa, io, &player, options.look, preferences.site.theater, store);
     defer app.deinit();
     try app.console.say(.answer, "Type a command. Tab completes, Up and Down choose or go through earlier commands, exit quits.");
-    try app.console.say(.answer, "F11 fills the screen with the dome, Shift+F11 with the audience's view; Tab changes between them, Esc goes back.");
+    try app.console.say(.answer, "F11 fills the screen with the dome, Shift+F11 with the audience view; Tab changes between them, Esc goes back.");
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
     try preferences.complain(&app);
@@ -111,6 +112,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .full_dome => app.toggleFull(.dome),
                     .full_audience => app.toggleFull(.audience),
                     .documentation => try Form.browse(arena, window.handle, links.documentation),
+                    .constellations => try constellation_page.open(arena, io, &app, window.handle),
                     .statistics => try statistics.open(window.handle, window.scale(), &.{
                         .stars = try library.starTable(),
                         .source = library.star_choice.source,

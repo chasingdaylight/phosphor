@@ -29,7 +29,7 @@ fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
     return out.buffered();
 }
 
-test "clock: local time of the show's date" {
+test "clock: local time of the show date" {
     var buffer: Buffer = undefined;
     try std.testing.expectEqualStrings("December 31, 1999 18:00:00 UTC-6", at(&buffer, physical.year_2000, -6 * 3600));
     try std.testing.expectEqualStrings("January 1, 2000 05:30:00 UTC+5:30", at(&buffer, physical.year_2000, 5.5 * 3600));

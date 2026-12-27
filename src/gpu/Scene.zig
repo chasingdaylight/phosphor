@@ -1,6 +1,6 @@
 //! The audience view: the theater with the picture on its dome.
 const std = @import("std");
-const vk = @import("vk.zig");
+const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 const Buffer = @import("Buffer.zig");
 const Texture = @import("Texture.zig");
@@ -44,7 +44,7 @@ fn four(v: Theater.Vec, w: f64) [4]f32 {
 /// Records the drawing. `dome` must be readable with its reduced copies, and
 /// the GPU must be done with the last frame.
 pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, lids: Lids) Gpu.Error!void {
-    if (theater.rebuilt or scene.blocks.handle == .none) {
+    if (theater.rebuilt or scene.blocks.handle == .null) {
         const blocks = theater.blocks.items;
         try scene.blocks.reserve(gpu, blocks.len * @sizeOf(shared.Block));
         @memcpy(scene.blocks.items(shared.Block)[0..blocks.len], blocks);
@@ -68,10 +68,10 @@ pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *The
     scene.depth.drawable(gpu);
     pass.begin(gpu, .{ .view = scene.picture.target, .width = scene.picture.width, .height = scene.picture.height, .depth = scene.depth.target });
     pipelines.use(gpu, pipelines.theater, &push, dome);
-    gpu.d.vkCmdDraw(gpu.commands, 3, 1, 0, 0);
+    gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
     pipelines.use(gpu, pipelines.block, &push, dome);
-    gpu.d.vkCmdBindVertexBuffers(gpu.commands, 0, 1, &.{scene.blocks.handle}, &.{0});
-    gpu.d.vkCmdDraw(gpu.commands, 36, scene.count, 0, 0);
+    gpu.d.cmdBindVertexBuffers(gpu.commands, 0, &.{scene.blocks.handle}, &.{0});
+    gpu.d.cmdDraw(gpu.commands, 36, scene.count, 0, 0);
     pass.end(gpu);
     scene.picture.readable(gpu);
 }

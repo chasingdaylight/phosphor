@@ -4,7 +4,7 @@ How to build Phosphor, how it is laid out, and the reasons behind the design.
 
 ## Build and test
 
-Zig 0.17.1, nothing else.
+Zig 0.17.1, nothing else. The first build downloads [vulkan-zig](https://github.com/Snektron/vulkan-zig) and the Vulkan registry, which the Vulkan bindings are made from.
 
 ```sh
 zig build test
@@ -42,7 +42,7 @@ One core in Zig reads the files, runs the shows, and draws the dome for the comm
 - **Match the original.** Phosphor should look and behave like a Digistar II. The file formats and the show language were worked out from the vendor guides and a copy of the user files of one planetarium, some 90,000 files. That copy is not ours to publish, so it is not in this repository. [The page on shows](shows.md) lists what is still a guess.
 - **Include nothing of the original.** The standard objects match the names, sizes, layout, and density of the Digistar, but are drawn by our own code or from open data. Differ only to correct an error, or where the original cannot be used.
 - **Write down every source.** Data from elsewhere has its source in `src/data/sources.csv` and its terms in `src/data/licenses.md`, and must be free for commercial use. The Hipparcos and Gaia catalogs of ESA are not.
-- **Change generated files in their generator.** `src/data/stars.csv`, `boundaries.txt`, `letters.txt`, `*.lines`, and `*.dots`, `src/constants/lunar.zig`, `src/gpu/vk.zig`, and the logo come from `tools/`; the constellation figures from the editor in [`tools/figures/`](../tools/figures/readme.md).
+- **Change generated files in their generator.** `src/data/stars.csv`, `boundaries.txt`, `letters.txt`, `*.lines`, and `*.dots`, `src/constants/lunar.zig`, and the logo come from `tools/`; the constellation figures from the editor in [`tools/figures/`](../tools/figures/readme.md).
 - **Expect damaged files.** A show or model may exist as text and compiled, and either may be broken. Phosphor reads both and repairs one from the other (`src/file_pairs.zig`).
 - **The CPU and GPU must draw the same picture.** A test compares them, so a change to one needs the other.
 - **The window and the renderer are two processes.** The window runs the show and sends every change to the stage (`src/show/change.zig`) through shared memory, which also holds the models. The renderer applies the changes to its own stage, 50 ms later and by its own clock. It draws only the dome and the audience view; the window draws the rest without the GPU. To test a second renderer while Phosphor is running, use `phosphor --link NAME`.

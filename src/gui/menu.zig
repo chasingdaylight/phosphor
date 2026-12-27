@@ -1,7 +1,7 @@
 //! The menu bar of the window.
 const w = @import("win32/constants.zig");
 
-pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, documentation, statistics, about, cut, copy, paste, select_all, _ };
+pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, documentation, constellations, statistics, about, cut, copy, paste, select_all, _ };
 
 /// Index of the Edit menu in the bar.
 pub const edit_place = 1;
@@ -25,10 +25,11 @@ pub fn make() w.Handle {
     add(bar, "&View", &.{
         .{ .command = .theater, .text = "&Theater..." },
         .{ .command = .full_dome, .text = "Full screen, &dome master\tF11" },
-        .{ .command = .full_audience, .text = "Full screen, &audience's view\tShift+F11" },
+        .{ .command = .full_audience, .text = "Full screen, &audience view\tShift+F11" },
     });
     add(bar, "&Help", &.{
         .{ .command = .documentation, .text = "&Documentation" },
+        .{ .command = .constellations, .text = "&Constellations" },
         .{ .command = .statistics, .text = "&Statistics..." },
         .{ .command = .about, .text = "&About Phosphor..." },
     });

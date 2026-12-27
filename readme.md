@@ -5,7 +5,7 @@ Phosphor plays the original show files of an Evans & Sutherland Digistar II plan
 
 **Phosphor is an independent emulation of the Digistar II and contains none of its software. Digistar is a trademark of Evans & Sutherland, a Cosm company. Neither company made, sponsors, or endorses Phosphor, or has any part in it.**
 
-![The operator's window: the dome master, the audience view, the button box, the dials, and the command window](docs/images/window.png)
+![The operator window: the dome master, the audience view, the button box, the dials, and the command window](docs/images/window.png)
 
 ## Features
 

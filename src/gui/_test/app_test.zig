@@ -5,7 +5,7 @@ const StatusBar = @import("../StatusBar.zig");
 
 const testing = std.testing;
 
-test "app: the full screen is the dome master or the audience's view" {
+test "app: the full screen is the dome master or the audience view" {
     var bench: Bench = undefined;
     try bench.init(800, 600);
     defer bench.deinit();

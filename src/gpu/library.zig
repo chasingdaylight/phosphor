@@ -1,10 +1,9 @@
 //! Finds the Vulkan library of the system at run time, so that Phosphor
 //! starts without one.
 const os = @import("../os.zig");
-
-pub const Find = *const fn (instance: ?*anyopaque, name: [*:0]const u8) callconv(.c) ?*const anyopaque;
+const vk = @import("vulkan");
 
 /// Null if there is none. Never unloaded. Only Windows for now.
-pub fn load() ?Find {
+pub fn load() ?vk.PfnGetInstanceProcAddr {
     return @ptrCast(@alignCast(os.findSymbol("vulkan-1.dll", "vkGetInstanceProcAddr") orelse return null));
 }

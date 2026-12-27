@@ -86,7 +86,7 @@ test "save: once, from a reset of everything" {
     try testing.expectEqual([3]f64{ 0, 0, 0 }, bench.get("", .attitude));
 }
 
-test "reset: the deep sky objects of the Digistar's own file" {
+test "reset: the deep sky objects of the Digistar file" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();

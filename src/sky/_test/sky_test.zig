@@ -72,7 +72,7 @@ test "sky: no body jumps where the planets change tables" {
     }
 }
 
-test "sky: the equator of a date, by another program's figures" {
+test "sky: the equator of a date, by figures of another program" {
     const mat = @import("../../render/mat.zig");
     const precession = @import("../precession.zig");
     // 2010-01-04 02:00, from J2000, as computed by a Digistar II.

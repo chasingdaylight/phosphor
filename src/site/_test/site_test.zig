@@ -83,7 +83,7 @@ test "site: the command line, the environment, the file, the usual" {
     try testing.expectEqualStrings("typed", site.dsuser);
 }
 
-test "site: the object library by the Digistar's path or a real one" {
+test "site: the object library by the Digistar path or a real one" {
     var bench: Bench = undefined;
     bench.init();
     defer bench.deinit();

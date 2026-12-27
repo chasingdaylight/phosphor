@@ -29,8 +29,8 @@ const rows = [_]struct { field: Field, label: []const u8, kind: enum { text, fol
     .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.usual(.dsuser), .kind = .folder },
     .{ .field = .ad, .label = "Object library (ad:); if empty, the built-in one", .kind = .folder },
     .{ .field = .text_font, .label = "Show text typefaces", .kind = .font },
-    .{ .field = .defocus_core, .label = "Most defocus: width, times the sharp beam's" },
-    .{ .field = .defocus_penumbra, .label = "Defocus: width of the glow, times the beam's" },
+    .{ .field = .defocus_core, .label = "Most defocus: width, in sharp beam widths" },
+    .{ .field = .defocus_penumbra, .label = "Defocus: width of the glow, in beam widths" },
     .{ .field = .defocus_share, .label = "Most defocus: light in the glow, percent" },
     .{ .field = .scrollback, .label = "Messages and commands: lines to scroll back" },
 };

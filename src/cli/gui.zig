@@ -30,10 +30,10 @@ pub const usage =
     \\           [--beam PERCENT]
     \\           [--shot OUT.png [--size W H] [--at S] [--type TEXT]
     \\           [--full dome|audience] [--look HEADING PITCH]]
-    \\  Opens the operator's window. --dsuser is the folder of the user
+    \\  Opens the operator window. --dsuser is the folder of the user
     \\  files; without it PHOSPHOR_DSUSER, the saved settings (File,
     \\  Settings), or ../dsuser. --dome is the size the dome master is
-    \\  drawn at (default 2048), --theater the audience's dome in meters and degrees, --beam
+    \\  drawn at (default 2048), --theater the theater dome in meters and degrees, --beam
     \\  the thickness of the lines in percent, --exposure their
     \\  brightness, 1 for 100 percent; without them what View, Theater
     \\  saved. --shot draws the window
