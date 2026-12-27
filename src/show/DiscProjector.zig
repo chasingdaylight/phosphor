@@ -1,6 +1,6 @@
-//! One of the two projectors for a picture of the Sun or the Moon that a
-//! theater could have beside the Digistar. Phosphor has neither: it
-//! keeps what a show sets them to, and can tell it.
+//! One of the two optional projectors beside the Digistar, for a picture of
+//! the Sun or the Moon. Phosphor has neither: it only keeps and reports their
+//! settings.
 const std = @import("std");
 
 const DiscProjector = @This();
@@ -25,7 +25,7 @@ pub const Setting = enum {
     setstart,
     setend,
 
-    /// How many numbers it has.
+    /// How many numbers the setting has.
     pub fn count(setting: Setting) usize {
         return switch (setting) {
             .attitude, .attitude_rate, .color, .setcolor => 3,
@@ -35,7 +35,7 @@ pub const Setting = enum {
 };
 
 pub const Change = union(enum) {
-    /// Tells the settings.
+    /// Reports the settings.
     status,
     reset,
     beam: bool,
@@ -48,7 +48,7 @@ beam: bool = false,
 autoiris: bool = false,
 /// The elevator is up.
 raised: bool = false,
-/// Those that a show has set.
+/// Only those that a show has set.
 settings: std.EnumMap(Setting, [3]f64) = .empty,
 
 pub fn apply(disc: *DiscProjector, change: Change) void {

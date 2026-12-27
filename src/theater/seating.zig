@@ -1,5 +1,4 @@
-//! Where the seats are, and the boxes they and the projector are made
-//! of.
+//! Where the seats are, and the boxes that form them and the projector.
 const std = @import("std");
 const sizes = @import("../constants/theater.zig");
 const Block = @import("../gpu/shared.zig").Block;
@@ -13,7 +12,7 @@ pub const Plan = enum {
     none,
 };
 
-/// `yaw` 0 faces the front (-y); it turns counterclockwise from above.
+/// `yaw` 0 faces the front (-y) and turns counterclockwise seen from above.
 pub const Seat = struct { x: f64, y: f64, yaw: f64 };
 
 pub fn build(gpa: std.mem.Allocator, settings: Settings, seats: *std.ArrayList(Seat), blocks: *std.ArrayList(Block)) error{OutOfMemory}!void {
@@ -43,7 +42,7 @@ pub fn build(gpa: std.mem.Allocator, settings: Settings, seats: *std.ArrayList(S
                     const angle = (@as(f64, @floatFromInt(i)) + 0.5) / @as(f64, @floatFromInt(count)) * 2 * std.math.pi;
                     const x = ring * @cos(angle);
                     const y = ring * @sin(angle);
-                    // Ways in from both sides.
+                    // Aisles from both sides.
                     if (@abs(y) < sizes.aisle) continue;
                     try seats.append(gpa, .{ .x = x, .y = y, .yaw = std.math.atan2(-x, y) });
                 }

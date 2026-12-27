@@ -1,6 +1,6 @@
-//! Star fields: the real one in the forms that shows ask for, and random
-//! ones for places far from here. The real stars are those of
-//! `sky/Stars.zig`, which names their sources.
+//! Star fields: the real one in the forms that shows ask for, and random ones
+//! for places far from here. The real stars are from `sky/Stars.zig`, which
+//! names their sources.
 const std = @import("std");
 const kinds = @import("../constants/star_fields.zig");
 const brightness = @import("../constants/stars.zig");
@@ -14,14 +14,14 @@ const Pen = @import("Pen.zig");
 
 const Error = error{OutOfMemory};
 
-/// Which stars, and how the magnitude makes the brightness: none at
-/// `dark` and full at `full`, evenly between.
+/// Which stars, and how magnitude becomes brightness: none at `dark`, full at
+/// `full`, and linear between.
 pub const Field = struct {
     faintest: f64 = std.math.inf(f64),
     dark: f64 = brightness.darkest,
     full: f64 = brightness.brightest,
-    /// They get brighter as one comes near; the magnitude seen at full
-    /// brightness.
+    /// Set if the stars get brighter as one comes near: the magnitude seen at
+    /// full brightness.
     in_space: ?f64 = null,
 
     fn level(it: Field, magnitude: f64) f32 {
@@ -41,10 +41,10 @@ pub fn field(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model
     return pen.finish();
 }
 
-/// Light thins with the square of the distance.
+/// Light falls with the square of the distance.
 const cue = 2;
 
-/// How far a star goes as the parameter goes to 1.
+/// How far a star goes while the parameter goes to 1.
 pub fn drifted(star: *const Stars.Star) vec.Vec {
     return vec.scale(star.velocity, kinds.moving.millennia);
 }
@@ -54,7 +54,7 @@ pub fn drifting(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Mo
     return drift(gpa, stars, it, false);
 }
 
-/// The same as lines, which grow as the stars move.
+/// The same as lines that grow as the stars move.
 pub fn trails(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model {
     return drift(gpa, stars, it, true);
 }
@@ -70,7 +70,7 @@ fn drift(gpa: std.mem.Allocator, stars: *const Stars, it: Field, lines: bool) Er
         pen.brightness = it.level(star.magnitude);
         if (lines) {
             try pen.growing(star.place, vec.add(star.place, way));
-            // Where it began it is dark.
+            // Dark where it began.
             pen.records.items[pen.records.items.len - 2].point.brightness = 0;
             continue;
         }
@@ -87,8 +87,8 @@ fn brighter(_: void, a: Stars.Star, b: Stars.Star) bool {
 
 pub const Chance = struct { seed: u64, dots: u32, full: f64 = brightness.brightest };
 
-/// Stars by chance around the origin, as many faint ones to the bright ones
-/// as in the real sky.
+/// Random stars around the origin, with the ratio of faint to bright ones of
+/// the real sky.
 pub fn random(gpa: std.mem.Allocator, it: Chance) Error!Model {
     const levels: Field = .{ .full = it.full };
     var source: std.Random.DefaultPrng = .init(it.seed);

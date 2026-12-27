@@ -1,6 +1,5 @@
-//! The star catalogs that an operator may choose from: what they are
-//! called, whose terms they are under, where they are downloaded and who
-//! reads them. None but the first comes with Phosphor.
+//! The star catalogs an operator may choose from: their names, terms,
+//! download addresses, and readers. Only the first comes with Phosphor.
 const std = @import("std");
 const Entry = @import("Entry.zig");
 const gaia = @import("gaia.zig");
@@ -9,7 +8,7 @@ const hyg = @import("hyg.zig");
 const yale = @import("yale.zig");
 
 pub const Source = enum {
-    /// The built-in table, made from the SAO catalog and Wikidata.
+    /// The built-in table, made from the SAO catalog and others.
     sao,
     hyg,
     gaia,
@@ -26,7 +25,7 @@ pub const Source = enum {
         };
     }
 
-    /// A word for the operator on what may be done with it.
+    /// Tells the operator what may be done with it.
     pub fn terms(source: Source) []const u8 {
         return switch (source) {
             .sao => "",
@@ -36,7 +35,7 @@ pub const Source = enum {
         };
     }
 
-    /// Where a download is kept, in Phosphor's folder.
+    /// Where a download is kept, in the Phosphor folder.
     pub fn fileName(source: Source) []const u8 {
         return switch (source) {
             .sao => "",
@@ -47,7 +46,7 @@ pub const Source = enum {
         };
     }
 
-    /// Tried one after the other.
+    /// Tried in order.
     pub fn mirrors(source: Source) []const []const u8 {
         return switch (source) {
             .sao => &.{},
@@ -75,7 +74,7 @@ pub const Source = enum {
         };
     }
 
-    /// `bytes` must stay as long as the entries.
+    /// `bytes` must live as long as the entries.
     pub fn read(source: Source, arena: std.mem.Allocator, bytes: []const u8) Entry.ReadError![]Entry {
         return switch (source) {
             .sao => error.NotThisCatalog,
@@ -87,6 +86,6 @@ pub const Source = enum {
     }
 };
 
-/// All that is as bright as the faintest star of the Digistar.
+/// All stars as bright as the faintest one of the Digistar.
 const gaia_query = "?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT%20source_id,ra,dec,parallax,parallax_error,pmra,pmdec,radial_velocity,phot_g_mean_mag,bp_rp%20FROM%20gaiadr3.gaia_source%20WHERE%20phot_g_mean_mag%3C8.1";
 const hipparcos_table = "/viz-bin/asu-tsv?-source=I/239/hip_main&-out=HIP,HD,Vmag,RAICRS,DEICRS,Plx,e_Plx,pmRA,pmDE,SpType&-out.max=unlimited&Vmag=%3C8.5";

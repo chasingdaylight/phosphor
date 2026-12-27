@@ -1,11 +1,11 @@
-//! A Markdown text of notes, each under a heading of the second level, as
-//! plain text for a window that can go to each.
+//! Turns Markdown notes, each under a second-level heading, into plain text
+//! for a window that can go to each.
 const std = @import("std");
 
-/// A part of a text, in units of UTF-16, a line's end being one.
+/// A part of a text, in UTF-16 units; a line end counts as one.
 pub const Span = struct { start: usize = 0, end: usize = 0 };
-/// A part of a text that leads to a note or a license, counted from 0, or
-/// to a page of the web.
+/// A part of a text that leads to a note or a license, counted from 0, or to
+/// a web page.
 pub const Link = struct {
     span: Span,
     target: Target,
@@ -20,7 +20,7 @@ pub const Notes = struct {
     links: []const Link,
 };
 
-/// A text in the making, which knows how long it is on the screen.
+/// A text being built, which knows its length on the screen.
 pub const Shown = struct {
     text: std.ArrayList(u8) = .empty,
     units: usize = 0,
@@ -30,7 +30,7 @@ pub const Shown = struct {
         shown.units += std.unicode.calcUtf16LeLen(words) catch words.len;
     }
 
-    /// Adds words and says where they are.
+    /// Adds words and returns where they are.
     pub fn addSpan(shown: *Shown, arena: std.mem.Allocator, words: []const u8) error{OutOfMemory}!Span {
         const start = shown.units;
         try shown.add(arena, words);
@@ -38,8 +38,8 @@ pub const Shown = struct {
     }
 };
 
-/// Without the marks of Markdown that these files use, and without the
-/// title, which the window has. `numbered`: a number before each heading.
+/// Removes the Markdown marks that these files use, and the title, which the
+/// window has. `numbered` puts a number before each heading.
 pub fn plain(arena: std.mem.Allocator, markdown: []const u8, numbered: bool) error{OutOfMemory}!Notes {
     var shown: Shown = .{};
     var heads: std.ArrayList(Span) = .empty;
@@ -64,7 +64,7 @@ pub fn plain(arena: std.mem.Allocator, markdown: []const u8, numbered: bool) err
     return .{ .text = std.mem.trimEnd(u8, shown.text.items, "\r"), .heads = heads.items, .links = links.items };
 }
 
-/// Without the marks of code and the brackets around an address.
+/// Adds a line without code marks and the brackets around an address.
 fn addPlain(shown: *Shown, links: *std.ArrayList(Link), arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!void {
     var rest = line;
     var address = false;
@@ -82,13 +82,13 @@ fn addPlain(shown: *Shown, links: *std.ArrayList(Link), arena: std.mem.Allocator
     try shown.add(arena, rest);
 }
 
-/// The name of a note, if the line begins one.
+/// The name of a note if the line begins one.
 fn titleOf(line: []const u8) ?[]const u8 {
     return if (std.mem.startsWith(u8, line, "## ")) line[3..] else null;
 }
 
-/// Which note has this key, from 0: its heading in small letters, with
-/// hyphens for the spaces and without other marks.
+/// Index of the note with this key, from 0. The key is the heading in lower
+/// case, with hyphens for spaces and without other marks.
 pub fn find(markdown: []const u8, key: []const u8) ?usize {
     var count: usize = 0;
     var lines = std.mem.splitScalar(u8, markdown, '\n');

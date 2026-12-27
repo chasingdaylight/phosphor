@@ -29,7 +29,7 @@ PANELS_OF_OTHERS = {
 
 
 def world_to_camera(camera):
-    """Without the camera's scale; the world itself if there is none."""
+    """Without the camera scale; the world itself if there is none."""
     return (
         camera.matrix_world.normalized().inverted()
         if camera
@@ -38,7 +38,7 @@ def world_to_camera(camera):
 
 
 def dome_picture(use, scene, depsgraph, view, size, records=None):
-    """Bytes of the dome master for the scene as it stands."""
+    """Bytes of the dome master for the current scene."""
     settings = scene.phosphor
     if records is None:
         records = marks.of_scene(depsgraph)
@@ -52,7 +52,7 @@ def dome_picture(use, scene, depsgraph, view, size, records=None):
 
 
 def frame_on_screen(context, scene):
-    """Middle and height of the camera's frame in the viewport."""
+    """Center and height of the camera frame in the viewport."""
     camera = scene.camera
     places = [
         location_3d_to_region_2d(

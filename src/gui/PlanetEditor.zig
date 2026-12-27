@@ -1,5 +1,5 @@
-//! The window for the operator's own asteroids and comets: a line for
-//! each, with its orbit in columns.
+//! The window for the operator's own asteroids and comets: one line each,
+//! with the orbit in columns.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const Form = @import("Form.zig");
@@ -13,7 +13,7 @@ const Number = Slots.Number;
 const id_usual = 100;
 const id_box = 200;
 
-/// The columns, from left to right.
+/// The columns, left to right.
 const Column = union(enum) { number: Number, parent, notes };
 const columns = [_]struct { column: Column, title: []const u8, width: i32 }{
     .{ .column = .{ .number = .epoch }, .title = "Julian date\n", .width = 112 },
@@ -75,7 +75,7 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: w.Handle, sc
         for (columns, line, 0..) |it, *box, i| {
             const id = id_box + row * columns.len + i;
             box.* = if (it.column == .parent)
-                // The height is that of the list when it is down.
+                // The height includes the open list.
                 try form.child(arena, "COMBOBOX", "", w.control.choice, .{ left, top, it.width, 12 * Form.box_height }, id)
             else
                 try form.child(arena, "EDIT", "", w.control.edit, .{ left, top, it.width, Form.box_height }, id);
@@ -115,8 +115,8 @@ fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
     };
 }
 
-/// Puts what was entered into `slots`. False, with a word to the
-/// operator, if something cannot be right; nothing is changed then.
+/// Puts the input into `slots`. If something is invalid, tells the operator,
+/// changes nothing, and returns false.
 pub fn take(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) error{OutOfMemory}!bool {
     const form = &editor.form;
     var made: Slots = .{};

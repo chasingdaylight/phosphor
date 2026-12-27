@@ -1,20 +1,20 @@
-//! Puts the text of an animation and its compiled file together. The text
-//! counts (`twins.preferred`), as with models.
+//! Combines the text of an animation with its compiled file. The text wins
+//! (`file_pairs.preferred`), as with models.
 const std = @import("std");
 const af = @import("af.zig");
 const afa = @import("afa.zig");
-const twins = @import("../twins.zig");
+const file_pairs = @import("../file_pairs.zig");
 const Animation = @import("Animation.zig");
 
 pub const Joined = struct {
     /// Null if neither can be read.
     animation: ?Animation,
-    /// For the operator, in the arena; null if there is nothing to tell.
+    /// For the operator, in the arena; null if there is nothing to report.
     said: ?[]const u8 = null,
 };
 
-/// `name` is of both files, without an extension. With `edited` the text
-/// was written after the compiled file, and nothing is put into it.
+/// `name` is shared by both files, without an extension. `edited`: the text
+/// is newer than the compiled file, so nothing is put into it.
 pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, text: ?[]const u8, compiled: ?[]const u8, edited: bool) error{OutOfMemory}!Joined {
     var mine: ?Animation = if (text) |words| try afa.parse(gpa, words) else null;
     errdefer if (mine) |*it| it.deinit();
@@ -30,7 +30,7 @@ pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, 
         try arena.print("{s}.af is damaged; the text is used", .{name})
     else
         try arena.print("{s}.af is damaged, and there is no text", .{name}) };
-    if (twins.preferred(whole, true) == .compiled) {
+    if (file_pairs.preferred(whole, true) == .compiled) {
         if (mine) |*it| it.deinit();
         return .{ .animation = theirs, .said = if (text != null)
             try arena.print("{s}: the text cannot be read; {s}.af is used", .{ name, name })

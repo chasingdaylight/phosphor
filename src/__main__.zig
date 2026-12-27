@@ -2,9 +2,9 @@ const std = @import("std");
 const scan = @import("cli/scan.zig");
 const render = @import("cli/render.zig");
 const play = @import("cli/play.zig");
-const serve = @import("cli/serve.zig");
 const check = @import("cli/check.zig");
 const gui = @import("cli/gui.zig");
+const renderer = @import("cli/renderer.zig");
 const version = @import("build_options").version;
 
 const usage =
@@ -33,13 +33,13 @@ pub fn main(init: std.process.Init) !void {
     if (args.len >= 2 and std.mem.eql(u8, args[1], "check")) {
         return check.run(init, out, args[2..]);
     }
-    if (args.len >= 2 and std.mem.eql(u8, args[1], "serve")) {
-        return serve.run(init, out, args[2..]);
+    if (args.len >= 2 and std.mem.eql(u8, args[1], renderer.command)) {
+        return renderer.run(init, out, args[2..]);
     }
     try out.writeAll(gui.usage);
     try out.writeAll(usage);
     try out.writeAll(render.usage);
     try out.writeAll(play.usage);
     try out.writeAll(check.usage);
-    try out.writeAll(serve.usage);
+    try out.writeAll(renderer.usage);
 }

@@ -5,7 +5,7 @@ const Bench = @import("../../show/_test/Bench.zig");
 
 const testing = std.testing;
 
-/// `wanted` is what is offered first for the line; empty for a hint alone.
+/// `wanted` is the first offer for the line; empty for a hint alone.
 fn expectOffer(bench: *Bench, line: []const u8, wanted: []const u8, hinted: bool) !void {
     errdefer std.debug.print("{s}\n", .{line});
     const result = try complete.complete(bench.arena.allocator(), &bench.player, line);
@@ -73,7 +73,7 @@ test "check: the new forms have no flaw, and wrong ones are told" {
     try testing.expectEqual(0, (try check.check(arena, good, bench.player.known())).len);
     const bad = [_][2][]const u8{
         .{ " date today evening", "'evening' cannot be read as a value" },
-        .{ " synchronize later", "'later' does not fit here; it can be follow, ignore or lock" },
+        .{ " synchronize later", "'later' does not fit here; it can be follow, ignore, or lock" },
         .{ " projector lens shut", "'shut' does not fit here; it can be close or open" },
         .{ " adjust stars brightness 0", "stars is not declared in this file" },
         .{ " buttons 1 2 object stars stellar", "stars is not declared in this file" },

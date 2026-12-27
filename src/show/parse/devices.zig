@@ -1,6 +1,6 @@
-//! Reads the commands for what stands around the projector: the button
-//! box, the dials, the projector itself, those for the Sun and the Moon,
-//! and the time code's output.
+//! Reads the commands for the devices around the projector: button box,
+//! dials, the projector itself, the Sun and Moon projectors, and time code
+//! output.
 const std = @import("std");
 const act = @import("../Action.zig");
 const DiscProjector = @import("../DiscProjector.zig");
@@ -23,7 +23,7 @@ fn numberNext(cursor: *const Cursor) bool {
 pub fn buttons(cursor: *Cursor) Error!act.Buttons {
     if (!cursor.atEnd() and !numberNext(cursor)) {
         return switch (try cursor.keyword(enum { all, level, off, on })) {
-            // `clear` is all that can follow.
+            // Only `clear` can follow.
             .all => blk: {
                 _ = cursor.accept("clear");
                 break :blk .clear_all;

@@ -1,4 +1,4 @@
-//! From beam energy to color: the GPU's tone.zig.
+//! From beam energy to color: tone.zig on the GPU.
 const std = @import("std");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");

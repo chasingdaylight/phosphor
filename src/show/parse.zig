@@ -29,8 +29,8 @@ pub fn parse(line: lex.Line) Error!Parsed {
     return read(&cursor, line);
 }
 
-/// Tells what each word is read as; `roles` has a place for each. Null
-/// if the line is taken.
+/// Reports what each word is read as; `roles` has a place for each. Null if
+/// the line is accepted.
 pub fn examine(line: lex.Line, roles: []Role) ?Fault {
     @memset(roles, .unread);
     var cursor: Cursor = .{ .words = line.words, .roles = roles };
@@ -93,7 +93,7 @@ fn read(cursor: *Cursor, line: lex.Line) Error!Parsed {
                 .trail => .{ .trail = .{ .name = name, .on = try cursor.keyword(enum { off, on }) == .on } },
             };
         },
-        // Nothing of it is looked at, not even the name.
+        // None of it is read, not even the name.
         .make => blk: {
             _ = cursor.rest(.name);
             break :blk .ignored;
@@ -118,14 +118,14 @@ fn read(cursor: *Cursor, line: lex.Line) Error!Parsed {
     return .{ .verb = verb, .action = action };
 }
 
-/// Some shows name the source of a model. The name ends there.
+/// Some shows name the source of a model; the name is cut off there.
 const source_extension = ".vdl";
 
 fn withoutExtension(path: []const u8) []const u8 {
     return path[0 .. std.ascii.findIgnoreCase(path, source_extension) orelse path.len];
 }
 
-/// The oldest shows have `s` for `scale`, from before there was `sharp`.
+/// The oldest shows use `s` for `scale`, from before `sharp` existed.
 fn isOldScale(cursor: *Cursor) bool {
     if (cursor.at + 1 >= cursor.words.len or cursor.words[cursor.at].len != 1) return false;
     const kind = cursor.words[cursor.at + 1];
@@ -143,8 +143,7 @@ fn adjust(cursor: *Cursor, line: lex.Line) Error!Action {
         .frame => .frame,
         .parameter => .parameter,
         .depth => {
-            // A model has its depth cue in its file, and this does not
-            // change it.
+            // The depth cue of a model is in its file; this does not change it.
             _ = try cursor.whole();
             return .{ .depth = name };
         },
@@ -246,7 +245,7 @@ fn face(cursor: *Cursor, line: lex.Line) Error!Action {
     return .{ .face = .{ .target = target(line), .goal = goal, .roll = try rollOf(cursor, line) } };
 }
 
-/// Right ascension, declination and distance as a position.
+/// Right ascension, declination, and distance as a position.
 fn spherical(cursor: *Cursor) Error![3]f64 {
     return orient.away(physical.degrees_per_hour * try cursor.angle(), try cursor.angle(), try cursor.distance());
 }
@@ -262,7 +261,7 @@ fn goto(cursor: *Cursor, line: lex.Line) Error!Action {
             } };
         },
         .spherical => {
-            // The rate is a way in one second, straight on.
+            // The rate is the path of one second, in a straight line.
             const rate = cursor.accept("rate");
             return .{ .set = .{ .target = target(line), .prop = if (rate) .position_rate else .position, .value = try spherical(cursor) } };
         },

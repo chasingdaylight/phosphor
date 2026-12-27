@@ -1,5 +1,5 @@
-//! What may come next in a command, for completion. The parser is
-//! the authority on what is accepted; this lists what is useful.
+//! What may come next in a command, for completion. Lists what is useful;
+//! the parser decides what is accepted.
 const std = @import("std");
 const shell = @import("shell.zig");
 const act = @import("../show/Action.zig");
@@ -10,16 +10,16 @@ pub const Files = enum {
     shows,
     pictures,
     folders,
-    /// What can be edited, listed with the extension.
+    /// Editable files, listed with the extension.
     texts,
 };
 
 pub const Next = struct {
     keywords: []const []const u8 = &.{},
-    /// The declared objects and the standard library's.
+    /// The declared objects and those of the standard library.
     objects: bool = false,
     files: ?Files = null,
-    /// What to type where nothing can be listed.
+    /// Says what to type where nothing can be listed.
     hint: []const u8 = "",
 };
 
@@ -49,7 +49,7 @@ const date_keys = [_][]const u8{
     "september", "october", "november", "december",
 };
 
-/// `text` as one of `keys`, by the language's rule for abbreviations.
+/// `text` as one of `keys`, by the abbreviation rule of the language.
 fn key(comptime keys: []const []const u8, text: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
     for (keys) |name| {

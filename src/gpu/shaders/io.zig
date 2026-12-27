@@ -1,4 +1,4 @@
-//! Shader inputs and outputs, and math the language lacks.
+//! Shader inputs and outputs, and math that the language lacks.
 const std = @import("std");
 const shared = @import("../shared.zig");
 
@@ -53,7 +53,7 @@ pub fn power(base: f32, exponent: f32) f32 {
     return if (base <= 0) 0 else @exp(@log(base) * exponent);
 }
 
-/// Light to the screen's values, by the sRGB curve.
+/// Light to screen values, by the sRGB curve.
 pub fn coded(light: f32) f32 {
     return if (light <= 0.0031308) 12.92 * light else 1.055 * power(light, 1.0 / 2.4) - 0.055;
 }

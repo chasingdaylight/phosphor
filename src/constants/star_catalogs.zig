@@ -1,15 +1,15 @@
-//! The files of star catalogs, for the readers in `../sky/catalogs/`: where
-//! they have what, but for those that name their columns.
+//! Where star catalog files have their values, for the readers in
+//! `../sky/catalogs/`; not for files that name their columns.
 const std = @import("std");
 
-/// A file with fewer is a part of a catalog, or something else.
+/// A file with fewer is part of a catalog, or something else.
 pub const least_stars = 5000;
-/// A mirror that sends nothing for so long is given up.
+/// A mirror that sends nothing for this long is given up.
 pub const patience: std.Io.Duration = .fromSeconds(60);
 /// What a packed file begins with.
 pub const gzip_signature = "\x1f\x8b";
 
-/// First and last column, the first of a line being 1.
+/// First and last column, counted from 1.
 pub const Span = [2]usize;
 
 /// The Yale Bright Star Catalogue, 5th edition.
@@ -27,14 +27,13 @@ pub const yale = struct {
     pub const parallax: Span = .{ 162, 166 };
     pub const away: Span = .{ 167, 170 };
 
-    /// The usual error of its parallaxes, in thousandths of an arc second. It
-    /// states none; this is a guess for measurements from the ground.
+    /// Usual error of its parallaxes, in thousandths of an arc second. The
+    /// catalog states none; this is a guess for measurements from the ground.
     pub const usual_error = 5;
 };
 
-/// The Hipparcos Catalogue, `hip_main.dat`: numbers of the fields, H0 being
-/// the first.
-/// <https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe>
+/// The Hipparcos Catalogue, `hip_main.dat`: field numbers, H0 being the
+/// first. <https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe>
 pub const hipparcos = struct {
     pub const magnitude = 5;
     pub const ra = 8;
@@ -50,6 +49,6 @@ pub const hipparcos = struct {
 
 /// The HYG database.
 pub const hyg = struct {
-    /// Parsecs. It stands for an unknown distance.
+    /// Parsecs; stands for an unknown distance.
     pub const unknown = 100000;
 };

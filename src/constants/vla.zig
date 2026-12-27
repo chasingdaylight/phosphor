@@ -1,4 +1,4 @@
-//! The keywords of a model's text (`.vla`), for `../model/vla.zig`.
+//! The keywords of a model text (`.vla`), for `../model/vla.zig`.
 
 pub const Key = enum { intensity, parametric, content, filetype, depth_cue, default_draw, coordsys, author, site, library_id, comment };
 

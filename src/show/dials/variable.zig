@@ -1,12 +1,12 @@
-//! What a single dial can turn: one number of the observer, of an object
-//! or of the date.
+//! What a single dial can turn: one number of the observer, an object, or the
+//! date.
 const std = @import("std");
 const words = @import("../words.zig");
 const Prop = @import("../Action.zig").Prop;
 
 pub const Unit = enum { hours, degrees, hours_rate, degrees_rate, distance, percent, date, days_rate, number };
 
-/// Whose number it is.
+/// Who has the number.
 pub const Of = enum { any, observer, object };
 
 pub const Info = struct {
@@ -15,7 +15,7 @@ pub const Info = struct {
     axis: usize = 0,
     unit: Unit,
     of: Of = .any,
-    /// Of the position as right ascension, declination and distance.
+    /// The position as right ascension, declination, and distance.
     polar: bool = false,
     /// All three axes at once.
     whole: bool = false,
@@ -118,8 +118,8 @@ pub const Variable = enum {
 
 pub const Column = [4]Variable;
 
-/// What the dials of a column turn by a command, from the top down; null
-/// for a command that no dial can have. Shows use `goto cartesian`,
+/// What the dials of a column turn for a command, from the top down; null for
+/// a command no dial can have. Shows use `goto cartesian` and
 /// `attitude inertial`, both with `rate`, `backaway`, `date`, and `adjust`
 /// with `brightness` and `vectors`; the others are ours. That `vectors` are
 /// those of `scale` is a guess.

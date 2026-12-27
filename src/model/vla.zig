@@ -13,34 +13,34 @@ const Header = struct {
     full_intensity: bool = false,
     paired: bool = false,
     trails: bool = false,
-    /// The file is of lines.
+    /// The file consists of lines.
     lines: bool = false,
     /// Null if the text does not say.
     left: ?bool = null,
-    /// Made from a Digistar I file: the second line of a pair has the kind
-    /// and the brightness of both.
+    /// Made from a Digistar I file: the second line of a pair has the kind and
+    /// brightness of both.
     old: bool = false,
 };
 
 pub const Options = struct {
-    /// For a text without a `coordsys`: left-handed meters, as the
-    /// compiler took it.
+    /// For a text without `coordsys`: left-handed meters, as the compiler
+    /// assumed.
     left: bool = true,
 };
 
-/// What there is to know of the text besides its model.
+/// Facts about the text besides its model.
 pub const Report = struct {
     /// Data lines, readable or not.
     lines: usize = 0,
-    /// Which of them cannot be read.
+    /// Which of them are unreadable.
     unreadable: std.ArrayList(usize) = .empty,
-    /// The text says what coordinates it has.
+    /// The text states its coordinate system.
     says_coordinates: bool = false,
 };
 
 pub const Line = union(enum) { set: []const u8, data: []const u8 };
 
-/// The lines of a text that say something.
+/// The lines of a text that carry data or settings.
 pub const Lines = struct {
     split: std.mem.SplitIterator(u8, .scalar),
     in_header: bool = true,
@@ -55,7 +55,7 @@ pub const Lines = struct {
             if (line.len == 0 or line[0] == ';') continue;
             if (lines.in_header) {
                 if (std.ascii.startsWithIgnoreCase(line, "set")) return .{ .set = line };
-                // What was meant for a setting; the compiler passes over it.
+                // A garbled setting; the compiler skips it.
                 if (!startsData(line)) continue;
             }
             lines.in_header = false;
@@ -76,13 +76,13 @@ fn designator(line: []const u8) ?u8 {
     return if (line.len == 1 or std.mem.findScalar(u8, " \t+-.0123456789", line[1]) != null) code else null;
 }
 
-/// Parses the text of a `.vla` file. Lines that cannot be read are
-/// counted in `skipped_lines`, not reported as errors.
+/// Parses the text of a `.vla` file. Unreadable lines are counted in
+/// `skipped_lines`, not reported as errors.
 pub fn parse(gpa: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Model {
     return parseWith(gpa, text, .{}, null);
 }
 
-/// The lists of `report` are of `gpa`.
+/// The lists in `report` are allocated with `gpa`.
 pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, report: ?*Report) error{OutOfMemory}!Model {
     var model: Model = .init(gpa);
     errdefer model.deinit();
@@ -111,11 +111,11 @@ pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, rep
     }
     if (header.left == null) header.left = options.left;
     model.comments = try comments.toOwnedSlice(arena);
-    // The letter alone says that every second line is a change.
+    // The letter alone means that every second line is a change.
     for (raw.items) |record| header.paired = header.paired or record.code == 'V';
     model.parametric = header.paired;
     model.records = try assemble(arena, &model, header, raw.items);
-    // There is no line to the first point.
+    // No line leads to the first point.
     if (model.records.len > 0 and model.records[0].kind == .draw) model.records[0].kind = .move;
     return model;
 }
@@ -167,7 +167,7 @@ fn has(haystack: []const u8, needle: []const u8) bool {
     return std.ascii.findIgnoreCase(haystack, needle) != null;
 }
 
-/// One data line: an optional designator and three or four numbers.
+/// One data line: an optional designator, then three or four numbers.
 fn dataLine(line: []const u8) ?Raw {
     const code = designator(line);
     var numbers: Scanner = .{ .text = line, .at = if (code == null) 0 else 1 };
@@ -197,7 +197,7 @@ fn assemble(
     for (records, 0..) |*record, i| {
         const base = raw[i * step];
         record.* = .{
-            // Lines without letters come in twos.
+            // Lines without letters come in pairs.
             .kind = if (base.code == 0 and header.lines) (if (i % 2 == 0) .move else .draw) else kindOf(base.code),
             .point = point(header, base),
         };
@@ -223,14 +223,14 @@ fn kindOf(code: u8) Model.Kind {
     };
 }
 
-/// Each pair is a line that grows from its point with the parameter,
-/// as the raster lines of the phased disks do.
+/// Each pair is a line that grows from its point with the parameter, like the
+/// raster lines of the phased disks.
 fn trails(arena: std.mem.Allocator, header: Header, raw: []const Raw) error{OutOfMemory}![]Model.Record {
     const records = try arena.alloc(Model.Record, raw.len / 2 * 2);
     for (0..records.len / 2) |i| {
         const from = point(header, raw[2 * i]);
         var delta = point(header, raw[2 * i + 1]);
-        // The growing end has its own light; the start is often dark.
+        // The growing end has its own brightness; the start is often dark.
         const start: Model.Point = .{ .pos = from.pos, .brightness = delta.brightness };
         delta.brightness = 0;
         records[2 * i] = .{ .kind = .move, .point = from, .delta = .{ .pos = .{ 0, 0, 0 }, .brightness = 0 } };

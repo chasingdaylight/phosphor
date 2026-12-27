@@ -1,4 +1,4 @@
-//! The system's window for choosing a folder or a file.
+//! The system dialog for choosing a folder or a file.
 const com = @import("com.zig");
 const w = @import("win32/constants.zig");
 
@@ -7,7 +7,7 @@ const Object = com.Object;
 const code = w.file_dialog;
 const call = code.call;
 
-/// Puts the folder chosen, if any, into the text box.
+/// Puts the chosen folder, if any, into the text box.
 pub fn choose(owner: w.Handle, box: w.Handle) void {
     _ = ask(owner, box, code.folders_only, w.wide("Choose the folder"));
 }

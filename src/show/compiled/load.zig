@@ -1,32 +1,32 @@
-//! A show from its text, its compiled file or both.
+//! Loads a show from its text, its compiled file, or both.
 const std = @import("std");
 const check = @import("../check.zig");
 const join = @import("join.zig");
-const twins = @import("../../twins.zig");
+const file_pairs = @import("../../file_pairs.zig");
 const Compiled = @import("Compiled.zig");
 const Script = @import("../Script.zig");
 
 pub const Input = struct {
-    /// Of the files, without an extension; for what is said.
+    /// Name of the files without extension, for messages.
     name: []const u8,
     text: ?[]const u8,
     compiled: ?[]const u8,
     /// The text was edited since it was compiled.
     edited: bool = false,
-    /// Of the include files of the text.
+    /// For the include files of the text.
     source: ?Script.Source = null,
     known: ?check.Known = null,
 };
 
-/// Null if neither can be read. What it gives lives in `arena` or points
-/// into the two files.
+/// Null if neither can be read. The result lives in `arena` or points into
+/// the two files.
 pub fn load(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!?join.Joined {
     if (input.text) |text| {
         const script: ?Script = Script.parse(arena, text, input.source) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.IsBinary => null,
         };
-        if (script != null and (input.compiled == null or twins.preferred(script.?.cues.len > 0, true) == .text)) return try join.join(arena, .{
+        if (script != null and (input.compiled == null or file_pairs.preferred(script.?.cues.len > 0, true) == .text)) return try join.join(arena, .{
             .name = input.name,
             .text = text,
             .script = script.?,

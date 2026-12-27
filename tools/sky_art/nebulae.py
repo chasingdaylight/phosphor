@@ -1,12 +1,14 @@
-"""Small sketches of the Andromeda galaxy and the Orion nebula."""
+"""Small sketches of the Andromeda Galaxy and the Orion nebula."""
 
 import numpy as np
 
 from . import sphere
 
-# Position, isophotal size and tilt as published in the RC3 galaxy catalog.
+# Position, shape, and tilt as published in the RC3 galaxy catalog. It has a
+# length of 3.17 degrees; 2.5 is that of the Digistar drawing, without the
+# faint rim.
 M31_CENTER = (10.685, 41.269)
-M31_AXES = (190.5 / 120, 61.7 / 120)
+M31_AXES = (2.5 / 2, 2.5 / 2 * 61.7 / 190.5)
 M31_ANGLE = 35
 
 # The Trapezium.
@@ -26,7 +28,7 @@ M43 = [(5, 6), (9, 9), (7, 14), (2, 12), (5, 6)]
 def andromeda(_cache):
     about = ['The Andromeda galaxy M31: brightness, then J2000 right '
              'ascension and declination.',
-             'Our own sketch, from the published position, size and tilt.']
+             'Our own sketch, from the published position, shape and tilt.']
     major, minor = M31_AXES
     parts = [(0.5, 1, 16), (0.7, 0.55, 12), (1, 0.13, 6)]
     return about, [

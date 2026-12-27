@@ -1,22 +1,22 @@
-//! The commands that are the window's own, not of the show language.
+//! The commands of the window itself, not of the show language.
 const std = @import("std");
 
 pub const Command = union(enum) {
-    /// `exit`, `quit`, and `end`, which in a show ends the file.
+    /// `exit`, `quit`, and `end` (which in a show ends the file).
     leave,
     /// `cd`; empty for the folder of the user files.
     directory: []const u8,
-    /// `pwd`: says which folder it is in.
+    /// `pwd`: prints the present folder.
     present,
     /// `ls`; empty for the present folder.
     list: []const u8,
     /// `edit`; may be empty.
     edit: []const u8,
-    /// `fade`: dark, stopped and reset.
+    /// `fade`: dark, stopped, and reset.
     fade,
 };
 
-/// For the list of commands. `end` is of the show language too.
+/// For the list of commands. `end` is in the show language too.
 pub const names = [_][]const u8{ "cd", "edit", "exit", "fade", "ls", "pwd", "quit" };
 
 pub fn parse(line: []const u8) ?Command {

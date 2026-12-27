@@ -1,6 +1,7 @@
 //! One maximized window: shows a canvas and collects input.
 const std = @import("std");
 const w = @import("win32/constants.zig");
+const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const dark = @import("win32/dark.zig");
 const user_data = @import("win32/user_data.zig");
@@ -15,7 +16,7 @@ const Window = @This();
 pub const Event = union(enum) {
     char: u8,
     key: Key,
-    /// With Shift: selects.
+    /// A key with Shift: selects.
     mark: Key,
     cut,
     copy,
@@ -23,16 +24,16 @@ pub const Event = union(enum) {
     select_all,
     /// The right mouse button.
     context: At,
-    /// The keys go elsewhere.
+    /// The window lost the keyboard focus.
     blur,
-    /// F11, with Shift for the audience's view.
+    /// F11, or Shift+F11 for the audience view.
     full: Full,
     menu: menu.Command,
     move: At,
-    /// Something held must be let go: the mouse button is up.
+    /// The mouse button is up: let go of anything held.
     up,
     down: At,
-    /// Lines, up is positive.
+    /// In lines; up is positive.
     wheel: struct { at: At, lines: i32 },
 
     pub const At = struct { x: i32, y: i32 };
@@ -45,20 +46,20 @@ events: [max_events]Event = undefined,
 count: usize = 0,
 bar: w.Handle = null,
 closed: bool = false,
-/// What was last shown, for when the system wants it again.
+/// What was last shown, for when the system asks for it again.
 shown: ?*Canvas = null,
 wheel: i32 = 0,
-/// Keys held down, by the system's codes; letters are their capitals.
+/// Keys held down, by system code; letters are capitals.
 held: [256]bool = @splat(false),
-/// How to go back from the full screen; null while not on it.
+/// How to leave the full screen; null while not in it.
 before: ?Before = null,
-/// Called again and again while the system runs a loop of its own, as for a
-/// menu, its dialogs, or a window being moved.
+/// Called repeatedly while the system runs its own loop, as for a menu, a
+/// system dialog, or a window being moved.
 waiting: ?Waiting = null,
 
 pub const Waiting = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
 
-/// The timer that `waiting` goes by.
+/// The timer that drives `waiting`.
 const waiting_timer = 1;
 
 const Before = struct { style: isize, placement: w.Placement };
@@ -78,7 +79,7 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     if (w.RegisterClassExA(&class) == 0) return error.WindowSystem;
     const at = w.use_default;
     window.bar = menu.make();
-    window.handle = w.CreateWindowExA(0, class.name, title, w.overlapped_window, at, at, at, at, null, window.bar, instance, null) orelse return error.WindowSystem;
+    window.handle = w.CreateWindowExA(0, class.name, title, w.overlapped_window | w.clip_children, at, at, at, at, null, window.bar, instance, null) orelse return error.WindowSystem;
     dark.window(window.handle);
     user_data.set(window.handle, window);
     _ = w.SetTimer(window.handle, waiting_timer, timing.waiting_period, null);
@@ -93,7 +94,7 @@ pub fn close(window: *Window) void {
     window.handle = null;
 }
 
-/// Width and height inside the frame; null while minimized.
+/// Width and height inside the frame; null if minimized.
 pub fn size(window: *const Window) ?[2]u32 {
     var rect: w.Rect = .{};
     if (w.IsIconic(window.handle) != 0 or w.GetClientRect(window.handle, &rect) == 0) return null;
@@ -101,7 +102,7 @@ pub fn size(window: *const Window) ?[2]u32 {
     return .{ @intCast(rect.right), @intCast(rect.bottom) };
 }
 
-/// Covers the screen the window is on, or goes back.
+/// Covers the screen that the window is on, or goes back.
 pub fn toggleFull(window: *Window) void {
     if (window.before) |before| {
         _ = w.SetMenu(window.handle, window.bar);
@@ -123,7 +124,7 @@ pub fn toggleFull(window: *Window) void {
 }
 
 pub fn setTitle(window: *Window, title: [*:0]const u16) void {
-    // The window's own procedure is not a wide one.
+    // The window procedure itself is not a wide one.
     _ = w.DefWindowProcW(window.handle, w.wm.set_text, 0, @bitCast(@intFromPtr(title)));
 }
 
@@ -132,12 +133,12 @@ pub fn scale(window: *const Window) f64 {
     return @as(f64, @floatFromInt(@max(w.GetDpiForWindow(window.handle), w.usual_dpi / 2))) / w.usual_dpi;
 }
 
-/// What happened since the last call; valid until the next.
+/// The events since the last call; valid until the next.
 pub fn poll(window: *Window) []const Event {
     window.count = 0;
     var message: w.Message = .{};
     while (window.count < max_events - 1 and w.PeekMessageW(&message, null, 0, 0, w.peek_remove) != 0) {
-        // This loop needs none, so what `procedure` gets is from another.
+        // This loop needs no timer; `procedure` gets it only from other loops.
         if (message.id == w.wm.timer and message.window == window.handle) continue;
         const root = w.GetAncestor(message.window, w.root_window);
         if (Form.isOne(root) and w.IsDialogMessageW(root, &message) != 0) continue;
@@ -147,18 +148,21 @@ pub fn poll(window: *Window) []const Event {
     return window.events[0..window.count];
 }
 
-/// Shows the canvas and waits for the screen's next refresh. False if
-/// the system cannot say when that is.
-pub fn present(window: *Window, canvas: *Canvas) bool {
+/// Shows what is new on the canvas and waits for the next screen refresh. The
+/// pictures of the renderer lie over it. False if the system cannot say when
+/// the refresh is.
+pub fn present(window: *Window, canvas: *Canvas, changed: bool) bool {
     window.shown = canvas;
-    const context = w.GetDC(window.handle);
-    blit(context, canvas);
-    _ = w.ReleaseDC(window.handle, context);
+    if (changed) {
+        const context = w.GetDC(window.handle);
+        if (canvas.parts) |parts| for (parts) |box| blit(context, canvas, box) else blit(context, canvas, canvas.whole());
+        _ = w.ReleaseDC(window.handle, context);
+    }
     return w.DwmFlush() == 0;
 }
 
-fn blit(context: w.Handle, canvas: *Canvas) void {
-    _ = w.BitBlt(context, 0, 0, @intCast(canvas.width), @intCast(canvas.height), canvas.context, 0, 0, w.source_copy);
+fn blit(context: w.Handle, canvas: *Canvas, box: Box) void {
+    _ = w.BitBlt(context, box.x, box.y, box.width, box.height, canvas.context, box.x, box.y, w.source_copy);
 }
 
 /// The text on the clipboard, copied to `gpa`; null if there is none.
@@ -184,13 +188,13 @@ pub fn setClipboard(window: *Window, words: []const u8) void {
     if (w.OpenClipboard(window.handle) != 0) {
         defer _ = w.CloseClipboard();
         _ = w.EmptyClipboard();
-        // From here on it is the system's.
+        // From here on the system owns it.
         if (w.SetClipboardData(w.clipboard_text, memory) != null) return;
     }
     _ = w.GlobalFree(memory);
 }
 
-/// Shows the Edit menu at a point; what is chosen comes as an event.
+/// Shows the Edit menu at a point; the choice arrives as an event.
 pub fn showEditMenu(window: *Window, at: Event.At) void {
     var point: w.Point = .{ .x = at.x, .y = at.y };
     _ = w.ClientToScreen(window.handle, &point);
@@ -242,7 +246,7 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
         w.wm.paint => {
             var paint: w.Paint = .{};
             const context = w.BeginPaint(handle, &paint);
-            if (window.shown) |canvas| blit(context, canvas);
+            if (window.shown) |canvas| blit(context, canvas, canvas.whole());
             _ = w.EndPaint(handle, &paint);
         },
         w.wm.key_down => {

@@ -1,13 +1,13 @@
-//! Whether a command of a text and a compiled one are the same. Numbers
-//! may differ by their rounding, and names by their case.
+//! Compares a command of a text with a compiled one. Numbers may differ by
+//! rounding, and names by case.
 const std = @import("std");
 const act = @import("../Action.zig");
 const ButtonBox = @import("../ButtonBox.zig");
-const twins = @import("../../twins.zig");
+const file_pairs = @import("../../file_pairs.zig");
 
 const Action = act.Action;
 
-/// What the compiler took and left out: there is no record of it.
+/// Accepted by the compiler but left out: there is no record of it.
 pub fn leftOut(action: Action, verb: anytype) bool {
     return switch (action) {
         .depth => true,
@@ -22,10 +22,10 @@ pub fn leftOut(action: Action, verb: anytype) bool {
     };
 }
 
-/// The times are not looked at.
+/// Ignores the times.
 pub fn same(text: Action, compiled: Action) bool {
     switch (compiled) {
-        // A star is a number there, whatever it was called.
+        // The compiled file has only a number for a star, whatever its name was.
         .goto_star => |star| {
             const target = switch (text) {
                 .goto_star => |it| it.target,
@@ -39,11 +39,11 @@ pub fn same(text: Action, compiled: Action) bool {
         .star_report => |report| return text == .star_report and text.star_report.what == report.what,
         // The unit is not kept.
         .report => |report| return text == .report and text.report.what == report.what and equal(?[]const u8, text.report.target, report.target),
-        // Nor the words of a dial's command.
+        // Nor are the words of a dial command.
         .dials => |dials| if (dials == .column) return text == .dials and text.dials == .column and text.dials.column.number == dials.column.number,
-        .advance => |to| return text == .advance and twins.near(text.advance.seconds, to.seconds),
-        .showtime => |to| return text == .showtime and twins.near(text.showtime.seconds, to.seconds),
-        .date_step => |step| return text == .date_step and twins.near(text.date_step.days, step.days),
+        .advance => |to| return text == .advance and file_pairs.near(text.advance.seconds, to.seconds),
+        .showtime => |to| return text == .showtime and file_pairs.near(text.showtime.seconds, to.seconds),
+        .date_step => |step| return text == .date_step and file_pairs.near(text.date_step.days, step.days),
         .pause => return text == .pause,
         else => {},
     }
@@ -54,7 +54,7 @@ fn equal(comptime T: type, a: T, b: T) bool {
     switch (@typeInfo(T)) {
         .void => return true,
         .bool, .int, .@"enum" => return a == b,
-        .float => return twins.near(a, b),
+        .float => return file_pairs.near(a, b),
         .optional => |it| {
             if (a == null or b == null) return a == null and b == null;
             return equal(it.child, a.?, b.?);
@@ -66,7 +66,7 @@ fn equal(comptime T: type, a: T, b: T) bool {
             }
             var size: f64 = 0;
             for (a, b) |x, y| size = @max(size, @abs(x), @abs(y));
-            for (a, b) |x, y| if (!twins.nearFor(x, y, size)) return false;
+            for (a, b) |x, y| if (!file_pairs.nearFor(x, y, size)) return false;
             return true;
         },
         .pointer => |it| {

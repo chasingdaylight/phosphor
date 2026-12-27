@@ -1,5 +1,5 @@
-//! The picture of the wider spots, enlarged twofold. Also has the
-//! vertex shader that covers the whole target.
+//! The picture of the wider spots, enlarged twofold. Also has the vertex
+//! shader that covers the whole target.
 const std = @import("std");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");

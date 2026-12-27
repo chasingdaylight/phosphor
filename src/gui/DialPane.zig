@@ -1,5 +1,5 @@
-//! The dials: two columns of four in the middle, and outside of each the
-//! menu of what it turns, with the value below, which can be changed.
+//! The dials: two columns of four in the middle. Beside each, on the
+//! outside, is the menu of what it turns, with the editable value below.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -15,10 +15,10 @@ const Player = @import("../show/Player.zig");
 
 const DialPane = @This();
 
-/// Dial held with the mouse.
+/// A dial held with the mouse.
 const Held = struct { index: usize, last: f64, per_turn: f64 };
 
-/// `before` is what the field began with.
+/// `before` is the initial state of the field.
 const Edit = struct { index: usize, field: ValueField, before: ValueField, held: bool = true };
 
 const switch_words = " DIALS OFF ";
@@ -30,7 +30,7 @@ face: Canvas.Font,
 held: ?Held = null,
 edit: ?Edit = null,
 choice: ?DialChoice = null,
-/// Of what was drawn last.
+/// Identifies what was last drawn.
 drawn: u64 = 0,
 
 pub fn init(canvas: *Canvas, box: Box, head: Canvas.Font, gap: i32) Canvas.Error!DialPane {
@@ -89,23 +89,23 @@ pub fn valueBox(pane: *const DialPane, index: usize) Box {
     return box;
 }
 
-/// Where the text is in a menu or a field.
+/// The text area of a menu or a field.
 fn textBox(pane: *const DialPane, box: Box) Box {
     const side = @divTrunc(pane.face.width, 2);
     return .{ .x = box.x + side, .y = box.y + @divTrunc(box.height - pane.face.height, 2), .width = @max(0, box.width - 2 * side), .height = pane.face.height };
 }
 
-/// Whether it takes the keys.
+/// Whether the pane takes the keys.
 pub fn busy(pane: *const DialPane) bool {
     return pane.edit != null or pane.choice != null;
 }
 
-/// The value being changed.
+/// The value being edited.
 pub fn editing(pane: *DialPane) ?*ValueField {
     return if (pane.edit) |*it| &it.field else null;
 }
 
-/// Whether a value is being changed there.
+/// Whether a value is being edited at the point.
 pub fn editsAt(pane: *const DialPane, x: i32, y: i32) bool {
     return if (pane.edit) |edit| pane.valueBox(edit.index).holds(x, y) else false;
 }
@@ -119,7 +119,7 @@ fn begin(pane: *DialPane, player: *const Player, index: usize) bool {
     return true;
 }
 
-/// Null if what is typed is no value.
+/// Null if the typed text is not a value.
 fn wanted(player: *const Player, edit: *const Edit) ?f64 {
     return typed(player.devices.dials.dials[edit.index], edit);
 }
@@ -128,9 +128,9 @@ fn typed(dial: Dials.Dial, edit: *const Edit) ?f64 {
     return text.parse((dial.variable.info() orelse return null).unit, edit.field.text());
 }
 
-/// Ends the change of a value and carries it out, if it is one. True if
-/// the picture is another.
-pub fn leave(pane: *DialPane, player: *Player) bool {
+/// Ends the editing of a value and applies it if valid. True if the picture
+/// changed.
+pub fn leave(pane: *DialPane, player: *Player) error{OutOfMemory}!bool {
     pane.choice = null;
     const edit = pane.edit orelse return false;
     pane.edit = null;
@@ -139,9 +139,9 @@ pub fn leave(pane: *DialPane, player: *Player) bool {
     return player.devices.dials.set(&player.stage, edit.index, value);
 }
 
-/// The mouse button went down anywhere in the window. False if that was
+/// The mouse button went down anywhere in the window. False if the press was
 /// not for the dials.
-pub fn press(pane: *DialPane, player: *Player, x: i32, y: i32) bool {
+pub fn press(pane: *DialPane, player: *Player, x: i32, y: i32) error{OutOfMemory}!bool {
     const dials = &player.devices.dials;
     if (pane.choice) |*choice| {
         if (choice.box.holds(x, y)) {
@@ -159,7 +159,7 @@ pub fn press(pane: *DialPane, player: *Player, x: i32, y: i32) bool {
             edit.held = true;
             return true;
         }
-        _ = pane.leave(player);
+        _ = try pane.leave(player);
     }
     if (!pane.box.holds(x, y)) return false;
     if (pane.switchBox().holds(x, y)) dials.on = !dials.on;
@@ -170,7 +170,7 @@ pub fn press(pane: *DialPane, player: *Player, x: i32, y: i32) bool {
         } else if (pane.menuBox(index).holds(x, y)) {
             pane.choice = .init(dials, &player.stage, index);
         } else if (pane.valueBox(index).holds(x, y)) {
-            // All of it is selected, until the mouse goes elsewhere.
+            // All of it is selected, and moving the mouse does not change that.
             if (pane.begin(player, index)) pane.edit.?.held = false;
         }
     }
@@ -182,8 +182,8 @@ pub fn release(pane: *DialPane) void {
     if (pane.edit) |*edit| edit.held = false;
 }
 
-/// `share` makes a turn finer or coarser. True if the picture is another.
-pub fn moved(pane: *DialPane, player: *Player, x: i32, y: i32, share: f64) bool {
+/// `share` makes a turn finer or coarser. True if the picture changed.
+pub fn moved(pane: *DialPane, player: *Player, x: i32, y: i32, share: f64) error{OutOfMemory}!bool {
     if (pane.choice) |*choice| _ = choice.hover(&player.stage, x, y);
     if (pane.edit) |*edit| if (edit.held) edit.field.point(edit.field.near(pane.face, pane.textBox(pane.valueBox(edit.index)), x), true);
     const held = if (pane.held) |*it| it else return false;
@@ -196,7 +196,7 @@ pub fn moved(pane: *DialPane, player: *Player, x: i32, y: i32, share: f64) bool 
 
 pub const Wheeled = enum { elsewhere, here, turned };
 
-pub fn wheel(pane: *DialPane, player: *Player, x: i32, y: i32, lines: i32, share: f64) Wheeled {
+pub fn wheel(pane: *DialPane, player: *Player, x: i32, y: i32, lines: i32, share: f64) error{OutOfMemory}!Wheeled {
     if (pane.choice) |*choice| {
         if (choice.box.holds(x, y)) {
             choice.scroll(&player.stage, lines);
@@ -208,13 +208,13 @@ pub fn wheel(pane: *DialPane, player: *Player, x: i32, y: i32, lines: i32, share
     for (0..usual.count) |index| {
         if (!pane.knobBox(index).holds(x, y)) continue;
         const per_turn = dials.perTurn(&player.stage, index) * share;
-        if (dials.turn(&player.stage, index, @as(f64, @floatFromInt(lines)) * usual.line, per_turn)) return .turned;
+        if (try dials.turn(&player.stage, index, @as(f64, @floatFromInt(lines)) * usual.line, per_turn)) return .turned;
     }
     return .here;
 }
 
-/// A key, while `busy`. True if the picture is another.
-pub fn key(pane: *DialPane, player: *Player, pressed: Key, extend: bool) bool {
+/// Handles a key while `busy`. True if the picture changed.
+pub fn key(pane: *DialPane, player: *Player, pressed: Key, extend: bool) error{OutOfMemory}!bool {
     if (pane.choice) |*choice| {
         if (choice.press(&player.devices.dials, &player.stage, pressed)) pane.choice = null;
         return false;
@@ -222,11 +222,11 @@ pub fn key(pane: *DialPane, player: *Player, pressed: Key, extend: bool) bool {
     const edit = if (pane.edit) |*it| it else return false;
     switch (pressed) {
         .escape => pane.edit = null,
-        // What is no number stays, to be mended.
+        // An invalid number stays, to be corrected.
         .enter => if (wanted(player, edit) != null) return pane.leave(player),
         .tab => {
             const from = edit.index;
-            const other = pane.leave(player);
+            const other = try pane.leave(player);
             for (1..usual.count) |on| if (pane.begin(player, (from + on) % usual.count)) break;
             if (pane.edit) |*next| next.held = false;
             return other;
@@ -236,7 +236,7 @@ pub fn key(pane: *DialPane, player: *Player, pressed: Key, extend: bool) bool {
     return false;
 }
 
-/// Whether something looks different from when it was drawn last.
+/// Whether anything looks different from when it was last drawn.
 pub fn changed(pane: *const DialPane, player: *const Player, blink_on: bool) bool {
     return pane.look(player, blink_on) != pane.drawn;
 }
@@ -255,7 +255,7 @@ fn look(pane: *const DialPane, player: *const Player, blink_on: bool) u64 {
     return hash.final();
 }
 
-/// Where the list is drawn, if it is open.
+/// Where the list is drawn; null if it is closed.
 pub fn listBox(pane: *const DialPane) ?Box {
     return if (pane.choice) |choice| choice.box else null;
 }
@@ -298,7 +298,7 @@ fn drawMenu(pane: *const DialPane, canvas: *Canvas, box: Box, dial: Dials.Dial) 
     const label = dial.variable.label();
     const info = dial.variable.info();
     const named = dial.object != null and info != null and info.?.of != .observer;
-    // The object's name gives way, down to a few letters.
+    // The object name is shortened first, down to a few letters.
     const columns: usize = @intCast(@divTrunc(room.width, pane.face.width));
     const name = if (named) dial.object.?.name else "";
     const words = if (named) std.mem.print(&buffer, "{s}: {s}", .{ name[0..@min(name.len, 60, @max(3, columns -| (label.len + 2)))], label }) catch label else label;

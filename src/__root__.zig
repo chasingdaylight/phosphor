@@ -1,4 +1,4 @@
-//! Digistar II file readers, show interpreter and beam renderer.
+//! Digistar II file readers, show interpreter, and beam renderer.
 pub const Model = @import("model/Model.zig");
 pub const vla = @import("model/vla.zig");
 pub const vl = @import("model/vl.zig");
@@ -11,7 +11,7 @@ pub const Library = @import("show/Library.zig");
 pub const Player = @import("show/Player.zig");
 
 test {
-    _ = @import("twins.zig");
+    _ = @import("file_pairs.zig");
     _ = @import("_test/connect_test.zig");
     _ = @import("model/numbers.zig");
     _ = @import("model/_test/join_test.zig");
@@ -23,6 +23,7 @@ test {
     _ = @import("show/_test/check_test.zig");
     _ = @import("show/_test/motion_test.zig");
     _ = @import("show/_test/tour_test.zig");
+    _ = @import("show/_test/change_test.zig");
     _ = @import("show/_test/bodies_test.zig");
     _ = @import("show/_test/time_test.zig");
     _ = @import("show/_test/pace_test.zig");
@@ -38,7 +39,7 @@ test {
     _ = @import("console/_test/console_test.zig");
     _ = @import("console/_test/complete_test.zig");
     _ = @import("cli/gui.zig");
-    _ = @import("cli/_test/serve_test.zig");
+    _ = @import("renderer/_test/server_test.zig");
     _ = @import("gui/layout.zig");
     _ = @import("site/_test/site_test.zig");
     _ = @import("site/tz/_test/time_zone_test.zig");
@@ -48,8 +49,11 @@ test {
     _ = @import("sky/catalogs/_test/catalogs_test.zig");
     _ = @import("sky/catalogs/_test/download_test.zig");
     _ = @import("theater/_test/theater_test.zig");
+    _ = @import("link/_test/link_test.zig");
     _ = @import("gui/_test/sources_test.zig");
     _ = @import("gui/_test/licenses_test.zig");
+    _ = @import("gui/_test/stats_test.zig");
+    _ = @import("gui/_test/renderer_buttons_test.zig");
     if (@import("builtin").target.os.tag == .windows) {
         _ = @import("gui/_test/app_test.zig");
         _ = @import("gui/TheaterDialog.zig");

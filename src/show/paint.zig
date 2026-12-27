@@ -1,10 +1,10 @@
 //! Draws the stage as the dome sees it.
 //!
-//! Spaces, all right-handed. Stellar: +z the north celestial pole,
-//! +x right ascension 0. Dome: +z the zenith, -y the front. An
-//! attitude (ra, dec, hdg) is Rz(ra) Ry(-dec) Rx(hdg), which turns
-//! the +x axis to (ra, dec); for the observer +x is the zenith and,
-//! at heading 0, +z is north, so that south is at the front. The axis choices beyond that are guesses.
+//! All spaces are right-handed. Stellar: +z the north celestial pole, +x
+//! right ascension 0. Dome: +z the zenith, -y the front. An attitude (ra,
+//! dec, hdg) is Rz(ra) Ry(-dec) Rx(hdg), which turns the +x axis to (ra,
+//! dec); for the observer, +x is the zenith and, at heading 0, +z is north,
+//! so that south is at the front. The axis choices beyond that are guesses.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const limits = @import("../constants/limits.zig");
@@ -35,8 +35,7 @@ pub const Painter = struct {
         return painter;
     }
 
-    /// How thick the beam is, 1 being usual, and how far it goes out of
-    /// focus.
+    /// Beam thickness (1 is normal) and how far it goes out of focus.
     pub fn setBeam(painter: *Painter, width: f32, defocus: beam_mod.Defocus) void {
         for (&painter.beams, display.focus_levels) |*beam, focus| beam.* = .ofWidth(painter.view.size, focus, width, defocus);
     }
@@ -67,7 +66,7 @@ pub const Painter = struct {
         }
     }
 
-    /// What a member takes from its parent, unless it has its own.
+    /// What a member takes from its parent unless it has its own.
     const Inherited = struct {
         percent: f64 = 100,
         phase: ?f64 = null,
@@ -110,20 +109,20 @@ pub const Painter = struct {
 
 const radians = std.math.degreesToRadians;
 
-/// Obstinate objects: +x to the right of one who looks to the front, +y
-/// up, -z to the front.
+/// For obstinate objects: +x to the right when looking to the front, +y up,
+/// -z to the front.
 const theater_to_dome: mat.Mat = .{ .{ -1, 0, 0 }, .{ 0, 0, 1 }, .{ 0, 1, 0 } };
 
-/// The space an object is drawn in to dome space for the observer.
+/// Maps the space an object is drawn in to dome space for the observer.
 pub fn frameToDome(eye: *const Stage.Body, frame: act.Frame) mat.Affine {
     const sky = skyToDome(eye);
-    // Turns with the sky, but comes no nearer when the observer travels.
+    // Turns with the sky, but gets no closer when the observer travels.
     const around: mat.Affine = .{ .m = sky.m };
     return switch (frame) {
         .obstinate => .{ .m = theater_to_dome },
         .stellar => sky,
         .galactic => around,
-        // The equator and equinox of the date.
+        // The equator and equinox of date.
         .precess => around.after(.{ .m = precession.toJ2000(clock.centuriesAt(eye.values.get(.date)[0])) }),
     };
 }
@@ -132,15 +131,15 @@ pub fn frameToDome(eye: *const Stage.Body, frame: act.Frame) mat.Affine {
 fn skyToDome(eye: *const Stage.Body) mat.Affine {
     const turn = mat.transpose(orient.toMatrix(eye.values.get(.attitude)));
     const position = eye.values.get(.position);
-    // Observer space: zenith +x, east +y, north +z; backing away
-    // moves the observer down the zenith line.
+    // Observer space: zenith +x, east +y, north +z. Backing away moves the
+    // observer down the zenith line.
     const seen: mat.Affine = .{
         .m = turn,
         .t = vec.add(vec.scale(mat.apply(turn, position), -1), .{ eye.values.get(.backaway)[0], 0, 0 }),
     };
     const to_dome: mat.Mat = .{ .{ 0, 1, 0 }, .{ 0, 0, 1 }, .{ 1, 0, 0 } };
     const zenith = eye.values.get(.zenith);
-    // Pitch leans the scene's zenith toward the front of the dome.
+    // Pitch leans the zenith of the scene toward the front of the dome.
     const tilt = mat.mul(mat.rotZ(radians(zenith[0])), mat.mul(mat.rotX(radians(zenith[1])), mat.rotY(radians(zenith[2]))));
     return (mat.Affine{ .m = mat.mul(tilt, to_dome) }).after(seen);
 }

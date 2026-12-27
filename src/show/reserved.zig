@@ -1,7 +1,7 @@
-//! Names that mean something without a declaration.
+//! Names that have a meaning without a declaration.
 const std = @import("std");
 
-/// Objects whose model in the object library has another name.
+/// Objects whose model has another name in the object library.
 const renamed = std.StaticStringMapWithEql([]const u8, std.static_string_map.eqlAsciiIgnoreCase).initComptime(.{
     .{ "disk", "raster" },
     .{ "phased", "phase" },
@@ -15,14 +15,14 @@ const renamed = std.StaticStringMapWithEql([]const u8, std.static_string_map.eql
     .{ "moonobj", "pha100" },
 });
 
-/// Those without a model that Phosphor could show.
+/// Objects without a model that Phosphor could show.
 const bare = std.StaticStringMapWithEql(void, std.static_string_map.eqlAsciiIgnoreCase).initComptime(.{
     .{"sunproj"}, .{"sunprog"}, .{"sunnrp"},  .{"moonproj"},  .{"moonprog"}, .{"moonnrp"},
     .{"sunball"}, .{"iau"},     .{"stellar"}, .{"obstinate"}, .{"galactic"}, .{"precess"},
     .{"dome1"},   .{"dome2"},   .{"dome3"},   .{"dome4"},     .{"stars"},
 });
 
-/// The model in the object library of the object of that name.
+/// The object library model for the object of that name.
 pub fn modelOf(name: []const u8) []const u8 {
     return renamed.get(name) orelse name;
 }

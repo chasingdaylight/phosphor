@@ -1,4 +1,4 @@
-//! Tests of the borders of the constellations.
+//! Tests of the constellation borders.
 const std = @import("std");
 const Model = @import("../../model/Model.zig");
 const vec = @import("../../render/vec.zig");
@@ -6,7 +6,7 @@ const Stars = @import("../../sky/Stars.zig");
 const boundaries = @import("../boundaries.zig");
 const catalog = @import("../catalog.zig");
 const figures = @import("../figures.zig");
-const grids = @import("../grids.zig");
+const distance = @import("../../constants/grids.zig").distance;
 
 // cspell:ignore boundcma boundumi boundlyr
 const testing = std.testing;
@@ -52,7 +52,7 @@ test "boundaries: every line is known, whole and short" {
         try testing.expect(!model.parametric);
         var before: vec.Vec = undefined;
         for (model.records, 0..) |record, i| {
-            try testing.expectApproxEqRel(grids.distance, vec.length(record.point.pos), 1e-9);
+            try testing.expectApproxEqRel(distance.lines, vec.length(record.point.pos), 1e-9);
             if (i == 0) try testing.expect(record.kind == .move);
             if (record.kind == .draw) try testing.expect(between(before, record.point.pos) < 2.01);
             before = record.point.pos;
@@ -65,7 +65,7 @@ test "boundaries: each constellation is closed" {
         errdefer std.debug.print("{s}\n", .{name});
         var model = try made(name);
         defer model.deinit();
-        // Two lines end at every place, four where it touches itself.
+        // Two lines end at every place, or four where the border touches itself.
         for (model.records) |record| {
             var ends: usize = 0;
             for (model.records, 0..) |other, i| {
@@ -107,8 +107,8 @@ test "boundaries: the bright stars are inside of theirs" {
         const axis = vec.normalize((stars.find(it[1]) orelse return error.NoSuchStar).place).?;
         const u = vec.normalize(vec.cross(axis, .{ 0.6, 0.64, 0.48 })).?;
         const v = vec.cross(axis, u);
-        // The lines go around the star once, in either direction, whatever
-        // the order they are drawn in: a ray from it crosses an odd number.
+        // The lines go around the star once, in either direction and drawn in any
+        // order: a ray from it crosses an odd number.
         var crossed: usize = 0;
         for (model.records, 0..) |record, i| {
             if (record.kind != .draw) continue;

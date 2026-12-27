@@ -8,8 +8,7 @@ const vec = @import("vec.zig");
 const mat = @import("mat.zig");
 const depth = @import("depth.zig");
 
-/// Where a model stands in the view's space, in light years, and how
-/// bright.
+/// Where a model is in view space, in light years, and how bright.
 pub const Placement = struct {
     map: mat.Affine = .{},
     gain: f32 = 1,
@@ -21,26 +20,26 @@ pub const Placement = struct {
     }
 };
 
-/// Of a line, or a place on it.
+/// An end of a line, or a place on it.
 const End = struct {
     place: vec.Vec,
     brightness: f32,
 };
 
-/// Farthest, in spot radii, that the straight pieces of a line may
-/// stray from its curve in the fisheye.
+/// How far, in sigmas of the core, the straight pieces of a line may stray from its
+/// curve in the fisheye.
 const tolerance = 0.05;
 
-/// The angle a piece may span for that, by the arc's sagitta with a
-/// radius of curvature of half the image.
+/// The largest angle of a piece for that, from the sagitta of an arc with
+/// half the image as its radius of curvature.
 fn pieceAngle(view: *const View, beam: beam_mod.Beam) f64 {
     const half = @as(f64, @floatFromInt(view.size)) / 2;
     const chord = @sqrt(8 * half * tolerance * beam.core.sigma);
     return std.math.clamp(chord / half * view.half_field, std.math.degreesToRadians(0.25), std.math.degreesToRadians(10.0));
 }
 
-/// Steps from dark to full in which a line fades, too small to be seen;
-/// within one the light goes evenly.
+/// Steps from dark to full in which a line fades, too small to see; the light
+/// changes linearly within one.
 const fade_steps = 16;
 
 fn position(record: Model.Record, u: f64) vec.Vec {
@@ -53,8 +52,8 @@ fn brightness(record: Model.Record, u: f32) f32 {
     return record.point.brightness + u * delta.brightness;
 }
 
-/// Draws one model at parameter `u` (0 to 1; only parametric models
-/// change with it).
+/// Draws one model at parameter `u` (0 to 1; it changes only parametric
+/// models).
 pub fn model(raster: *Raster, view: *const View, beam: beam_mod.Beam, source: *const Model, u: f32, placement: Placement) error{OutOfMemory}!void {
     const piece = pieceAngle(view, beam);
     var pen: ?End = null;
@@ -75,7 +74,7 @@ pub fn model(raster: *Raster, view: *const View, beam: beam_mod.Beam, source: *c
     }
 }
 
-/// The brightness goes evenly along the line from one end to the other.
+/// The brightness changes linearly along the line.
 fn stroke(raster: *Raster, view: *const View, beam: beam_mod.Beam, piece: f64, ends: [2]End, placement: Placement) error{OutOfMemory}!void {
     const first = ends[0].brightness;
     const change = ends[1].brightness - first;
@@ -96,8 +95,8 @@ fn stroke(raster: *Raster, view: *const View, beam: beam_mod.Beam, piece: f64, e
     var last = view.project(from) orelse return;
     var before = placement.light(view, ends[0]);
     for (1..pieces + 1) |i| {
-        // Equal angles, not equal lengths: a line passing close by
-        // turns fast there.
+        // Equal angles, not equal lengths: a line that passes close by turns
+        // fast there.
         const t = if (i == pieces) 1 else blk: {
             const turned = share * @as(f64, @floatFromInt(i));
             const a = near * @sin(turned);

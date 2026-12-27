@@ -1,6 +1,5 @@
-//! The operator's button box: 15 programmable buttons on each level
-//! and a 16th that changes the level. A label is three rows of six
-//! characters.
+//! The operator button box: 15 programmable buttons on each level, and a 16th
+//! that changes the level. A label is three rows of six characters.
 const std = @import("std");
 const act = @import("Action.zig");
 
@@ -10,14 +9,14 @@ pub const count = 16;
 pub const programmable = count - 1;
 pub const label_columns = 6;
 pub const label_rows = 3;
-/// Levels the 16th button steps through at least.
+/// The 16th button steps through at least this many levels.
 const least_levels = 4;
 
 pub const Button = struct {
     label: []const u8 = "",
     job: act.Job = .none,
 
-    /// One row of the label; what does not fit is dropped.
+    /// One row of the label; the excess is dropped.
     pub fn row(button: Button, index: usize) []const u8 {
         const start = @min(index * label_columns, button.label.len);
         return button.label[start..@min(start + label_columns, button.label.len)];
@@ -28,7 +27,7 @@ const Key = struct { level: u8, number: u8 };
 
 /// Counted from 1.
 level: u8 = 1,
-/// The backlight. Shows count on it being lit.
+/// The backlight. Shows expect it to be lit.
 on: bool = true,
 buttons: std.AutoHashMapUnmanaged(Key, Button) = .empty,
 
@@ -47,7 +46,7 @@ pub fn clear(box: *ButtonBox, level: u8, number: u8) void {
     _ = box.buttons.remove(.{ .level = level, .number = number });
 }
 
-/// The highest level in use, or the box's own four.
+/// The highest level in use, but at least the four of the box.
 pub fn levels(box: *const ButtonBox) u8 {
     var highest: u8 = least_levels;
     var keys = box.buttons.keyIterator();

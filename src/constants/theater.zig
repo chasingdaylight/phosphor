@@ -1,4 +1,4 @@
-//! The theater of the audience's view, for `../theater/`. Meters and degrees.
+//! The theater in the audience view, for `../theater/`. Meters and degrees.
 const std = @import("std");
 const seating = @import("../theater/seating.zig");
 
@@ -10,8 +10,8 @@ pub const usual = struct {
     pub const tilt = 0;
     pub const rim = 2.4;
     pub const field = 180;
-    /// Of the picture, the beam's thickness and its brightness, in percent.
-    /// The Blender add-on has the last two too, in `settings.py`.
+    /// Percent: light of the picture, thickness of the beam, and its brightness.
+    /// The Blender add-on also has the last two, in `settings.py`.
     pub const light = 100;
     pub const beam = 100;
     pub const brightness = 75;
@@ -22,7 +22,7 @@ pub const least = struct {
     pub const tilt = 0;
     pub const rim = 0.5;
     pub const field = 120;
-    /// Of the light and the beam's brightness.
+    /// For the light and the beam brightness.
     pub const percent = 10;
 };
 pub const most = struct {
@@ -38,22 +38,22 @@ pub const most = struct {
 
 pub const seated_eye = 1.2;
 pub const standing_eye = 1.65;
-/// Nearest the visitor gets to dome and floor.
+/// Nearest the visitor gets to the dome and the floor.
 pub const elbow_room = 0.4;
 pub const walking_speed = 2.5;
 pub const least_view = 15.0;
 pub const widest_view = 110.0;
 pub const steepest = 89.0;
-/// The visitor takes the seat nearest to this: meters along x, and toward
-/// the back as a part of the radius.
+/// The visitor takes the seat nearest to this: meters along x, and toward the
+/// back as a part of the radius.
 pub const first_place = struct {
     pub const x = -1;
     pub const back = 0.4;
 };
-/// Where the view is at first: up, and from its lower to its upper edge.
+/// The first view: how far up, and from its lower to its upper edge.
 pub const first_pitch = 26;
 pub const first_view = 88;
-/// The view gets that much narrower with each step of the wheel.
+/// Each step of the wheel narrows the view by this factor.
 pub const zoom_step = 0.95;
 
 // The seats.
@@ -79,7 +79,7 @@ pub const chair = [_]Part{
     .{ .back = 0.3, .height = 0.7, .half = .{ 0.24, 0.05, 0.26 }, .shade = 0.24 },
 };
 
-/// Two boxes a turn of 45 degrees apart look round enough.
+/// Two boxes turned 45 degrees to each other look round enough.
 pub const projector = [_]Part{
     .{ .height = 0.45, .half = .{ 0.5, 0.5, 0.45 }, .shade = 0.12 },
     .{ .height = 0.45, .half = .{ 0.5, 0.5, 0.45 }, .shade = 0.12, .turn = std.math.pi / 4.0 },

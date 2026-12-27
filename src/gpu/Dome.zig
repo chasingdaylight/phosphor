@@ -1,5 +1,5 @@
-//! Draws the dome master on the GPU from the marks a `Raster`
-//! collected, as `Raster.finish` and tone.zig do on the processor.
+//! Draws the dome master on the GPU from the marks a `Raster` collected, as
+//! `Raster.finish` and tone.zig do on the processor.
 const std = @import("std");
 const vk = @import("vk.zig");
 const Gpu = @import("Gpu.zig");
@@ -14,13 +14,13 @@ const tone = @import("../render/tone.zig");
 
 const Dome = @This();
 
-/// Beam energy, a level for each of the raster's.
+/// Beam energy, one texture per raster level.
 energy: [Raster.max_levels]Texture = @splat(.{}),
 /// The finished picture.
 picture: Texture = .{},
 marks: Buffer = .{ .use = .vertices },
 
-/// `levels` keeps reduced copies of the picture, to show it smaller.
+/// `levels` keeps reduced copies of the picture, for showing it smaller.
 pub fn init(gpu: *Gpu, raster: *const Raster, levels: bool) Gpu.Error!Dome {
     var dome: Dome = .{};
     errdefer dome.deinit(gpu);
@@ -38,8 +38,8 @@ pub fn deinit(dome: *Dome, gpu: *Gpu) void {
     dome.marks.deinit(gpu);
 }
 
-/// Records the drawing between `Gpu.begin` and `submit`, forgets the
-/// marks and leaves the picture readable by shaders.
+/// Records the drawing between `Gpu.begin` and `submit`, forgets the marks,
+/// and leaves the picture readable by shaders.
 pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster, look: tone.Look, shape: Raster.Shape, lids: Lids) Gpu.Error!void {
     var total: usize = 0;
     for (raster.levels) |level| total += level.marks.items.len;

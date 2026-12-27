@@ -2,6 +2,7 @@ const std = @import("std");
 const Bench = @import("Bench.zig");
 const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
+const Zones = @import("../tz/Zones.zig");
 const Library = @import("../../show/Library.zig");
 const display = @import("../../constants/display.zig");
 const Defocus = @import("../../render/beam.zig").Defocus;
@@ -58,7 +59,7 @@ test "site: the command line, the environment, the file, the usual" {
     var site: Site = try bench.site(Site.nothing);
     try testing.expectEqualStrings("../dsuser", site.dsuser);
     try testing.expectEqual(@as(usize, 0), site.fixed.count());
-    // The same whether a new file or nothing says it.
+    // A new file gives the same as none.
     const new: Settings = try .usual(arena);
     const same: Site = try .of(arena, &new, &bench.environ, Site.nothing);
     try testing.expectEqualStrings("Boonshoft Museum of Discovery", same.values.get(.site));
@@ -105,7 +106,7 @@ test "site: how far the beam goes out of focus" {
     const arena = bench.arena.allocator();
     const settings = &bench.settings;
     var site: Site = try bench.site(Site.nothing);
-    // The usual values are the beam's own.
+    // The usual values are the defaults of the beam.
     try testing.expectEqual(Defocus{}, site.defocus);
     try testing.expectEqual(null, try site.complaint(arena));
     try settings.set("PHOSPHOR_DEFOCUS_CORE", "4");
@@ -146,6 +147,45 @@ test "settings: the star catalog, its file and its mirrors" {
     site = try bench.site(Site.nothing);
     try testing.expectEqual(Site.Field.stars, site.unreadable.?);
     try testing.expectEqual(.sao, site.stars.source);
+}
+
+test "settings: the time zone follows the system until another is chosen" {
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    const arena = bench.arena.allocator();
+    const zones: Zones = try .load(arena, testing.io, null);
+    bench.settings = try .usual(arena);
+    try testing.expectEqualStrings("system", bench.settings.get("PHOSPHOR_TIME_ZONE").?);
+    for ([_][]const u8{ "system", "System", "" }) |name| {
+        try bench.settings.set("PHOSPHOR_TIME_ZONE", name);
+        var site = try bench.site(Site.nothing);
+        try site.settle(arena, &zones);
+        try testing.expectEqual(.computer, std.meta.activeTag(site.position.zone));
+        try testing.expectEqual(null, site.unreadable);
+    }
+    try bench.settings.set("PHOSPHOR_TIME_ZONE", "US/Eastern");
+    var site = try bench.site(Site.nothing);
+    try site.settle(arena, &zones);
+    try testing.expectEqual(-5 * 3600, site.position.zone.offsetAt(0));
+    try bench.settings.set("PHOSPHOR_TIME_ZONE", "Mars/Olympus");
+    site = try bench.site(Site.nothing);
+    try site.settle(arena, &zones);
+    try testing.expectEqual(Site.Field.time_zone, site.unreadable.?);
+}
+
+test "settings: the typeface of the text in shows" {
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    bench.settings = try .usual(bench.arena.allocator());
+    try testing.expectEqual(.hershey, (try bench.site(Site.nothing)).text_font);
+    try bench.settings.set("PHOSPHOR_TEXT_FONT", "plain");
+    try testing.expectEqual(.plain, (try bench.site(Site.nothing)).text_font);
+    try bench.settings.set("PHOSPHOR_TEXT_FONT", "gothic");
+    const site = try bench.site(Site.nothing);
+    try testing.expectEqual(Site.Field.text_font, site.unreadable.?);
+    try testing.expectEqual(.hershey, site.text_font);
 }
 
 test "library: without the file of a catalog, the built-in stars" {

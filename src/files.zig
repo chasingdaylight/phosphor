@@ -1,11 +1,11 @@
-//! Writes files whole or not at all: what was there stays until all of
-//! the new file is on the disk.
+//! Writes files whole or not at all: the old file stays until all of the new
+//! one is on the disk.
 const std = @import("std");
 
 pub const Folders = enum {
-    /// Those that are missing are made.
+    /// Creates missing folders.
     make,
-    /// It is an error if one is missing.
+    /// A missing folder is an error.
     expect,
 };
 

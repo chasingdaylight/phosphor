@@ -1,6 +1,6 @@
-//! The site's settings as they are saved. The file is of the kind the
-//! Digistar kept its own in, `site_info`: `setenv NAME value` lines.
-//! What Phosphor does not know there stays as it is.
+//! The saved settings of the site. The file is like `site_info`, where the
+//! Digistar kept its own: `setenv NAME value` lines. Whatever Phosphor does
+//! not know there stays as it is.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const limits = @import("../constants/limits.zig");
@@ -11,23 +11,26 @@ const variables = @import("../constants/variables.zig");
 const files = @import("../files.zig");
 const Library = @import("../show/Library.zig");
 const Alias = Library.Alias;
+const Font = @import("../show/glyphs.zig").Font;
 const Source = @import("../sky/catalogs/source.zig").Source;
 const Number = @import("../theater/Settings.zig").Number;
 
 const Settings = @This();
 
-/// What Phosphor uses, by the variables' names.
+/// The settings Phosphor uses, named after their variables.
 pub const Field = enum {
     site,
     latitude,
     longitude,
-    /// By its name, `US/Central`; empty for this computer's.
+    /// By name, such as `US/Central`; empty for that of this computer.
     time_zone,
     dsuser,
     ad,
     defocus_core,
     defocus_penumbra,
     defocus_share,
+    /// For text in shows, by its name in `Font`.
+    text_font,
     /// Lines of text that the window keeps.
     scrollback,
     theater_diameter,
@@ -38,7 +41,7 @@ pub const Field = enum {
     theater_seats,
     beam_width,
     beam_brightness,
-    /// Which star catalog, by its name in `Source`.
+    /// The star catalog, by its name in `Source`.
     stars,
     stars_hyg,
     stars_gaia,
@@ -56,6 +59,7 @@ pub const Field = enum {
             .defocus_core => variables.defocus_core,
             .defocus_penumbra => variables.defocus_penumbra,
             .defocus_share => variables.defocus_share,
+            .text_font => variables.text_font,
             .scrollback => variables.scrollback,
             .theater_diameter => variables.theater_diameter,
             .theater_tilt => variables.theater_tilt,
@@ -73,7 +77,7 @@ pub const Field = enum {
         };
     }
 
-    /// What a new file says.
+    /// The value in a new file.
     pub fn usual(field: Field) []const u8 {
         return switch (field) {
             .site => usual_site.name,
@@ -83,6 +87,7 @@ pub const Field = enum {
             .defocus_core => std.fmt.comptimePrint("{d}", .{display.defocus.core}),
             .defocus_penumbra => std.fmt.comptimePrint("{d}", .{display.defocus.penumbra}),
             .defocus_share => std.fmt.comptimePrint("{d}", .{100 * display.defocus.share}),
+            .text_font => @tagName(Font.hershey),
             .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
             .theater_diameter => std.fmt.comptimePrint("{d}", .{usual_theater.diameter}),
             .theater_tilt => std.fmt.comptimePrint("{d}", .{usual_theater.tilt}),
@@ -93,14 +98,14 @@ pub const Field = enum {
             .beam_width => std.fmt.comptimePrint("{d}", .{usual_theater.beam}),
             .beam_brightness => std.fmt.comptimePrint("{d}", .{usual_theater.brightness}),
             .stars => @tagName(usual_site.stars),
-            // Without a folder there are the built-in objects, and without a
-            // zone it is this computer's.
-            .time_zone, .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
+            .time_zone => usual_site.time_zone,
+            // Without a folder, only the built-in objects are used.
+            .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
         };
     }
 };
 
-/// The setting with the file of a star catalog; null for the built-in one.
+/// The setting for the file of a star catalog; null for the built-in one.
 pub fn starFile(source: Source) ?Field {
     return switch (source) {
         .sao => null,
@@ -111,7 +116,7 @@ pub fn starFile(source: Source) ?Field {
     };
 }
 
-/// The setting with a number of the theater.
+/// The setting for a number of the theater.
 pub fn theaterField(number: Number) Field {
     return switch (number) {
         .diameter => .theater_diameter,
@@ -134,14 +139,14 @@ pub const file_name = "site_info";
 arena: std.mem.Allocator,
 lines: std.ArrayList(Line) = .empty,
 
-/// Those of a site that has no file yet.
+/// For a site that has no file yet.
 pub fn usual(arena: std.mem.Allocator) error{OutOfMemory}!Settings {
     var settings: Settings = .{ .arena = arena };
     for (std.enums.values(Field)) |field| try settings.set(field.variable(), field.usual());
     return settings;
 }
 
-/// Null if the file is not there.
+/// Null if the file does not exist.
 pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) !?Settings {
     const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(limits.settings_bytes)) catch |err| switch (err) {
         error.FileNotFound => return null,
@@ -173,7 +178,7 @@ fn variableOf(arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!?Li
     return .{ .variable = .{ .name = name, .value = try unquote(arena, std.mem.trim(u8, words.rest(), blank)) } };
 }
 
-/// The first word of `text` as the shell takes it.
+/// The first word of `text`, as the shell reads it.
 fn unquote(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}![]const u8 {
     var made: std.ArrayList(u8) = .empty;
     var quote: ?u8 = null;
@@ -202,7 +207,7 @@ pub fn write(settings: *const Settings, out: *std.Io.Writer) std.Io.Writer.Error
     };
 }
 
-/// Null if it is not set, or empty. The last line counts.
+/// Null if unset or empty. The last line counts.
 pub fn get(settings: *const Settings, name: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
     for (settings.lines.items) |line| {
@@ -211,8 +216,8 @@ pub fn get(settings: *const Settings, name: []const u8) ?[]const u8 {
     return if (found) |value| (if (value.len > 0) value else null) else null;
 }
 
-/// Where a star catalog is downloaded, in this order. The file may say
-/// other places than the usual ones, with blanks between them:
+/// Where to download a star catalog, in this order. The file may replace the
+/// usual places with others, separated by blanks:
 /// `setenv PHOSPHOR_STARS_HYG_MIRRORS 'https://... https://...'`.
 pub fn mirrors(settings: *const Settings, arena: std.mem.Allocator, source: Source) error{OutOfMemory}![]const []const u8 {
     const field = starFile(source) orelse return source.mirrors();
@@ -243,8 +248,8 @@ pub fn set(settings: *Settings, name: []const u8, value: []const u8) error{OutOf
     if (!placed) try settings.lines.append(settings.arena, line);
 }
 
-/// True for a variable that stands for a folder in the names shows
-/// use, `obj:` for `obj`.
+/// True for a variable that stands for a folder in names used by shows: `obj`
+/// for `obj:`.
 pub fn isAlias(name: []const u8, value: []const u8) bool {
     for (variables.prefixes) |prefix| if (std.mem.startsWith(u8, name, prefix)) return false;
     return value.len > 0 and (value[0] == '/' or (value.len > 2 and value[1] == ':'));

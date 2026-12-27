@@ -17,7 +17,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Entry.ReadError![]Entry
         entry.hd = csv.count("hd");
         entry.magnitude = csv.number("mag");
         const distance = csv.number("dist") orelse unknown;
-        // The Sun is the first one.
+        // The first one is the Sun.
         if (distance == 0) continue;
         if (distance < unknown) entry.distance = distance * physical.parsec / physical.light_year;
         entry.away = csv.number("rv");

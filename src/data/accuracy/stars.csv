@@ -1,0 +1,6 @@
+# How far the stars are off, against ESA's Hipparcos: ours and a Digistar II's.
+quantity,unit,phosphor_median,phosphor_90,phosphor_worst,digistar_median,digistar_90,digistar_worst
+Place,arc seconds,0.6,1.8,23.6,289.1,615.0,810.2
+Brightness,magnitudes,0.02,0.13,4.47,0.01,0.05,3.68
+Distance,factor,1.27,1.86,35.89,1.45,3.09,207.46
+Motion,milliarcseconds a year,7.0,19.1,240.4,10.3,31.2,"1,933.5"

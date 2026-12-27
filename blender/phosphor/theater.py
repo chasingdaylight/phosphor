@@ -1,4 +1,4 @@
-"""The audience's view: a scene with a dome that shows the dome master
+"""The audience view: a scene with a dome that shows the dome master
 of another scene, to look around in with the viewport."""
 
 import math
@@ -21,7 +21,7 @@ FLOATS = {'made': np.empty(0, np.float32)}
 
 
 def dome_mesh():
-    """The half sphere, with the dome master's equidistant picture."""
+    """The half sphere, with the equidistant picture of the dome master."""
     points, places = [(0, 0, RADIUS)], [(0.5, 0.5)]
     for ring in range(1, RINGS + 1):
         angle = math.pi / 2 * ring / RINGS
@@ -56,7 +56,7 @@ def dome_mesh():
 
 
 def room_mesh():
-    """A floor, and rows of seats that face the front."""
+    """A floor and rows of seats that face the front."""
     floor = [
         (
             RADIUS * math.cos(math.tau * s / SECTORS),
@@ -148,7 +148,7 @@ def picture():
 
 
 def show(theater, use):
-    """Puts the source scene's picture on the dome."""
+    """Puts the picture of the source scene on the dome."""
     source = theater.phosphor.source
     if source is None or source == theater:
         return

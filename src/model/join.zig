@@ -1,9 +1,9 @@
-//! Puts the text of a model and its compiled file together. The text
-//! counts (`twins.preferred`); where it cannot be read, or has one digit
-//! damaged, the compiled file gives what it had.
+//! Combines the text of a model with its compiled file. The text wins
+//! (`file_pairs.preferred`); if it cannot be read, or has one damaged digit,
+//! the compiled file fills in.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
-const twins = @import("../twins.zig");
+const file_pairs = @import("../file_pairs.zig");
 const vl = @import("vl.zig");
 const vla = @import("vla.zig");
 const Model = @import("Model.zig");
@@ -11,15 +11,15 @@ const Model = @import("Model.zig");
 pub const Joined = struct {
     /// Null if neither can be read.
     model: ?Model,
-    /// For the operator, in the arena; null if there is nothing to tell.
+    /// For the operator, in the arena; null if there is nothing to report.
     said: ?[]const u8 = null,
 };
 
-/// More records that differ than this are no damage.
-const most_mended = 3;
+/// If more records than this differ, it is not damage.
+const most_repaired = 3;
 
-/// `name` is of both files, without an extension. With `edited` the text
-/// was written after the compiled file, and nothing is put into it.
+/// `name` is shared by both files, without an extension. `edited`: the text
+/// is newer than the compiled file, so nothing is put into it.
 pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, text: ?[]const u8, compiled: ?[]const u8, edited: bool) error{OutOfMemory}!Joined {
     const their_bytes = compiled orelse return .{ .model = try vla.parse(gpa, text orelse return .{ .model = null }) };
     const my_text = text orelse return alone(gpa, arena, name, their_bytes);
@@ -48,7 +48,7 @@ pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, 
         }
         right.deinit();
     }
-    if (twins.preferred(!isBroken(my_text, &mine, &theirs, report, differing), true) == .compiled) {
+    if (file_pairs.preferred(!isBroken(my_text, &mine, &theirs, report, differing), true) == .compiled) {
         const said = try arena.print("{s}: the text cannot be read whole; {s}.vl is used", .{ name, name });
         mine.deinit();
         return .{ .model = theirs, .said = said };
@@ -58,7 +58,7 @@ pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, 
         try arena.print("{s}: the text does not say its coordinates; they are as in {s}.vl", .{ name, name })
     else
         null };
-    if (mine.records.len == theirs.records.len and differing.count <= most_mended) switch (try mend(arena, my_text, &mine, &theirs, differing, report)) {
+    if (mine.records.len == theirs.records.len and differing.count <= most_repaired) switch (try repair(arena, my_text, &mine, &theirs, differing, report)) {
         .none => {},
         .text => return .{ .model = mine, .said = try arena.print("{s}: a damaged number in the text is taken from {s}.vl", .{ name, name }) },
         .compiled => return .{ .model = mine, .said = try arena.print("{s}.vl is damaged; the text is used", .{name}) },
@@ -79,12 +79,12 @@ fn readCompiled(gpa: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!?M
 }
 
 const Differing = struct {
-    /// Records that are not the same or that only one has.
+    /// Records that differ or that only one file has.
     count: usize = 0,
-    first: [most_mended]usize = undefined,
+    first: [most_repaired]usize = undefined,
 
     fn add(differing: *Differing, index: usize) void {
-        if (differing.count < most_mended) differing.first[differing.count] = index;
+        if (differing.count < most_repaired) differing.first[differing.count] = index;
         differing.count += 1;
     }
 };
@@ -104,26 +104,26 @@ fn sameRecord(a: Model.Record, b: Model.Record, cued: bool) bool {
     if (a.kind != b.kind or (a.delta == null) != (b.delta == null)) return false;
     if (!samePlace(a.point.pos, b.point.pos) or !sameLight(a.point.brightness, b.point.brightness, cued)) return false;
     const change = a.delta orelse return true;
-    return samePlace(change.pos, b.delta.?.pos) and (cued or twins.near(change.brightness, b.delta.?.brightness));
+    return samePlace(change.pos, b.delta.?.pos) and (cued or file_pairs.near(change.brightness, b.delta.?.brightness));
 }
 
 fn samePlace(a: [3]f64, b: [3]f64) bool {
-    return twins.near(a[0], b[0]) and twins.near(a[1], b[1]) and twins.near(a[2], b[2]);
+    return file_pairs.near(a[0], b[0]) and file_pairs.near(a[1], b[1]) and file_pairs.near(a[2], b[2]);
 }
 
-/// The compiler keeps brightness within 0 and 1. That of a depth-cued model
-/// is not compared: the compiled file has its light, and the way back from
-/// that is not exact.
+/// The compiler clamps brightness to 0 to 1. In depth-cued models it is not
+/// compared: the compiled file stores the light, and converting that back is
+/// not exact.
 fn sameLight(a: f32, b: f32, cued: bool) bool {
-    return cued or twins.near(std.math.clamp(a, 0, 1), b);
+    return cued or file_pairs.near(std.math.clamp(a, 0, 1), b);
 }
 
-/// Whether the text has lost records that the compiled file has. Rubbish
-/// that the compiler passed over too is no loss.
+/// Whether the text has lost records that the compiled file has. Garbage that
+/// the compiler skipped too is no loss.
 fn isBroken(text: []const u8, mine: *const Model, theirs: *const Model, report: vla.Report, differing: Differing) bool {
     if (theirs.records.len <= mine.records.len) return false;
     if (mine.records.len == 0 or report.unreadable.items.len > 0) return true;
-    // Cut off: as far as it goes it is the same, but for a last number.
+    // Cut off: the same as far as it goes, except perhaps the last number.
     const missing = theirs.records.len - mine.records.len;
     const last = text[text.len - 1];
     return last != '\n' and last != '\r' and last != 0x1A and differing.count <= missing + 1;
@@ -131,9 +131,9 @@ fn isBroken(text: []const u8, mine: *const Model, theirs: *const Model, report: 
 
 const Fault = enum { none, text, compiled };
 
-/// Looks for one lost bit that makes all the difference. What the text has
-/// lost is put into `mine`.
-fn mend(arena: std.mem.Allocator, text: []const u8, mine: *Model, theirs: *const Model, differing: Differing, report: vla.Report) error{OutOfMemory}!Fault {
+/// Looks for a single lost bit that explains each difference. What the text
+/// has lost is put into `mine`.
+fn repair(arena: std.mem.Allocator, text: []const u8, mine: *Model, theirs: *const Model, differing: Differing, report: vla.Report) error{OutOfMemory}!Fault {
     var fault: Fault = .none;
     for (differing.first[0..differing.count]) |index| {
         const a = &mine.records[index];
@@ -148,7 +148,7 @@ fn mend(arena: std.mem.Allocator, text: []const u8, mine: *Model, theirs: *const
     return fault;
 }
 
-/// Whether the compiled record is as the text has it but for one bit.
+/// Whether the compiled record matches the text but for one lost bit.
 fn restoredCompiled(a: Model.Record, b: Model.Record) bool {
     if (a.kind != b.kind or (a.delta == null) != (b.delta == null)) return false;
     var off: usize = 0;
@@ -156,12 +156,12 @@ fn restoredCompiled(a: Model.Record, b: Model.Record) bool {
         const x = my orelse continue;
         const y = their orelse continue;
         for (x.pos, y.pos) |p, q| {
-            if (twins.near(p, q)) continue;
+            if (file_pairs.near(p, q)) continue;
             if (!lostOne(@floatCast(q * physical.light_year), p * physical.light_year)) return false;
             off += 1;
         }
         const light = if (which == 0) std.math.clamp(x.brightness, 0, 1) else x.brightness;
-        if (twins.near(light, y.brightness)) continue;
+        if (file_pairs.near(light, y.brightness)) continue;
         if (!lostOne(y.brightness, light)) return false;
         off += 1;
     }
@@ -171,18 +171,19 @@ fn restoredCompiled(a: Model.Record, b: Model.Record) bool {
 fn lostOne(stored: f32, right: f64) bool {
     const bits: u32 = @bitCast(stored);
     for (0..4) |i| {
-        const bit = @as(u32, twins.lost_bit) << @intCast(8 * i);
-        if (bits & bit == 0 and twins.near(@as(f32, @bitCast(bits | bit)), right)) return true;
+        const bit = @as(u32, file_pairs.lost_bit) << @intCast(8 * i);
+        if (bits & bit == 0 and file_pairs.near(@as(f32, @bitCast(bits | bit)), right)) return true;
     }
     return false;
 }
 
-/// Whether the lines of one record are as compiled but for one bit.
+/// Whether the lines of one record match the compiled one but for one lost
+/// bit.
 fn restoredText(arena: std.mem.Allocator, text: []const u8, mine: *const Model, index: usize, their: Model.Record, report: vla.Report) error{OutOfMemory}!bool {
     if (report.unreadable.items.len > 0) return false;
     const step: usize = report.lines / @max(mine.records.len, 1);
     if (step == 0) return false;
-    // The settings and these lines alone.
+    // Only the settings and these lines.
     var piece: std.ArrayList(u8) = .empty;
     var settings: usize = 0;
     var lines: vla.Lines = .init(text);
@@ -203,13 +204,13 @@ fn restoredText(arena: std.mem.Allocator, text: []const u8, mine: *const Model, 
         },
     };
     for (piece.items[settings..]) |*byte| {
-        if (byte.* & twins.lost_bit != 0) continue;
-        byte.* |= twins.lost_bit;
-        defer byte.* &= ~@as(u8, twins.lost_bit);
+        if (byte.* & file_pairs.lost_bit != 0) continue;
+        byte.* |= file_pairs.lost_bit;
+        defer byte.* &= ~@as(u8, file_pairs.lost_bit);
         var model = try vla.parse(arena, piece.items);
         defer model.deinit();
         if (model.records.len != 1) continue;
-        // Alone it is the first point, which is a move.
+        // Alone, it is the first point, which is always a move.
         model.records[0].kind = mine.records[index].kind;
         if (sameRecord(model.records[0], their, mine.depth_cue != 0)) return true;
     }

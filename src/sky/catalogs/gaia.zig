@@ -1,7 +1,6 @@
-//! Gaia Data Release 3: values of its table `gaia_source` as the archive
-//! gives them, separated by commas, or a table of VizieR (I/355/gaiadr3)
-//! between tabs. It has no numbers of other catalogs and lacks the
-//! brightest stars.
+//! Gaia Data Release 3: values of its table `gaia_source` from the archive,
+//! separated by commas, or a table of VizieR (I/355/gaiadr3), separated by
+//! tabs. It has no numbers of other catalogs and lacks the brightest stars.
 //! <https://gea.esac.esa.int/archive/documentation/GDR3/>
 const std = @import("std");
 const physical = @import("../../constants/physical.zig");
@@ -28,7 +27,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Entry.ReadError![]Entry
     return list.items;
 }
 
-/// The magnitude V from Gaia's G and its color.
+/// The magnitude V from the Gaia magnitude G and color.
 fn visual(green: f64, color: f64) f64 {
     const factors = to_visual.factors;
     const c = std.math.clamp(color, to_visual.bluest, to_visual.reddest);

@@ -1,13 +1,13 @@
-//! The asteroids and comets that fill the operator's slots at first, for
+//! The asteroids and comets that are in the operator's slots at first, for
 //! `../sky/Slots.zig`, in the order of its `names`.
 const physical = @import("physical.zig");
 const Slots = @import("../sky/Slots.zig");
 
-/// What they are until they are changed. The orbits of those with a name
-/// are from JPL's Small-Body Database (solutions 103, 51 and 73),
-/// <https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html>; see `../data/sources.csv`.
-/// Their radii are rough published values. The others stand for no real body:
-/// they are what a Digistar II has there.
+/// The defaults. The orbits of those with a name are from the JPL Small-Body
+/// Database (solutions 103, 51, and 73),
+/// <https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html>; see
+/// `../data/sources.csv`. Their radii are rough published values. The others
+/// are no real bodies, but what a Digistar II has there.
 pub const usual = [Slots.names.len]Slots.Slot{
     .{ .orbit = .{ .epoch = 2461200.5, .inclination = 43.92582795, .node = 36.00477044, .perihelion = 186.79969403, .axis = 67.93394688, .year = 559.9480644, .eccentricity = 0.4382385348, .longitude = 38.5741283, .parent = .sun }, .radius = 1163000, .notes = "Eris (2003 UB313)" },
     .{ .orbit = .{ .epoch = 2461200.5, .inclination = 11.92527583, .node = 144.50616627, .perihelion = 95.60493886, .axis = 543.71952891, .year = 12678.8503179, .eccentricity = 0.8598824585, .longitude = 94.20063326, .parent = .sun }, .radius = 500000, .notes = "Sedna" },

@@ -1,4 +1,4 @@
-"""The skies in dots: infrared, radio, gamma rays and X-rays.
+"""The skies in dots: infrared, radio, gamma rays, and X-rays.
 
 A survey map becomes dots whose density follows the compressed intensity,
 spread evenly (blue noise). The dots are in random order, so the first part
@@ -14,12 +14,14 @@ from scipy.spatial import cKDTree
 from . import sphere
 
 CELL = 0.5  # degrees per pixel of the maps
+# How fast the gamma-ray dots get dimmer where they are fewer.
+DIMMING = 1.5
 # How many radio sources there are, and what the weakest that the catalog can
 # have is, in thousandths of a jansky.
-RADIO = 8000
+RADIO = 10000
 WEAK = 100
-# What it lacks, too strong or too wide for it: Cassiopeia A, Cygnus A and the
-# Crab nebula. Right ascension, declination and flux, by the spectra of Baars
+# What it lacks, too strong or too wide for it: Cassiopeia A, Cygnus A, and the
+# Crab nebula. Right ascension, declination, and flux, by the spectra of Baars
 # et al. 1977, A&A 61, 99.
 STRONGEST = [(350.86, 58.81, 2.1e6), (299.87, 40.73, 1.59e6),
              (83.63, 22.01, 9.4e5)]
@@ -71,8 +73,8 @@ def gamma(name, energies, smoothing, count, seed, cache):
     excess = np.clip(density - blur(density, 6), 0, None)
     density = np.maximum(band, 2 * excess * strong_sources(cache))
     dots = scatter(density, count, seed)
-    level = np.sqrt(sample(density, dots[:, 0]))
-    return about, list(zip(np.round(0.3 + 0.4 * level, 1), dots))
+    level = sample(density, dots[:, 0]) ** DIMMING
+    return about, list(zip(np.round(0.3 + 0.4 * level, 2), dots))
 
 
 def xray(cache):
@@ -88,18 +90,18 @@ def xray(cache):
 
 
 DRAWINGS = {
-    'ir12.dots': functools.partial(infrared, 'ir12', 12, 6400, 150, 12),
-    'ir25.dots': functools.partial(infrared, 'ir25', 25, 6800, 150, 25),
-    'ir60.dots': functools.partial(infrared, 'ir60', 60, 7200, 80, 60),
-    'ir100.dots': functools.partial(infrared, 'ir100', 100, 7600, 80, 100),
+    'ir12.dots': functools.partial(infrared, 'ir12', 12, 7800, 60, 12),
+    'ir25.dots': functools.partial(infrared, 'ir25', 25, 8600, 30, 25),
+    'ir60.dots': functools.partial(infrared, 'ir60', 60, 9400, 0, 60),
+    'ir100.dots': functools.partial(infrared, 'ir100', 100, 9700, 0, 100),
     'radio.dots': functools.partial(radio, 0, RADIO),
     'radio1.dots': functools.partial(radio, RADIO, 500, strip=(53, 82)),
     'gamma70.dots': functools.partial(gamma, 'gamma70', '70 to 150', 1.5,
-                                      6000, 70),
+                                      9300, 70),
     'gamma150.dots': functools.partial(gamma, 'gamma150', '150 to 300', 1.1,
-                                       6000, 150),
+                                       9300, 150),
     'gamma300.dots': functools.partial(gamma, 'gamma300', '300 to 4000', 0.8,
-                                       4500, 300),
+                                       5000, 300),
     'xray.dots': xray,
 }
 
@@ -198,7 +200,8 @@ def sample(density, points):
 def scatter(density, count, seed, strays=0):
     """Blue-noise dots: no two closer than a radius set by the density.
 
-    Of the count, strays are spread evenly over the whole sky.
+    Of the count, strays are spread evenly over the whole sky; fewer than 30
+    find no radius.
     """
     random = np.random.default_rng(seed)
     if strays:

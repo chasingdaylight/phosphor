@@ -1,17 +1,16 @@
-//! How the time of the show goes along with the operator's: at the same
-//! speed, but for pauses and for a stretch that is run fast.
+//! Relates show time to operator time: the same speed, except for pauses and
+//! stretches that are run fast.
 const std = @import("std");
 const Player = @import("Player.zig");
 const apply = @import("apply.zig").apply;
 
-/// The show runs fast until this stage time, and stops there with
-/// `hold`.
+/// The show runs fast until this stage time; `hold` stops it there.
 pub const Rush = struct { goal: f64, hold: bool };
 
-/// Milliseconds; a shorter time between pictures counts as this.
+/// Milliseconds; shorter times between pictures count as this.
 const least_update = 1;
 
-/// Runs everything due up to the operator's time `to`.
+/// Runs everything due up to operator time `to`.
 pub fn advance(player: *Player, to: f64) error{OutOfMemory}!void {
     while (player.time < to or !player.paused) {
         if (player.paused) {
@@ -51,7 +50,8 @@ pub fn advance(player: *Player, to: f64) error{OutOfMemory}!void {
     }
 }
 
-fn speedOf(player: *const Player) f64 {
+/// Speed of show time relative to operator time while not paused.
+pub fn speedOf(player: *const Player) f64 {
     if (player.rush == null) return 1;
     return @max(1, player.most_advance * std.time.ms_per_s / @max(player.update, least_update));
 }
@@ -61,7 +61,7 @@ pub fn runFast(player: *Player, goal: f64, hold: bool) void {
     player.turns += 1;
 }
 
-/// Null is until the operator goes on, and nothing if there is none.
+/// Null pauses until the operator goes on; does nothing without an operator.
 pub fn pauseFor(player: *Player, seconds: ?f64) void {
     if (seconds == null and !player.holds) return;
     player.paused = true;
@@ -69,7 +69,7 @@ pub fn pauseFor(player: *Player, seconds: ?f64) void {
     player.turns += 1;
 }
 
-/// The operator goes on: ends pauses, fast runs and waiting.
+/// The operator goes on: ends pauses, fast runs, and waiting.
 pub fn goOn(player: *Player) void {
     pauseOver(player);
     player.rush = null;
@@ -82,8 +82,8 @@ fn pauseOver(player: *Player) void {
     player.turns += 1;
 }
 
-/// Lets the stage go on. The lens cover is a thing in the theater: it takes
-/// the operator's time, however fast the show runs or if it is paused.
+/// Advances the stage. The lens cover is a thing in the theater: it follows
+/// operator time, however fast the show runs or if it is paused.
 fn goAlong(player: *Player, to: f64, speed: f64) void {
     player.stage.cover.advance(@max(0, to - player.stage.now) / speed);
     player.stage.advance(to);
@@ -113,15 +113,15 @@ fn runTo(player: *Player, to: f64, speed: f64) error{OutOfMemory}!void {
         if (player.turns != turns) return;
     }
     goAlong(player, to, speed);
-    clearUp(player);
+    try clearUp(player);
 }
 
-/// A show file's own objects go when it has ended. That they wait for
-/// the last change it began is a guess: many files end before that.
-fn clearUp(player: *Player) void {
+/// Removes the own objects of ended show files. That they stay until the last
+/// change of the file is complete is a guess: many files end before that.
+fn clearUp(player: *Player) error{OutOfMemory}!void {
     for (player.runners.items[Player.live + 1 ..], Player.live + 1..) |*runner, index| {
         if (runner.cleared or !runner.done() or runner.settled > player.stage.now) continue;
         runner.cleared = true;
-        player.stage.removeOwned(@intCast(index));
+        try player.stage.change(.{ .remove_owned = @intCast(index) });
     }
 }

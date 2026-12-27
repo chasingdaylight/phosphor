@@ -125,7 +125,7 @@ test "lex: a file name goes on to the next blank" {
         const line = try lex.split(arena.allocator(), case[0]);
         try testing.expectEqualStrings(case[1], line.words[line.words.len - 1]);
     }
-    // Of two qualifiers of a kind the last one counts.
+    // Of two qualifiers of a kind, the last one counts.
     const twice = try lex.split(arena.allocator(), "g c 1 2 3/u +8/o ship/ until +40");
     try testing.expectEqualStrings("+40", twice.option(.until).?.args[0]);
 }

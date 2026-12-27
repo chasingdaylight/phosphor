@@ -1,16 +1,16 @@
-//! What one show-file command does, in the interpreter's terms.
+//! What a show command does, in terms of the interpreter.
 const DiscProjector = @import("DiscProjector.zig");
 const TimeCode = @import("TimeCode.zig");
 
-/// A value of an object, or of the observer, that commands set and
-/// `/until` changes gradually. Each is up to three numbers.
+/// A value of an object or the observer, up to three numbers, that commands
+/// set and `/until` changes gradually.
 pub const Prop = enum {
     /// Light years.
     position,
-    /// Right ascension, declination, heading; all in degrees.
+    /// Right ascension, declination, and heading in degrees.
     attitude,
     scale,
-    /// Percent. The observer's is the brightness of everything.
+    /// Percent. For the observer: the brightness of everything.
     brightness,
     parameter,
     frame,
@@ -18,15 +18,15 @@ pub const Prop = enum {
     animate,
     position_rate,
     attitude_rate,
-    /// Forward, left and up per second, along the object's own axes.
+    /// Forward, left, and up per second, along the axes of the object.
     slide_rate,
-    /// Yaw, pitch and roll in degrees per second about its own axes.
+    /// Yaw, pitch, and roll about its own axes, in degrees per second.
     turn_rate,
-    /// Yaw, pitch and roll of a gradual relative turn so far.
+    /// Yaw, pitch, and roll of a gradual relative turn so far.
     turn,
-    /// Observer only from here on. The brightness of trails, in percent.
+    /// From here on, observer only. Brightness of trails in percent.
     trails,
-    /// Yaw, pitch, roll in degrees.
+    /// Yaw, pitch, and roll in degrees.
     zenith,
     zenith_rate,
     backaway,
@@ -34,14 +34,14 @@ pub const Prop = enum {
     date,
     /// Days per second.
     date_rate,
-    /// How many times as fast as usual the Earth turns.
+    /// Speed of the rotation of the Earth; 1 is normal.
     diurnal,
 };
 
 pub const Frame = enum { stellar, obstinate, galactic, precess };
 
-/// `disk` faces the observer; `phased` does too, with the side toward
-/// the Sun lit.
+/// `disk` and `phased` face the observer; `phased` is lit on the side toward
+/// the Sun.
 pub const Rendering = enum { off, dot, disk, phased };
 
 pub const Set = struct {
@@ -52,11 +52,10 @@ pub const Set = struct {
     relative: bool = false,
 };
 
-/// A star by two words, `bs 4295` or `tau cet`; the second may be empty.
+/// A star in two words, `bs 4295` or `tau cet`; the second may be empty.
 pub const Star = [2][]const u8;
 
-/// The heading while something is faced, or how fast it changes, in
-/// degrees per second.
+/// The heading while facing something, or its rate in degrees per second.
 pub const Roll = struct { angle: f64, rate: bool = false };
 
 /// What `face` points the forward axis at.
@@ -72,14 +71,14 @@ pub const Goal = union(enum) {
 pub const Job = union(enum) {
     none,
     play: []const u8,
-    /// Draws the object, or erases it if it is drawn.
+    /// Draws the object, or erases it if drawn.
     object: Drawn,
     body: struct { name: []const u8, show: enum { dot, orrery, trail } },
     level: u8,
     pause,
 };
 
-/// What `show` tells about.
+/// What `show` reports.
 pub const Report = enum {
     all,
     backaway,
@@ -138,10 +137,10 @@ pub const Synchronize = union(enum) {
     at: struct { code: f64, wait: bool },
 };
 
-/// To run the show fast up to a time; `hold` is to stop there.
+/// Runs the show fast up to a time; `hold` stops it there.
 pub const Forward = struct { seconds: f64, hold: bool };
 
-/// What the operator's dials turn. The words are kept as they are for
+/// What the dials turn. The words are kept as written for
 /// `dials/variable.zig`, which knows what a dial can have.
 pub const Dials = union(enum) {
     on,
@@ -168,19 +167,18 @@ pub const Drawn = struct { name: []const u8, frame: Frame };
 pub const Action = union(enum) {
     declare: struct { name: []const u8, global: bool },
     picture: struct { name: []const u8, path: []const u8 },
-    /// `other` is the object whose shape is shared.
+    /// `other` is the object that shares its shape.
     ibid: Pair,
     undefine: []const u8,
     set: Set,
     terrestrial: struct { latitude: f64 = 0, longitude: f64 = 0, heading: f64 = 0, here: bool = false },
-    /// Right ascension, declination and heading on the equator of the
-    /// date.
+    /// Right ascension, declination, and heading on the equator of date.
     celestial: Set,
     goto_object: struct { target: ?[]const u8, name: []const u8 },
     goto_star: struct { target: ?[]const u8, star: Star },
-    /// Yaw, pitch and roll from the current attitude.
+    /// Yaw, pitch, and roll from the current attitude.
     turn: Move,
-    /// Forward, left and up from the current position.
+    /// Forward, left, and up from the current position.
     slide: Move,
     goto_stop: ?[]const u8,
     attitude_stop: ?[]const u8,
@@ -215,12 +213,12 @@ pub const Action = union(enum) {
     directory: []const u8,
     play: struct { path: []const u8, clock: f64 },
     include: []const u8,
-    /// With a slot, for the audience.
+    /// With a slot: for the audience.
     message: struct { text: []const u8, dome: ?u8 },
-    /// `unit` is what lengths are told in.
+    /// `unit` is the unit for lengths.
     report: struct { what: Report, target: ?[]const u8, unit: ?[]const u8, dome: ?u8 },
     star_report: struct { what: StarReport, star: Star, dome: ?u8 },
-    /// A slot of the dome; null for the operator's.
+    /// A dome slot; null for the operator display.
     clear: ?u8,
     buttons: Buttons,
     dials: Dials,
@@ -230,18 +228,18 @@ pub const Action = union(enum) {
     output: union(enum) { stop, run: struct { seconds: ?f64, continuous: bool } },
     /// The present moment.
     date_now,
-    /// Hours of local time on the present day.
+    /// Hours of local time today.
     date_today: f64,
-    /// `every` is in seconds; null is once.
+    /// `every` is in seconds; null means once.
     date_step: struct { days: f64, every: ?f64 },
     synchronize: Synchronize,
     advance: Forward,
     showtime: Forward,
-    /// The longest time of the show that one picture may pass over.
+    /// The most show time one picture may skip.
     most_advance: f64,
     /// Milliseconds between pictures.
     update: f64,
-    /// What this was for is not known.
+    /// Purpose unknown.
     target: []const u8,
     main,
     /// Seconds, or null until the operator goes on.
@@ -251,6 +249,6 @@ pub const Action = union(enum) {
     tour_begin,
     tour_end,
     end,
-    /// Understood; without effect on the picture.
+    /// Understood, but does not affect the picture.
     ignored,
 };

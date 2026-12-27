@@ -22,6 +22,12 @@ CATALOGS = {
     "velocities": ("III/21/gcrv", "HD,RV,q_RV"),
     "boss": ("I/113A/catalog", "GC,HD,pmRA,pmDE,_RA.icrs,_DE.icrs"),
 }
+# Only to measure the table against (errors.py). ESA allows no commercial use,
+# so they stay in the cache: none of their values may go into the table.
+YARDSTICKS = {
+    "hipparcos": ("I/239/hip_main", "HIP,HD,Vmag"),
+    "hipparcos-new": ("I/311/hip2", "HIP,RArad,DErad,Plx,e_Plx,pmRA,pmDE"),
+}
 
 # A file without columns for a query: fixed places in each line.
 PARALLAXES = "ftp/cats/I/10/catalog.dat"
@@ -84,7 +90,7 @@ def lines_of(file, path, query, start):
 
 def fetch(cache, name):
     """The rows of a catalog as dicts."""
-    source, columns = CATALOGS[name]
+    source, columns = (CATALOGS | YARDSTICKS)[name]
     query = {"-source": source, "-out": columns, "-out.max": "unlimited"}
     lines = lines_of(cache / f"{name}.tsv", "viz-bin/asu-tsv", query, b"#")
     lines = [line for line in lines if line.strip()]

@@ -16,7 +16,7 @@ test "sources: every row is whole, and its notes are there" {
     while (csv.next()) : (rows += 1) {
         errdefer std.debug.print("sources.csv, line {d}\n", .{csv.line});
         for (sources.columns) |name| try testing.expect(csv.text(name).len > 0);
-        const ours = for ([_][]const u8{ "Our own", "Randy Eckman", "As a Digistar" }) |it| {
+        const ours = for ([_][]const u8{ "Phosphor", "Randy Eckman", "As a Digistar" }) |it| {
             if (std.mem.startsWith(u8, csv.text("source"), it)) break true;
         } else false;
         try testing.expectEqual(!ours, std.mem.startsWith(u8, csv.text("url"), "https://"));
@@ -41,14 +41,14 @@ test "sources: the marks and the notes they lead to" {
     const table = try sources.shownTable(arena.allocator());
     const notes = try sources.shownNotes(arena.allocator());
     try testing.expect(std.mem.startsWith(u8, table.text, "Category\tData\tSource\tTerms\tNotes\r\rStars\tHR/HD mapping\tBright Star Catalogue"));
-    // Both texts are plain, so a place in one is a byte.
+    // Both texts are plain ASCII, so a place in one is a byte.
     try testing.expectEqual(table.text.len, try std.unicode.calcUtf16LeLen(table.text));
     try testing.expectEqual(notes.text.len, try std.unicode.calcUtf16LeLen(notes.text));
     const source = table.links[0];
     try testing.expectEqualStrings("Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)", table.text[source.span.start..source.span.end]);
     try testing.expectEqualStrings("https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50", source.target.address);
     const terms = table.links[1];
-    try testing.expectEqualStrings("None stated; catalog numbers are facts", table.text[terms.span.start..terms.span.end]);
+    try testing.expectEqualStrings("None stated; facts", table.text[terms.span.start..terms.span.end]);
     try testing.expectEqual(licenses.find("other-data-no-terms-stated"), terms.target.license);
     const first = table.links[2];
     try testing.expectEqualStrings("[1]", table.text[first.span.start..first.span.end]);
@@ -67,8 +67,8 @@ test "sources: the marks and the notes they lead to" {
     try testing.expectEqualStrings("[2] Bright Star Catalogue", notes.text[head.start..head.end]);
     try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star"));
     try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star-catalogues"));
-    // Marks of Markdown are gone.
-    try testing.expect(std.mem.startsWith(u8, notes.text, "sources.csv beside this file"));
+    // Markdown marks are gone.
+    try testing.expect(std.mem.startsWith(u8, notes.text, "These are the notes that sources.csv names"));
     try testing.expect(std.mem.find(u8, notes.text, "`") == null);
     try testing.expect(std.mem.find(u8, notes.text, "<http") == null);
     for (notes.links) |link| try testing.expectEqualStrings(link.target.address, notes.text[link.span.start..link.span.end]);
@@ -99,4 +99,25 @@ test "sources: every mark in the star table is in the table of sources" {
             }
         }
     }
+}
+
+test "sources: the errors of the stars are rough steps, never the measured ones" {
+    const angles = [_][]const u8{ "", "1", "2", "5", "10", "25", "50" };
+    const percent = [_][]const u8{ "", "5", "10", "25", "50", "100", "250", "1000" };
+    var csv: Csv = .init(@embedFile("../../data/stars.csv"));
+    while (csv.next()) {
+        errdefer std.debug.print("stars.csv, line {d}\n", .{csv.line});
+        try expectOneOf(&angles, csv.text("angles_error"));
+        for ([_][]const u8{ "distance_error", "magnitude_error", "motion_error" }) |column| try expectOneOf(&percent, csv.text(column));
+        if (csv.number("error_score")) |score| try testing.expect(score >= 0 and score <= 100 and score == @trunc(score));
+        try testing.expectEqual(csv.text("angles_error").len > 0, csv.text("error_score").len > 0);
+    }
+    for ([_][]const u8{ "angles_error", "distance_error", "magnitude_error", "motion_error", "error_score" }) |column| try testing.expect(csv.has(column));
+}
+
+fn expectOneOf(steps: []const []const u8, cell: []const u8) !void {
+    for (steps) |step| {
+        if (std.mem.eql(u8, step, cell)) return;
+    }
+    return error.TestUnexpectedResult;
 }

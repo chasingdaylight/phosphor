@@ -1,44 +1,40 @@
-//! The orbit of a body of the solar system as an object, for the button
-//! that shows it. What it looked like is a guess.
+//! The orbit of a solar system body as an object, for the button that shows
+//! it. Its look is a guess.
 const std = @import("std");
 const names = @import("names.zig");
 const Model = @import("../model/Model.zig");
 const Player = @import("Player.zig");
 const Sky = @import("../sky/Sky.zig");
-const Stage = @import("Stage.zig");
 const vec = @import("../render/vec.zig");
 
-/// Of the line, in degrees as seen from the body it goes around.
+/// Length of a line piece, in degrees seen from the body it goes around.
 const piece = 2.0;
-/// Of a body that takes too long to come around.
+/// Limit for a body that takes too long to come around.
 const most_pieces = 1000;
-/// The days in which the speed is measured.
+/// Days over which the speed is measured.
 const moment = 0.001;
 /// Percent.
 const brightness = 50;
 
-/// Draws the orbit, or erases it. The Sun has none.
+/// Draws the orbit, or erases it if drawn. The Sun has none.
 pub fn toggle(player: *Player, name: []const u8, body: u32) error{OutOfMemory}!void {
     const stage = &player.stage;
     const which = stage.bodies.items[body].star.?;
     const parent = stage.sky.parentOf(which);
     if (parent == which) return;
-    const index = try stage.declare(try player.arena.print("orbit of {s}", .{name}));
-    if (stage.bodies.items[index].drawn != null) {
-        stage.bodies.items[index].drawn = null;
-        return;
-    }
+    const own = try player.arena.print("orbit of {s}", .{name});
+    try stage.change(.{ .declare = .{ .name = own } });
+    const index = stage.find(own).?;
+    if (stage.bodies.items[index].drawn != null) return stage.change(.{ .draw = .{ .body = index, .frame = null } });
     const center = (try names.goalOf(player, @tagName(parent))).?;
-    const jed = stage.bodies.items[Stage.observer].values.get(.date)[0];
-    try stage.goTo(index, center, null, 0);
-    const orbit = &stage.bodies.items[index];
-    orbit.shape = try names.shapeOf(player.arena, try line(player.arena, &stage.sky, which, parent, jed));
-    orbit.drawn = .stellar;
-    orbit.lit = true;
-    orbit.values.set(.brightness, .{ brightness, 0, 0 });
+    const shape = try names.shapeOf(player.arena, try line(player.arena, &stage.sky, which, parent, stage.date()));
+    try stage.change(.{ .go = .{ .body = index, .goal = center } });
+    try stage.change(.{ .shape = .{ .body = index, .shape = shape } });
+    try stage.change(.{ .draw = .{ .body = index, .frame = .stellar } });
+    try stage.change(.{ .set = .{ .body = index, .prop = .brightness, .value = .{ brightness, 0, 0 } } });
 }
 
-/// Once around, from the date on, seen from the parent.
+/// One orbit from the date on, seen from the parent.
 fn line(arena: std.mem.Allocator, sky: *const Sky, which: Sky.Name, parent: Sky.Name, start: f64) error{OutOfMemory}!Model {
     var records: std.ArrayList(Model.Record) = .empty;
     var jed = start;

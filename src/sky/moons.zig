@@ -1,6 +1,6 @@
-//! The planets' moons, on ellipses whose nodes and perihelia go around, and
-//! which change by waves where something disturbs the moon. From 1960 to
-//! 2040 nearly all are within 1.5 degrees of their true directions, most
+//! The moons of the planets, on ellipses whose nodes and perihelia go around,
+//! and which change by waves where something disturbs the moon. From 1960 to
+//! 2040, nearly all are within 1.5 degrees of their true directions, most
 //! within 0.5; the four that go around Jupiter backward are within 6, and
 //! half the time within 1.5.
 const std = @import("std");
@@ -15,13 +15,13 @@ const Wave = @import("Wave.zig");
 const moon_waves = @import("../constants/moon_waves.zig");
 const table = @import("../constants/moons.zig");
 
-/// The planet it goes around; null if it is no moon in the table.
+/// The planet it goes around; null for a moon not in the table.
 pub fn parentOf(name: Name) ?Name {
     return (table.of(name) orelse return null).parent;
 }
 
-/// Meters from the planet, on the equator of J2000; null if it is no
-/// moon in the table.
+/// Meters from the planet, on the equator of J2000; null for a moon not in
+/// the table.
 pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
     const moon = table.of(name) orelse return null;
     const radians = std.math.degreesToRadians;

@@ -1,18 +1,18 @@
-//! The commands typed before, kept in a file across runs.
+//! Earlier commands, kept in a file across runs.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 
 const History = @This();
 
-/// The lines that ask for the file to be tidied.
+/// With more lines than this, the file is tidied.
 const tidy_at = 2 * limits.history_lines;
 
 io: std.Io,
 /// Null keeps nothing.
 path: ?[]const u8 = null,
 
-/// Adds the lines of earlier runs to `lines`, oldest first. A file that
-/// cannot be read counts as empty.
+/// Adds the lines of earlier runs to `lines`, oldest first. An unreadable
+/// file counts as empty.
 pub fn load(history: History, arena: std.mem.Allocator, lines: *std.ArrayList([]const u8)) error{OutOfMemory}!void {
     const path = history.path orelse return;
     const bytes = std.Io.Dir.cwd().readFileAlloc(history.io, path, arena, .limited(limits.history_bytes)) catch |err| switch (err) {
@@ -36,8 +36,8 @@ fn rewrite(history: History, path: []const u8, lines: []const []const u8) !void 
     try writer.interface.flush();
 }
 
-/// Writes a line at the end at once, so that nothing is lost however
-/// the program ends. Failing to is no reason to stop.
+/// Appends a line to the file at once, so that nothing is lost however the
+/// program ends. Failure is ignored.
 pub fn add(history: History, line: []const u8) void {
     const path = history.path orelse return;
     history.append(path, line) catch {};

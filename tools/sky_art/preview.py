@@ -63,7 +63,7 @@ def globe(strokes, lon):
 
 
 def whole_sky(strokes):
-    """Hammer's equal-area map in galactic coordinates, center at middle."""
+    """Hammer equal-area map in galactic coordinates, center at middle."""
     image = Image.new('L', (1800, 920))
     pen = ImageDraw.Draw(image)
     for brightness, line in strokes:

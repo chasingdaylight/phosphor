@@ -12,10 +12,10 @@ pub const Error = error{
     /// The file holds `.vla` text under a `.vl` name.
     IsText,
     WrongMagic,
-    /// A string or data offset lies outside the file or out of order.
+    /// A string or data offset is outside the file or out of order.
     OffsetOutOfRange,
     NegativeCount,
-    /// The record counts do not add up to the file's size.
+    /// The record counts do not match the file size.
     SizeMismatch,
     UnknownTypeCode,
 };
@@ -47,7 +47,7 @@ pub const Counts = struct {
     lines: usize,
     parametric_lines: usize,
 
-    /// Reads the header, or that of a packed frame.
+    /// Reads the counts from the file header or that of a packed frame.
     pub fn read(bytes: []const u8) error{NegativeCount}!Counts {
         return .{
             .dots = try header.count(bytes, codes.at.dots),
@@ -61,7 +61,7 @@ pub const Counts = struct {
         return counts.dots + counts.parametric_dots + counts.lines + counts.parametric_lines;
     }
 
-    /// The size of the records, or null if it cannot fit in `limit` bytes.
+    /// The size of the records; null if over `limit` bytes.
     pub fn byteSize(counts: Counts, limit: usize) ?usize {
         if (counts.total() > limit / codes.record_size.dot) return null;
         const bytes = codes.record_size.dot * counts.dots + codes.record_size.parametric_dot * counts.parametric_dots +
@@ -118,7 +118,7 @@ pub fn readRecords(
     return records;
 }
 
-/// Depth-cued files have the strength of the light for its brightness.
+/// Depth-cued files store the strength of the light as brightness.
 pub fn decodeDepth(model: *Model) void {
     if (model.depth_cue == 0) return;
     for (model.records) |*record| record.point.brightness = @floatCast(depth.brightnessOf(record.point.brightness));

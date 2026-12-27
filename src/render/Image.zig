@@ -23,7 +23,7 @@ pub fn row(image: *Image, y: u32) []f32 {
     return image.energy[start..][0..image.size];
 }
 
-/// Darkens a dome master by the shadow of the lens cover.
+/// Darkens a dome master with the shadow of the lens cover.
 pub fn shade(image: *Image, lids: cover.Lids) void {
     if (lids.away > 0) return;
     const half = @as(f32, @floatFromInt(image.size)) / 2;
@@ -33,8 +33,8 @@ pub fn shade(image: *Image, lids: cover.Lids) void {
     }
 }
 
-/// The pixel range [first, last) that centers within `reach` of
-/// `low`..`high` fall in, clipped to the image.
+/// The pixels [first, last) with centers within `reach` of `low`..`high`,
+/// clipped to the image.
 pub fn span(image: *const Image, low: f32, high: f32, reach: f32) struct { u32, u32 } {
     const limit: f32 = @floatFromInt(image.size);
     const first = std.math.clamp(@floor(low - reach), 0, limit);

@@ -1,4 +1,4 @@
-//! `phosphor check SHOW...`: what is wrong with show files, line by line.
+//! `phosphor check SHOW...`: lists what is wrong with show files, by line.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const check = @import("../show/check.zig");
@@ -44,7 +44,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     try out.print("{d} lines to look at in {d} files\n", .{ count, args.len });
 }
 
-/// What the text and the compiled file make together.
+/// What the text and the compiled file give together.
 fn together(player: *Player, out: *std.Io.Writer, name: []const u8) !void {
     const library = player.library;
     const found = try library.at(name) orelse return;

@@ -1,6 +1,6 @@
-//! The Hipparcos Catalogue: its own file `hip_main.dat`, whose fields are
-//! between bars, or a table of VizieR (I/239/hip_main) between tabs.
-//! <https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe>
+//! The Hipparcos Catalogue: its own file `hip_main.dat`, with fields
+//! separated by bars, or a table of VizieR (I/239/hip_main), separated by
+//! tabs. <https://cdsarc.cds.unistra.fr/ftp/I/239/ReadMe>
 const std = @import("std");
 const field = @import("../../constants/star_catalogs.zig").hipparcos;
 const physical = @import("../../constants/physical.zig");

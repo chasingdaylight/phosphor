@@ -1,13 +1,13 @@
-//! Numbers as the Digistar's programs read them: as much of the text as
-//! makes a number, whatever comes after it.
+//! Reads numbers as the Digistar programs do: as much of the text as makes a
+//! number, whatever follows.
 const std = @import("std");
 
-/// Reads numbers one after the other: `-4.950.05` is two.
+/// Reads numbers in sequence: `-4.950.05` is two.
 pub const Scanner = struct {
     text: []const u8,
     at: usize = 0,
 
-    /// Null at the end and at what is no number.
+    /// Null at the end or at anything that is not a number.
     pub fn next(scanner: *Scanner) ?f64 {
         const text = scanner.text;
         while (scanner.at < text.len and isBlank(text[scanner.at])) scanner.at += 1;

@@ -12,8 +12,8 @@ pub const Look = struct {
 const steps = display.tone_steps;
 const full = display.full_energy;
 
-/// Colors by energy. Light is 1 - exp(-energy), as a phosphor
-/// saturates. The steps are finer toward zero.
+/// Colors by energy. Light is 1 - exp(-energy), as a phosphor saturates. The
+/// steps are finer toward zero.
 pub const Table = struct {
     colors: [steps + 1][3]u8,
     exposure: f32,

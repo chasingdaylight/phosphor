@@ -1,5 +1,5 @@
-//! The Yale Bright Star Catalogue, 5th edition, whose stars are those of
-//! the Digistar II: lines with each value at its own columns.
+//! The Yale Bright Star Catalogue, 5th edition, which has the stars of the
+//! Digistar II: lines with each value at fixed columns.
 //! <https://cdsarc.cds.unistra.fr/ftp/V/50/ReadMe>
 const std = @import("std");
 const span = @import("../../constants/star_catalogs.zig").yale;
@@ -11,7 +11,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Entry.ReadError![]Entry
     var lines = std.mem.splitScalar(u8, bytes, '\n');
     while (lines.next()) |line| {
         const hr = std.fmt.parseInt(u32, cut(line, span.hr), 10) catch continue;
-        // A few numbers are of what turned out to be no star.
+        // A few numbers belong to objects that turned out not to be stars.
         const hours = sixtieths(line, span.ra) orelse continue;
         const degrees = sixtieths(line, span.dec) orelse continue;
         const south = cut(line, span.south).len == 1 and cut(line, span.south)[0] == '-';

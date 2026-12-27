@@ -1,5 +1,5 @@
-//! Simple figures. Shows scale and turn them, so their sizes and planes
-//! are those that shows expect.
+//! Simple figures. Shows scale and turn them, so they have the sizes and
+//! planes that shows expect.
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 const Pen = @import("Pen.zig");
@@ -46,7 +46,7 @@ pub fn cross(gpa: std.mem.Allocator) Error!Model {
     return pen.finish();
 }
 
-/// Its edges are a meter long.
+/// With edges one meter long.
 pub fn cube(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
@@ -63,28 +63,27 @@ pub fn cube(gpa: std.mem.Allocator) Error!Model {
     return pen.finish();
 }
 
-/// A ball of a meter across, by its circles of longitude every 12 degrees and
-/// of latitude every 9.
+/// A ball one meter across: 15 circles through its poles and 20 of latitude,
+/// none of them the equator.
 pub fn sphere(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
     const radius = 0.5 * meter;
-    const pieces = 60;
     const meridians = 15;
     const parallels = 20;
     for (0..meridians) |i| {
         const angle = std.math.pi * @as(f64, @floatFromInt(i)) / meridians;
-        try pen.circle(.{ 0, 0, 0 }, .{ radius * @cos(angle), radius * @sin(angle), 0 }, .{ 0, 0, radius }, pieces);
+        try pen.circle(.{ 0, 0, 0 }, .{ radius * @cos(angle), radius * @sin(angle), 0 }, .{ 0, 0, radius }, 45);
     }
-    for (1..parallels) |i| {
-        const angle = std.math.pi * (@as(f64, @floatFromInt(i)) / parallels - 0.5);
+    for (1..parallels + 1) |i| {
+        const angle = std.math.pi * (@as(f64, @floatFromInt(i)) / (parallels + 1) - 0.5);
         const around = radius * @cos(angle);
-        try pen.circle(.{ 0, 0, radius * @sin(angle) }, .{ around, 0, 0 }, .{ 0, around, 0 }, pieces);
+        try pen.circle(.{ 0, 0, radius * @sin(angle) }, .{ around, 0, 0 }, .{ 0, around, 0 }, 30);
     }
     return pen.finish();
 }
 
-/// A planet's way: a circle of one meter radius, to be scaled.
+/// The path of a planet: a circle with a radius of one meter, to be scaled.
 pub fn orbit(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
@@ -95,8 +94,8 @@ pub fn orbit(gpa: std.mem.Allocator) Error!Model {
 /// In light years.
 const meteor_length = 0.75;
 
-/// The trail of a meteor: bright where it is, at the origin, and fading
-/// along +x.
+/// The trail of a meteor: bright at the origin, where the meteor is, and
+/// fading along +x.
 pub fn meteor(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();

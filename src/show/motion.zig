@@ -1,4 +1,4 @@
-//! What a body's rates do to it in a moment.
+//! Applies the rates of a body over a time step.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const Body = @import("Body.zig");
@@ -33,8 +33,7 @@ pub fn move(body: *Body, seconds: f64) void {
     if (diurnal != 0) letDayPass(values, diurnal * seconds / physical.seconds_per_day);
 }
 
-/// The Earth turns under the observer: the zenith goes around the pole of
-/// the date.
+/// The Earth turns under the observer: the zenith circles the pole of date.
 fn letDayPass(values: *Body.Values, days: f64) void {
     values.getPtr(.date)[0] += days;
     const frame = precession.toJ2000(clock.centuriesAt(values.get(.date)[0]));

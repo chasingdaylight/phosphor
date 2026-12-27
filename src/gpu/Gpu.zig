@@ -1,19 +1,18 @@
-//! The Vulkan device: one queue, one command buffer, one frame at a
-//! time.
+//! The Vulkan device: one queue, one command buffer, one frame at a time.
 const std = @import("std");
 const vk = @import("vk.zig");
 const library = @import("library.zig");
 
 const Gpu = @This();
 
-/// `NoVulkan`: this computer has no fitting device or driver.
+/// `NoVulkan`: no suitable device or driver.
 /// `GpuFailed`: a call failed that should not have.
 pub const Error = error{ NoVulkan, GpuFailed, OutOfMemory };
 
 const needed_version = (1 << 22) | (3 << 12);
 const max_devices = 16;
 const max_families = 16;
-/// Pictures that shaders read, all told.
+/// Limit on all pictures that shaders read.
 const max_sets = 64;
 pub const forever = std.math.maxInt(u64);
 
@@ -32,20 +31,19 @@ queue: vk.Queue,
 pool: vk.CommandPool,
 commands: vk.CommandBuffer,
 fence: vk.Fence,
-/// The fence will be signaled: a frame is on its way.
+/// A frame is in progress, so the fence will be signaled.
 busy: bool = false,
 set_layout: vk.DescriptorSetLayout,
 sets: vk.DescriptorPool,
 sampler: vk.Sampler,
-/// Holds energies: 32 bits if they can be blended and filtered.
+/// For energies: 32 bits if they can be blended and filtered.
 energy_format: vk.Format,
 
 pub fn check(result: vk.Result) Error!void {
     if (result < 0) return error.GpuFailed;
 }
 
-/// Fills a table of functions; one that is missing and not optional
-/// is an error.
+/// Fills a table of functions; a missing one is an error unless optional.
 fn load(comptime Calls: type, find: anytype, from: anytype) Error!Calls {
     var calls: Calls = undefined;
     inline for (@typeInfo(Calls).@"struct".field_names) |name| {
@@ -59,7 +57,7 @@ fn load(comptime Calls: type, find: anytype, from: anytype) Error!Calls {
     return calls;
 }
 
-/// `for_window` asks for what showing pictures in a window needs.
+/// `for_window` requests what showing pictures in a window needs.
 pub fn init(for_window: bool) Error!Gpu {
     const find = library.load() orelse return error.NoVulkan;
     var gpu: Gpu = undefined;
@@ -84,7 +82,7 @@ pub fn init(for_window: bool) Error!Gpu {
     return gpu;
 }
 
-/// Picks the device: a graphics card before a processor's own unit.
+/// Picks the device, preferring a graphics card to integrated graphics.
 fn choose(gpu: *Gpu) Error!void {
     var devices: [max_devices]vk.PhysicalDevice = undefined;
     var count: u32 = max_devices;
@@ -181,7 +179,7 @@ fn prepare(gpu: *Gpu) Error!void {
     }, null, &gpu.sampler));
 }
 
-/// Everything made with the device must be gone.
+/// Everything made with the device must be gone by now.
 pub fn deinit(gpu: *Gpu) void {
     const d = &gpu.d;
     _ = d.vkDeviceWaitIdle(gpu.device);
@@ -194,12 +192,12 @@ pub fn deinit(gpu: *Gpu) void {
     gpu.i.vkDestroyInstance(gpu.instance, null);
 }
 
-/// The device's name for the user.
+/// The device name, for the user.
 pub fn title(gpu: *const Gpu) []const u8 {
     return std.mem.sliceTo(&gpu.name, 0);
 }
 
-/// Waits for the frame on its way, if any.
+/// Waits for the frame in progress, if any.
 pub fn wait(gpu: *Gpu) Error!void {
     if (!gpu.busy) return;
     try check(gpu.d.vkWaitForFences(gpu.device, 1, &.{gpu.fence}, 1, forever));
@@ -207,7 +205,7 @@ pub fn wait(gpu: *Gpu) Error!void {
     gpu.busy = false;
 }
 
-/// Starts recording a frame, once the last is done.
+/// Starts recording a frame, once the last one is done.
 pub fn begin(gpu: *Gpu) Error!vk.CommandBuffer {
     try gpu.wait();
     try check(gpu.d.vkResetCommandPool(gpu.device, gpu.pool, 0));
@@ -215,27 +213,32 @@ pub fn begin(gpu: *Gpu) Error!vk.CommandBuffer {
     return gpu.commands;
 }
 
-/// Sends the frame off. It starts after `after` and signals `then`,
-/// if they are not `.none`.
-pub fn submit(gpu: *Gpu, after: vk.Semaphore, then: vk.Semaphore) Error!void {
+/// Also, the most surfaces that can be drawn to at once.
+pub const most_semaphores = 2;
+
+/// Submits the frame. It starts after all of `after` and signals `then`, each
+/// at most `most_semaphores`.
+pub fn submit(gpu: *Gpu, after: []const vk.Semaphore, then: []const vk.Semaphore) Error!void {
     try check(gpu.d.vkEndCommandBuffer(gpu.commands));
     const every = vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    const waits = [_]vk.SemaphoreSubmitInfo{.{ .semaphore = after, .stage_mask = every }};
-    const signals = [_]vk.SemaphoreSubmitInfo{.{ .semaphore = then, .stage_mask = every }};
+    var waits: [most_semaphores]vk.SemaphoreSubmitInfo = undefined;
+    var signals: [most_semaphores]vk.SemaphoreSubmitInfo = undefined;
+    for (waits[0..after.len], after) |*to, it| to.* = .{ .semaphore = it, .stage_mask = every };
+    for (signals[0..then.len], then) |*to, it| to.* = .{ .semaphore = it, .stage_mask = every };
     const buffers = [_]vk.CommandBufferSubmitInfo{.{ .command_buffer = gpu.commands }};
     const info = [_]vk.SubmitInfo2{.{
-        .wait_semaphore_info_count = @intFromBool(after != .none),
+        .wait_semaphore_info_count = @intCast(after.len),
         .p_wait_semaphore_infos = &waits,
         .command_buffer_info_count = 1,
         .p_command_buffer_infos = &buffers,
-        .signal_semaphore_info_count = @intFromBool(then != .none),
+        .signal_semaphore_info_count = @intCast(then.len),
         .p_signal_semaphore_infos = &signals,
     }};
     try check(gpu.d.vkQueueSubmit2(gpu.queue, 1, &info, gpu.fence));
     gpu.busy = true;
 }
 
-/// Memory with all of `flags`, and with `liked` too if there is some.
+/// Memory with all of `flags`, and with `liked` too if available.
 pub fn allocate(gpu: *Gpu, needs: vk.MemoryRequirements, flags: vk.MemoryPropertyFlags, liked: vk.MemoryPropertyFlags) Error!vk.DeviceMemory {
     for ([_]vk.MemoryPropertyFlags{ flags | liked, flags }) |wanted| {
         for (gpu.memory.memory_types[0..gpu.memory.memory_type_count], 0..) |kind, index| {

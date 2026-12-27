@@ -1,4 +1,4 @@
-//! Reads the commands about the date and the show's time.
+//! Reads the commands about the date and show time.
 const std = @import("std");
 const act = @import("../Action.zig");
 const calendar = @import("../calendar.zig");
@@ -10,7 +10,8 @@ const Cursor = @import("Cursor.zig");
 const Action = act.Action;
 const Error = Cursor.Error;
 
-/// A number of days, or of years with `y` or more of that word.
+/// A number of days, or of years if followed by `y` or a longer prefix of
+/// `years`.
 fn days(cursor: *Cursor) Error!f64 {
     const word = try cursor.take(.number, &.{});
     const digits = std.mem.trimEnd(u8, word, std.ascii.letters);
@@ -38,7 +39,7 @@ pub fn date(cursor: *Cursor, line: lex.Line) Error!Action {
         return if (every.seconds > 0) .{ .date_step = .{ .days = step, .every = every.seconds } } else error.BadValue;
     }
     if (cursor.accept("now")) return .date_now;
-    // Without a time, it is midnight.
+    // Midnight if no time is given.
     if (cursor.accept("today")) return .{ .date_today = if (cursor.atEnd()) 0 else try cursor.angle() };
     const written = cursor.rest(.number);
     if (written.len == 1) {
@@ -53,8 +54,8 @@ pub fn diurnal(cursor: *Cursor, line: lex.Line) Error!Action {
     return .{ .set = .{ .prop = .diurnal, .value = .{ try cursor.number(), 0, 0 }, .relative = line.option(.relative) != null } };
 }
 
-/// `/wait` is to wait for a time code or the operator; without a time
-/// code, it is the same as `/pause`.
+/// `/wait` waits for a time code or the operator; without a time code, it is
+/// the same as `/pause`.
 pub fn forward(cursor: *Cursor, line: lex.Line) Error!act.Forward {
     return .{ .seconds = try cursor.seconds(), .hold = line.option(.pause) != null or line.option(.wait) != null };
 }

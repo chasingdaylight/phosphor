@@ -1,7 +1,7 @@
-//! The standard objects, by the names that shows have for them. They stand
-//! in where the object library has none of that name. They are our own; what
-//! those in `../data/` are drawn from is in `../data/sources.md` and at the top of
-//! each file there.
+//! The standard objects, by the names shows use for them. They stand in for
+//! names missing in the object library. They are our own; the sources of
+//! those in `../data/` are in `../data/sources.md` and at the top of each
+//! file there.
 const std = @import("std");
 const standard = @import("../constants/standard_objects.zig");
 const star_kinds = @import("../constants/star_fields.zig");
@@ -78,7 +78,7 @@ const makers = std.StaticStringMapWithEql(Maker, std.static_string_map.eqlAsciiI
     .{ "milkyway", Maker{ .drawing = .{ .data = @embedFile("../data/milkyway.lines"), .radius = standard.radius.milky_way } } },
     .{ "m31", Maker{ .drawing = .{ .data = @embedFile("../data/m31.lines"), .radius = standard.radius.nebula } } },
     .{ "m42", Maker{ .drawing = .{ .data = @embedFile("../data/m42.lines"), .radius = standard.radius.nebula } } },
-    .{ "ir12", Maker{ .drawing = .{ .data = @embedFile("../data/ir12.dots"), .radius = standard.radius.survey } } },
+    .{ "ir12", Maker{ .drawing = .{ .data = @embedFile("../data/ir12.dots"), .radius = standard.radius.infrared_12 } } },
     .{ "ir25", Maker{ .drawing = .{ .data = @embedFile("../data/ir25.dots"), .radius = standard.radius.survey } } },
     .{ "ir60", Maker{ .drawing = .{ .data = @embedFile("../data/ir60.dots"), .radius = standard.radius.survey } } },
     .{ "ir100", Maker{ .drawing = .{ .data = @embedFile("../data/ir100.dots"), .radius = standard.radius.survey } } },
@@ -90,7 +90,7 @@ const makers = std.StaticStringMapWithEql(Maker, std.static_string_map.eqlAsciiI
     .{ "xray", Maker{ .drawing = .{ .data = @embedFile("../data/xray.dots"), .radius = standard.radius.survey } } },
 });
 
-/// Null if there is none of that name.
+/// Null for an unknown name.
 pub fn make(gpa: std.mem.Allocator, stars: *const Stars, name: []const u8) error{OutOfMemory}!?Model {
     return switch (makers.get(name) orelse return try figures.make(gpa, stars, name) orelse try boundaries.make(gpa, name)) {
         .figure => |figure| try figure(gpa),

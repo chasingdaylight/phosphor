@@ -1,5 +1,5 @@
-//! The ways of drawing: which shaders run on what, and how their
-//! output is combined.
+//! The pipelines: which shaders run on what, and how their output is
+//! combined.
 const std = @import("std");
 const vk = @import("vk.zig");
 const Gpu = @import("Gpu.zig");
@@ -24,9 +24,9 @@ const Kind = struct {
     fragment: [*:0]const u8,
     format: vk.Format = Texture.color_format,
     add: bool = false,
-    /// Has a depth buffer, and uses it.
+    /// Whether there is a depth buffer, and whether it is used.
     depth: enum { none, ignored, used } = .none,
-    /// Bytes of one instance; 0 if nothing is read from a buffer.
+    /// Bytes per instance; 0 if nothing is read from a buffer.
     stride: u32 = 0,
     attributes: []const vk.VertexInputAttributeDescription = &.{},
     strip: bool = false,
@@ -135,7 +135,7 @@ fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kin
     return pipeline;
 }
 
-/// Selects a pipeline and hands it its constants and picture.
+/// Selects a pipeline and sets its constants and picture.
 pub fn use(all: *const Pipelines, gpu: *Gpu, pipeline: vk.Pipeline, constants: anytype, picture: ?*const Texture) void {
     const d = &gpu.d;
     d.vkCmdBindPipeline(gpu.commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);

@@ -1,5 +1,6 @@
-//! Days and times as the source files of the IANA Time Zone Database write
-//! them: `Mar lastSun 2:00s`, words shortened as far as they stay clear.
+//! Days and times as written in the source files of the IANA Time Zone
+//! Database: `Mar lastSun 2:00s`, with words shortened as far as they stay
+//! unambiguous.
 const std = @import("std");
 const calendar = @import("../../show/calendar.zig");
 const physical = @import("../../constants/physical.zig");
@@ -7,7 +8,7 @@ const physical = @import("../../constants/physical.zig");
 pub const Error = error{Malformed};
 
 pub const Clock = enum {
-    /// As people see it, summer time included.
+    /// Local clock time, daylight saving time included.
     wall,
     standard,
     universal,
@@ -25,11 +26,11 @@ const Day = union(enum) {
 pub const When = struct {
     month: u8 = 1,
     day: Day = .{ .date = 1 },
-    /// In seconds from midnight; it may be on another day.
+    /// Seconds from midnight; it may fall on another day.
     time: i64 = 0,
     clock: Clock = .wall,
 
-    /// Month, day and time; what is missing is the first.
+    /// Month, day, and time; missing ones default to the first.
     pub fn parse(words: []const []const u8) Error!When {
         var when: When = .{};
         if (words.len > 3) return error.Malformed;
@@ -49,7 +50,7 @@ pub const When = struct {
         return when;
     }
 
-    /// By its own clock, in seconds from the beginning of 1970.
+    /// Seconds since the start of 1970, by its own clock.
     pub fn in(when: When, year: i64) i64 {
         const first = dayNumber(year, when.month);
         const day = switch (when.day) {
@@ -64,12 +65,12 @@ pub const When = struct {
 
 const Weekday = enum { sunday, monday, tuesday, wednesday, thursday, friday, saturday };
 
-/// Whether a word is `whole`, or the beginning of it.
+/// Whether a word is `whole` or the beginning of it.
 pub fn short(word: []const u8, whole: []const u8) bool {
     return word.len > 0 and std.ascii.startsWithIgnoreCase(whole, word);
 }
 
-/// The number of the only name in `Names` that begins so.
+/// The index of the only name in `Names` that begins with `word`.
 fn indexOf(comptime Names: type, word: []const u8) Error!u8 {
     var found: ?u8 = null;
     for (@typeInfo(Names).@"enum".field_names, 0..) |name, i| if (short(word, name)) {
@@ -99,7 +100,7 @@ fn readDate(word: []const u8) Error!i64 {
     return if (date >= 1 and date <= 31) date else error.Malformed;
 }
 
-/// `h`, `h:m` or `h:m:s`, perhaps with a minus, in seconds; `-` is 0.
+/// `h`, `h:m`, or `h:m:s`, perhaps with a minus, in seconds; `-` is 0.
 pub fn readTime(word: []const u8) Error!i64 {
     if (std.mem.eql(u8, word, "-")) return 0;
     const negative = word.len > 0 and word[0] == '-';
@@ -114,13 +115,13 @@ pub fn readTime(word: []const u8) Error!i64 {
     return if (negative) -total else total;
 }
 
-/// The last such weekday that is not after `day`.
+/// The last such weekday on or before `day`.
 fn before(weekday: i64, day: i64) i64 {
     // 1970 began on a Thursday.
     return day - @mod(day + 4 - weekday, 7);
 }
 
-/// The first of a month, in days from the beginning of 1970.
+/// The first of a month, in days since the start of 1970.
 fn dayNumber(year: i64, month: u8) i64 {
     return @intFromFloat(calendar.midnight(@floatFromInt(year), month, 1) - physical.unix_epoch);
 }

@@ -1,6 +1,6 @@
 const std = @import("std");
 const load = @import("../load.zig");
-const twins = @import("../../../twins.zig");
+const file_pairs = @import("../../../file_pairs.zig");
 const Maker = @import("Maker.zig");
 const Script = @import("../../Script.zig");
 
@@ -35,7 +35,7 @@ const Bench = struct {
         })).?;
     }
 
-    /// The text and what was said of it; null is nothing.
+    /// Checks the text and what was said of it; null means nothing.
     fn expect(bench: *Bench, text: []const u8, bytes: []const u8, said: ?[]const u8, cues: usize) !Script {
         const joined = try bench.join(text, bytes, false);
         if (said) |words| try testing.expectEqualStrings(words, joined.said orelse "nothing") else try testing.expectEqual(null, joined.said);
@@ -71,7 +71,7 @@ test "a damaged byte in the text" {
     var bench: Bench = .{};
     defer bench.arena.deinit();
     const said = "park: 1 command missing or damaged in the text is taken from park.sf";
-    // One that can still be read, but names another object, and one that cannot.
+    // One is readable but names another object; the other is unreadable.
     for ([_][2][]const u8{ .{ "draw stellar tree", "draw stellar trea" }, .{ "5.0 adjust", "5.0 a`just" } }) |case| {
         const text = try std.mem.replaceOwned(u8, bench.arena.allocator(), park, case[0], case[1]);
         _ = try bench.expect(text, try bench.compiled(), said, 5);
@@ -117,7 +117,7 @@ test "a damaged compiled file" {
     _ = try bench.expect(park, "", said, 5);
     // The name of the object has lost a bit.
     const name = std.mem.find(u8, bytes, "tree").?;
-    bytes[name + 3] &= ~@as(u8, twins.lost_bit);
+    bytes[name + 3] &= ~@as(u8, file_pairs.lost_bit);
     _ = try bench.expect(park, bytes, said, 5);
 }
 

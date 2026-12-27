@@ -18,7 +18,7 @@ pub fn holds(box: Box, x: i32, y: i32) bool {
     return x >= box.x and x < box.right() and y >= box.y and y < box.bottom();
 }
 
-/// Along the right side from `top` down, `gap` wide with a little room.
+/// A bar along the right side from `top` down, a little narrower than `gap`.
 pub fn edgeBar(box: Box, top: i32, gap: i32) Box {
     const thin = @max(1, @divTrunc(gap, 8));
     return .{ .x = box.right() - gap + thin, .y = top, .width = gap - 2 * thin, .height = @max(0, box.bottom() - gap - top) };

@@ -12,9 +12,9 @@ surface: vk.SurfaceKHR,
 chain: vk.SwapchainKHR = .none,
 images: [max_images]vk.Image = undefined,
 views: [max_images]vk.ImageView = @splat(.none),
-/// Signaled when a picture is drawn, one for each.
+/// One per picture, signaled when it is drawn.
 drawn: [max_images]vk.Semaphore = @splat(.none),
-/// Signaled when the picture handed out may be drawn to.
+/// Signaled when the acquired picture may be drawn to.
 free: vk.Semaphore = .none,
 count: u32 = 0,
 width: u32 = 0,
@@ -22,7 +22,7 @@ height: u32 = 0,
 /// No longer fits the window.
 stale: bool = false,
 
-/// `window` and `instance` are the system's handles.
+/// `window` and `instance` are system handles.
 pub fn init(gpu: *Gpu, instance: ?*anyopaque, window: ?*anyopaque) Gpu.Error!Swapchain {
     const create = gpu.surfaces.vkCreateWin32SurfaceKHR orelse return error.NoVulkan;
     const supports = gpu.surfaces.vkGetPhysicalDeviceSurfaceSupportKHR orelse return error.NoVulkan;
@@ -73,7 +73,7 @@ fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
     try Gpu.check(gpu.d.vkDeviceWaitIdle(gpu.device));
     var able: vk.SurfaceCapabilitiesKHR = .{};
     try Gpu.check(ask(gpu.physical, chain.surface, &able));
-    // While a window changes its size the two may differ.
+    // The two may differ while a window is being resized.
     if (able.current_extent.width != width or able.current_extent.height != height) return false;
     chain.drop(gpu);
     const old = chain.chain;
@@ -108,8 +108,8 @@ fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
     return true;
 }
 
-/// The next picture to draw to, for a window of that size; null if
-/// there is none now. The last frame must be done.
+/// The next picture to draw to, for a window of that size; null if none is
+/// available now. The last frame must be done.
 pub fn next(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u32 {
     const acquire = gpu.swapchains.vkAcquireNextImageKHR orelse return error.NoVulkan;
     if (chain.stale or chain.count == 0 or chain.width != width or chain.height != height) {
@@ -122,7 +122,7 @@ pub fn next(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u3
         return null;
     }
     try Gpu.check(result);
-    // The other good ones are that there is none yet.
+    // The other success codes mean that no picture is ready.
     if (result != 0 and result != vk.VK_SUBOPTIMAL_KHR) return null;
     return index;
 }

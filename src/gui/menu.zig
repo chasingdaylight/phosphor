@@ -1,14 +1,14 @@
-//! The window's menu bar.
+//! The menu bar of the window.
 const w = @import("win32/constants.zig");
 
-pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, documentation, about, cut, copy, paste, select_all, _ };
+pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, documentation, statistics, about, cut, copy, paste, select_all, _ };
 
-/// Where the Edit menu is in the bar.
+/// Index of the Edit menu in the bar.
 pub const edit_place = 1;
 
 const Entry = struct { command: Command, text: [*:0]const u8 };
 
-/// Null if the system has no room for one.
+/// Null if the system cannot make one.
 pub fn make() w.Handle {
     const bar = w.CreateMenu() orelse return null;
     add(bar, "&File", &.{
@@ -29,6 +29,7 @@ pub fn make() w.Handle {
     });
     add(bar, "&Help", &.{
         .{ .command = .documentation, .text = "&Documentation" },
+        .{ .command = .statistics, .text = "&Statistics..." },
         .{ .command = .about, .text = "&About Phosphor..." },
     });
     return bar;

@@ -1,4 +1,4 @@
-//! Draws the messages of the shows and a line on what is running.
+//! Draws the messages of the shows and a line about what is running.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -15,12 +15,12 @@ box: Box,
 font: Canvas.Font,
 gap: i32,
 view: TextView,
-/// What is playing, as drawn last.
+/// What is playing, as last drawn.
 playing: TextView,
 playing_buffer: [2048]u8 = undefined,
 playing_length: usize = 0,
-/// The line above it, as drawn last: the clock of the show, and at the
-/// right that of the sky.
+/// The line above it, as last drawn: the show clock, and at the right the
+/// sky clock.
 status: Status = .{},
 
 const Status = struct {
@@ -48,7 +48,7 @@ const Status = struct {
     }
 };
 
-/// The one line on what is playing.
+/// The line about what is playing.
 pub const Playing = struct {
     text: []const u8,
 
@@ -104,7 +104,7 @@ pub fn statusBox(pane: *const MessagePane) Box {
     return .{ .x = inner.x, .y = inner.y, .width = inner.width, .height = pane.font.height };
 }
 
-/// Whether the status line is another than the one drawn last.
+/// Whether the status line differs from the one last drawn.
 pub fn statusChanged(pane: *const MessagePane, player: *const Player, rate: f64) bool {
     const now: Status = .of(player, rate);
     return !std.mem.eql(u8, now.text(), pane.status.text()) or !std.mem.eql(u8, now.sky(), pane.status.sky());
@@ -122,7 +122,7 @@ pub fn drawStatus(pane: *MessagePane, canvas: *Canvas, player: *const Player, ra
     canvas.text(pane.font, @max(after, box.right() - @as(i32, @intCast(sky.len)) * width), box.y, box, theme.text, sky);
 }
 
-/// Another text ends the selection in the one before.
+/// A new text ends the selection in the old one.
 fn setPlaying(pane: *MessagePane, text: []const u8) void {
     if (std.mem.eql(u8, text, pane.playingLine().text)) return;
     @memcpy(pane.playing_buffer[0..text.len], text);

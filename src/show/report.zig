@@ -16,10 +16,10 @@ fn hours(degrees: f64) f64 {
     return value.hours(plain(degrees));
 }
 
-/// Below what is told of an angle.
+/// Smaller than the last digit shown of an angle.
 const no_angle = 5e-5;
 
-/// Without the sign of a zero.
+/// Avoids a signed zero.
 fn plain(degrees: f64) f64 {
     return value.plain(degrees, no_angle);
 }
@@ -38,8 +38,8 @@ pub fn fmtTime(seconds: f64) Time {
     return .{ .seconds = seconds };
 }
 
-/// About the object `index`, if it is about one. Lengths are told in
-/// `unit`, or light years.
+/// About the object `index`, if the report is about one. Lengths are in
+/// `unit`, or light years if null.
 pub fn text(player: *const Player, what: act.Report, index: u32, unit: ?[]const u8) Error![]const u8 {
     const arena = player.arena;
     const stage = &player.stage;
@@ -128,7 +128,7 @@ fn all(player: *const Player, index: u32) Error![]const u8 {
     return out.items;
 }
 
-/// Where it is with those it is a member of taken into account.
+/// Its place, including the effect of the objects it is a member of.
 fn resultant(stage: *const Stage, index: u32) vec.Vec {
     var point = stage.bodies.items[index].values.get(.position);
     var member = index;
@@ -161,7 +161,7 @@ fn blinks(arena: std.mem.Allocator, stage: *const Stage) Error![]const u8 {
     return out.items;
 }
 
-/// What the original told here is not known.
+/// What the original reported here is unknown.
 fn info(arena: std.mem.Allocator, player: *const Player) Error![]const u8 {
     const stage = &player.stage;
     var drawn: usize = 0;

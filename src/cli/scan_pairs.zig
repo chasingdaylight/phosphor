@@ -1,4 +1,4 @@
-//! For `phosphor scan`: how the texts and their compiled files go together.
+//! For `phosphor scan`: how well texts and their compiled files match.
 const std = @import("std");
 const lists = @import("../anim/join.zig");
 const models = @import("../model/join.zig");
@@ -24,7 +24,7 @@ pub const Tally = struct {
     alone: usize = 0,
     remarks: usize = 0,
 
-    /// Of a compiled file; tells what there is to tell.
+    /// Adds a compiled file and prints any remarks.
     pub fn add(tally: *Tally, root: []const u8, name: []const u8) !void {
         var state: std.heap.ArenaAllocator = .init(tally.gpa);
         defer state.deinit();

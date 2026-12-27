@@ -1,5 +1,6 @@
-//! A table of values separated by commas, or by another sign, whose first
-//! line names the columns. Lines that begin with `#` are comments. Cells in quotes may have commas, not quotes, in them.
+//! A table of values separated by commas or another character, whose first
+//! line names the columns. Lines that begin with `#` are comments. Quoted
+//! cells may contain commas, but not quotes.
 const std = @import("std");
 
 const Csv = @This();
@@ -8,17 +9,17 @@ const max_columns = 64;
 
 lines: std.mem.SplitIterator(u8, .scalar),
 separator: u8,
-/// The number of the present line, the first being 1.
+/// Number of the present line, from 1.
 line: u32 = 0,
 names: [max_columns][]const u8 = @splat(""),
 cells: [max_columns][]const u8 = @splat(""),
 
-/// `bytes` must stay as long as the texts are used.
+/// `bytes` must live as long as the texts are used.
 pub fn init(bytes: []const u8) Csv {
     return between(bytes, ',');
 }
 
-/// The same for another sign between the values.
+/// The same for another separator.
 pub fn between(bytes: []const u8, separator: u8) Csv {
     // Some programs begin a text with this mark.
     const table = if (std.mem.startsWith(u8, bytes, "\xEF\xBB\xBF")) bytes[3..] else bytes;
@@ -56,7 +57,7 @@ pub fn has(csv: *const Csv, column: []const u8) bool {
     } else false;
 }
 
-/// Empty if the line or the table does not have it.
+/// Empty if the line or the table lacks it.
 pub fn text(csv: *const Csv, column: []const u8) []const u8 {
     for (csv.names, csv.cells) |name, cell| {
         if (name.len > 0 and std.mem.eql(u8, name, column)) return cell;

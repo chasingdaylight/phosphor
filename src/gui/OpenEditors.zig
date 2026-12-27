@@ -1,4 +1,4 @@
-//! The files being edited, each in a window of its own.
+//! The files being edited, each in its own window.
 const std = @import("std");
 const App = @import("App.zig");
 const Editor = @import("Editor.zig");
@@ -32,8 +32,7 @@ fn start(editors: *OpenEditors, window: *const Window, app: *App, file: []const 
     editors.open.appendAssumeCapacity(editor);
 }
 
-/// Opens what the console was asked for, and lets every window do its
-/// work.
+/// Opens the file the console asked for, and runs a step of every editor.
 pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: f64) error{OutOfMemory}!void {
     if (app.console.wanted) |file| {
         app.console.wanted = null;
@@ -54,8 +53,8 @@ pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: 
     }
 }
 
-/// Before the program ends. False if a file is not saved, which is then
-/// asked about.
+/// Call before the program ends. False if a file is not saved; the operator
+/// is then asked about it.
 pub fn leave(editors: *OpenEditors) error{OutOfMemory}!bool {
     for (editors.open.items) |editor| {
         try editor.leave();

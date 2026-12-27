@@ -1,5 +1,5 @@
-//! An object that shows declare, a body of the solar system, or the
-//! observer: what it is like at the moment.
+//! The current state of a declared object, a body of the solar system, or the
+//! observer.
 const std = @import("std");
 const act = @import("Action.zig");
 const Model = @import("../model/Model.zig");
@@ -17,18 +17,18 @@ pub const Shape = struct {
     frames: []const ?*const Model,
 };
 
-/// What a body's forward axis follows, once `end` is reached; until
-/// then it turns there from `from`.
+/// What the forward axis of a body follows once `end` is reached; until then
+/// it turns there from `from`.
 pub const Facing = struct {
     goal: union(enum) { body: u32, point: vec.Vec, attitude: [3]f64 },
-    /// The heading to take; null keeps the one it has.
+    /// The heading to take; null keeps the current one.
     roll: ?act.Roll,
     from: [3]f64 = .{ 0, 0, 0 },
     start: f64 = 0,
     end: f64,
 };
 
-/// Of the trails' own brightness, in percent. A guess.
+/// Brightness of the trails themselves, in percent. A guess.
 const usual_trails = 50;
 
 pub const defaults: Values = blk: {
@@ -39,48 +39,46 @@ pub const defaults: Values = blk: {
     break :blk values;
 };
 
-/// Lower case. The observer has none, and neither has a place that is
-/// free for the next object.
+/// Lower case. Empty for the observer and for a free place.
 name: []const u8,
-/// The show file that declared it, by its number, if only that file
-/// knows it.
+/// The number of the show file that declared it, if only that file knows it.
 owner: ?u32 = null,
 values: Values = defaults,
 shape: ?*const Shape = null,
 drawn: ?act.Frame = null,
-/// Brightness was set for this body. Without that a member takes
-/// its parent's; with it the parent's does not matter. A guess:
-/// shows fade a parent out and go on with members they then light.
+/// Brightness was set for this body, so that of the parent does not matter;
+/// otherwise a member takes it from the parent. A guess: shows fade a parent
+/// out and go on with members they then light.
 lit: bool = false,
 facing: ?Facing = null,
 /// Attitude at the start of a gradual relative turn.
 turn_base: [3]f64 = .{ 0, 0, 0 },
 blink: ?u8 = null,
-/// The number of the shape that is being read for it.
+/// The number of the shape being read for it.
 awaited: ?u32 = null,
 builtin: bool = false,
-/// Of the solar system: the date moves it.
+/// Set for a body of the solar system: the date moves it.
 star: ?Sky.Name = null,
-/// A star of the star table, which stands here and is not drawn.
+/// Set for a star of the star table: it stands here and is not drawn.
 fixed: ?vec.Vec = null,
 rendering: act.Rendering = .off,
 trail: ?Trail = null,
-/// The body it went to with `goto object`, and moves along with.
-/// Shows go to the Earth, back away and let the date run to see
-/// the planets' loops, which needs this.
+/// The body it went to with `goto object` and moves along with. Needed by
+/// shows that go to the Earth, back away, and let the date run to see the
+/// loops of the planets.
 rides: ?u32 = null,
-/// 3 is sharp, 0 the most defocused. As with the brightness, a member takes
-/// this and the next two from its parent until they are set for it: shows
-/// set them for groups that have no picture of their own.
+/// 3 is sharp, 0 the most defocused. Like brightness, this and the next two
+/// come from the parent until set for the member: shows set them for groups
+/// that have no picture of their own.
 focus: ?u8 = null,
 sharp: ?bool = null,
 /// Times drawn per refresh.
 passes: ?u8 = null,
-/// The next `reset` leaves it as it is.
+/// The next `reset` leaves it alone.
 saved: bool = false,
 members: std.ArrayList(u32) = .empty,
 
-/// Shows another shape from now on, whatever is still being read for it.
+/// Shows another shape from now on, whatever is still being read.
 pub fn give(body: *Body, shape: ?*const Shape) void {
     body.shape = shape;
     body.awaited = null;

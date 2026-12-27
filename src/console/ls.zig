@@ -1,4 +1,4 @@
-//! What `ls` tells: the names in a folder, in columns.
+//! The output of `ls`: the names in a folder, in columns.
 const std = @import("std");
 const catalog = @import("../objects/catalog.zig");
 const Library = @import("../show/Library.zig");
@@ -6,8 +6,8 @@ const Library = @import("../show/Library.zig");
 /// Characters across.
 const width = 72;
 
-/// The lines that list the folder `name`, or without a name the one that
-/// `where` is in; null if there is no such folder.
+/// The lines that list the folder `name`, or the folder of `where` if there
+/// is no name. Null if there is no such folder.
 pub fn of(arena: std.mem.Allocator, library: *Library, name: []const u8, where: Library.Where) error{OutOfMemory}!?[]const []const u8 {
     if (library.onlyBuiltIn() and std.ascii.eqlIgnoreCase(std.mem.trimEnd(u8, name, "/"), "ad:")) {
         const names = try arena.dupe([]const u8, catalog.names());
@@ -41,7 +41,7 @@ fn lessThan(_: void, a: []const u8, b: []const u8) bool {
     return std.ascii.lessThanIgnoreCase(a, b);
 }
 
-/// In order down each column.
+/// Ordered down each column.
 fn columns(arena: std.mem.Allocator, names: []const []const u8) error{OutOfMemory}![]const []const u8 {
     if (names.len == 0) return &.{};
     var longest: usize = 0;

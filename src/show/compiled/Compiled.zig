@@ -1,5 +1,5 @@
-//! A compiled show as a list of timed actions, as `Script.zig` makes it
-//! from a text. Its includes are in it already.
+//! A compiled show as a list of timed actions, like `Script.zig` makes from a
+//! text. Its includes are already in it.
 const std = @import("std");
 const read = @import("read.zig");
 const Names = @import("Names.zig");
@@ -10,11 +10,11 @@ const Compiled = @This();
 
 pub const Error = Records.Error;
 
-/// The number of the record is the line of the cue.
+/// The line of a cue is its record number.
 cues: []const Script.Cue,
-/// Nothing is damaged and every record is understood.
+/// Nothing is damaged, and every record is understood.
 whole: bool,
-/// Records that could not be read, as far as that can be told.
+/// Records that could not be read, as far as can be told.
 lost: usize,
 
 /// The cues point into `bytes`, which must stay.
@@ -37,7 +37,7 @@ pub fn of(arena: std.mem.Allocator, records: Records) error{OutOfMemory}!Compile
         };
         cues.appendAssumeCapacity(.{
             .time = Records.float(record, 4),
-            // An end at 0 is none.
+            // An end at 0 means none.
             .until = if (found.until > 0) found.until else null,
             .verb = found.verb,
             .action = found.action,
@@ -47,7 +47,7 @@ pub fn of(arena: std.mem.Allocator, records: Records) error{OutOfMemory}!Compile
     return .{ .cues = cues.items, .whole = records.whole and lost == 0, .lost = lost };
 }
 
-/// As a show that has no text.
+/// As a show without a text.
 pub fn script(compiled: Compiled) Script {
     return .{ .cues = compiled.cues, .problems = &.{} };
 }

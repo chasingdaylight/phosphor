@@ -41,7 +41,7 @@ const Bench = struct {
         try bench.tmp.dir.writeFile(testing.io, .{ .sub_path = name, .data = bytes });
     }
 
-    /// Of the tree after playing the show.
+    /// Brightness of the tree after playing the show.
     fn brightness(bench: *Bench, show: []const u8) !f64 {
         try testing.expect(try bench.player.play(show, bench.player.whereLive(), 1));
         try bench.player.advance(bench.player.time + 1);
@@ -62,7 +62,7 @@ test "a show is found as a text, compiled, or both" {
     try testing.expectEqual(0, bench.player.notes.count());
     try testing.expectEqual(30, try bench.brightness("both"));
     try testing.expectEqual(30, try bench.brightness("both.sfa"));
-    // Told once.
+    // Reported once.
     const said = "both: the compiled file differs in 1 line; the text is used";
     try testing.expectEqual(1, bench.player.notes.get(said).?);
     try testing.expectEqual(60, try bench.brightness("both.sf"));

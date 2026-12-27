@@ -59,10 +59,10 @@ const Shown = enum {
     zenith,
 };
 
-/// The slot of the dome, if there is a `/dome`.
+/// The dome slot, if there is a `/dome`.
 fn slot(cursor: *Cursor, line: lex.Line) Error!?u8 {
     const option = line.option(.dome) orelse return null;
-    // Without a number it is as if it were not there.
+    // Without a number, it is ignored.
     cursor.last = if (option.args.len > 0) option.args[0] else return null;
     const number = value.number(cursor.last.?) orelse return error.BadValue;
     return if (number >= 0 and number <= 255) @intFromFloat(number) else error.BadValue;
@@ -73,12 +73,12 @@ pub fn clear(cursor: *Cursor, line: lex.Line) Error!Action {
 }
 
 pub fn show(cursor: *Cursor, line: lex.Line) Error!Action {
-    // `par` can only be `parallax` before `star`.
+    // Before `star`, `par` can only be `parallax`.
     if (line.words.len > 2 and std.ascii.eqlIgnoreCase(line.words[2], "star")) {
         return .{ .star_report = .{ .what = try cursor.keyword(act.StarReport), .star = try starOf(cursor), .dome = try slot(cursor, line) } };
     }
-    // A quote may be glued to nothing; an unknown form is no error,
-    // since none of them changes the picture.
+    // A quote may be glued to nothing. An unknown form is no error, since none
+    // of them changes the picture.
     const kind = cursor.keyword(Shown) catch return .ignored;
     if (kind == .message) {
         const quoted = try cursor.next();
@@ -104,7 +104,7 @@ pub fn show(cursor: *Cursor, line: lex.Line) Error!Action {
     return .{ .report = .{ .what = what, .target = named, .unit = unit, .dome = dome } };
 }
 
-/// `star` and one or two words for it.
+/// `star` and the one or two words that name it.
 fn starOf(cursor: *Cursor) Error!act.Star {
     _ = try cursor.keyword(enum { star });
     return .{ try cursor.next(), if (cursor.atEnd()) "" else try cursor.next() };

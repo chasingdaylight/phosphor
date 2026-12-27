@@ -18,7 +18,7 @@ pub fn ellipse(it: Elements) Ellipse {
     };
 }
 
-/// `x` toward the periapsis, `y` a quarter turn on.
+/// `x` toward the periapsis, `y` a quarter turn ahead.
 fn inPlane(it: Elements, x: f64, y: f64) vec.Vec {
     const argument = it.periapsis - it.node;
     const along = x * @cos(argument) - y * @sin(argument);

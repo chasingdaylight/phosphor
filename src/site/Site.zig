@@ -1,10 +1,11 @@
-//! What holds for this run: the command line first, then the
-//! environment, then the saved settings, then the usual values.
+//! The settings in effect for this run: the command line first, then the
+//! environment, the saved settings, and the usual values.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const lines_kept = @import("../constants/scrollback.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
+const Font = @import("../show/glyphs.zig").Font;
 const Settings = @import("Settings.zig");
 const Zones = @import("tz/Zones.zig");
 const places = @import("places.zig");
@@ -18,28 +19,30 @@ const Site = @This();
 
 pub const Field = Settings.Field;
 
-/// What the command line says.
+/// Values from the command line.
 pub const Given = std.EnumArray(Field, ?[]const u8);
 pub const nothing: Given = .initFill(null);
 
-/// As written; empty where nothing is.
+/// As written; empty if not set.
 values: std.EnumArray(Field, []const u8),
-/// Those the command line or the environment decides.
+/// Fields set by the command line or the environment.
 fixed: std.EnumSet(Field),
 /// The real folder of the user files.
 dsuser: []const u8,
-/// Empty for the built-in objects alone.
+/// Empty for only the built-in objects.
 ad: []const u8,
 position: Player.Site,
 aliases: []const Library.Alias,
-/// The beam of an object as far out of focus as it goes.
+/// The beam of an object fully out of focus.
 defocus: Defocus = .{},
 /// Lines of text that the window keeps.
 scrollback: usize = lines_kept.usual,
-/// The audience's theater and the projector's beam.
+/// The theater and the projector beam.
 theater: TheaterSettings = .{},
 stars: Library.StarChoice = .{},
-/// What cannot be read; the usual value is used.
+/// For text in shows.
+text_font: Font = .hershey,
+/// A field that cannot be read; its usual value is used.
 unreadable: ?Field = null,
 
 pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const std.process.Environ.Map, given: Given) error{OutOfMemory}!Site {
@@ -73,6 +76,7 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
             else => site.defocus.share = number / 100,
         }
     }
+    if (std.meta.stringToEnum(Font, orUsual(&values, .text_font))) |font| site.text_font = font else site.unreadable = .text_font;
     if (readScrollback(orUsual(&values, .scrollback))) |lines| site.scrollback = lines else site.unreadable = .scrollback;
     for (std.enums.values(TheaterSettings.Number)) |number| {
         const field = Settings.theaterField(number);
@@ -88,8 +92,8 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
     return site;
 }
 
-/// For a program without the window: the settings are read from
-/// `file`, if there is one.
+/// For a program without the window: reads the settings from `file`, if there
+/// is one.
 pub fn fromFile(arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Given, file: ?[]const u8) !Site {
     const saved: ?Settings = if (file) |name| try Settings.load(arena, io, name) else null;
     const settings: Settings = saved orelse try .usual(arena);
@@ -99,16 +103,21 @@ pub fn fromFile(arena: std.mem.Allocator, io: std.Io, environ: *const std.proces
     return site;
 }
 
-/// Finds the time zone; until then it is this computer's.
+/// True for the time zone of this computer, whether named or empty.
+pub fn followsSystem(time_zone: []const u8) bool {
+    return time_zone.len == 0 or std.ascii.eqlIgnoreCase(time_zone, comptime Field.usual(.time_zone));
+}
+
+/// Finds the time zone; until then it is that of this computer.
 pub fn settle(site: *Site, arena: std.mem.Allocator, zones: *const Zones) error{OutOfMemory}!void {
     const name = site.values.get(.time_zone);
     if (site.unreadable == .time_zone) site.unreadable = null;
     site.position.zone = .computer;
-    if (name.len == 0) return;
+    if (followsSystem(name)) return;
     if (try zones.find(arena, name)) |zone| site.position.zone = .{ .named = zone } else site.unreadable = .time_zone;
 }
 
-/// The real folder for a path that may be the Digistar's, `/dsuser/...`.
+/// The real folder for a path that may be a Digistar one, `/dsuser/...`.
 pub fn real(arena: std.mem.Allocator, path: []const u8, dsuser: []const u8) error{OutOfMemory}![]const u8 {
     const root = Library.system_root;
     if (std.ascii.eqlIgnoreCase(path, root[0 .. root.len - 1])) return dsuser;
@@ -116,20 +125,20 @@ pub fn real(arena: std.mem.Allocator, path: []const u8, dsuser: []const u8) erro
     return std.Io.Dir.path.join(arena, &.{ dsuser, path[root.len..] });
 }
 
-/// What is wrong with the values, in words; null if nothing is.
+/// Describes what is wrong with the values; null if nothing is.
 pub fn complaint(site: *const Site, arena: std.mem.Allocator) error{OutOfMemory}!?[]const u8 {
     if (site.unreadable) |field| return try arena.print("{s} cannot be \"{s}\"; the usual value is used.", .{ field.variable(), site.values.get(field) });
     return null;
 }
 
-/// The field that an option of the command line gives a value.
+/// The field that a command line option sets.
 pub fn option(arg: []const u8) ?Field {
     if (!std.mem.startsWith(u8, arg, "--")) return null;
     const field = std.meta.stringToEnum(Field, arg[2..]) orelse return null;
     return switch (field) {
         .dsuser, .ad => field,
-        // `--site` is the place, two numbers.
-        .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
+        // `--site` is the place, as two numbers.
+        .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .text_font, .scrollback => null,
         .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
         // These have options of their own.
         .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_seats, .beam_width, .beam_brightness => null,
@@ -152,14 +161,14 @@ pub fn readPlace(field: Field, text: []const u8) ?f64 {
     return if (@abs(degrees) <= most) degrees else null;
 }
 
-/// Null if it is no whole number or too small or large.
+/// Null if it is not a whole number or is out of range.
 pub fn readScrollback(text: []const u8) ?usize {
     const lines = std.fmt.parseInt(usize, text, 10) catch return null;
     return if (lines >= lines_kept.range[0] and lines <= lines_kept.range[1]) lines else null;
 }
 
-/// As written: the share is in percent. Null if it is no number or too
-/// small or large.
+/// As written: the share is in percent. Null if it is not a number or is out
+/// of range.
 pub fn readDefocus(field: Field, text: []const u8) ?f32 {
     const number = std.fmt.parseFloat(f32, text) catch return null;
     const least: f32, const most: f32 = switch (field) {

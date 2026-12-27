@@ -7,7 +7,7 @@ const Maker = @This();
 arena: std.mem.Allocator,
 bytes: std.ArrayList(u8) = .empty,
 count: u32 = 0,
-/// The number of the last global that was declared.
+/// The number of the last declared global.
 globals: u32 = 0,
 
 const Operand = union(enum) { word: u32, float: f32, text: []const u8 };

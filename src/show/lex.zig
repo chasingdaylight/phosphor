@@ -1,5 +1,4 @@
-//! Splits one line of a show file into its time code, words and
-//! qualifiers.
+//! Splits a line of a show file into its time code, words, and qualifiers.
 const std = @import("std");
 const verbs = @import("words.zig");
 
@@ -9,7 +8,7 @@ pub const Time = struct {
     relative: bool,
 };
 
-/// In the order a prefix is resolved (`/c` is `/clock`).
+/// In the order prefixes are resolved (`/c` is `/clock`).
 pub const Qualifier = enum { until, object, dome, terminal, clock, prompt, parameter, wait, roll, relative, pause, continuous };
 
 pub const Option = struct {
@@ -25,7 +24,7 @@ pub const Line = struct {
     words: []const []const u8 = &.{},
     options: []const Option = &.{},
 
-    /// Of two of a kind the last one counts.
+    /// Of two of a kind, the last one counts.
     pub fn option(line: Line, kind: Qualifier) ?Option {
         var last: ?Option = null;
         for (line.options) |found| {
@@ -59,7 +58,7 @@ pub fn parseTime(field: []const u8) ?Time {
     return .{ .seconds = seconds, .relative = relative };
 }
 
-/// Where the first `;` outside quotes is.
+/// The position of the first `;` outside quotes.
 pub fn commentAt(raw: []const u8) ?usize {
     var quoted = false;
     for (raw, 0..) |c, i| {
@@ -89,8 +88,8 @@ fn begins(word: []const u8, keyword: []const u8) bool {
 
 const Span = struct { start: usize, end: usize };
 
-/// Where the file name of a command is. It goes on to the next blank, and
-/// no `/` in it begins a qualifier.
+/// The file name of a command. It extends to the next blank, and no `/` in it
+/// begins a qualifier.
 fn fileName(code: []const u8) ?Span {
     var tokens = std.mem.tokenizeAny(u8, code, blank);
     const verb = verbs.match(verbs.Verb, tokens.next() orelse return null) catch return null;
@@ -116,8 +115,8 @@ fn fileName(code: []const u8) ?Span {
 
 const Cut = struct { start: usize, end: usize, kind: Qualifier };
 
-/// A `/` starts a qualifier if the letters after it abbreviate one
-/// and no path character follows them.
+/// A `/` starts a qualifier if the letters after it abbreviate one and no
+/// path character follows them.
 fn nextQualifier(code: []const u8, from: usize, name: ?Span) ?Cut {
     var quoted = false;
     var i = from;
@@ -160,8 +159,8 @@ fn tokenize(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}![]con
     return words.toOwnedSlice(arena);
 }
 
-/// How many of the words after a qualifier are its own; the command goes
-/// on after them.
+/// How many of the words after a qualifier belong to it; the command goes on
+/// after them.
 fn argsOf(kind: Qualifier, after: []const []const u8) usize {
     return switch (kind) {
         .wait, .relative, .pause, .continuous => 0,

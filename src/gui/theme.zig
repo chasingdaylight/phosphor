@@ -8,13 +8,13 @@ pub const text = 0xc4d2c8;
 pub const faint = 0x748078;
 pub const phosphor = 0x9cff7a;
 pub const problem = 0xff9a6b;
-/// The parts of a show in the editor, besides those above.
+/// The parts of a show in the editor, in addition to those above.
 pub const syntax_keyword = 0x7fb8e8;
 pub const syntax_qualifier = 0xc79bea;
 pub const syntax_number = 0xe6d28a;
 pub const syntax_string = 0xe0a98f;
 pub const selection = 0x2c4a34;
-/// The button box's lamps.
+/// The lamps of the button box.
 pub const lamp = 0xf0a020;
 pub const lamp_dim = 0x6b4a14;
 pub const lamp_pressed = 0x58d848;
@@ -25,8 +25,8 @@ pub const knob = 0x4a4f4c;
 pub const knob_dim = 0x262b28;
 pub const knob_rim = 0x5f6963;
 pub const knob_notch = 0xf2f5f2;
-/// The system's buttons beside the box.
-pub const system_lamp = 0x5ab4f0;
-pub const system_dark = 0x16303f;
-pub const on_system_lamp = 0x08141c;
-pub const on_system_dark = 0x6f9cb8;
+/// The buttons beside the box: lamp and text colors, on and off.
+pub const Lamps = struct { lit: u32, dark: u32, on_lit: u32, on_dark: u32 };
+pub const system_lamps: Lamps = .{ .lit = 0x5ab4f0, .dark = 0x16303f, .on_lit = 0x08141c, .on_dark = 0x6f9cb8 };
+pub const renderer_lamps: Lamps = .{ .lit = 0x6fd39a, .dark = 0x17352a, .on_lit = 0x08160f, .on_dark = 0x74a98f };
+pub const warning_lamps: Lamps = .{ .lit = 0xf06a4a, .dark = 0x40190f, .on_lit = 0x1c0a06, .on_dark = 0xc08070 };

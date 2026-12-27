@@ -67,7 +67,7 @@ test "stage: a member follows its parent's brightness until it has its own" {
     try stage.addMember(cup, seat);
     try stage.set(cup, .brightness, .{ 40, 0, 0 }, false, null);
     try testing.expect(!stage.bodies.items[seat].lit);
-    // A fade of the member's own starts from what it had.
+    // A fade of the member itself starts from what it had.
     try stage.set(seat, .brightness, .{ 100, 0, 0 }, false, 2);
     stage.advance(1);
     try testing.expectApproxEqAbs(@as(f64, 70), stage.bodies.items[seat].values.get(.brightness)[0], 1e-9);

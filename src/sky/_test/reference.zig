@@ -1,5 +1,5 @@
-//! Positions to check the models against: kilometers on the equator of
-//! J2000, from the Sun, or for a moon from its planet.
+//! Positions to check the models against: kilometers on the equator of J2000,
+//! from the Sun, or for a moon from its planet.
 //!
 //! Source: JPL Horizons, <https://ssd.jpl.nasa.gov/horizons/>, December 2026.
 const Name = @import("../Name.zig").Name;
@@ -54,7 +54,8 @@ pub const places = [_]struct { Name, f64, [3]f64 }{
     .{ .halley, 2449718.5, .{ -2181690229, 2063141141, -92363424 } },
 };
 
-/// The same for other ages. The Earth is the middle of it and the Moon.
+/// The same for other ages. The Earth is the middle of the Earth and the
+/// Moon.
 pub const far_places = [_]struct { Name, f64, [3]f64 }{
     .{ .mercury, 990645, .{ -3896263.09, -61205522.9, -31809339.4 } },
     .{ .mercury, 1721145, .{ 8396888.12, -59563918.8, -32529107.1 } },

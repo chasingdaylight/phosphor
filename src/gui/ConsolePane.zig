@@ -1,5 +1,5 @@
-//! Draws the command window: the output, the line being typed and,
-//! right below the cursor, what could come next.
+//! Draws the command window: the output, the typed line, and the completion
+//! list right below the cursor.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -11,11 +11,11 @@ const theme = @import("theme.zig");
 const ConsolePane = @This();
 
 const prompt = "> ";
-/// Stands for the beginning of a folder too long for its place.
+/// Replaces the beginning of a folder name that is too long.
 const left_out = "...";
-/// Entries of the list shown at once.
+/// List entries shown at once.
 const list_rows = 10;
-/// Characters across the list.
+/// Least width of the list, in characters.
 const list_least = 24;
 const list_most = 48;
 
@@ -23,10 +23,10 @@ box: Box,
 font: Canvas.Font,
 gap: i32,
 view: TextView,
-/// Where the typed line was drawn last, and its first character shown.
+/// Where the typed line was last drawn, and its first visible character.
 line: Box = .{},
 from: usize = 0,
-/// Where the list was drawn last, and its first entry.
+/// Where the list was last drawn, and its first visible entry.
 list: Box = .{},
 first: usize = 0,
 
@@ -63,8 +63,8 @@ pub fn wheel(pane: *ConsolePane, console: *Console, x: i32, y: i32, by: i32) voi
     pane.view.scrollBy(Output{ .console = console }, by);
 }
 
-/// The character of the typed line nearest to a point, in the whole width of
-/// the pane; null above and below the line.
+/// The character of the typed line nearest to a point, across the whole
+/// width of the pane; null above and below the line.
 pub fn charAt(pane: *const ConsolePane, x: i32, y: i32) ?usize {
     if (y < pane.line.y or y >= pane.line.bottom()) return null;
     return pane.charNear(x);
@@ -84,14 +84,14 @@ pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_
     const hint = console.hint();
     const open = items.len > 0 or hint.len > 0;
 
-    // The typed line follows the output, but leaves room for the list.
+    // The typed line follows the output but leaves room for the list.
     const kept: usize = if (open) @min(list_rows + 1, rows - 1) else 0;
     const output: Output = .{ .console = console };
     const above = pane.view.count(output, inner.width, rows - 1 - kept);
     const line_y = top + @as(i32, @intCast(above)) * font.height;
     pane.view.draw(canvas, .{ .x = inner.x, .y = top, .width = inner.width, .height = line_y - top }, pane.box.edgeBar(top, pane.gap), output);
 
-    // A long line is shown around its cursor.
+    // Of a long line, the part around the cursor is shown.
     var buffer: [256]u8 = undefined;
     const folder = console.folder(&buffer);
     const room = pane.columns() / 2;

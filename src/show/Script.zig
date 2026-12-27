@@ -1,4 +1,4 @@
-//! A show file as a list of timed actions, includes inserted.
+//! A show file as a list of timed actions, with includes inserted.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const lex = @import("lex.zig");
@@ -10,14 +10,14 @@ const Action = @import("Action.zig").Action;
 const Script = @This();
 
 pub const Cue = struct {
-    /// Seconds on the file's clock.
+    /// Seconds on the file clock.
     time: f64,
     /// When a gradual change ends, on the same clock.
     until: ?f64,
     verb: words.Verb,
     action: Action,
     line: u32,
-    /// It is from an include file, and so is the number of the line.
+    /// From an include file; `line` then counts in that file.
     included: bool = false,
 };
 
@@ -25,10 +25,10 @@ pub const ProblemError = parser.Error || error{ IncludeNotFound, IncludeTooDeep 
 
 pub const Problem = struct {
     line: u32,
-    /// The include file it is in, as named there; empty for the show's own.
+    /// The include file it is in, as named there; empty for the show itself.
     file: []const u8,
     err: ProblemError,
-    /// What is wrong, for people.
+    /// What is wrong, in readable words.
     words: []const u8,
     /// How many cues come before it.
     before: usize = 0,
@@ -104,15 +104,15 @@ const Builder = struct {
         };
         const before = builder.cues.items.len;
         try builder.add(text, name, depth + 1);
-        // An included file's `end` does not end the including file.
+        // The `end` of an included file does not end the including one.
         if (builder.cues.items.len > before and builder.cues.items[builder.cues.items.len - 1].action == .end) {
             _ = builder.cues.pop();
         }
     }
 };
 
-/// The result lives in `arena` and points into `text`. Without a
-/// source, an include stays in the list as an action.
+/// The result lives in `arena` and points into `text`. Without a source,
+/// includes stay in the list as actions.
 pub fn parse(arena: std.mem.Allocator, text: []const u8, source: ?Source) Error!Script {
     if (std.mem.findScalar(u8, text[0..@min(text.len, 512)], 0) != null) return error.IsBinary;
     var builder: Builder = .{ .arena = arena, .source = source };

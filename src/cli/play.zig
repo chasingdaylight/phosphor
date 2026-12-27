@@ -1,5 +1,5 @@
-//! `phosphor play SHOW OUTDIR [options]`: runs a show file and writes
-//! dome master frames.
+//! `phosphor play SHOW OUTDIR [options]`: runs a show file and writes dome
+//! master frames.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const limits = @import("../constants/limits.zig");
@@ -35,7 +35,7 @@ const Options = struct {
     from: f64 = 0,
     to: ?f64 = null,
     look: tone.Look = .{},
-    /// The beam's; null for the saved ones. The width 1 is `display.sharp_sigma`.
+    /// Of the beam; null for the saved ones. Width 1 is `display.sharp_sigma`.
     exposure: ?f32 = null,
     width: ?f32 = null,
     gpu: bool = true,
@@ -100,11 +100,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     defer library.deinit();
     library.aliases = site.aliases;
     library.star_choice = site.stars;
+    library.text_font = site.text_font;
     if (try site.complaint(arena)) |words| try out.print("{s}\n", .{words});
     const slots = try Slots.beside(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
-    player.stage.setSky(.{ .slots = slots });
+    try player.stage.change(.{ .sky = .{ .slots = slots } });
     player.wall = .{ .show = .now(io, site.position.zone) };
     const show = args[0];
     if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
@@ -116,7 +117,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     var studio: frames.Studio = try .init(gpa, io, options.size, options.look, options.gpu);
     defer studio.deinit();
     if (studio.refused) |err| try out.print("drawing without the GPU: {t}\n", .{err});
-    // Memory for the frames that wait to be written.
+    // Memory for frames waiting to be written.
     const pixels: usize = @as(usize, options.size) * options.size;
     const waiting = std.math.clamp(limits.waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
     var writer: frames.Writer = try .init(gpa, io, options.size, waiting);

@@ -8,5 +8,5 @@ pub const mean_longitude = 280.459;
 pub const mean_longitude_per_day = 0.98564736;
 pub const anomaly = 357.529;
 pub const anomaly_per_day = 0.98560028;
-/// Times the sine of the anomaly, and of twice the anomaly.
+/// Factors of the sine of the anomaly, and of twice the anomaly.
 pub const center = [2]f64{ 1.915, 0.020 };

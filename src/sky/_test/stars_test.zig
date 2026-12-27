@@ -9,7 +9,7 @@ const Stars = @import("../Stars.zig");
 
 const testing = std.testing;
 
-// Made up, but for the catalog's numbers.
+// Made up, except for the catalog numbers.
 const table =
     \\hr,hd,sao,gc,flamsteed,bayer,bayer_index,constellation,ra_deg,dec_deg,distance_ly,vmag,vx,vy,vz,name,name_2,chinese
     \\2491,48915,151881,8833,9,1,,CMa,90,30,2,-1.5,1,2,3,Sirius,Dog Star,天狼星
@@ -55,7 +55,7 @@ test "stars: by name, number and letter" {
     try testing.expectEqual([3]f64{ 1, 2, 3 }, sirius.velocity);
 }
 
-/// Degrees, light years, a magnitude and seconds of arc in a year.
+/// Degrees, light years, a magnitude, and arc seconds per year.
 const famous = [_]struct { name: []const u8, ra: f64, dec: f64, distance: f64, magnitude: f64, motion: f64 }{
     .{ .name = "sirius", .ra = 101.287, .dec = -16.716, .distance = 8.6, .magnitude = -1.46, .motion = 1.34 },
     .{ .name = "vega", .ra = 279.235, .dec = 38.784, .distance = 25, .magnitude = 0.03, .motion = 0.35 },
@@ -70,7 +70,7 @@ const famous = [_]struct { name: []const u8, ra: f64, dec: f64, distance: f64, m
     .{ .name = "bs 4550", .ra = 178.245, .dec = 37.719, .distance = 29.8, .magnitude = 6.45, .motion = 7.05 },
 };
 
-/// How many times too near or too far an estimated distance may be.
+/// Largest factor by which an estimated distance may be too near or too far.
 const most_off = 2;
 
 test "stars: the famous ones are where they should be" {
@@ -91,7 +91,7 @@ test "stars: the famous ones are where they should be" {
         const across = vec.sub(star.velocity, vec.scale(way, vec.dot(star.velocity, way)));
         try testing.expectApproxEqRel(it.motion, vec.length(across) / distance / 1000 / physical.arc_second, 0.06);
     }
-    // Polaris is the pole's.
+    // Polaris is near the pole.
     try testing.expect(vec.normalize(stars.find("polaris").?.place).?[2] > @cos(std.math.degreesToRadians(0.75)));
 }
 
@@ -120,9 +120,9 @@ test "stars: the built-in ones" {
         errdefer std.debug.print("{s}\n", .{case[0]});
         try testing.expectEqual(case[1], stars.find(case[0]).?.hr);
     }
-    // Every name is of a star that is there, and of that one only.
+    // Every name belongs to an existing star, and to that one only.
     for (stars.names) |it| try testing.expectEqual(it.hd, stars.find(it.name).?.hd);
-    // The first English one is the one that the IAU approved.
+    // The first English one is the name approved by the IAU.
     for (stars.names) |it| {
         if (it.hd == 52089 and std.mem.eql(u8, it.language, Stars.english)) break try testing.expectEqualStrings("Adhara", it.name);
     } else return error.TestUnexpectedResult;
@@ -146,8 +146,8 @@ test "stars: every constellation has its names" {
     };
 }
 
-/// Where the object library has a star: with a tenth of the seconds of its
-/// right ascension, and at another distance.
+/// The place of a star in the object library: with a tenth of the seconds of
+/// its right ascension, and at another distance.
 fn inLibrary(star: *const Stars.Star) vec.Vec {
     const way = vec.normalize(star.place).?;
     const time = @mod(std.math.atan2(way[1], way[0]) / std.math.tau * 86400, 86400);

@@ -1,5 +1,5 @@
-//! Finished frames: drawn on the GPU or the processor, and written as
-//! PNG files by several cores at a time.
+//! Finished frames: drawn on the GPU or the processor, and written as PNG
+//! files on several cores.
 const std = @import("std");
 const Gpu = @import("../gpu/Gpu.zig");
 const Buffer = @import("../gpu/Buffer.zig");
@@ -11,7 +11,7 @@ const Lids = @import("../gpu/cover.zig").Lids;
 const png = @import("../render/png.zig");
 const tone = @import("../render/tone.zig");
 
-/// Four bytes per pixel: blue, green, red and one unused.
+/// Four bytes per pixel: blue, green, red, and one unused.
 pub const Rows = struct {
     pixels: []const u8,
     width: usize,
@@ -65,14 +65,14 @@ pub const Maker = union(enum) {
         };
     }
 
-    /// Fills `pixels` as `Rows` has them.
+    /// Fills `pixels` in the layout of `Rows`.
     pub fn make(maker: *Maker, raster: *Raster, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
         switch (maker.*) {
             .gpu => |*it| {
                 _ = try it.gpu.begin();
                 try it.dome.draw(&it.gpu, &it.pipelines, raster, look, .round, lids);
                 it.dome.picture.copyTo(&it.gpu, &it.back);
-                try it.gpu.submit(.none, .none);
+                try it.gpu.submit(&.{}, &.{});
                 try it.gpu.wait();
                 @memcpy(pixels, it.back.bytes[0..pixels.len]);
             },
@@ -92,8 +92,7 @@ pub const Maker = union(enum) {
     }
 };
 
-/// A raster and what turns it into pixels: the GPU if it is wanted and
-/// there is one.
+/// A raster and what turns it into pixels: the GPU if wanted and available.
 pub const Studio = struct {
     raster: Raster,
     maker: Maker,
@@ -122,7 +121,7 @@ pub const Studio = struct {
     }
 };
 
-/// Frames being written, each by a task of its own.
+/// Frames being written, each by its own task.
 pub const Writer = struct {
     const Slot = struct {
         pixels: []u8,
@@ -137,7 +136,7 @@ pub const Writer = struct {
     slots: []Slot,
     next: usize = 0,
 
-    /// `count` frames can wait at a time.
+    /// Up to `count` frames can wait.
     pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, count: usize) error{OutOfMemory}!Writer {
         const slots = try gpa.alloc(Slot, @max(count, 1));
         errdefer gpa.free(slots);
@@ -148,7 +147,7 @@ pub const Writer = struct {
         return .{ .gpa = gpa, .io = io, .size = size, .slots = slots };
     }
 
-    /// Call `finish` first; what is still being written is dropped.
+    /// Call `finish` first; unfinished files are dropped.
     pub fn deinit(writer: *Writer) void {
         for (writer.slots) |*slot| {
             if (slot.task) |*task| task.cancel(writer.io) catch {};
@@ -157,7 +156,7 @@ pub const Writer = struct {
         writer.gpa.free(writer.slots);
     }
 
-    /// Room for the next frame, once there is some.
+    /// Waits for room for the next frame.
     pub fn room(writer: *Writer) WriteError![]u8 {
         const slot = &writer.slots[writer.next];
         if (slot.task) |*task| {
@@ -167,8 +166,7 @@ pub const Writer = struct {
         return slot.pixels;
     }
 
-    /// Starts writing what was put in `room`. `name` must live until
-    /// it is done.
+    /// Starts writing what was put in `room`. `name` must live until it is done.
     pub fn send(writer: *Writer, name: []const u8) void {
         const slot = &writer.slots[writer.next];
         slot.name = name;

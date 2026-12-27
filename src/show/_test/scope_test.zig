@@ -27,7 +27,7 @@ test "declare local: each file has its own" {
     try testing.expectEqual(10, stage.bodies.items[stage.findOf("ship", 1).?].values.get(.brightness)[0]);
     try testing.expectEqual(70, stage.bodies.items[stage.findOf("ship", 2).?].values.get(.brightness)[0]);
     try testing.expectEqual(5, bench.get("port", .brightness)[0]);
-    // What is typed knows neither.
+    // Live commands know neither.
     try testing.expect(stage.find("ship") == null);
     try bench.expectSaid("show globals", "globals: port");
     try bench.expectSaid("show locals", "locals: ship ship");
@@ -37,7 +37,7 @@ test "declare local: each file has its own" {
     try bench.player.advance(6.5);
     try testing.expect(stage.findOf("ship", 1) == null);
     try testing.expect(stage.findOf("ship", 2) != null);
-    // The place is free for the next.
+    // The place is free for the next object.
     const places = stage.bodies.items.len;
     try bench.enter("declare global next");
     try testing.expectEqual(places, stage.bodies.items.len);
@@ -129,7 +129,7 @@ test "adjust: whole numbers, and depth without effect" {
     try testing.expectEqual(0.5, bench.get("a", .parameter)[0]);
     try testing.expectEqual(80, bench.get("", .brightness)[0]);
     try testing.expectEqual(20, bench.get("", .trails)[0]);
-    // Nothing of `make` is looked at.
+    // Nothing after `make` is read.
     try bench.enter("make nothing /par 5");
     try bench.expectNoNotes();
 }

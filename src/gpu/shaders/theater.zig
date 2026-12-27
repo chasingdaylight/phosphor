@@ -1,5 +1,5 @@
-//! The theater without its seats: dome, wall and floor, by casting a
-//! ray for every pixel.
+//! The theater without its seats: dome, wall, and floor, by casting a ray for
+//! every pixel.
 const lit = @import("theater_light");
 const io = @import("io.zig");
 const hall = @import("hall.zig");
@@ -20,7 +20,7 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const eye = axis(push.eye);
     const radius = push.dome[0];
     const from: Vec3 = .{ eye[0], eye[1], eye[2] - push.dome[1] };
-    // The eye is kept inside the sphere, so there is one way out.
+    // The eye is kept inside the sphere, so the ray leaves it only once.
     const b = io.dot(from, ray);
     const c = io.dot(from, from) - radius * radius;
     const far = -b + @sqrt(@max(b * b - c, 0));
@@ -30,7 +30,7 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const slope = push.more[2];
     const falling = ray[2] - slope * ray[1];
     const down: f32 = if (falling < 0) (slope * eye[1] - eye[2]) / falling else 1e9;
-    // Taken out of the branches: neighbors decide the level of detail.
+    // Sampled outside the branches: neighbors decide the level of detail.
     const picture = hall.seen(io.sample(spot.at));
 
     var light: Vec3 = undefined;
@@ -41,7 +41,7 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     } else if (spot.angle <= push.more[0]) {
         light = io.scale(picture, push.more[1] * hall.past(spot)) + io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.screen_shade) + @as(Vec3, @splat(lit.room_light * lit.screen_room));
     } else {
-        // Below the rim, darker toward the floor; a bright edge on top.
+        // Below the rim: darker toward the floor, with a bright edge on top.
         const below = spot.angle - push.more[0];
         const rim: f32 = if (below < lit.rim_width) lit.rim_light else 1;
         light = io.scale(io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.wall_shade) + @as(Vec3, @splat(lit.room_light)), rim / (1 + lit.wall_fall * below));

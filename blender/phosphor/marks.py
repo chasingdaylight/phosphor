@@ -24,7 +24,7 @@ def levels(mesh, name, domain, count, usual=1):
 
 
 def of_mesh(mesh):
-    """Kinds, positions and brightness, in the mesh's own space."""
+    """Kinds, positions, and brightness, in mesh space."""
     points = np.empty(len(mesh.vertices) * 3, np.float32)
     mesh.vertices.foreach_get('co', points)
     points = points.reshape(-1, 3)
@@ -86,7 +86,7 @@ def moved(points, matrix):
     return (points @ whole[:3, :3].T + whole[:3, 3]).astype(np.float32)
 
 
-# The camera looks along -z with +y up; the dome's zenith is +z and its
+# The camera looks along -z with +y up; the zenith is +z and its
 # front, at the bottom of the picture, -y.
 CAMERA_TO_DOME = np.diag((-1.0, 1.0, -1.0, 1.0))
 

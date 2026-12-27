@@ -1,4 +1,4 @@
-//! The date of the sky, as a clock at the site shows it.
+//! The date of the sky, as on a clock at the site.
 const std = @import("std");
 const calendar = @import("../show/calendar.zig");
 const physical = @import("../constants/physical.zig");
@@ -6,11 +6,11 @@ const Zone = @import("../site/time_zone.zig").Zone;
 
 pub const Buffer = [64]u8;
 
-/// Days from J2000 for which there is a calendar; some millions of years.
+/// Days from J2000 that the calendar covers; some millions of years.
 const calendar_days = 1e9;
 
-/// `November 20, 1981 06:20:49 UTC-6`, or the Julian date where that is of
-/// no use.
+/// `November 20, 1981 06:20:49 UTC-6`, or the Julian date where a calendar
+/// is of no use.
 pub fn text(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
     if (!(@abs(jd - physical.j2000) < calendar_days)) return std.mem.print(buffer, "JD {e:.6}", .{jd}) catch "";
     const offset = zone.offsetAt((jd - physical.unix_epoch) * physical.seconds_per_day);

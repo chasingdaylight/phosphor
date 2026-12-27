@@ -1,22 +1,21 @@
-//! What Phosphor asks of the operating system beyond `std`, the window
-//! apart (`gui/win32/constants.zig`). Only Windows for now.
+//! What Phosphor needs from the operating system beyond `std`, except the
+//! window (`gui/win32/constants.zig`). Only Windows for now.
 const std = @import("std");
 const sysinfo = @import("builtin");
 const count = @import("constants/windows_time.zig");
 
 const windows = sysinfo.target.os.tag == .windows;
 
-/// Loads a library of the system and finds `symbol` in it; null if either
-/// is missing. The library is never unloaded.
+/// Loads a system library and finds `symbol` in it; null if either is
+/// missing. The library is never unloaded.
 pub fn findSymbol(library: [*:0]const u8, symbol: [*:0]const u8) ?*const anyopaque {
     if (!windows) return null;
     return win32.GetProcAddress(win32.LoadLibraryA(library) orelse return null, symbol);
 }
 
-/// How far this computer's local time is ahead of Universal Time, in
-/// seconds, at a time in seconds from the beginning of 1970, by the rules
-/// for summer time of that year as far as the system knows them; 0 where it
-/// is not known.
+/// Seconds that the local time of this computer is ahead of Universal Time,
+/// at a time in seconds since the start of 1970. Uses the daylight saving time rules
+/// of that year as far as the system knows them; 0 if unknown.
 pub fn localTimeOffsetAt(seconds: f64) f64 {
     if (!windows) return 0;
     const ticks = (seconds + count.seconds_to_1970) * count.ticks_per_second;

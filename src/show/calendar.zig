@@ -1,11 +1,11 @@
-//! Calendar dates as show files write them: `November 20, 1981
-//! 06:20:49`, the year perhaps with `ad` or `bc`.
+//! Calendar dates as show files write them: `November 20, 1981 06:20:49`,
+//! optionally with `ad` or `bc` after the year.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const value = @import("value.zig");
 const count = physical.calendar_count;
 
-/// Taken from a sum of years, months and days to get the day number.
+/// Subtracted from a sum of years, months, and days to get the day number.
 const days_before = count.days_before_julian_date + count.days_at_march;
 
 pub const Month = enum { january, february, march, april, may, june, july, august, september, october, november, december };
@@ -29,8 +29,8 @@ fn yearOf(word: []const u8, era: ?[]const u8) ?f64 {
     return @floatFromInt(year);
 }
 
-/// The Julian date of month, day, year and an optional time of day;
-/// null if the words are not a date. Gregorian from 1582-10-15.
+/// The Julian date of month, day, year, and an optional time of day; null if
+/// the words are not a date. Gregorian from 1582-10-15.
 pub fn julianDate(words: []const []const u8) ?f64 {
     if (words.len < 3) return null;
     const month = monthNamed(words[0]) orelse return null;
@@ -45,7 +45,7 @@ pub fn julianDate(words: []const []const u8) ?f64 {
     return midnight(year, month, day) + hours / 24;
 }
 
-/// The Julian date at which a day begins. The year is the astronomical one.
+/// The Julian date at the start of a day. The year is astronomical.
 pub fn midnight(year: f64, month: u8, day: f64) f64 {
     const early = month <= 2;
     const y = if (early) year - 1 else year;
@@ -64,8 +64,8 @@ pub fn text(arena: std.mem.Allocator, jd: f64) error{OutOfMemory}![]const u8 {
     const century = @floor((day_number - count.gregorian_centuries_from) / physical.days_per_gregorian_century);
     const shifted = if (day_number - 0.5 < physical.gregorian_calendar) day_number else day_number + 1 + century - @floor(century / 4);
     const b = shifted + days_before;
-    // Without the 0.1, February 29 would be taken for the next year: it ends
-    // a whole number of years of 365.25 days.
+    // Without the 0.1, February 29 would fall in the next year: it ends a whole
+    // number of years of 365.25 days.
     const c = @floor((b - count.days_at_march - 0.1) / physical.days_per_julian_year);
     const d = @floor(physical.days_per_julian_year * c);
     const e = @floor((b - d) / count.days_per_month);

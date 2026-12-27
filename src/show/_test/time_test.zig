@@ -42,7 +42,7 @@ test "date: now, today, and by a time" {
     try testing.expectApproxEqAbs(jd(&.{ "nov", "18", "2026", "3:00" }), bench.date(), second / 10.0);
     try bench.enter("date today 21:30");
     try testing.expectApproxEqAbs(jd(&.{ "nov", "18", "2026", "4:30" }), bench.date(), second / 10.0);
-    // Without a time it is midnight.
+    // Without a time, it is midnight.
     try bench.enter("date today");
     try testing.expectApproxEqAbs(jd(&.{ "nov", "17", "2026", "7:00" }), bench.date(), second / 10.0);
     try testing.expectError(error.BadValue, bench.player.command("date today noon"));
@@ -51,7 +51,7 @@ test "date: now, today, and by a time" {
     try testing.expectApproxEqAbs(jd(&.{ "nov", "17", "2026", "7:30" }), bench.date(), second);
     try bench.player.advance(10);
     try testing.expectApproxEqAbs(jd(&.{ "nov", "17", "2026", "8:00" }), bench.date(), second);
-    // The clock on the wall has gone on.
+    // The wall clock has gone on.
     try bench.enter("da no");
     try testing.expectApproxEqAbs(jd(&.{ "nov", "18", "2026", "3:00:10" }), bench.date(), second / 10.0);
 }
@@ -96,7 +96,7 @@ test "attitude: the short way, for each angle" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    // More than half a turn is the rest of it the other way.
+    // More than half a turn goes the short way around instead.
     try bench.enter("attitude relative -219 0 0 /until +10");
     try bench.player.advance(5);
     try testing.expectApproxEqAbs(70.5, bench.get("", .attitude)[0], 1e-6);
@@ -126,7 +126,7 @@ test "diurnal: the sky turns once in a day" {
     try bench.player.advance(25);
     try testing.expectApproxEqAbs(2451545.25, bench.date(), 1e-6);
     const attitude = bench.get("", .attitude);
-    // It is a sidereal day that brings the same sky back.
+    // The same sky returns after a sidereal day.
     try testing.expectApproxEqAbs(90.246, attitude[0], 0.01);
     try testing.expectApproxEqAbs(40, attitude[1], 0.01);
     try testing.expectApproxEqAbs(0, attitude[2], 0.01);
@@ -139,7 +139,7 @@ test "attitude celestial: angles on the equator of the date" {
     try bench.enter("date 2451545");
     try bench.enter("attitude celestial 6 40 10");
     for ([3]f64{ 90, 40, 10 }, bench.get("", .attitude)) |wanted, got| try testing.expectApproxEqAbs(wanted, got, 1e-3);
-    // In 50 years the equinox moves by about 0.64 degrees.
+    // In 50 years, the equinox moves by about 0.64 degrees.
     try bench.enter("date 2469807.5");
     try bench.enter("attitude celestial 0 0 0");
     try testing.expectApproxEqAbs(-0.64, bench.get("", .attitude)[0], 0.01);

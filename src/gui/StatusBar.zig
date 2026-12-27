@@ -1,5 +1,5 @@
-//! The line below the audience's view in the full screen: the pictures per
-//! second, the latest message, and what the keys and the mouse do.
+//! The line below the audience view in the full screen: pictures per second,
+//! the latest message, and what the keys and the mouse do.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -19,7 +19,7 @@ pub fn draw(bar: *const StatusBar, canvas: *Canvas, player: *const Player, rate:
     const font = bar.font;
     const y = bar.box.y + @divTrunc(bar.box.height - font.height, 2);
     var buffer: [32]u8 = undefined;
-    // Of one width, so that what follows stays in place.
+    // Fixed width, so that what follows stays in place.
     const speed = std.mem.print(&buffer, "{d:>3.0} fps", .{rate}) catch "";
     const left = bar.box.x + bar.gap;
     canvas.text(font, left, y, bar.box, theme.phosphor, speed);

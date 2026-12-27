@@ -1,4 +1,4 @@
-//! Carries out the commands of show files, and those typed live.
+//! Carries out the commands of show files and those typed live.
 const std = @import("std");
 const Ahead = @import("Ahead.zig");
 const attitude = @import("attitude.zig");
@@ -18,7 +18,7 @@ fn siderealDegrees(jed: f64) f64 {
     return @mod(physical.sidereal_at_j2000 + physical.sidereal_per_day * (jed - physical.j2000), 360);
 }
 
-/// Carries out one command of the show file with that number.
+/// Carries out one command of the show file with number `index`.
 pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!void {
     const stage = &player.stage;
     const runner = player.runners.items[index];
@@ -34,64 +34,69 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             const shape = switch (answer) {
                 .known => |known| known,
                 .later => |number| {
-                    stage.bodies.items[body].awaited = number;
-                    return;
+                    return stage.change(.{ .awaited = .{ .body = body, .number = number } });
                 },
             };
             if (shape == null and !runner.system) try player.note("file not found: {s}", .{it.path});
-            stage.bodies.items[body].give(shape);
+            try stage.change(.{ .shape = .{ .body = body, .shape = shape } });
         },
         .ibid => |it| {
             const body = try names.object(player, it.name) orelse return;
             const source = try names.object(player, it.other) orelse return;
-            stage.bodies.items[body].shape = stage.bodies.items[source].shape;
-            stage.bodies.items[body].awaited = stage.bodies.items[source].awaited;
+            try stage.change(.{ .ibid = .{ .body = body, .other = source } });
         },
         .undefine => |name| if (try names.object(player, name)) |body| {
-            stage.bodies.items[body].give(null);
+            try stage.change(.{ .shape = .{ .body = body, .shape = null } });
         },
         .set => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            if (runner.touring != 0 and it.prop == .position) return stage.tourTo(body, runner.touring, it.value, it.relative, until);
-            try stage.set(body, it.prop, it.value, it.relative, until);
+            if (runner.touring != 0 and it.prop == .position) {
+                return stage.change(.{ .tour = .{ .body = body, .tour = runner.touring, .value = it.value, .relative = it.relative, .until = until } });
+            }
+            try stage.change(.{ .set = .{ .body = body, .prop = it.prop, .value = it.value, .relative = it.relative, .until = until } });
         },
         .terrestrial => |it| {
             const latitude = if (it.here) player.site.latitude else it.latitude;
             const longitude = if (it.here) player.site.longitude else it.longitude;
-            const date = stage.bodies.items[Stage.observer].values.get(.date)[0];
+            const date = stage.date();
             const ra = @mod(siderealDegrees(date) + longitude, 360);
-            try stage.set(Stage.observer, .attitude, attitude.fromDate(.{ ra, latitude, it.heading }, date), false, until);
+            try stage.change(.{ .set = .{ .body = Stage.observer, .prop = .attitude, .value = attitude.fromDate(.{ ra, latitude, it.heading }, date), .until = until } });
         },
         .celestial => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            const date = stage.bodies.items[Stage.observer].values.get(.date)[0];
+            const date = stage.date();
             var angles = it.value;
             // Added to the angles of the same kind. A guess.
             if (it.relative) for (&angles, attitude.toDate(stage.bodies.items[body].values.get(.attitude), date)) |*angle, base| {
                 angle.* += base;
             };
-            try stage.set(body, .attitude, attitude.fromDate(angles, date), false, until);
+            try stage.change(.{ .set = .{ .body = body, .prop = .attitude, .value = attitude.fromDate(angles, date), .until = until } });
         },
         .goto_object => |it| {
             const body = try names.actor(player, it.target) orelse return;
             const goal = try names.goalOf(player, it.name) orelse return player.note("goto object: {s}", .{it.name});
-            try stage.goTo(body, goal, until, runner.touring);
+            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.touring } });
         },
         .goto_star => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            try stage.goTo(body, try names.starBy(player, it.star) orelse return, until, runner.touring);
+            const goal = try names.starBy(player, it.star) orelse return;
+            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.touring } });
         },
-        .turn => |it| if (try names.actor(player, it.target)) |body| try stage.turn(body, it.by, until),
-        .slide => |it| if (try names.actor(player, it.target)) |body| try stage.slide(body, it.by, until, runner.touring),
+        .turn => |it| if (try names.actor(player, it.target)) |body| {
+            try stage.change(.{ .turn = .{ .body = body, .by = it.by, .until = until } });
+        },
+        .slide => |it| if (try names.actor(player, it.target)) |body| {
+            try stage.change(.{ .slide = .{ .body = body, .by = it.by, .until = until, .tour = runner.touring } });
+        },
         .goto_stop => |target| if (try names.actor(player, target)) |body| {
-            try stage.stop(body, &.{ .position_rate, .slide_rate }, until);
+            try stage.change(.{ .stop = .{ .body = body, .what = .motion, .until = until } });
         },
         .attitude_stop => |target| if (try names.actor(player, target)) |body| {
-            try stage.stop(body, &.{ .attitude_rate, .turn_rate }, until);
+            try stage.change(.{ .stop = .{ .body = body, .what = .spin, .until = until } });
         },
         .face => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            stage.face(body, .{
+            try stage.change(.{ .face = .{ .body = body, .facing = .{
                 .goal = switch (it.goal) {
                     .observer => .{ .body = Stage.observer },
                     .object => |name| .{ .body = try names.goalOf(player, name) orelse return player.note("face object: {s}", .{name}) },
@@ -101,66 +106,62 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
                 },
                 .roll = it.roll,
                 .end = until orelse stage.now,
-            });
+            } } });
         },
         .face_stop => |target| if (try names.actor(player, target)) |body| {
-            stage.bodies.items[body].facing = null;
+            try stage.change(.{ .face_stop = body });
         },
         .characters => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].give(try names.textShape(player.arena, it.text));
+            try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(player.arena, player.library.text_font, it.text) } });
         },
         .blink => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].blink = it.group;
+            try stage.change(.{ .blink = .{ .body = body, .group = it.group } });
         },
-        .blink_group => |it| try stage.blinks.put(player.arena, it.group, .{ .period = it.period, .on = it.on, .offset = it.offset }),
-        .init_bodies => stage.initBodies(),
+        .blink_group => |it| try stage.change(.{ .blink_group = .{ .group = it.group, .blink = .{ .period = it.period, .on = it.on, .offset = it.offset } } }),
+        .init_bodies => try stage.change(.init_bodies),
         .body => |it| if (try names.starOf(player, it.name)) |body| {
-            const item = &stage.bodies.items[body];
-            item.rendering = it.rendering;
-            item.drawn = if (it.rendering == .off) null else .stellar;
+            try stage.change(.{ .rendering = .{ .body = body, .rendering = it.rendering } });
         },
         .trail => |it| if (try names.starOf(player, it.name)) |body| {
-            stage.bodies.items[body].trail = if (it.on) try .init(player.arena) else null;
+            try stage.change(.{ .trail = .{ .body = body, .on = it.on } });
         },
-        .initialize => |it| stage.initialize(it.definitions, it.memberships),
+        .initialize => |it| try stage.change(.{ .initialize = .{ .definitions = it.definitions, .memberships = it.memberships } }),
         .draw => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].drawn = it.frame;
+            try stage.change(.{ .draw = .{ .body = body, .frame = it.frame } });
         },
         .erase => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].drawn = null;
+            try stage.change(.{ .draw = .{ .body = body, .frame = null } });
         },
-        .erase_all => for (stage.bodies.items) |*body| {
-            body.drawn = null;
-        },
+        .erase_all => try stage.change(.erase_all),
         .member_add => |it| {
             const parent = try names.object(player, it.name) orelse return;
             const child = try names.object(player, it.other) orelse return;
-            if (parent != child) try stage.addMember(parent, child);
+            if (parent != child) try stage.change(.{ .member_add = .{ .parent = parent, .child = child } });
         },
         .member_remove => |it| {
             const parent = try names.object(player, it.name) orelse return;
             const child = try names.object(player, it.other) orelse return;
-            stage.removeMember(parent, child);
+            try stage.change(.{ .member_remove = .{ .parent = parent, .child = child } });
         },
         .member_none => |name| if (try names.object(player, name)) |body| {
-            stage.bodies.items[body].members.clearRetainingCapacity();
+            try stage.change(.{ .member_none = body });
         },
         .focus => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].focus = it.level;
+            try stage.change(.{ .focus = .{ .body = body, .level = it.level } });
         },
         .sharp => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].sharp = it.on;
+            try stage.change(.{ .sharp = .{ .body = body, .on = it.on } });
         },
         .passes => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].passes = it.count;
+            try stage.change(.{ .passes = .{ .body = body, .count = it.count } });
         },
         .save => |target| if (try names.actor(player, target)) |body| {
-            stage.bodies.items[body].saved = true;
+            try stage.change(.{ .save = body });
         },
         .reset => |target| if (target) |name| {
-            if (try names.object(player, name)) |body| stage.resetBody(body);
+            if (try names.object(player, name)) |body| try stage.change(.{ .reset = body });
         } else {
-            stage.resetAll();
+            try stage.change(.reset_all);
             player.devices.dials.home();
         },
         .directory => |directory| player.runners.items[index].where.directory = directory,
@@ -178,11 +179,11 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             const star = (try player.library.starTable()).find(name) orelse return player.note("unknown star: {s}", .{name});
             try player.tell(try star_report.text(player.arena, try player.library.starTable(), it.what, name, star), it.dome);
         },
-        .clear => |slot| if (slot) |number| dome_text.clear(stage, number),
+        .clear => |slot| if (slot) |number| try dome_text.clear(stage, number),
         .buttons => |change| try buttons.program(player, change, runner.where),
         .dials => |change| try Dials.apply(player, change),
-        .beam => |on| stage.beam_on = on,
-        .lens_cover => |open| stage.cover.wanted = if (open) .open else .closed,
+        .beam => |on| try stage.change(.{ .beam = on }),
+        .lens_cover => |open| try stage.change(.{ .cover = if (open) .open else .closed }),
         .disc => |it| {
             const disc = player.devices.discs.getPtr(it.which);
             disc.apply(it.change);
@@ -196,14 +197,14 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .date_today => |hours| try setDate(stage, player.wallClock().today(hours), until),
         .date_step => |it| {
             const every = it.every orelse
-                return stage.set(Stage.observer, .date, .{ it.days, 0, 0 }, true, until);
-            try stage.set(Stage.observer, .date_rate, .{ 0, 0, 0 }, false, null);
-            if (it.days != 0) stage.date_step = .{ .days = it.days, .every = every, .next = stage.now + every };
+                return stage.change(.{ .set = .{ .body = Stage.observer, .prop = .date, .value = .{ it.days, 0, 0 }, .relative = true, .until = until } });
+            try stage.change(.{ .set = .{ .body = Stage.observer, .prop = .date_rate, .value = .{ 0, 0, 0 } } });
+            if (it.days != 0) try stage.change(.{ .date_step = .{ .days = it.days, .every = every } });
         },
         .synchronize => |it| switch (it) {
             .mode => |mode| player.code.mode = mode,
             .at => |at| {
-                // What is typed waits for nothing.
+                // Live commands never wait.
                 if (!at.wait or index == Player.live) return player.code.set(at.code, stage.now);
                 const left = player.code.wait(at.code, stage.now);
                 if (left <= 0) return;
@@ -211,7 +212,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
                 try player.say(.message, try player.arena.print("{s} waits {d:.1} s for time code {f}", .{ runner.name, left, report.fmtTime(at.code) }));
             },
         },
-        // That the time is a span from now is a guess.
+        // That the time counts from now is a guess.
         .advance => |it| player.runFast(stage.now + it.seconds / runner.rate, it.hold),
         .showtime => |it| {
             const goal = runner.stageTime(it.seconds);
@@ -225,7 +226,10 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .pause => |seconds| player.pauseFor(seconds),
         .@"continue" => player.goOn(),
         .stop => try player.stopFiles(index),
-        .tour_begin => player.runners.items[index].touring = stage.newTour(),
+        .tour_begin => {
+            player.tours += 1;
+            player.runners.items[index].touring = player.tours;
+        },
         .tour_end => player.runners.items[index].touring = 0,
         .end => player.runners.items[index].finish(),
         .depth, .ignored => {},
@@ -233,5 +237,5 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
 }
 
 fn setDate(stage: *Stage, date: f64, until: ?f64) error{OutOfMemory}!void {
-    try stage.set(Stage.observer, .date, .{ date, 0, 0 }, false, until);
+    try stage.change(.{ .set = .{ .body = Stage.observer, .prop = .date, .value = .{ date, 0, 0 }, .until = until } });
 }

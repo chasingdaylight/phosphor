@@ -1,9 +1,9 @@
 //! The orbit of Halley's comet, for `../sky/Sky.zig`.
 const Orbit = @import("../sky/Orbit.zig");
 
-/// At its return of 1986, from JPL's Horizons (solution 75),
-/// <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.csv`. It was on
-/// slightly other orbits at the others.
+/// At its return of 1986, from JPL Horizons (solution 75),
+/// <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.csv`. Its orbit
+/// was slightly different at the other returns.
 pub const orbit: Orbit = .{
     .epoch = 2446470.958961021,
     .inclination = 162.2422243,

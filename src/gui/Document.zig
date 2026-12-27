@@ -1,6 +1,5 @@
-//! A text file while it is edited. It is UTF-8 if it can be; else its
-//! bytes are shown one to a character, as Latin letters, so that none is
-//! lost. Its lines end as they did.
+//! A text file being edited. It is read as UTF-8 if valid, else as Latin
+//! letters, one byte each, so that none is lost. Line ends are kept.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const files = @import("../files.zig");
@@ -11,12 +10,11 @@ pub const Error = error{ OutOfMemory, FileTooBig, CannotRead };
 
 arena: std.mem.Allocator,
 file: []const u8,
-/// What the file held when it was last read or written; null if there
-/// is none yet.
+/// The file as last read or written; null if there is none yet.
 bytes: ?[]const u8 = null,
 coding: enum { utf8, latin } = .utf8,
 ending: enum { lf, crlf } = .lf,
-/// Both kinds of line end were in the file.
+/// The file had both kinds of line end.
 mixed: bool = false,
 
 pub fn open(arena: std.mem.Allocator, io: std.Io, file: []const u8) Error!Document {
@@ -41,14 +39,14 @@ fn read(document: *const Document, io: std.Io) Error!?[]const u8 {
     };
 }
 
-/// For the editor: a CR ends each line.
+/// The text for the editor: each line ends in a CR.
 pub fn shown(document: *const Document) error{OutOfMemory}![:0]const u16 {
     const arena = document.arena;
     const bytes = document.bytes orelse "";
     const wide = switch (document.coding) {
         .utf8 => std.unicode.utf8ToUtf16LeAlloc(arena, bytes) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
-            // `open` has checked it.
+            // Checked in `open`.
             error.InvalidUtf8 => unreachable,
         },
         .latin => latin: {
@@ -67,15 +65,15 @@ pub fn shown(document: *const Document) error{OutOfMemory}![:0]const u16 {
 
 pub const Save = union(enum) {
     done,
-    /// The file is not what it was; ask before writing over it.
+    /// The file has changed; ask before overwriting it.
     differs,
-    /// A character that no such file can hold, in this line.
+    /// This line has a character that a Latin file cannot hold.
     foreign: usize,
     failed: anyerror,
 };
 
-/// `text` is as `shown` gives it. Without `force` a file that another
-/// program changed is left as it is.
+/// `text` is in the format of `shown`. Without `force`, a file that another
+/// program changed is left alone.
 pub fn save(document: *Document, io: std.Io, text: []const u16, force: bool) error{OutOfMemory}!Save {
     const arena = document.arena;
     var wide: std.ArrayList(u16) = .empty;

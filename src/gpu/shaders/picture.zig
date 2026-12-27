@@ -1,4 +1,4 @@
-//! Shows a picture as it is, across the viewport.
+//! Shows a picture unchanged, across the viewport.
 const lens_cover = @import("lens_cover");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");

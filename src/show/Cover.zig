@@ -1,12 +1,11 @@
-//! The lens cover: two quarter spheres that turn open about the line
-//! where they meet, as eyelids do. It goes by the operator's time, not
-//! the show's; see pace.zig.
+//! The lens cover: two quarter spheres that open like eyelids, about the line
+//! where they meet. It follows operator time, not show time; see pace.zig.
 const travel_seconds = @import("lens_cover").travel_seconds;
 
 const Cover = @This();
 
-/// 0 is closed, 1 open. It begins open, so that a show without a word
-/// about the projector is seen.
+/// 0 is closed, 1 open. Starts open, so that a show that never mentions the
+/// projector is visible.
 opening: f64 = 1,
 /// Where the last command sends it.
 wanted: enum { closed, open } = .open,

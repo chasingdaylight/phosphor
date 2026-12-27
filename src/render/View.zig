@@ -1,6 +1,6 @@
-//! The dome master's view: an ideal equidistant fisheye looking
-//! along `up` (the zenith, at the image center), with `front` at the
-//! bottom of the frame and the audience's right at the right.
+//! The view of the dome master: an ideal equidistant fisheye looking along
+//! `up` (the zenith, at the image center), with `front` at the bottom and the
+//! right of the audience at the right.
 const std = @import("std");
 const vec = @import("vec.zig");
 
@@ -21,8 +21,8 @@ pub const Spot = struct {
     angle: f64,
 };
 
-/// `front` is made perpendicular to `up`. Fails if either is zero or
-/// they are parallel.
+/// `front` is made perpendicular to `up`. Fails if either is zero or they are
+/// parallel.
 pub fn init(up: vec.Vec, front: vec.Vec, field_degrees: f64, size: u32) error{BadDirections}!View {
     const zenith = vec.normalize(up) orelse return error.BadDirections;
     const level = vec.sub(front, vec.scale(zenith, vec.dot(front, zenith)));

@@ -2,7 +2,7 @@ const std = @import("std");
 const codes = @import("../../constants/compiled_model.zig");
 const physical = @import("../../constants/physical.zig");
 const join = @import("../join.zig").join;
-const twins = @import("../../twins.zig");
+const file_pairs = @import("../../file_pairs.zig");
 const Model = @import("../Model.zig");
 
 const testing = std.testing;
@@ -35,7 +35,7 @@ const Case = struct {
     find: []const u8 = "",
     replace: []const u8 = "",
     said: ?[]const u8 = null,
-    /// Meters, of the first two and the last.
+    /// In meters, of the first two points and the last.
     x: [3]f64 = .{ 1.5, 4, 7 },
     edited: bool = false,
 };
@@ -84,7 +84,7 @@ test "a damaged compiled model" {
     try expect(arena, .{ .name = "cut off", .said = damaged }, text, bytes[0 .. bytes.len - 4]);
     try expect(arena, .{ .name = "alone" }, null, bytes);
     // The brightness of the last point.
-    bytes[bytes.len - 4] &= ~@as(u8, twins.lost_bit);
+    bytes[bytes.len - 4] &= ~@as(u8, file_pairs.lost_bit);
     try expect(arena, .{ .name = "a bit lost", .said = damaged }, text, bytes);
     const joined = try join(testing.allocator, arena, "ship", null, "", false);
     try testing.expectEqual(null, joined.model);

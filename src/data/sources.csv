@@ -1,48 +1,59 @@
-# The built-in data: what each is, where it is from and under what terms. `url` is where the
-# source is published. `license` names the section on the terms in licenses.md, or Phosphor's own
-# license, and `notes` the notes in sources.md, by their headings in small letters with hyphens
-# for spaces. `mark` is what stands for the source in the columns of stars.csv that end in _from.
-# Phosphor shows the table and the notes under Help, About, Sources.
+# The built-in data. `license` names a section of licenses.md, or Phosphor's own license, and
+# `notes` those of sources.md, by their headings in small letters with hyphens for spaces. `mark`
+# stands for the source in the columns of stars.csv that end in _from.
 category,data,source,url,terms,license,notes,mark
-Stars,HR/HD mapping,"Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)",https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50,None stated; catalog numbers are facts,other-data-no-terms-stated,star-table bright-star-catalogue,bright
-Stars,Magnitudes,"Photoelectric Catalogue, U.S. Naval Observatory (Blanco, Demers, Douglass and FitzGerald 1968)",https://cdsarc.cds.unistra.fr/viz-bin/cat/II/4,None stated; a U.S. government publication,other-data-no-terms-stated,magnitudes,photoelectric
-Stars,"Angles, motions, magnitudes","SAO Star Catalog (1966), J2000 edition (1990)",https://cdsarc.cds.unistra.fr/viz-bin/cat/I/131A,NASA: public use permitted,nasa-and-usgs-public-domain-or-public-use-permitted,star-table sao-catalog,sao
-Stars,"Angles, magnitudes",Henry Draper Catalogue (Cannon and Pickering 1918 to 1924),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/135A,"Public domain in the United States, by age",older-works-public-domain-in-the-united-states,star-table henry-draper-catalogue,draper
-Stars,"Letters, numbers, spectral types",Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-table wikidata,wikidata
-Stars,Distances (parallax),"General Catalogue of Trigonometric Stellar Parallaxes (Jenkins 1952, 1963)",https://cdsarc.cds.unistra.fr/viz-bin/cat/I/10,"Public domain in the United States, not renewed",older-works-public-domain-in-the-united-states,star-table parallaxes,parallax both
-Stars,"Radial velocities, one magnitude",General Catalogue of Stellar Radial Velocities (Wilson 1953),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/21,"Public domain in the United States, not renewed",older-works-public-domain-in-the-united-states,star-table radial-velocities,wilson
-Stars,Distances (spectral),"SKYMAP System Description, absolute magnitudes (Gottlieb 1979)",https://ntrs.nasa.gov/citations/19830009159,NASA: public use permitted,nasa-and-usgs-public-domain-or-public-use-permitted,star-table estimated-distances,estimate both
-Stars,Magnitudes,Revised Harvard Photometry (Pickering 1908),https://ui.adsabs.harvard.edu/abs/1908AnHar..50....1P,"Public domain in the United States, by age",older-works-public-domain-in-the-united-states,star-table harvard-magnitudes,harvard
-Stars,Magnitudes,Second Catalogue of Variable Stars (Cannon 1907),https://ui.adsabs.harvard.edu/abs/1907AnHar..55....1C,"Public domain in the United States, by age",older-works-public-domain-in-the-united-states,star-table harvard-magnitudes,harvard
-Stars,"Angles, motions",General Catalogue of 33342 Stars (Boss 1937),https://cdsarc.cds.unistra.fr/viz-bin/cat/I/113A,"Public domain in the United States, not renewed",older-works-public-domain-in-the-united-states,star-table general-catalogue,boss
+Stars,HR/HD mapping,"Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)",https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50,None stated; facts,other-data-no-terms-stated,star-table bright-star-catalogue,bright
+Stars,Magnitudes,"Photoelectric Catalogue, U.S. Naval Observatory (Blanco, Demers, Douglass, and FitzGerald 1968)",https://cdsarc.cds.unistra.fr/viz-bin/cat/II/4,None stated; U.S. government publication,other-data-no-terms-stated,magnitudes,photoelectric
+Stars,"Angles, motions, magnitudes","SAO Star Catalog (1966), J2000 edition (1990)",https://cdsarc.cds.unistra.fr/viz-bin/cat/I/131A,Public use permitted,nasa-and-usgs-public-use,star-table sao-catalog,sao
+Stars,"Angles, magnitudes",Henry Draper Catalogue (Cannon and Pickering 1918 to 1924),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/135A,US public domain by age,older-works-us-public-domain,star-table henry-draper-catalogue,draper
+Stars,Letters,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-table wikidata,wikidata
+Stars,Numbers,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-table wikidata,wikidata
+Stars,Spectral types,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-table wikidata,wikidata
+Stars,Distances (parallax),"General Catalogue of Trigonometric Stellar Parallaxes (Jenkins 1952, 1963)",https://cdsarc.cds.unistra.fr/viz-bin/cat/I/10,US public domain; not renewed,older-works-us-public-domain,star-table parallaxes,parallax both
+Stars,Radial velocities,General Catalogue of Stellar Radial Velocities (Wilson 1953),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/21,US public domain; not renewed,older-works-us-public-domain,star-table radial-velocities,wilson
+Stars,Magnitude (Algol),General Catalogue of Stellar Radial Velocities (Wilson 1953),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/21,US public domain; not renewed,older-works-us-public-domain,star-table radial-velocities,wilson
+Stars,Distances (spectral),"SKYMAP System Description, absolute magnitudes (Gottlieb 1979)",https://ntrs.nasa.gov/citations/19830009159,Public use permitted,nasa-and-usgs-public-use,star-table estimated-distances,estimate both
+Stars,Magnitudes,Revised Harvard Photometry (Pickering 1908),https://ui.adsabs.harvard.edu/abs/1908AnHar..50....1P,US public domain by age,older-works-us-public-domain,star-table harvard-magnitudes,harvard
+Stars,Magnitudes,Second Catalogue of Variable Stars (Cannon 1907),https://ui.adsabs.harvard.edu/abs/1907AnHar..55....1C,US public domain by age,older-works-us-public-domain,star-table harvard-magnitudes,harvard
+Stars,"Angles, motions",General Catalogue of 33342 Stars (Boss 1937),https://cdsarc.cds.unistra.fr/viz-bin/cat/I/113A,US public domain; not renewed,older-works-us-public-domain,star-table general-catalogue,boss
 Stars,Names,IAU Catalog of Star Names,https://exopla.net/star-names/modern-iau-star-names/,Public domain; its texts CC BY,iau-catalog-of-star-names-cc-by,star-names,iau
 Stars,Names,"Bright Star Catalogue, remarks",https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50,None stated,other-data-no-terms-stated,star-names,bright
 Stars,Names,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-names wikidata,wikidata
 Stars,Name meanings,"IAU Catalog of Star Names, origins",https://exopla.net/star-names/modern-iau-star-names/,CC BY,iau-catalog-of-star-names-cc-by,meanings,
-Stars,Name meanings,Star-Names and Their Meanings (Allen 1899),https://archive.org/details/starnamesandthe00allegoog,"Public domain in the United States, by age",older-works-public-domain-in-the-united-states,meanings,
-Constellations,Abbreviations,International Astronomical Union,https://www.iau.org/IAU/IAU/Astronomy-FAQs/Constellations.aspx,None stated; a published standard,other-data-no-terms-stated,,
-Constellations,"Names (Latin, English)",International Astronomical Union,https://web.archive.org/web/20231230172026/https://www.iau.org/public/themes/constellations/,CC BY 4.0,iau-constellations-cc-by-40,constellation-names,
-Constellations,"Names (Chinese, Japanese, Korean)",Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,constellation-names,
+Stars,Name meanings,Star-Names and Their Meanings (Allen 1899),https://archive.org/details/starnamesandthe00allegoog,US public domain by age,older-works-us-public-domain,meanings,
+Constellations,Abbreviations,International Astronomical Union,https://www.iau.org/IAU/IAU/Astronomy-FAQs/Constellations.aspx,None stated; published standard,other-data-no-terms-stated,,
+Constellations,Names,International Astronomical Union,https://web.archive.org/web/20231230172026/https://www.iau.org/public/themes/constellations/,CC BY 4.0,iau-constellations-cc-by-40,constellation-names,
+Constellations,Names (CJK),Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,constellation-names,
 Constellations,Boundaries,"International Astronomical Union, after Delporte (1930)",https://web.archive.org/web/20231230172026/https://www.iau.org/public/themes/constellations/,CC BY 4.0,iau-constellations-cc-by-40,boundaries,
-Constellations,Stick figures,Randy Eckman/Chasing Daylight Technologies LLC,,"MIT, as Phosphor",phosphor-mit,figures,
-Orbits,Planets,Approximate Positions of the Planets (JPL),https://ssd.jpl.nasa.gov/planets/approx_pos.html,None stated; JPL asks to be cited,jpl-no-terms-stated,planets,
+Constellations,Stick figures,Phosphor,,MIT,phosphor-mit,figures,
+Orbits,Planets,Approximate Positions of the Planets (JPL),https://ssd.jpl.nasa.gov/planets/approx_pos.html,None stated; to be cited,jpl-no-terms-stated,planets,
 Orbits,Moon,"ERFA 2.0.1, moon98.c",https://github.com/liberfa/erfa,BSD 3-Clause,erfa-bsd-3-clause,erfa,
-Orbits,Waves of Jupiter and Saturn,"Horizons (JPL), our own fits",https://ssd.jpl.nasa.gov/horizons/,None stated; JPL asks to be cited,jpl-no-terms-stated,planets,
-Orbits,Phobos and Deimos: planes,Planetary Satellite Mean Elements (JPL),https://ssd.jpl.nasa.gov/sats/elem/,None stated; JPL asks to be cited,jpl-no-terms-stated,moons-of-the-planets,
-Orbits,Moons of the planets,"Horizons (JPL), our own fits",https://ssd.jpl.nasa.gov/horizons/,None stated; JPL asks to be cited,jpl-no-terms-stated,moons-of-the-planets,
-Orbits,"Eris, Sedna, Hyakutake",Small-Body Database (JPL),https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html,None stated; JPL asks to be cited,jpl-no-terms-stated,,
-Orbits,Halley,Horizons (JPL),https://ssd.jpl.nasa.gov/horizons/,None stated; JPL asks to be cited,jpl-no-terms-stated,,
-Orbits,Unnamed asteroids and comets,As a Digistar II has them,,None stated,other-data-no-terms-stated,digistar,
-Earth,Precession,"IAU 2006 precession (Capitaine, Wallace and Chapront 2003)",https://doi.org/10.1051/0004-6361:20031539,None stated; a published standard,other-data-no-terms-stated,,
-Time,Time zones,"IANA Time Zone Database",https://data.iana.org/time-zones/tzdb/tzdata.zi,Public domain,iana-time-zone-database-public-domain,time-zones,
-Art,Moon: maria,CGI Moon Kit (NASA Scientific Visualization Studio),https://svs.gsfc.nasa.gov/4720,NASA content,nasa-and-usgs-public-domain-or-public-use-permitted,drawings moon-map,
-Art,Moon: craters,Gazetteer of Planetary Nomenclature (IAU and USGS),https://planetarynames.wr.usgs.gov/,Public domain,nasa-and-usgs-public-domain-or-public-use-permitted,drawings moon-map,
-Art,Earth: coastlines and lakes,"Natural Earth 5.1.2, 1:110 million",https://www.naturalearthdata.com/,Public domain,natural-earth-public-domain,drawings,
-Art,Milky Way,"COBE DIRBE maps, through NASA SkyView",https://lambda.gsfc.nasa.gov/product/cobe/,Public domain,nasa-and-usgs-public-domain-or-public-use-permitted,drawings milky-way,
-Art,"Magellanic Clouds, M31, M42",Our own sketches,,"MIT, as Phosphor",phosphor-mit,drawings sketches,
-Art,Infrared sky,"IRAS, IRIS reprocessing (Miville-Deschenes and Lagache 2005)",https://doi.org/10.1086/427938,"Public, by SkyView",nasa-and-usgs-public-domain-or-public-use-permitted,drawings,
-Art,Radio sources,"1.4 GHz Northern Sky Catalog (White and Becker 1992), through HEASARC",https://heasarc.gsfc.nasa.gov/W3Browse/radio-catalog/north20cm.html,None stated; no restriction on its page,nasa-and-usgs-public-domain-or-public-use-permitted,drawings radio-sky,
-Art,Three strongest radio sources,"Baars, Genzel, Pauliny-Toth and Witzel (1977)",https://ui.adsabs.harvard.edu/abs/1977A%26A....61...99B,None stated; measured values,other-data-no-terms-stated,radio-sky,
-Art,Gamma-ray sky,Compton EGRET all-sky map,https://heasarc.gsfc.nasa.gov/docs/cgro/egret/,Public domain,nasa-and-usgs-public-domain-or-public-use-permitted,drawings gamma-ray-sky,
-Art,X-ray sources,HEAO 1 A-1 X-Ray Source Catalog (Wood et al. 1984),https://heasarc.gsfc.nasa.gov/W3Browse/heao1/a1.html,None stated; no restriction on its page,nasa-and-usgs-public-domain-or-public-use-permitted,drawings,
-Art,Letters and all other drawings,Our own,,"MIT, as Phosphor",phosphor-mit,,
+Orbits,"Waves (Jupiter, Saturn)","Horizons (JPL), fitted by Phosphor",https://ssd.jpl.nasa.gov/horizons/,None stated; to be cited,jpl-no-terms-stated,planets,
+Orbits,"Planes (Phobos, Deimos)",Planetary Satellite Mean Elements (JPL),https://ssd.jpl.nasa.gov/sats/elem/,None stated; to be cited,jpl-no-terms-stated,moons-of-the-planets,
+Orbits,Moons of the planets,"Horizons (JPL), fitted by Phosphor",https://ssd.jpl.nasa.gov/horizons/,None stated; to be cited,jpl-no-terms-stated,moons-of-the-planets,
+Orbits,"Eris, Sedna, Hyakutake",Small-Body Database (JPL),https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html,None stated; to be cited,jpl-no-terms-stated,,
+Orbits,Halley,Horizons (JPL),https://ssd.jpl.nasa.gov/horizons/,None stated; to be cited,jpl-no-terms-stated,,
+Orbits,"Asteroids, comets",As a Digistar II has them,,None stated,other-data-no-terms-stated,digistar,
+Earth,Precession,"IAU 2006 precession (Capitaine, Wallace, and Chapront 2003)",https://doi.org/10.1051/0004-6361:20031539,None stated; published standard,other-data-no-terms-stated,,
+Time,Time zones,IANA Time Zone Database,https://data.iana.org/time-zones/tzdb/tzdata.zi,Public domain,iana-time-zone-database-public-domain,time-zones,
+Art,Moon: maria,CGI Moon Kit (NASA Scientific Visualization Studio),https://svs.gsfc.nasa.gov/4720,NASA content,nasa-and-usgs-public-use,drawings moon-map,
+Art,Moon: craters,Gazetteer of Planetary Nomenclature (IAU and USGS),https://planetarynames.wr.usgs.gov/,Public domain,nasa-and-usgs-public-use,drawings moon-map,
+Art,"Earth: coasts, lakes","Natural Earth 5.1.2, 1:110 million",https://www.naturalearthdata.com/,Public domain,natural-earth-public-domain,drawings,
+Art,Milky Way,"COBE DIRBE maps, through NASA SkyView",https://lambda.gsfc.nasa.gov/product/cobe/,Public domain,nasa-and-usgs-public-use,drawings milky-way,
+Art,Magellanic Clouds,Phosphor,,MIT,phosphor-mit,drawings sketches,
+Art,M31,Phosphor,,MIT,phosphor-mit,drawings sketches,
+Art,M42,Phosphor,,MIT,phosphor-mit,drawings sketches,
+Art,Infrared sky,"IRAS, IRIS reprocessing (Miville-Deschenes and Lagache 2005)",https://doi.org/10.1086/427938,"Public, by SkyView",nasa-and-usgs-public-use,drawings,
+Art,Radio sources,"1.4 GHz Northern Sky Catalog (White and Becker 1992), through HEASARC",https://heasarc.gsfc.nasa.gov/W3Browse/radio-catalog/north20cm.html,None stated; no restriction,nasa-and-usgs-public-use,drawings radio-sky,
+Art,Brightest radio sources,"Baars, Genzel, Pauliny-Toth, and Witzel (1977)",https://ui.adsabs.harvard.edu/abs/1977A%26A....61...99B,None stated; measurements,other-data-no-terms-stated,radio-sky,
+Art,Gamma-ray sky,Compton EGRET all-sky map,https://heasarc.gsfc.nasa.gov/docs/cgro/egret/,Public domain,nasa-and-usgs-public-use,drawings gamma-ray-sky,
+Art,X-ray sources,HEAO 1 A-1 X-Ray Source Catalog (Wood et al. 1984),https://heasarc.gsfc.nasa.gov/W3Browse/heao1/a1.html,None stated; no restriction,nasa-and-usgs-public-use,drawings,
+Art,Typeface,"Hershey Fonts, Roman Complex (A. V. Hershey, U.S. National Bureau of Standards)",https://github.com/kamalmostafa/hershey-fonts,Free with credit,hershey-fonts-free-with-credit,typefaces,
+Art,"Moon: rays, Mare Orientale",Phosphor,,MIT,phosphor-mit,drawings moon-map,
+Art,Alternate typeface,Phosphor,,MIT,phosphor-mit,typefaces,
+Art,Grids and marks,Phosphor,,MIT,phosphor-mit,standard-objects,
+Art,Galaxies,Phosphor,,MIT,phosphor-mit,standard-objects,
+Art,Random stars,Phosphor,,MIT,phosphor-mit,standard-objects,
+Art,Simple shapes,Phosphor,,MIT,phosphor-mit,standard-objects,
+Art,Disks,Phosphor,,MIT,phosphor-mit,standard-objects,
+Art,"Logo, icon",Phosphor,,MIT,phosphor-mit,,

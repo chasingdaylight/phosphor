@@ -11,7 +11,7 @@ test "advance: the show runs fast up to a time" {
     defer bench.deinit();
     try bench.enter("set update 100");
     try bench.enter("set advance 1");
-    // Ten times as fast, and to stop there.
+    // Ten times as fast, then stop there.
     try bench.enter("advance 1:00 /pause");
     try bench.player.advance(3);
     try testing.expectApproxEqAbs(30, bench.player.stage.now, 1e-9);
@@ -60,7 +60,7 @@ test "pause: until the operator goes on, or for a time" {
     try bench.enter("continue");
     try bench.player.advance(101);
     try testing.expectApproxEqAbs(2, bench.player.stage.now, 1e-9);
-    // Without an operator nobody could go on.
+    // Without an operator, nobody could go on.
     bench.player.holds = false;
     try bench.enter("pause");
     try testing.expect(!bench.player.paused);
@@ -133,7 +133,7 @@ test "projector: the cover travels on while the show is paused or runs fast" {
     try bench.player.advance(3);
     try testing.expectApproxEqAbs(1 - 3.0 / travel_seconds, stage.cover.opening, 1e-9);
     try testing.expectEqual(now, stage.now);
-    // A command given during the pause turns it back.
+    // A command during the pause turns it back.
     try bench.enter("projector lenscover open");
     try bench.player.advance(4);
     try testing.expect(bench.player.paused);

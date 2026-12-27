@@ -1,7 +1,7 @@
-//! What is drawn from data files: each line of the files
-//! `../data/*.lines` and `../data/*.dots` is a brightness and
-//! pairs of longitude and latitude in degrees; one pair is a dot, more are
-//! a line. `../data/sources.md` names what each is made from.
+//! Objects drawn from data files. Each line of `../data/*.lines` and
+//! `../data/*.dots` is a brightness and pairs of longitude and latitude in
+//! degrees; one pair is a dot, more are a line. `../data/sources.md` names
+//! the source of each.
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 const vec = @import("../render/vec.zig");

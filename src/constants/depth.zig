@@ -1,8 +1,7 @@
-//! How much light the brightness of a model stands for, for
-//! `../render/depth.zig`.
+//! How much light a model brightness stands for, for `../render/depth.zig`.
 
 /// Brightness, and the binary logarithm of its strength. Measured in models
-/// that a Digistar II compiled.
+/// compiled by a Digistar II.
 pub const table = [_][2]f64{
     .{ 0.1, 103.766 },  .{ 0.2, 106.895 }, .{ 0.25, 107.911 }, .{ 0.3, 109.063 },
     .{ 0.35, 110.353 }, .{ 0.4, 111.651 }, .{ 0.45, 112.962 }, .{ 0.5, 114.273 },

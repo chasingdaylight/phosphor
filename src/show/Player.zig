@@ -1,5 +1,5 @@
-//! Runs show files against a stage: every file playing has its own
-//! clock, and their commands are applied in time order.
+//! Runs show files on a stage. Each has its own clock; their commands are
+//! applied in time order.
 const std = @import("std");
 const act = @import("Action.zig");
 const Ahead = @import("Ahead.zig");
@@ -34,7 +34,7 @@ pub const Message = struct {
     text: []const u8,
 };
 
-/// The runner of commands typed live: no file, stage time as clock.
+/// The runner of live commands: no file, stage time as clock.
 pub const live = 0;
 
 arena: std.mem.Allocator,
@@ -42,38 +42,41 @@ stage: Stage,
 library: *Library,
 site: Site,
 runners: std.ArrayList(Runner) = .empty,
-/// What could not be done, with how often.
+/// What could not be done, and how often.
 notes: std.array_hash_map.String(usize) = .empty,
 messages: std.ArrayList(Message) = .empty,
 box: ButtonBox = .{},
-/// Whether `pause` holds the show; without an operator it must not.
+/// Whether `pause` holds the show; must be false without an operator.
 holds: bool = false,
 paused: bool = false,
-/// The operator's time: it goes on in a pause, and no faster when the
-/// show is run fast.
+/// Operator time: runs on during a pause, and no faster when the show is run
+/// fast.
 time: f64 = 0,
-/// What is left of a pause that ends by itself, in seconds.
+/// Seconds left of a pause that ends by itself.
 nap: ?f64 = null,
 rush: ?pace.Rush = null,
-/// Counts the changes of the pace.
+/// Counts changes of pace.
 turns: u32 = 0,
-/// Milliseconds between two pictures. The usual number is a guess.
+/// Milliseconds between two pictures. The default is a guess.
 update: f64 = 40,
-/// The longest time of the show, in seconds, that one picture may pass
-/// over. The usual number is a guess.
+/// The most show time, in seconds, that one picture may skip. The default is
+/// a guess.
 most_advance: f64 = 1,
 code: TimeCode = .{},
 devices: Devices = .{},
-/// Where `date now` reads the date: the system's clock, or one that read
-/// this when the show time was 0.
+/// The clock for `date now`: that of the system, or one that read this at
+/// show time 0.
 wall: union(enum) { system, show: Moment } = .system,
-/// Reads shapes in the background; without it the show waits for them.
+/// Reads shapes in the background; if null, the show waits for them.
 ahead: ?*Ahead = null,
+/// How many tours have begun.
+tours: u32 = 0,
 /// The number of the file whose own objects are found first.
 scope: u32 = live,
 
 pub const advance = pace.advance;
 pub const runFast = pace.runFast;
+pub const speedOf = pace.speedOf;
 pub const pauseFor = pace.pauseFor;
 pub const goOn = pace.goOn;
 pub const press = buttons.press;
@@ -104,7 +107,7 @@ pub fn say(player: *Player, kind: @FieldType(Message, "kind"), words: []const u8
 
 /// To the operator or, with a slot, to the audience.
 pub fn tell(player: *Player, words: []const u8, dome: ?u8) error{OutOfMemory}!void {
-    if (dome) |slot| return dome_text.put(player.arena, &player.stage, slot, words);
+    if (dome) |slot| return dome_text.put(&player.stage, player.library.text_font, slot, words);
     try player.say(.message, words);
 }
 
@@ -115,21 +118,20 @@ pub fn wallClock(player: *const Player) Moment {
     };
 }
 
-/// Show files still running.
+/// The number of show files still running.
 pub fn playing(player: *const Player) usize {
     var running: usize = 0;
     for (player.runners.items) |runner| running += @intFromBool(!runner.done());
     return running;
 }
 
-/// The library or the site has moved.
+/// Call after the library or the site has moved.
 pub fn resettle(player: *Player, site: Site) void {
     player.site = site;
     player.runners.items[live].where.beside = player.library.root;
 }
 
-/// Changes where names in live commands are looked for. False if there
-/// is no such folder.
+/// Changes the folder for names in live commands. False if it does not exist.
 pub fn enter(player: *Player, name: []const u8) error{OutOfMemory}!bool {
     const where = &player.runners.items[live].where;
     where.directory = try player.library.enter(name, where.*) orelse return false;
@@ -141,7 +143,7 @@ pub fn whereLive(player: *const Player) Library.Where {
     return player.runners.items[live].where;
 }
 
-/// Carries out one line typed by the operator, now.
+/// Carries out a line typed by the operator, now.
 pub fn command(player: *Player, words: []const u8) (parser.Error || error{OutOfMemory})!void {
     const line = try lex.split(player.arena, try player.arena.dupe(u8, words));
     if (line.words.len == 0) return;
@@ -157,8 +159,8 @@ pub fn command(player: *Player, words: []const u8) (parser.Error || error{OutOfM
     try player.hear();
 }
 
-/// Ends the show files that are playing, but for the one that says so.
-/// What they drew stays, and what they set in motion goes on.
+/// Ends all playing show files except the one that asks. What they drew
+/// stays, and what they set in motion goes on.
 pub fn stopFiles(player: *Player, by: usize) error{OutOfMemory}!void {
     var count: usize = 0;
     for (player.runners.items, 0..) |*each, i| {
@@ -174,7 +176,7 @@ pub fn stopFiles(player: *Player, by: usize) error{OutOfMemory}!void {
         try player.arena.print("{d} show file{s} stopped; the global objects stay until reset", .{ count, if (count == 1) "" else "s" }));
 }
 
-/// There is one main file: it ends the one before.
+/// There is only one main file: a new one ends the old.
 pub fn becomeMain(player: *Player, index: usize) error{OutOfMemory}!void {
     for (player.runners.items, 0..) |*each, i| {
         if (i == index or !each.main or each.done()) continue;
@@ -184,7 +186,7 @@ pub fn becomeMain(player: *Player, index: usize) error{OutOfMemory}!void {
     player.runners.items[index].main = true;
 }
 
-/// Refused lines of one show that are told of singly.
+/// How many refused lines of a show are reported one by one.
 const most_refused = 5;
 
 const Includes = struct {
@@ -198,8 +200,8 @@ const Includes = struct {
     }
 };
 
-/// Starts a show file now, from its text, its compiled file or both.
-/// False if it is not found or neither can be read.
+/// Starts a show file now, from its text, its compiled file, or both. False
+/// if not found or neither can be read.
 pub fn play(player: *Player, name: []const u8, where: Library.Where, rate: f64) error{OutOfMemory}!bool {
     const found = try player.library.show(name, where) orelse {
         const text = system_shows.find(name) orelse return false;
@@ -230,7 +232,7 @@ pub fn play(player: *Player, name: []const u8, where: Library.Where, rate: f64) 
     return true;
 }
 
-/// Lets the shapes that a show will ask for be read before.
+/// Queues the shapes that a show will ask for.
 fn readAhead(player: *Player, script: Script, from: Library.Where) error{OutOfMemory}!void {
     const ahead = player.ahead orelse return;
     var where = from;
@@ -241,8 +243,8 @@ fn readAhead(player: *Player, script: Script, from: Library.Where) error{OutOfMe
     };
 }
 
-/// Null if neither the text nor the compiled file can be read. `where` is
-/// for its includes.
+/// Null if neither the text nor the compiled file can be read. `where` is for
+/// includes.
 pub fn scriptOf(player: *Player, found: Library.Pair, where: Library.Where) error{OutOfMemory}!?Script {
     var includes: Includes = .{ .library = player.library, .where = where };
     const joined = try shows.load(player.arena, .{
@@ -257,14 +259,14 @@ pub fn scriptOf(player: *Player, found: Library.Pair, where: Library.Where) erro
     return joined.script;
 }
 
-/// Tells what the library has to say of the files it read.
+/// Passes on the remarks of the library on the files it read.
 pub fn hear(player: *Player) error{OutOfMemory}!void {
     const said = player.library.remarks.items;
     for (said) |words| try player.note("{s}", .{words});
     player.library.remarks.clearRetainingCapacity();
 }
 
-/// Before a show that starts from nothing.
+/// Called before a show; does nothing if another is playing.
 fn begin(player: *Player, name: []const u8, script: Script) error{OutOfMemory}!void {
     if (player.playing() > 0) return;
     player.code.known = null;
@@ -273,7 +275,7 @@ fn begin(player: *Player, name: []const u8, script: Script) error{OutOfMemory}!v
     for (script.cues) |cue| switch (cue.action) {
         .beam => |on| beam = beam or on,
         .lens_cover => |open| cover = cover or open,
-        // It may turn them on.
+        // That show may turn them on.
         .play => return,
         else => {},
     };

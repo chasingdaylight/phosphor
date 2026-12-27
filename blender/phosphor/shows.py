@@ -1,6 +1,6 @@
 """File, Import, Digistar II show; and what makes a scene a dome."""
 
-# Blender's properties are annotations that are not types.
+# Blender properties are annotations that are not types.
 # flake8: noqa: F722, F821
 # pyright: reportInvalidTypeForm=false
 
@@ -46,7 +46,7 @@ class PHOSPHOR_OT_set_up(bpy.types.Operator):
 
 
 class PHOSPHOR_OT_import_show(bpy.types.Operator, ImportHelper):
-    """Play a Digistar II show on this scene's timeline"""
+    """Play a Digistar II show on the timeline of this scene"""
 
     bl_idname = 'import_scene.phosphor_show'
     bl_label = 'Import Digistar II Show'

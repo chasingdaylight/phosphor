@@ -2,18 +2,18 @@
 //!
 //! Source: E. M. Standish and J. G. Williams, "Keplerian Elements for
 //! Approximate Positions of the Major Planets", JPL,
-//! <https://ssd.jpl.nasa.gov/planets/approx_pos.html>. Both tables, the
-//! formula and the rows for Pluto are from there; see `../data/sources.md`.
-//! What `planet_waves.zig` has is added to the first.
+//! <https://ssd.jpl.nasa.gov/planets/approx_pos.html>: both tables, the
+//! formula, and the rows for Pluto; see `../data/sources.md`. The values of
+//! `planet_waves.zig` are added to the first table.
 const Name = @import("../sky/Name.zig").Name;
 
-/// Centuries from J2000: from when to when the first table alone is
-/// used, and how long it takes to pass into the other.
+/// Centuries from J2000: the range in which only the first table is used, and
+/// how long the change to the other takes.
 pub const near_from = -2.0;
 pub const near_to = 0.5;
 pub const passing = 0.5;
 
-/// A value at J2000, and how much it changes in a century.
+/// A value at J2000, and its change per century.
 pub const Moving = struct {
     at_j2000: f64,
     per_century: f64 = 0,
@@ -37,11 +37,12 @@ pub const Elements = struct {
     sway: Sway = .{},
 };
 
-/// What the great planets do to one another, in degrees of longitude:
+/// The effect of the great planets on one another, in degrees of longitude:
 /// `square` times the square of the centuries, and a slow swing.
 const Sway = struct { square: f64 = 0, cosine: f64 = 0, sine: f64 = 0, degrees_per_century: f64 = 0 };
 
-/// JPL's table 1, for 1800 to 2050. The Earth stands for the middle of the Earth and the Moon.
+/// JPL table 1, for 1800 to 2050. The Earth stands for the middle of the
+/// Earth and the Moon.
 pub fn near(name: Name) ?Elements {
     return switch (name) {
         .mercury => .{
@@ -108,7 +109,7 @@ pub fn near(name: Name) ?Elements {
             .perihelion = .{ .at_j2000 = 44.96476227, .per_century = -0.32241464 },
             .node = .{ .at_j2000 = 131.78422574, .per_century = -0.00508664 },
         },
-        // From the edition of 2020; JPL has since taken Pluto out.
+        // From the 2020 edition; JPL has since removed Pluto.
         .pluto => .{
             .axis = .{ .at_j2000 = 39.48211675, .per_century = -0.00031596 },
             .eccentricity = .{ .at_j2000 = 0.2488273, .per_century = 0.0000517 },
@@ -121,7 +122,7 @@ pub fn near(name: Name) ?Elements {
     };
 }
 
-/// JPL's table 2a, for 3000 BC to 3000 AD, with table 2b as `sway`.
+/// JPL table 2a, for 3000 BC to 3000 AD, with table 2b as `sway`.
 pub fn far(name: Name) ?Elements {
     return switch (name) {
         .mercury => .{
@@ -192,7 +193,7 @@ pub fn far(name: Name) ?Elements {
             .node = .{ .at_j2000 = 131.78635853, .per_century = -0.00606302 },
             .sway = .{ .square = -0.00041348, .cosine = 0.68346318, .sine = -0.10162547, .degrees_per_century = 7.67025 },
         },
-        // From the edition of 2020; JPL has since taken Pluto out.
+        // From the 2020 edition; JPL has since removed Pluto.
         .pluto => .{
             .axis = .{ .at_j2000 = 39.48686035, .per_century = 0.00449751 },
             .eccentricity = .{ .at_j2000 = 0.24885238, .per_century = 0.00006016 },

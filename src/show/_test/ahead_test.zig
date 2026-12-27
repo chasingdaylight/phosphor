@@ -39,7 +39,7 @@ const Bench = struct {
         return &bench.player.stage.bodies.items[bench.player.stage.find(name).?];
     }
 
-    /// Until everything is read.
+    /// Waits until everything is read.
     fn wait(bench: *Bench) !void {
         for (0..5000) |_| {
             _ = try bench.ahead.poll(&bench.player);
@@ -76,7 +76,7 @@ test "ahead: a show goes on while its shapes are read" {
     try testing.expectEqual(bench.body("a").shape, bench.body("b").shape);
     try testing.expect(bench.body("c").shape == null and bench.body("c").awaited == null);
     try testing.expect(bench.player.notes.contains("file not found: nothing"));
-    // What comes later was read as well, and is there at once.
+    // Later shapes were read as well, and are there at once.
     try bench.player.advance(6);
     try testing.expectEqual(1, bench.body("a").shape.?.frames[0].?.records.len);
 }
@@ -93,7 +93,7 @@ test "ahead: what was asked for before the files changed is read again" {
     try bench.library.changed("one.vla");
     try bench.wait();
     try testing.expectEqual(2, bench.body("a").shape.?.frames[0].?.records.len);
-    // Something else in the meantime counts.
+    // A change in the meantime counts.
     try bench.library.changed("one.vla");
     try bench.player.command("adjust a definition picture one");
     try bench.player.command("adjust a definition null");

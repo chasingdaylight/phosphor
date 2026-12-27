@@ -1,7 +1,7 @@
 """What the user sets: the add-on's preferences, the scene's and the
 objects' properties."""
 
-# Blender's properties are annotations that are not types.
+# Blender properties are annotations that are not types.
 # flake8: noqa: F722, F821
 # pyright: reportInvalidTypeForm=false
 
@@ -18,7 +18,7 @@ from . import client
 
 
 def changed(_self, context):
-    """Has the viewports draw again."""
+    """Redraws the viewports."""
     for window in context.window_manager.windows:
         for area in window.screen.areas:
             if area.type == 'VIEW_3D':
@@ -26,7 +26,7 @@ def changed(_self, context):
 
 
 def object_changed(self, _context):
-    """The dependency graph does not follow an add-on's properties."""
+    """The dependency graph does not follow add-on properties."""
     self.id_data.update_tag()
 
 
@@ -76,7 +76,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
         update=changed,
         description='The frame at which the show begins',
     )
-    # These two as in src/constants/theater.zig.
+    # These two match src/constants/theater.zig.
     exposure: FloatProperty(
         name='Brightness',
         default=75,

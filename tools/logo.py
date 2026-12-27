@@ -1,4 +1,4 @@
-"""Generate the logo in docs/images/logo and the program's icon in src/gui.
+"""Generate the logo in docs/images/logo and the program icon in src/gui.
 
 Usage: python tools/logo.py [--chrome CHROME_EXE]
 
@@ -22,7 +22,7 @@ import tempfile
 # From src/gui/theme.zig.
 PHOSPHOR = '#9cff7a'
 
-# Tail, head, spot and glow.
+# Tail, head, spot, and glow.
 DARK = ('#2a6236', PHOSPHOR, '#f4ffee', PHOSPHOR)
 SMALL = ('#3f8a45', *DARK[1:])
 MONO = ('currentColor', 'currentColor', 'currentColor', None)
@@ -32,7 +32,7 @@ LETTERS = {'': '#e2d7bb', '-light': '#1f2a23', '-mono': 'currentColor'}
 FIT = .78
 FIT_MONO = .82
 
-# The monitor's beige cabinet, the recess around its tube and the tube,
+# The beige cabinet of the monitor, the recess around its tube, and the tube,
 # top to bottom or center to edge.
 CASE = ('#e2d7bb', '#c0b290')
 EDGE = '#f6efdc'
@@ -70,7 +70,7 @@ def beam_point(s, cx, cy):
 
 
 def beam(cx, cy, width, spot, end, colors):
-    """The "p", its dome centered on cx, cy; end is the spot's angle."""
+    """The "p", its dome centered on cx, cy; end is the angle of the spot."""
     tail, head, core, glow = colors
     total = STEM + RADIUS * math.radians(180 + end)
     x, y = beam_point(total, cx, cy)
@@ -128,7 +128,7 @@ def gradient(name, top, bottom):
 
 
 def monitor(small=False, round_case=False, bold=False):
-    """The "p" on the operator's preview monitor: a dome master."""
+    """The "p" on the operator preview monitor: a dome master."""
     width, spot, end = (58, 48, 90) if small else (28, 27, 104)
     screen, scale = (222, .94) if small else (196, FIT)
     if bold:
@@ -167,7 +167,7 @@ def monitor(small=False, round_case=False, bold=False):
     body += (f'<g{bloom} transform="translate(264 250) scale({scale}) '
              f'translate(-256 -256)">{letter}</g>')
     if not small:
-        # The room's light on the glass.
+        # The room light on the glass.
         body += ('<path d="M85 208A177 177 0 0 1 168 102" fill="none" '
                  'stroke="#fff" stroke-opacity=".13" stroke-width="9" '
                  'stroke-linecap="round"/>')

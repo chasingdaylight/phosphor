@@ -1,13 +1,13 @@
-//! The names of the variables that hold the site's settings, in the
-//! environment and in the file `site_info`, for `../site/Settings.zig`.
+//! The names of the variables with the site settings, in the environment and
+//! in the file `site_info`, for `../site/Settings.zig`.
 
-// The Digistar's own.
+// Digistar variables.
 
 pub const site = "DS_SITE";
 pub const latitude = "DS_SITE_LATITUDE";
 pub const longitude = "DS_SITE_LONGITUDE";
 
-// Phosphor's.
+// Phosphor variables.
 
 pub const dsuser = "PHOSPHOR_DSUSER";
 pub const ad = "PHOSPHOR_AD";
@@ -16,6 +16,7 @@ pub const time_zone = "PHOSPHOR_TIME_ZONE";
 pub const defocus_core = "PHOSPHOR_DEFOCUS_CORE";
 pub const defocus_penumbra = "PHOSPHOR_DEFOCUS_PENUMBRA";
 pub const defocus_share = "PHOSPHOR_DEFOCUS_SHARE";
+pub const text_font = "PHOSPHOR_TEXT_FONT";
 pub const scrollback = "PHOSPHOR_SCROLLBACK";
 pub const theater_diameter = "PHOSPHOR_THEATER_DIAMETER";
 pub const theater_tilt = "PHOSPHOR_THEATER_TILT";
@@ -30,8 +31,8 @@ pub const stars_hyg = "PHOSPHOR_STARS_HYG";
 pub const stars_gaia = "PHOSPHOR_STARS_GAIA";
 pub const stars_hipparcos = "PHOSPHOR_STARS_HIPPARCOS";
 pub const stars_yale = "PHOSPHOR_STARS_YALE";
-/// After the name of a star catalog's variable: where to download it.
+/// Added to the variable of a star catalog: where to download it.
 pub const mirrors_suffix = "_MIRRORS";
 
-/// Variables that begin so are settings; others may stand for a folder.
+/// Variables with these prefixes are settings; others may stand for a folder.
 pub const prefixes = [_][]const u8{ "DS_", "PHOSPHOR_" };

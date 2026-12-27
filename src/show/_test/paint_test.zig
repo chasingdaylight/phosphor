@@ -5,7 +5,7 @@ const Painter = @import("../paint.zig").Painter;
 
 const testing = std.testing;
 
-/// The width in pixels of the widest mark drawn.
+/// Width in pixels of the widest mark drawn.
 fn widest(bench: *Bench) !f32 {
     var raster: Raster = .collector(testing.allocator, testing.io, 1000);
     defer raster.deinit();

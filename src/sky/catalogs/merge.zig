@@ -1,6 +1,6 @@
-//! Gives the stars the values of a downloaded catalog. Which stars there
-//! are, their numbers and their names stay as they were: shows count on
-//! them. A star, or a value, that the catalog lacks stays too.
+//! Gives the stars the values of a downloaded catalog. The set of stars,
+//! their numbers, and their names stay the same: shows count on them. A star
+//! or a value missing in the catalog also stays.
 const std = @import("std");
 const physical = @import("../../constants/physical.zig");
 const matching = @import("../../constants/star_matching.zig").catalog;
@@ -18,7 +18,7 @@ const Index = struct {
     entries: []const Entry,
     by_hr: std.AutoHashMapUnmanaged(u32, u32) = .empty,
     by_hd: std.AutoHashMapUnmanaged(u32, u32) = .empty,
-    /// Numbers of the entries, from the south to the north.
+    /// Entry numbers, from south to north.
     by_dec: []u32 = &.{},
 
     fn init(arena: std.mem.Allocator, entries: []const Entry) error{OutOfMemory}!Index {
@@ -32,7 +32,7 @@ const Index = struct {
         return index;
     }
 
-    /// Of the parts of a double star with one number, the brighter.
+    /// Keeps the brighter part of a double star with one number.
     fn keep(index: *Index, arena: std.mem.Allocator, map: *std.AutoHashMapUnmanaged(u32, u32), number: u32, i: u32) error{OutOfMemory}!void {
         const slot = try map.getOrPut(arena, number);
         if (!slot.found_existing or light(index.entries[i]) < light(index.entries[slot.value_ptr.*])) slot.value_ptr.* = i;
@@ -107,6 +107,6 @@ fn change(arena: std.mem.Allocator, star: *Star, entry: *const Entry) error{OutO
         star.velocity = vec.add(vec.scale(across, distance * millennium), vec.scale(way, (entry.away orelse 0) * physical.light_years_per_km_s));
     } else star.velocity = vec.scale(star.velocity, distance / before);
     if (entry.magnitude) |magnitude| star.magnitude = magnitude;
-    // The entries go when the stars are made.
+    // The entries are freed when the stars are made.
     if (entry.spectral.len > 0) star.spectral = try arena.dupe(u8, entry.spectral);
 }

@@ -1,4 +1,4 @@
-//! Reads the file of a star catalog, packed with gzip or not.
+//! Reads a star catalog file, packed with gzip or not.
 const std = @import("std");
 const limits = @import("../../constants/limits.zig");
 const catalogs = @import("../../constants/star_catalogs.zig");
@@ -11,10 +11,10 @@ const flate = std.compress.flate;
 
 pub const Error = Entry.ReadError || std.Io.Dir.ReadFileAllocError || error{ BadGzip, TooFewStars };
 
-/// Of the packed and of the unpacked file.
+/// For both the packed and the unpacked file.
 pub const max_bytes = limits.file_bytes;
 
-/// The built-in stars with the values that the file has for them.
+/// The built-in stars with the values from the file.
 pub fn stars(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, source: Source, file: []const u8) Error!merging.Merged {
     const usual: Stars = try .init(arena);
     var scratch: std.heap.ArenaAllocator = .init(gpa);

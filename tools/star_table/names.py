@@ -5,7 +5,7 @@ fetched once into the cache folder:
   Astronomical Union has approved
 - the remarks of the Bright Star Catalogue (V/50 at VizieR): older names
   and other spellings
-- Wikidata: the names in Chinese, Japanese and Korean, of a star or of the
+- Wikidata: the names in Chinese, Japanese, and Korean, of a star or of the
   double star that it is a part of. Of its English names, which anyone may
   add, only those listed here (ALSO)
 
@@ -71,7 +71,7 @@ SCRIPT = {
     "ja": re.compile(f"[{KANA}\u4e00-\u9fff]+"),
     "ko": re.compile("[\uac00-\ud7a3]+"),
 }
-# What a constellation, a letter in one, a cluster, a galaxy or a pair has:
+# What a constellation, a letter in one, a cluster, a galaxy, or a pair has:
 # no star.
 NO_STAR = {"zh": re.compile("(?<!帝)座$|座.+星$|星[团團系雲云]$|和"),
            "ja": re.compile("座|星[団系雲]$"),
@@ -164,7 +164,7 @@ def is_name(text, language):
 
 
 def told(cache, by_hr):
-    """From Wikidata, the best first: language, name and HD number of the
+    """From Wikidata, the best first: language, name, and HD number of the
     names, and the same of the labels that are no names."""
     codes = [code for group in LANGUAGES.values() for code in group]
     asked = ", ".join(f'"{code}"' for code in codes)
@@ -203,7 +203,7 @@ def names(cache, stars, letters, magnitude):
     source = collections.defaultdict(list)
     taken = set()
     for mark, listed in lists.items():
-        # Python's sort keeps the order of a list among equals.
+        # Python sorting keeps the order of a list among equals.
         for language, name, hd in sorted(
                 listed, key=lambda it: (it[2] not in known, order[it[2]])):
             if name.lower() not in taken:

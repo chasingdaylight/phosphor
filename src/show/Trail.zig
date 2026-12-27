@@ -1,14 +1,14 @@
-//! The path a body leaves.
+//! The path a body leaves behind.
 const std = @import("std");
 const vec = @import("../render/vec.zig");
 
 const Trail = @This();
 
 const most = 4096;
-/// Shortest piece, as a part of the distance.
+/// Shortest piece, relative to the distance.
 const piece = 0.004;
 
-/// The last `most` points; `next` is where the oldest is once full.
+/// The last `most` points; once full, `next` is the oldest.
 points: *[most]vec.Vec,
 count: usize = 0,
 next: usize = 0,
@@ -27,7 +27,7 @@ pub fn add(trail: *Trail, point: vec.Vec) void {
     trail.count = @min(trail.count + 1, most);
 }
 
-/// From the oldest on.
+/// Counted from the oldest.
 pub fn at(trail: *const Trail, index: usize) vec.Vec {
     return trail.points[(trail.next + most - trail.count + index) % most];
 }

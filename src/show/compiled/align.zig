@@ -1,15 +1,15 @@
-//! Finds which commands of two lists belong together.
+//! Matches up the commands of two lists.
 const std = @import("std");
 
 // cspell:ignore abcyde abxcde
 
-/// The table for lists that differ in the middle is kept below this size;
-/// longer ones are gone through once.
+/// Limit on the table size for lists that differ in the middle; longer lists
+/// get a single pass.
 const most_cells = 1 << 22;
 const look_ahead = 200;
 
-/// For each item of the first list its partner in the second, in rising
-/// order. `context.same(i, k)` compares two of them.
+/// For each item of the first list, its partner in the second, in rising
+/// order. `context.same(i, k)` compares two items.
 pub fn pairs(arena: std.mem.Allocator, first: usize, second: usize, context: anytype) error{OutOfMemory}![]?u32 {
     const partner = try arena.alloc(?u32, first);
     @memset(partner, null);
@@ -29,7 +29,7 @@ pub fn pairs(arena: std.mem.Allocator, first: usize, second: usize, context: any
     return partner;
 }
 
-/// The longest common part.
+/// The longest common subsequence.
 fn longest(arena: std.mem.Allocator, partner: []?u32, head: usize, rows: usize, columns: usize, context: anytype) error{OutOfMemory}!void {
     const wide = columns + 1;
     const table = try arena.alloc(u32, (rows + 1) * wide);

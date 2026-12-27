@@ -1,4 +1,4 @@
-//! The canvas and the panes: what depends on the window's size.
+//! The canvas and the panes: what depends on the window size.
 const std = @import("std");
 const Box = @import("Box.zig");
 const ButtonPane = @import("ButtonPane.zig");
@@ -13,7 +13,7 @@ const Player = @import("../show/Player.zig");
 
 const Screen = @This();
 
-/// The status line, the dials and the list that opens from them.
+/// The status line, the dials, and the list that opens from them.
 pub const most_parts = 3;
 
 canvas: Canvas,
@@ -55,7 +55,7 @@ pub fn deinit(screen: *Screen) void {
     screen.canvas.deinit();
 }
 
-/// Of the line below the audience's view.
+/// Height of the line below the audience view.
 pub fn lineHeight(screen: *const Screen) i32 {
     return screen.font.height + 4;
 }
@@ -69,7 +69,7 @@ pub fn statusBar(screen: *const Screen) StatusBar {
     };
 }
 
-/// Draws only what changes with every picture; null if it did not.
+/// Draws only what changes with every picture; null if nothing changed.
 pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, blink: bool) ?*Canvas {
     const canvas = &screen.canvas;
     var parts: std.ArrayList(Box) = .initBuffer(&screen.parts);
@@ -86,6 +86,14 @@ pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, blink: bool) 
     canvas.sync();
     canvas.parts = parts.items;
     return canvas;
+}
+
+/// Shown in place of the dome while nobody draws it.
+pub fn drawAbsent(screen: *Screen, words: []const u8) void {
+    const box = screen.dome;
+    screen.canvas.fill(box, theme.bezel);
+    const width = @as(i32, @intCast(words.len)) * screen.font.width;
+    screen.canvas.text(screen.font, box.x + @divTrunc(box.width - width, 2), box.y + @divTrunc(box.height - screen.font.height, 2), box, theme.faint, words);
 }
 
 pub fn drawAudienceLine(screen: *Screen, has_gpu: bool, walking: bool) void {

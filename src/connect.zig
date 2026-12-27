@@ -1,8 +1,8 @@
-//! Connects to servers as `std` does, but on Windows tells a network that
-//! cannot be reached, or that does not answer, for what it is. `std` takes
-//! all but a refusal for unexpected, and a debug build prints a stack trace
-//! for each of the server's addresses; one of IPv6 fails so wherever there is
-//! no IPv6. What is truly unexpected is still told so.
+//! Connects to servers as `std` does, but on Windows reports an unreachable
+//! or silent network as such. `std` treats every failure but a refusal as
+//! unexpected, and a debug build prints a stack trace for each server
+//! address; IPv6 addresses always fail so where there is no IPv6. Truly
+//! unexpected failures are still reported as unexpected.
 const std = @import("std");
 const sysinfo = @import("builtin");
 
@@ -10,7 +10,7 @@ const windows = std.os.windows;
 const net = std.Io.net;
 const Threaded = std.Io.Threaded;
 
-/// `io` with such connections; `table` must stay as long as they are used.
+/// `io` with such connections; `table` must outlive their use.
 pub fn telling(io: std.Io, table: *std.Io.VTable) std.Io {
     table.* = io.vtable.*;
     if (sysinfo.target.os.tag == .windows) table.netConnectIp = connectIp;

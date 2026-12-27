@@ -1,4 +1,4 @@
-//! The bodies of the solar system that shows know by name.
+//! The solar system bodies that shows know by name.
 const std = @import("std");
 
 pub const Name = enum {
@@ -47,7 +47,7 @@ pub const Name = enum {
     nereid,
     charon,
     halley,
-    // The operator's own, by the planet editor.
+    // Bodies of the operator, set in the planet editor.
     asteroid1,
     asteroid2,
     asteroid3,

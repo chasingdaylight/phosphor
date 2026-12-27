@@ -1,5 +1,5 @@
-//! The list that opens from a dial's menu: what the dial turns, and on a
-//! second page, of which object.
+//! The list that opens from the menu of a dial: what the dial turns and, on
+//! a second page, of which object.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -25,16 +25,16 @@ const Item = union(enum) {
 
 index: usize,
 page: Page = .variables,
-/// Whose the variables are; null for the observer's.
+/// The owner of the variables; null for the observer.
 object: ?Dials.Object,
-/// The first entry shown, and the one under the mouse or the keys.
+/// The first visible entry, and the one under the mouse or the keys.
 first: usize = 0,
 picked: usize = 0,
-/// Where it was drawn last, and how many entries there is room for.
+/// Where it was last drawn, and how many entries fit.
 box: Box = .{},
 room: usize = 1,
 
-/// The present choice is picked.
+/// Starts with the present choice picked.
 pub fn init(dials: *const Dials, stage: *const Stage, index: usize) DialChoice {
     const dial = dials.dials[index];
     var choice: DialChoice = .{ .index = index, .object = dial.object };
@@ -50,8 +50,8 @@ fn item(choice: *const DialChoice, stage: *const Stage, wanted: usize) ?Item {
     var at: usize = 0;
     switch (choice.page) {
         .variables => for (std.enums.values(Dials.Variable)) |variable| {
-            // Those of the observer that are no object's, like the date,
-            // stay within reach.
+            // Observer variables that no object has, like the date, are always
+            // listed.
             if (!Dials.fits(variable, choice.object == null) and !Dials.fits(variable, true)) continue;
             at += 1;
             if (at == wanted) return .{ .variable = variable };
@@ -71,7 +71,7 @@ fn count(choice: *const DialChoice, stage: *const Stage) usize {
     return at;
 }
 
-/// Takes the entry that is picked. True if the list is done with.
+/// Takes the picked entry. True if the list can close.
 fn take(choice: *DialChoice, dials: *Dials, stage: *const Stage) bool {
     switch (choice.item(stage, choice.picked) orelse return true) {
         .of => {
@@ -89,7 +89,7 @@ fn take(choice: *DialChoice, dials: *Dials, stage: *const Stage) bool {
     return false;
 }
 
-/// The dial keeps what it turns, if the object has that.
+/// The dial keeps its variable if the object has it.
 fn turnTo(choice: *DialChoice, dials: *Dials, object: ?Dials.Object) void {
     const variable = dials.dials[choice.index].variable;
     const kept = Dials.fits(variable, object == null) or Dials.fits(variable, true);
@@ -97,12 +97,12 @@ fn turnTo(choice: *DialChoice, dials: *Dials, object: ?Dials.Object) void {
     dials.choose(choice.index, if (kept) variable else .none, object);
 }
 
-/// True if the list is done with.
+/// True if the list can close.
 pub fn click(choice: *DialChoice, dials: *Dials, stage: *const Stage, x: i32, y: i32) bool {
     return if (choice.hover(stage, x, y)) choice.take(dials, stage) else false;
 }
 
-/// False if there is no entry.
+/// False if there is no entry at the point.
 pub fn hover(choice: *DialChoice, stage: *const Stage, x: i32, y: i32) bool {
     if (!choice.box.holds(x, y)) return false;
     const row: usize = @intCast(@divTrunc((y - choice.box.y) * @as(i32, @intCast(choice.room)), choice.box.height));
@@ -117,7 +117,7 @@ pub fn scroll(choice: *DialChoice, stage: *const Stage, lines: i32) void {
     choice.picked = std.math.clamp(choice.picked, choice.first, choice.first + choice.room - 1);
 }
 
-/// True if the list is done with.
+/// True if the list can close.
 pub fn press(choice: *DialChoice, dials: *Dials, stage: *const Stage, key: Key) bool {
     const last = choice.count(stage) - 1;
     choice.picked = switch (key) {
@@ -135,7 +135,7 @@ pub fn press(choice: *DialChoice, dials: *Dials, stage: *const Stage, key: Key) 
     return false;
 }
 
-/// Below or above `menu`, where there is more room, within `limits`.
+/// Below or above `menu`, whichever has more room, within `limits`.
 pub fn draw(choice: *DialChoice, canvas: *Canvas, stage: *const Stage, font: Canvas.Font, menu: Box, limits: Box) void {
     const all = choice.count(stage);
     const under = limits.bottom() - menu.bottom();

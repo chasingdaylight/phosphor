@@ -1,12 +1,12 @@
-//! The buttons beside the button box, for the projector and for the show
-//! as a whole. A lamp follows the state itself, whoever changed it.
+//! The buttons beside the button box, for the projector and the whole show. A
+//! lamp follows the state itself, whoever changed it.
 const apply = @import("apply.zig").apply;
 const Player = @import("Player.zig");
 const Script = @import("Script.zig");
 const Action = @import("Action.zig").Action;
 const Verb = @import("words.zig").Verb;
 
-/// What a label may take.
+/// Size limit of a label.
 pub const label_columns = 7;
 pub const label_rows = 3;
 
@@ -17,14 +17,14 @@ pub const System = enum {
     stop,
     pause,
 
-    /// The lens cover's lamp warns: it is lit while the cover is closed or
+    /// The lens cover lamp is a warning: lit while the cover is closed or
     /// closing.
     pub fn lit(button: System, player: *const Player) bool {
         return switch (button) {
             .lens => player.stage.cover.wanted == .closed,
             .beam => player.stage.beam_on,
             .pause => player.paused,
-            // Only while it is pressed, which the window knows.
+            // Lit only while pressed, which the window knows.
             .stop => false,
         };
     }
@@ -40,8 +40,8 @@ pub const System = enum {
         };
     }
 
-    /// The same as the commands `projector lenscover`, `projector beam`,
-    /// `pause` and `continue`, and `stop` with `reset`.
+    /// Same as the commands `projector lenscover`, `projector beam`, `pause` and
+    /// `continue`, and `stop` with `reset`.
     pub fn press(button: System, player: *Player) error{OutOfMemory}!void {
         const lit_now = button.lit(player);
         switch (button) {

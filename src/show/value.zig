@@ -1,4 +1,4 @@
-//! Numbers, angles and distances as show files write them.
+//! Numbers, angles, and distances as show files write them.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 
@@ -7,8 +7,8 @@ pub fn number(text: []const u8) ?f64 {
     return if (std.math.isFinite(value)) value else null;
 }
 
-/// `[-]a[:b[:c]]` with decimals in any field, as a + b/60 + c/3600:
-/// degrees, or hours for a right ascension.
+/// `[-]a[:b[:c]]` with decimals in any field, as a + b/60 + c/3600: degrees,
+/// or hours for a right ascension.
 pub fn angle(text: []const u8) ?f64 {
     if (text.len == 0) return null;
     const negative = text[0] == '-';
@@ -30,8 +30,8 @@ pub fn angle(text: []const u8) ?f64 {
 
 const Unit = enum { ly, km, au, miles };
 
-/// Light years per unit, which may be shortened, so that `m` is a mile.
-/// Null for an unknown one.
+/// Light years per unit; null if unknown. Units may be shortened, so `m` is a
+/// mile.
 pub fn unitSize(unit: []const u8) ?f64 {
     if (unit.len == 0) return null;
     for (std.enums.values(Unit)) |tag| if (std.ascii.startsWithIgnoreCase(@tagName(tag), unit)) return switch (tag) {
@@ -43,7 +43,7 @@ pub fn unitSize(unit: []const u8) ?f64 {
     return null;
 }
 
-/// Degrees within half a turn, as every angle is kept that is no rate.
+/// Degrees within half a turn, as all angles except rates are kept.
 pub fn wrapped(degrees: f64) f64 {
     const left = @rem(degrees, 360);
     return if (@abs(left) > 180) left - std.math.copysign(@as(f64, 360), left) else left;
@@ -54,19 +54,19 @@ pub fn hours(degrees: f64) f64 {
     return @mod(degrees, 360) / physical.degrees_per_hour;
 }
 
-/// 0 for less than `least`, so that no zero is told with a sign.
+/// 0 for less than `least`, to avoid showing a zero with a sign.
 pub fn plain(degrees: f64, least: f64) f64 {
     return if (@abs(degrees) < least) 0 else degrees;
 }
 
-/// A distance in light years at `words[at.*]`, with its unit glued
-/// on or in the next word; advances `at` past what it used.
+/// A distance in light years at `words[at.*]`, with its unit glued on or in
+/// the next word; advances `at` past what it used.
 pub fn distance(words: []const []const u8, at: *usize) ?f64 {
     if (at.* >= words.len) return null;
     const word = words[at.*];
     var split = word.len;
     while (split > 0 and std.ascii.isAlphabetic(word[split - 1])) split -= 1;
-    // An exponent's `e` is a letter too.
+    // The `e` of an exponent is also a letter.
     if (number(word)) |only| {
         at.* += 1;
         if (at.* < words.len) {

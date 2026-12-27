@@ -1,12 +1,12 @@
-//! The 160-byte header shared by `.vl` and `.af` files: forty
-//! big-endian 32-bit words.
+//! The 160-byte header shared by `.vl` and `.af` files: forty big-endian
+//! 32-bit words.
 const std = @import("std");
 const codes = @import("../constants/compiled_model.zig");
 
 pub const Error = error{
     OutOfMemory,
     NegativeCount,
-    /// A string or data offset lies outside the file or out of order.
+    /// A string or data offset is outside the file or out of order.
     OffsetOutOfRange,
 };
 

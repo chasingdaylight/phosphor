@@ -1,6 +1,5 @@
-//! Reads a show file as the Digistar's compiler did, for a person who
-//! writes one: what is refused, and what Phosphor lets pass but the
-//! Digistar did not.
+//! Checks a show file as the Digistar compiler did, for its author: what is
+//! refused, and what Phosphor accepts but the Digistar did not.
 const std = @import("std");
 const Action = @import("Action.zig").Action;
 const explain = @import("explain.zig");
@@ -8,18 +7,18 @@ const lex = @import("lex.zig");
 const parser = @import("parse.zig");
 
 pub const Flaw = struct {
-    /// From 1.
+    /// Counted from 1.
     line: u32,
     /// The part of the line at fault, in bytes.
     start: usize,
     end: usize,
-    /// Phosphor refuses it too.
+    /// Phosphor also refuses it.
     refused: bool,
     words: []const u8,
 };
 
-/// Tells whether a name needs no declaration; with `star`, a star's name
-/// does not either.
+/// Tells whether a name needs no declaration; `star` also allows the names of
+/// stars.
 pub const Known = struct {
     context: *anyopaque,
     has: *const fn (context: *anyopaque, name: []const u8, star: bool) error{OutOfMemory}!bool,
@@ -35,7 +34,7 @@ const Checker = struct {
     raw: []const u8 = "",
     number: u32 = 0,
 
-    /// `part` is a part of the line, or null for its end.
+    /// `part` is a slice of the line, or null for its end.
     fn add(checker: *Checker, part: ?[]const u8, refused: bool, words: []const u8) error{OutOfMemory}!void {
         const code = lex.stripComment(checker.raw);
         const end = if (code.len > 0) offsetIn(checker.raw, code) + code.len else 0;
@@ -90,7 +89,7 @@ const Checker = struct {
                     try checker.add(it.name, false, "declared before in this file");
                 }
             },
-            // What it declares is not known here.
+            // What it declares is unknown here.
             .include => checker.known = null,
             .end => return false,
             else => {},
@@ -127,14 +126,14 @@ const Checker = struct {
             .save => |name| if (name) |it| try checker.object(it),
             else => {},
         }
-        // The target of `set` is this one already.
+        // The target of `set` was checked above.
         if (action == .set) return;
         const target = line.option(.object) orelse return;
         if (target.args.len > 0) try checker.object(target.args[0]);
     }
 
-    /// What no command takes: words after its end, and a qualifier that
-    /// a file name has swallowed.
+    /// Finds what no command takes: words after its end, and a qualifier
+    /// swallowed by a file name.
     fn leftOver(checker: *Checker, line: lex.Line, action: Action) error{OutOfMemory}!void {
         const path = switch (action) {
             .play => |it| it.path,
@@ -181,14 +180,13 @@ fn isGoto(action: Action) bool {
     };
 }
 
-/// Where `part` is in `whole`, of which it is a part.
+/// The offset of `part`, a slice of `whole`.
 fn offsetIn(whole: []const u8, part: []const u8) usize {
     return @intFromPtr(part.ptr) - @intFromPtr(whole.ptr);
 }
 
-/// The flaws in the order of the lines. They live in `arena`. `known` is
-/// null if undeclared objects are not to be looked for, as in a part of a
-/// show.
+/// The flaws in line order, in `arena`. A null `known` skips the search for
+/// undeclared objects, as for a part of a show.
 pub fn check(arena: std.mem.Allocator, text: []const u8, known: ?Known) error{OutOfMemory}![]const Flaw {
     var checker: Checker = .{ .arena = arena, .known = known };
     var lines = std.mem.splitScalar(u8, text, '\n');

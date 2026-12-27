@@ -1,9 +1,7 @@
 const std = @import("std");
 const App = @import("../App.zig");
 const Bench = @import("Bench.zig");
-const Box = @import("../Box.zig");
-const Renderer = @import("../Renderer.zig");
-const Buffer = @import("../../gpu/Buffer.zig");
+const Canvas = @import("../Canvas.zig");
 const show_clock = @import("../show_clock.zig");
 const usual = @import("../../constants/dials.zig");
 const Stage = @import("../../show/Stage.zig");
@@ -55,7 +53,7 @@ test "dials: a value is typed, pasted, dropped, and applied on leaving" {
     const field = app.screen.?.dials.valueBox(4);
     try bench.click(field);
     for ("250") |char| try app.handle(.{ .char = char });
-    // Not into the command line.
+    // Not typed into the command line.
     try testing.expectEqual(0, app.console.line.items.len);
     try app.handle(.{ .key = .enter });
     try testing.expectApproxEqAbs(250, read(&bench, 4), 1e-9);
@@ -74,7 +72,7 @@ test "dials: a value is typed, pasted, dropped, and applied on leaving" {
     try app.paste("7");
     try bench.click(app.screen.?.console.box);
     try testing.expectApproxEqAbs(7, read(&bench, 4), 1e-9);
-    // What is no number is not taken.
+    // An invalid number is not taken.
     try bench.click(field);
     try app.paste("seven");
     try app.handle(.{ .key = .enter });
@@ -94,14 +92,14 @@ test "dials: the menus choose an object and a variable" {
     const pane = &app.screen.?.dials;
     try bench.click(pane.menuBox(1));
     _ = try app.draw();
-    // The first entry leads to the objects, where the observer is first.
+    // The first entry leads to the objects, with the observer first.
     try app.handle(.{ .key = .home });
     try app.handle(.{ .key = .enter });
     try testing.expectEqual(.objects, pane.choice.?.page);
     try app.handle(.{ .key = .end });
     try app.handle(.{ .key = .enter });
     try testing.expectEqualStrings("ship", dials.dials[1].object.?.name);
-    // It goes on with the object's variables.
+    // Then the variables of the object are listed.
     try testing.expectEqual(.variables, pane.choice.?.page);
     _ = try app.draw();
     const list = pane.choice.?.box;
@@ -125,12 +123,12 @@ test "dials: what changes with each picture is drawn apart" {
     bench.player.devices.dials.choose(1, .date, null);
     _ = try app.draw();
     try testing.expectEqual(null, try app.draw());
-    _ = bench.player.devices.dials.set(stage, 0, 12);
+    _ = try bench.player.devices.dials.set(stage, 0, 12);
     const canvas = (try app.draw()).?;
     try testing.expectEqual(1, canvas.parts.?.len);
     try testing.expectEqual(app.screen.?.dials.box, canvas.parts.?[0]);
-    // The clock goes with the date.
-    _ = bench.player.devices.dials.set(stage, 1, 2460000);
+    // The clock follows the date.
+    _ = try bench.player.devices.dials.set(stage, 1, 2460000);
     try testing.expectEqual(2, (try app.draw()).?.parts.?.len);
     var buffer: show_clock.Buffer = undefined;
     try testing.expectEqualStrings(show_clock.text(&buffer, 2460000, .computer), app.screen.?.messages.status.sky());
@@ -147,7 +145,7 @@ test "dials: turned from another thread" {
     const before = read(&bench, 7);
     const Box8 = struct {
         fn run(app_there: *App) void {
-            // One turn and a quarter, a count at a time.
+            // One and a quarter turns, one count at a time.
             for (0..320) |_| app_there.dial_input.add(7, 1, 256);
             app_there.dial_input.add(8, 100, 256);
         }
@@ -167,38 +165,41 @@ test "dials: turned from another thread" {
     try testing.expectApproxEqAbs(before + 1.25 * usual.diurnal, read(&bench, 7), 1e-6);
 }
 
-test "dials: the GPU gets the same picture from the parts" {
+/// Copies the new parts, as the window would show them.
+fn copyParts(shown: []u32, canvas: *const Canvas) void {
+    for (canvas.parts.?) |box| {
+        const part = canvas.within(box);
+        for (part.top..part.bottom) |y| {
+            const from, const to = .{ y * canvas.width + part.left, y * canvas.width + part.right };
+            @memcpy(shown[from..to], canvas.pixels[from..to]);
+        }
+    }
+}
+
+test "dials: the window gets the same picture from the parts" {
     var bench: Bench = undefined;
     try bench.init(1600, 900);
     _ = try bench.app.draw();
     defer bench.deinit();
     const app = &bench.app;
     const dials = &bench.player.devices.dials;
-    var renderer = Renderer.init(testing.allocator, testing.io, 256, false) catch |err| switch (err) {
-        error.NoVulkan => return error.SkipZigTest,
-        else => return err,
-    };
-    defer renderer.deinit();
-    var parts: Buffer = .{ .use = .download };
-    defer parts.deinit(&renderer.gpu);
-    var whole: Buffer = .{ .use = .download };
-    defer whole.deinit(&renderer.gpu);
     dials.choose(0, .diurnal, null);
     dials.choose(1, .date, null);
     try bench.click(app.screen.?.dials.menuBox(5));
     app.touched = true;
-    try renderer.shoot(app, &parts, 1600, 900);
-    const size = 1600 * 900 * 4;
-    const before = try testing.allocator.dupe(u8, parts.bytes[0..size]);
+    const canvas = (try app.draw()).?;
+    const before = try testing.allocator.dupe(u32, canvas.pixels);
     defer testing.allocator.free(before);
-    _ = dials.turn(&bench.player.stage, 0, 0.2, 1000);
-    _ = dials.set(&bench.player.stage, 1, 2460000);
-    app.screen.?.canvas.parts = null;
-    try renderer.shoot(app, &parts, 1600, 900);
-    try testing.expectEqual(3, app.screen.?.canvas.parts.?.len);
+    const shown = try testing.allocator.dupe(u32, before);
+    defer testing.allocator.free(shown);
+    _ = try dials.turn(&bench.player.stage, 0, 0.2, 1000);
+    _ = try dials.set(&bench.player.stage, 1, 2460000);
+    _ = try app.draw();
+    try testing.expectEqual(3, canvas.parts.?.len);
+    copyParts(shown, canvas);
     app.touched = true;
-    try renderer.shoot(app, &whole, 1600, 900);
-    try testing.expectEqual(null, app.screen.?.canvas.parts);
-    try testing.expect(!std.mem.eql(u8, before, parts.bytes[0..size]));
-    try testing.expect(std.mem.eql(u8, whole.bytes[0..size], parts.bytes[0..size]));
+    _ = try app.draw();
+    try testing.expectEqual(null, canvas.parts);
+    try testing.expect(!std.mem.eql(u32, before, shown));
+    try testing.expect(std.mem.eql(u32, canvas.pixels, shown));
 }

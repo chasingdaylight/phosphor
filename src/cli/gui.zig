@@ -1,6 +1,7 @@
-//! `phosphor [SHOW] [options]`: the operator's window.
+//! `phosphor [SHOW] [options]`: opens the operator window.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
+const link_name = @import("../constants/link.zig").name;
 const sysinfo = @import("builtin");
 const run_window = if (sysinfo.target.os.tag == .windows) @import("../gui/run.zig").run else unavailable;
 const tone = @import("../render/tone.zig");
@@ -11,7 +12,7 @@ const places = @import("../site/places.zig");
 const Number = @import("../theater/Settings.zig").Number;
 const seating = @import("../theater/seating.zig");
 
-/// Where they are kept across runs; null for nowhere.
+/// Files kept across runs; null for nowhere.
 pub const Files = struct {
     history: ?[]const u8,
     settings: ?[]const u8,
@@ -48,11 +49,14 @@ pub const Options = struct {
     given: Site.Given = Site.nothing,
     look: tone.Look = .{},
     gpu: bool = true,
-    /// Pixels across the dome master.
+    /// The name the renderer is found by. For tests, a different one lets two
+    /// windows run side by side.
+    link: []const u8 = link_name,
+    /// Dome master size in pixels.
     dome: u32 = 2048,
     shot: ?Shot = null,
 
-    /// The nearest value that can be.
+    /// Sets the nearest allowed value.
     fn setTheater(options: *Options, arena: std.mem.Allocator, number: Number, value: f64) error{OutOfMemory}!void {
         options.given.set(Settings.theaterField(number), try arena.print("{d}", .{number.clamp(value)}));
     }
@@ -110,6 +114,8 @@ fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || erro
             options.dome = try reader.pixels();
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
+        } else if (std.mem.eql(u8, arg, "--link")) {
+            options.link = try reader.value();
         } else if (std.mem.eql(u8, arg, "--theater")) {
             for ([_]Number{ .diameter, .tilt, .rim }) |number| try options.setTheater(arena, number, try reader.number());
         } else if (std.mem.eql(u8, arg, "--seats")) {

@@ -6,14 +6,14 @@ const glance: std.Io.Duration = .fromMilliseconds(100);
 const piece = 1 << 16;
 
 pub const Limits = struct {
-    /// More is an error.
+    /// A larger file is an error.
     bytes: usize,
-    /// A server that sends nothing for so long is given up.
+    /// Gives up on a server that sends nothing for this long.
     patience: std.Io.Duration,
 };
 
-/// What is at `address`, for the caller to free. `received` counts the bytes
-/// as they come.
+/// Fetches `address`; the caller frees the result. `received` counts the
+/// bytes as they arrive.
 pub fn get(gpa: std.mem.Allocator, io: std.Io, address: []const u8, limits: Limits, received: *std.atomic.Value(usize)) ![]u8 {
     received.store(0, .monotonic);
     var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .most = limits.bytes, .received = received };
@@ -34,7 +34,7 @@ pub fn get(gpa: std.mem.Allocator, io: std.Io, address: []const u8, limits: Limi
     return attempt.result;
 }
 
-/// Runs beside the one that watches it.
+/// Runs alongside the task that watches it.
 const Attempt = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
@@ -53,7 +53,7 @@ const Attempt = struct {
         var table: std.Io.VTable = undefined;
         var client: std.http.Client = .{ .allocator = attempt.gpa, .io = connect.telling(attempt.io, &table) };
         defer client.deinit();
-        // As it is stored: a packed file stays packed.
+        // As stored: a packed file stays packed.
         var request = try client.request(.GET, try .parse(attempt.address), .{ .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });
         defer request.deinit();
         try request.sendBodiless();

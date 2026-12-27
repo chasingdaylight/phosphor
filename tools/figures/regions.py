@@ -67,7 +67,7 @@ def homes(stars, borders):
 
 
 def word(star):
-    """The letter, the Flamsteed number or the HR number."""
+    """The letter, the Flamsteed number, or the HR number."""
     if star["bayer"]:
         return LETTERS[int(star["bayer"]) - 1], star["bayer_index"]
     return star["flamsteed"] or f"HR {star['hr']}", ""

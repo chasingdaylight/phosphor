@@ -1,4 +1,4 @@
-//! Goes through the words of a line, and remembers where it stopped.
+//! Steps through the words of a line and remembers where it stopped.
 const std = @import("std");
 const physical = @import("../../constants/physical.zig");
 const lex = @import("../lex.zig");
@@ -15,9 +15,9 @@ pub const Role = enum { keyword, number, name, unread };
 /// Why a line is refused.
 pub const Fault = struct {
     err: Error,
-    /// The word at fault, a part of the line; null if one is missing.
+    /// The word at fault, a slice of the line; null if one is missing.
     word: ?[]const u8,
-    /// The keywords that could stand there; none if it is not one.
+    /// The keywords that could stand there; empty if it is not a keyword.
     expected: []const []const u8,
 };
 
@@ -28,7 +28,7 @@ glued: ?[]const u8 = null,
 /// The word read last, and what could have stood there.
 last: ?[]const u8 = null,
 expected: []const []const u8 = &.{},
-/// Of each word, if they are wanted.
+/// One per word, or empty if not wanted.
 roles: []Role = &.{},
 
 pub fn next(cursor: *Cursor) Error![]const u8 {
@@ -80,8 +80,8 @@ pub fn whole(cursor: *Cursor) Error!f64 {
     return @trunc(try cursor.number());
 }
 
-/// Three angles, the first in hours if `hours`. Within half a turn each,
-/// unless they are rates.
+/// Three angles, the first in hours if `hours`. Each is wrapped to within
+/// half a turn, unless they are rates.
 pub fn angles(cursor: *Cursor, hours: bool, rate: bool) Error![3]f64 {
     var turn: [3]f64 = undefined;
     for (&turn, 0..) |*degrees, i| {
@@ -114,7 +114,7 @@ pub fn seconds(cursor: *Cursor) Error!f64 {
     return (lex.parseTime(try cursor.take(.number, &.{})) orelse return error.BadValue).seconds;
 }
 
-/// The words that are left.
+/// The remaining words.
 pub fn rest(cursor: *Cursor, role: Role) []const []const u8 {
     const left = cursor.words[cursor.at..];
     if (cursor.roles.len > 0) @memset(cursor.roles[cursor.at..], role);

@@ -1,6 +1,6 @@
-//! A fixed ellipse around another body, by the numbers and in the order
-//! the planet editor has them. Angles are in degrees, on the
-//! ecliptic and equinox of J2000.
+//! A fixed ellipse around another body, with the numbers of the planet editor
+//! in their order. Angles are in degrees, on the ecliptic and equinox of
+//! J2000.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const clock = @import("clock.zig");
@@ -20,14 +20,14 @@ node: f64,
 perihelion: f64,
 /// Half the long axis, in astronomical units.
 axis: f64,
-/// The time to go around, in years of 365.2422 days.
+/// Period, in years of 365.2422 days.
 year: f64,
 eccentricity: f64,
 /// Mean longitude at the epoch.
 longitude: f64,
 parent: Name = .sun,
 
-/// False if nothing can move so.
+/// False if nothing can move this way.
 pub fn possible(orbit: Orbit) bool {
     return orbit.axis > 0 and orbit.year > 0 and orbit.eccentricity >= 0 and orbit.eccentricity < 1;
 }

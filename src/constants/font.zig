@@ -1,11 +1,10 @@
-//! A plain stroke font for `definition characters`, drawn by
-//! `../show/glyphs.zig`. The original's font is not known; this one is
-//! our own.
+//! Our own plain stroke font for `definition characters`, drawn by
+//! `../show/glyphs.zig` if the operator chooses it over the Hershey font.
 
 pub const Glyph = struct { u8, []const u8 };
 
-/// Strokes as grid points, column 0 to 4 then row 0 to 6, the
-/// strokes of a glyph separated by spaces.
+/// Strokes as grid points, column 0 to 4 then row 0 to 6. Spaces separate the
+/// strokes of a glyph.
 pub const glyphs = [_]Glyph{
     .{ 'A', "00042644 4440 0343" },
     .{ 'B', "0006364534330333 334241300000" },
@@ -64,8 +63,8 @@ pub const glyphs = [_]Glyph{
     .{ '%', "0046 0605 4140" },
 };
 
-/// In the width or height of a character: between the columns, before the
-/// first of them, and between the rows.
+/// As a part of the width or height of a character: between the columns,
+/// before the first column, and between the rows.
 pub const cell = 0.7 / 4.0;
 pub const inset = 0.15;
 pub const row_height = 0.92 / 6.0;

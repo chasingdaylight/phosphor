@@ -1,5 +1,5 @@
-//! What the operator's button box does when it is pressed, and how a show
-//! programs it.
+//! What the operator button box does when pressed, and how a show programs
+//! it.
 const act = @import("Action.zig");
 const names = @import("names.zig");
 const orbit = @import("orbit.zig");
@@ -9,7 +9,7 @@ const Library = @import("Library.zig");
 const Player = @import("Player.zig");
 const Script = @import("Script.zig");
 
-/// Does what a button of the box is programmed for.
+/// Runs the job of a button.
 pub fn press(player: *Player, number: u8) error{OutOfMemory}!void {
     if (number == ButtonBox.count) return player.box.nextLevel();
     const cue: Script.Cue = .{ .time = player.stage.now, .until = null, .verb = .buttons, .action = .ignored, .line = 0 };
@@ -39,7 +39,7 @@ pub fn press(player: *Player, number: u8) error{OutOfMemory}!void {
     }
 }
 
-/// Changes what the buttons do.
+/// Changes the jobs of the buttons.
 pub fn program(player: *Player, change: act.Buttons, where: Library.Where) error{OutOfMemory}!void {
     const box = &player.box;
     switch (change) {

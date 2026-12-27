@@ -1,5 +1,5 @@
-//! `phosphor scan DIR`: read every model, animation and show under a
-//! folder and count the outcomes.
+//! `phosphor scan DIR`: reads every model, animation, and show under a
+//! folder and counts the outcomes.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const vla = @import("../model/vla.zig");
@@ -8,7 +8,7 @@ const afa = @import("../anim/afa.zig");
 const af = @import("../anim/af.zig");
 const Script = @import("../show/Script.zig");
 const Compiled = @import("../show/compiled/Compiled.zig");
-const twins = @import("scan_twins.zig");
+const scan_pairs = @import("scan_pairs.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
 const places = @import("../site/places.zig");
@@ -19,7 +19,7 @@ const Tally = struct {
     files: usize = 0,
     with_items: usize = 0,
     empty: usize = 0,
-    /// Records of models, frames of animations, commands of shows.
+    /// Model records, animation frames, or show commands.
     items: usize = 0,
     skipped_lines: usize = 0,
     failures: std.array_hash_map.String(usize) = .empty,
@@ -40,7 +40,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void 
     const site: Site = try .fromFile(arena, io, init.environ_map, Site.nothing, try places.besideProgram(arena, io, Settings.file_name));
     var dir = try std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true });
     defer dir.close(io);
-    var pairs: twins.Tally = .{ .gpa = gpa, .io = io, .out = out, .site = site };
+    var pairs: scan_pairs.Tally = .{ .gpa = gpa, .io = io, .out = out, .site = site };
     var walker = try dir.walk(gpa);
     defer walker.deinit();
     var tallies: std.EnumArray(Format, Tally) = .initFill(.{});
@@ -50,7 +50,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void 
         const format = formatOf(entry.basename) orelse continue;
         const bytes = try entry.dir.readFileAlloc(io, entry.basename, gpa, .limited(limits.file_bytes));
         defer gpa.free(bytes);
-        if (twins.isCompiled(entry.basename)) try pairs.add(path, entry.path);
+        if (scan_pairs.isCompiled(entry.basename)) try pairs.add(path, entry.path);
         const tally = tallies.getPtr(format);
         tally.files += 1;
         const items = read(gpa, format, bytes, tally) catch |err| {

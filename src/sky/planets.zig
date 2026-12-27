@@ -1,9 +1,8 @@
-//! Where the planets are: on ellipses that change slowly. One table is
-//! the better for 1800 to 2050, the other holds from 3000 BC to 3000
-//! AD, and between them the one passes into the other. The first, with the
-//! waves of Jupiter and Saturn, is good to 0.05 degrees and for these two to
-//! 0.1 at the worst; the other is good to 0.4, for the inner planets to a few
-//! hundredths.
+//! The places of the planets, on ellipses that change slowly. One table is
+//! better for 1800 to 2050, the other holds from 3000 BC to 3000 AD; between
+//! them, one passes into the other. The first, with the waves of Jupiter and
+//! Saturn, is good to 0.05 degrees, and for these two to 0.1 at worst. The
+//! other is good to 0.4, and for the inner planets to a few hundredths.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const clock = @import("clock.zig");
@@ -15,8 +14,8 @@ const Wave = @import("Wave.zig");
 const planet_waves = @import("../constants/planet_waves.zig");
 const tables = @import("../constants/planets.zig");
 
-/// Meters from the Sun, on the equator of J2000; null if it is no
-/// planet. The Earth's place is the middle of the Earth and the Moon.
+/// Meters from the Sun, on the equator of J2000; null if it is no planet. The
+/// Earth stands for the middle of the Earth and the Moon.
 pub fn fromSun(name: Name, ticks: f64) ?Ellipse {
     const time = clock.centuries(ticks);
     const outside = @max(tables.near_from - time, time - tables.near_to, 0) / tables.passing;

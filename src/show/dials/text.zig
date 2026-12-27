@@ -1,26 +1,27 @@
-//! The numbers of the dials as text, in the units of the show language, so
-//! that they can be copied to a show and back.
+//! The dial numbers as text, in the units of the show language, so that they
+//! can be copied to a show and back.
 const std = @import("std");
 const calendar = @import("../calendar.zig");
 const physical = @import("../../constants/physical.zig");
 const value = @import("../value.zig");
 const Unit = @import("variable.zig").Unit;
 
-/// For what `write` makes.
+/// Holds the output of `write`.
 pub const Buffer = [64]u8;
 
-/// To look at, of a steady width; or all digits, to change.
+/// `short` has a steady width, for display; `exact` has all digits, for
+/// editing.
 pub const Form = enum { short, exact };
 
-/// Of an angle below this, in degrees, the sign is not told.
+/// Angles below this, in degrees, are shown without a sign.
 const no_angle = 5e-6;
-/// Between these a plain number is told without a power of ten.
+/// Plain numbers between these are shown without a power of ten.
 const least_plain = 1e-4;
 const most_plain = 1e9;
 
 const Length = struct { name: []const u8, size: f64 };
 
-/// The unit in which a distance in light years reads best.
+/// The most readable unit for a distance in light years.
 fn lengthOf(light_years: f64) Length {
     const au = physical.astronomical_unit / physical.light_year;
     const away = @abs(light_years);
@@ -29,7 +30,7 @@ fn lengthOf(light_years: f64) Length {
     return .{ .name = "km", .size = 1000.0 / physical.light_year };
 }
 
-/// `number` is in degrees, light years, days or percent.
+/// `number` is in degrees, light years, days, or percent.
 pub fn write(buffer: *Buffer, unit: Unit, number: f64, form: Form) []const u8 {
     var out: std.Io.Writer = .fixed(buffer);
     put(&out, unit, number, form) catch {};
@@ -61,7 +62,7 @@ fn plain(degrees: f64) f64 {
     return value.plain(degrees, no_angle);
 }
 
-/// What stands behind the number, which does not tell its unit itself.
+/// The unit to show after a number that does not include it.
 pub fn suffix(unit: Unit) []const u8 {
     return switch (unit) {
         .hours => "h",
@@ -75,10 +76,9 @@ pub fn suffix(unit: Unit) []const u8 {
     };
 }
 
-/// The opposite, as a show may write it: hours and degrees also as
-/// `h:m:s`, a distance with or without its unit, a date also as
-/// `November 20, 1981 06:20:49`, which is Universal Time. Null if it is
-/// none.
+/// The inverse of `write`, for text as a show may write it: hours and degrees
+/// also as `h:m:s`, a distance with or without unit, a date also as
+/// `November 20, 1981 06:20:49` in Universal Time. Null if invalid.
 pub fn parse(unit: Unit, text: []const u8) ?f64 {
     var list: [6][]const u8 = undefined;
     var count: usize = 0;
@@ -102,7 +102,7 @@ pub fn parse(unit: Unit, text: []const u8) ?f64 {
     };
 }
 
-/// With a power of ten too, which shows cannot write.
+/// Also accepts a power of ten, which shows cannot write.
 fn angleOf(word: []const u8) ?f64 {
     return value.number(word) orelse value.angle(word);
 }

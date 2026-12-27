@@ -1,6 +1,6 @@
-//! The names behind the numbers of a compiled show. An object is a table
-//! and a place in it: its own globals and locals are counted in the order
-//! of their declarations, from 1.
+//! The names behind the numbers of a compiled show. An object is a table and
+//! a place in it; the globals and locals of the show count from 1 in the
+//! order of their declarations.
 const std = @import("std");
 const codes = @import("../../constants/compiled_show.zig");
 const Records = @import("Records.zig");
@@ -9,7 +9,8 @@ const Names = @This();
 
 pub const Error = error{ OutOfMemory, UnknownObject };
 
-/// A star has no name there, only its place in the Digistar's own table.
+/// A star has no name there, only its place in the star table of the
+/// Digistar.
 pub const Reference = union(enum) { observer, none, name: []const u8, star: u32 };
 
 const Key = struct { table: i32, index: i32 };
@@ -42,7 +43,7 @@ pub fn at(names: *const Names, record: []const u8, offset: usize) Error!Referenc
     }
 }
 
-/// Null for the observer, and where none is given.
+/// Null for the observer, or if none is given.
 pub fn target(names: *const Names, record: []const u8, offset: usize) Error!?[]const u8 {
     return switch (try names.at(record, offset)) {
         .observer, .none => null,

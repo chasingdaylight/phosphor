@@ -1,5 +1,5 @@
-//! The Digistar's own show files that shows play, as far as what they did
-//! is known.
+//! The Digistar system show files that shows play, as far as their effect is
+//! known.
 const std = @import("std");
 
 const System = struct { path: []const u8, text: []const u8 };
@@ -39,7 +39,7 @@ const reset =
     \\adjust doublecluster brightness 40
 ;
 
-/// The text of a show file by its path, with or without the extension.
+/// The text of a show file by path, with or without extension.
 pub fn find(path: []const u8) ?[]const u8 {
     const name = if (std.ascii.endsWithIgnoreCase(path, ".sfa")) path[0 .. path.len - ".sfa".len] else path;
     for (all) |system| if (std.ascii.eqlIgnoreCase(system.path, name)) return system.text;

@@ -1,4 +1,4 @@
-//! The GPU against the processor. Skipped where there is no Vulkan.
+//! Compares the GPU with the processor. Skipped without Vulkan.
 const std = @import("std");
 const Gpu = @import("../Gpu.zig");
 const Buffer = @import("../Buffer.zig");
@@ -63,7 +63,7 @@ fn compare(lids: Lids) !void {
     _ = try gpu.begin();
     try dome.draw(&gpu, &pipelines, &raster, .{}, .round, lids);
     dome.picture.copyTo(&gpu, &back);
-    try gpu.submit(.none, .none);
+    try gpu.submit(&.{}, &.{});
     try gpu.wait();
 
     var image: Image = try .init(testing.allocator, size);
@@ -79,8 +79,8 @@ fn compare(lids: Lids) !void {
         const want = table.of(energy)[1];
         const got = back.bytes[4 * i + 1];
         const by = @max(want, got) - @min(want, got);
-        // Where a spot ends, 4 sigmas out, the two cut it off a pixel
-        // apart; that is nearly black.
+        // The two cut off a spot, 4 sigmas out, a pixel apart; that is nearly
+        // black.
         off += @intFromBool(by > 2);
         if (@max(want, got) < 40) continue;
         lit += 1;

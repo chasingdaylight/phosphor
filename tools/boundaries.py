@@ -31,7 +31,7 @@ cha cir cma cmi cnc col com cra crb crt cru crv cvn cyg del dor dra equ eri for
 gem gru her hor hya hyi ind lac leo lep lib lmi lup lyn lyr men mic mon mus nor
 oct oph ori pav peg per phe pic psa psc pup pyx ret scl sco sct ser1 ser2 sex
 sge sgr tau tel tra tri tuc uma umi vel vir vol vul""".split()
-# Phosphor's names, where they are others.
+# Phosphor names, where they differ.
 NAMES = {"crv": "cor", "ser1": "ser", "ser2": "ser"}
 
 # A right ascension of 1875 that is wrong in one file: that of Serpens, on the
@@ -55,7 +55,7 @@ def fetch(cache, name):
     if not path.exists():
         request = urllib.request.Request(
             SOURCE.format(name), headers={"User-Agent": "boundaries.py"})
-        # The archive turns away who asks too often.
+        # The archive turns away frequent requests.
         for wait in (60, 120, 300, None):
             try:
                 with urllib.request.urlopen(request, timeout=60) as answer:
@@ -118,7 +118,7 @@ def turned(matrix, place):
 
 
 def merged(values, circle=None):
-    """What each value is taken for: the first of those next to it."""
+    """The value that stands for each: the first of those near it."""
     result = {}
     first = before = None
     for value in sorted(set(values)):

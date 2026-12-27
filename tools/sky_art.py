@@ -3,7 +3,7 @@
 Usage: python tools/sky_art.py CACHE_DIR OUTPUT_DIR [--only NAME ...]
                                [--preview DIR]
 
-Needs numpy, scipy, pillow and contourpy. Downloads what is missing into
+Needs numpy, scipy, pillow, and contourpy. Downloads what is missing into
 CACHE_DIR. The random seeds are fixed, so the same downloads give the same
 files. The outputs are regenerated, never edited by hand.
 

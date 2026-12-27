@@ -53,7 +53,7 @@ test "buttons: the orbit of a body, on and off" {
     }
     try bench.player.press(5);
     try testing.expect(stage.bodies.items[orbit].drawn == null);
-    // The Moon's goes along with the Earth.
+    // The orbit of the Moon goes along with the Earth.
     try bench.player.press(6);
     try bench.enter("date rate 10");
     try bench.player.advance(3);
@@ -78,7 +78,7 @@ test "show /dome: text for the audience" {
     const right = vec.normalize(map.apply(.{ 7 * meter, 0, 0 })).?;
     const top = vec.normalize(map.apply(.{ 0, 0, meter })).?;
     try testing.expect(left[1] < -0.7 and left[2] > 0.6);
-    // The dome's +x is on the left of who looks to the front.
+    // The +x of the dome is on the left when looking to the front.
     try testing.expect(left[0] > 0 and right[0] < 0 and top[2] > left[2]);
     try bench.enter("clear /dome 1");
     try testing.expect(first.drawn == null);

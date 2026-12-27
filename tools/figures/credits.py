@@ -1,5 +1,5 @@
 """Where the data of the exported page is from, as HTML: the rows of
-src/data/sources.csv that it uses, their notes and their terms."""
+src/data/sources.csv that it uses, their notes, and their terms."""
 import html
 import re
 
@@ -7,7 +7,7 @@ from . import sets
 
 # What the page does not show, of the data of the rows.
 UNUSED = {"Distances (parallax)", "Distances (spectral)", "motions",
-          "spectral types", "Names (Chinese, Japanese, Korean)"}
+          "Spectral types", "Radial velocities", "Names (CJK)"}
 # What the terms say on other data: a paragraph or an item of a list that
 # begins so, with the list below it.
 OTHERS = re.compile(r"""^(The[ ]drawings[ ]acknowledge:\n\n(-.*\n?)+
@@ -78,7 +78,7 @@ def parts(kind, wanted, known):
 
 
 def page(stars):
-    """The table, the notes and the terms."""
+    """The table, the notes, and the terms."""
     rows = list(used(stars))
     notes = sections(sets.DATA / "sources.md")
     terms = sections(sets.DATA / "licenses.md")

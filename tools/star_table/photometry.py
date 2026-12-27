@@ -1,4 +1,4 @@
-"""Magnitudes for the star table: V, on Johnson's scale.
+"""Magnitudes for the star table: V, on the Johnson scale.
 
 The best are from the Photoelectric Catalogue of the U.S. Naval Observatory
 (II/4 at VizieR), the middle one of all that it has of a star. Magnitudes of
@@ -78,7 +78,7 @@ def measured(cache, stars, doubles):
     whole = {parts: statistics.median(values)
              for parts, values in whole.items()
              if not all(hd in single for hd in parts)}
-    # As bright as the whole, it was of the whole after all.
+    # If as bright as the whole, it was of the whole.
     for parts, value in whole.items():
         for hd in parts:
             if hd in single and single[hd] < value + SAME:

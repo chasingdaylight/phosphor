@@ -1,5 +1,5 @@
-//! Phosphor's own pages on the web.
+//! The web pages of Phosphor.
 
 pub const home = "https://github.com/chasingdaylight/phosphor";
-/// On `main`, which is as the latest release.
+/// On `main`, which matches the latest release.
 pub const documentation = home ++ "/blob/main/docs/readme.md";

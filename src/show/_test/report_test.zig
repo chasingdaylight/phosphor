@@ -22,7 +22,7 @@ test "show: about objects and the observer" {
         .{ "show brightness", "observer brightness 100.0" },
         .{ "show memberships ship", "ship members: crew" },
         .{ "show parent crew", "crew is a member of: ship" },
-        .{ "show definition crew", "crew has 0 dots and 2 lines" },
+        .{ "show definition crew", "crew has 0 dots and 4 lines" },
         .{ "show definition ship", "ship has no definition" },
         .{ "show stellar", "stellar: crew" },
         .{ "show draw", "draw: crew" },

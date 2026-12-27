@@ -1,21 +1,22 @@
-//! The stars: where they are, where they go, how bright they are and what
-//! they are called. The built-in ones are read from `../data/stars.csv`, which
-//! `tools/star_table.py` makes from the Bright Star Catalogue, the SAO Star
-//! Catalog, the Henry Draper Catalogue and Wikidata; `../data/sources.csv` has
-//! the sources and their terms:
+//! The stars: their places, motions, brightness, and names. The built-in ones
+//! are from `../data/stars.csv`, which `tools/star_table.py` makes from the
+//! Bright Star Catalogue, the SAO Star Catalog, the Henry Draper Catalogue,
+//! and Wikidata; `../data/sources.csv` has the sources and their terms:
 //!
 //! - `ra_deg`, `dec_deg`, `distance_ly`: the place in the year 2000
 //! - `vx`, `vy`, `vz`: light years in 1000 years, on the axes of the models
-//! - `vmag`, the magnitude
-//! - `hr`, `hd`, `sao`, `gc`: the numbers in the catalogs, empty for none
-//! - `flamsteed`, `bayer`, `bayer_index`, `constellation`: Flamsteed's
-//!   number, Bayer's letter by its number and which of several it is
+//! - `vmag`: the magnitude
+//! - `hr`, `hd`, `sao`, `gc`: the catalog numbers, empty for none
+//! - `flamsteed`, `bayer`, `bayer_index`, `constellation`: the Flamsteed
+//!   number, the Bayer letter by its number, and which of several it is
 //!
 //! - `angles_from` and the like: the sources, by their marks in
-//!   `../data/sources.csv`; the program does not read them
+//!   `../data/sources.csv`; not read by the program
 //! - `name`, `chinese`, `japanese`, `korean`: the name to show in each
-//!   language; its other names are in `name_2`, `name_3` and so on
-//! - `meaning`: of `name`, empty if not known; the program does not read it
+//!   language; other names are in `name_2`, `name_3`, and so on
+//! - `meaning`: of `name`, empty if not known; not read by the program
+//! - `angles_error` and the like: how far off the star is at most, in rough
+//!   steps; not read by the program
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const letters = @import("../constants/stars.zig");
@@ -41,23 +42,23 @@ pub const Star = struct {
     flamsteed: u32 = 0,
     /// Alpha is 1.
     bayer: u32 = 0,
-    /// Of the constellation, empty if it has neither of the two.
+    /// Of the constellation; empty if it has neither of the two.
     constellation: []const u8 = "",
 };
 
-/// The column of the names that `show ... star english` tells.
+/// The column of the names for `show ... star english`.
 pub const english = "name";
-/// A name and the column it is from. The first of a star in a column is
-/// the one to show.
+/// A name and its column. The first name of a star in a column is the one to
+/// show.
 pub const Named = struct { name: []const u8, hd: u32, language: []const u8 = english };
 const name_columns = [_][]const u8{ english, "chinese", "japanese", "korean" };
 
-/// Where a star is seen: a direction of length 1.
+/// The direction of a star, with length 1.
 const Seen = struct { way: vec.Vec, star: *const Star };
 
-/// In the order of the file.
+/// In file order.
 list: []const Star = &.{},
-/// The same, from the southernmost to the northernmost.
+/// The same, from south to north.
 by_north: []const Seen = &.{},
 names: []const Named = &.{},
 
@@ -66,7 +67,7 @@ pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stars {
     return parse(arena, @embedFile("../data/stars.csv"));
 }
 
-/// The texts must stay as long as the stars.
+/// The texts must live as long as the stars.
 pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Stars {
     var list: std.ArrayList(Star) = .empty;
     var named: std.ArrayList(Named) = .empty;
@@ -92,7 +93,7 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Sta
             var buffer: [32]u8 = undefined;
             var title = column;
             var count: usize = 1;
-            // The first empty one is the end.
+            // The first empty one ends the list.
             while (csv.text(title).len > 0) {
                 try named.append(arena, .{ .name = csv.text(title), .hd = star.hd, .language = column });
                 count += 1;
@@ -103,7 +104,7 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Sta
     return of(arena, list.items, named.items);
 }
 
-/// Both must stay as long as the stars.
+/// Both must live as long as the stars.
 pub fn of(arena: std.mem.Allocator, list: []const Star, names: []const Named) error{OutOfMemory}!Stars {
     const sorted = try arena.alloc(Seen, list.len);
     for (sorted, list) |*seen, *star| seen.* = .{ .way = vec.normalize(star.place) orelse .{ 0, 0, 0 }, .star = star };
@@ -117,9 +118,9 @@ fn southOf(_: void, a: Seen, b: Seen) bool {
 
 const same = matching.same;
 
-/// Moves the points of a model that are stars of the object library, those
-/// of its star fields and constellations, to where the stars are. What is
-/// added to a point as a parameter grows stays as it is.
+/// Moves the points of a model that are stars of the object library, from its
+/// star fields and constellations, to the places of the stars. What a growing
+/// parameter adds to a point stays the same.
 pub fn correct(stars: *const Stars, model: *Model) void {
     var found: usize = 0;
     for (model.records) |*record| found += @intFromBool(stars.inLibraryAt(record.point.pos) != null);
@@ -145,9 +146,9 @@ fn inLibraryAt(stars: *const Stars, place: vec.Vec) ?*const Star {
     return best;
 }
 
-/// The true direction of a star of the object library, whose right
-/// ascensions have a tenth of the seconds: 4h 49m 5.03s for 4h 49m 50.3s.
-/// Null if it has more seconds than that leaves.
+/// The true direction of a star of the object library, whose right ascensions
+/// have a tenth of the seconds: 4h 49m 5.03s for 4h 49m 50.3s. Null if it has
+/// more seconds than that allows.
 fn mended(way: vec.Vec) ?vec.Vec {
     const per_second = std.math.tau / physical.seconds_per_day;
     const time = @mod(std.math.atan2(way[1], way[0]), std.math.tau) / per_second;
@@ -161,10 +162,10 @@ fn compareNorth(north: f64, seen: Seen) std.math.Order {
     return std.math.order(north, seen.way[2]);
 }
 
-/// The star of a name (`sirius`, `cor caroli`), of a number in a
-/// catalog (`bs 4295`, `bs4295`, `hd 48915`) or of a letter or number in a
-/// constellation (`tau cet`, `epsilon eridani`, `61 cyg`). Of several
-/// with one letter, it is the brightest.
+/// Finds a star by its name (`sirius`, `cor caroli`), by a catalog number
+/// (`bs 4295`, `bs4295`, `hd 48915`), or by a letter or number in a
+/// constellation (`tau cet`, `epsilon eridani`, `61 cyg`). Of several with
+/// one letter, it returns the brightest.
 pub fn find(stars: *const Stars, words: []const u8) ?*const Star {
     for (stars.names) |it| if (std.ascii.eqlIgnoreCase(it.name, words)) return stars.numbered("hd", it.hd);
     const first, const second = std.mem.cutScalar(u8, words, ' ') orelse glued: {
@@ -185,7 +186,7 @@ pub fn find(stars: *const Stars, words: []const u8) ?*const Star {
     var best: ?*const Star = null;
     for (stars.list) |*star| {
         if (if (flamsteed > 0) star.flamsteed != flamsteed else star.bayer != bayer) continue;
-        // The whole word may be written, as `eridani` for ERI.
+        // The whole word is allowed, as `eridani` for ERI.
         if (star.constellation.len == 0 or !std.ascii.startsWithIgnoreCase(second, star.constellation)) continue;
         if (best == null or star.magnitude < best.?.magnitude) best = star;
     }

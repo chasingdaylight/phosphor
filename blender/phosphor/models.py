@@ -1,6 +1,6 @@
 """File, Import, Digistar II model."""
 
-# Blender's properties are annotations that are not types.
+# Blender properties are annotations that are not types.
 # flake8: noqa: F722, F821
 # pyright: reportInvalidTypeForm=false
 

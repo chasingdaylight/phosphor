@@ -1,4 +1,4 @@
-//! A site's settings and an environment of its own, for tests.
+//! Site settings and a separate environment, for tests.
 const std = @import("std");
 const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
@@ -8,10 +8,10 @@ const Bench = @This();
 
 arena: std.heap.ArenaAllocator,
 environ: std.process.Environ.Map,
-/// Nothing is set yet.
+/// Empty at first.
 settings: Settings,
 
-/// `bench` must stay where it is.
+/// `bench` must not move.
 pub fn init(bench: *Bench) void {
     bench.arena = .init(testing.allocator);
     bench.environ = .init(testing.allocator);
@@ -23,7 +23,7 @@ pub fn deinit(bench: *Bench) void {
     bench.arena.deinit();
 }
 
-/// The site as the settings, the environment and the command line have it.
+/// The site from the settings, the environment, and the command line.
 pub fn site(bench: *Bench, given: @TypeOf(Site.nothing)) !Site {
     return .of(bench.arena.allocator(), &bench.settings, &bench.environ, given);
 }

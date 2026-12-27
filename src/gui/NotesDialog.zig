@@ -1,5 +1,6 @@
-//! A window with an index above and notes below. A click on a link goes
-//! to its note, opens its page in the browser, or asks for a license. The sources and the licenses are shown so.
+//! A window with an index above and notes below, for the sources and the
+//! licenses. Clicking a link goes to its note, opens its page in the browser,
+//! or asks for a license.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const theme = @import("theme.zig");
@@ -18,9 +19,11 @@ pub const Layout = struct {
     width: i32,
     height: i32 = 660,
     index_height: i32,
-    /// Where the columns of the index after the first begin, in quarters
-    /// of a letter's mean width.
+    /// Where the index columns after the first begin, in quarters of the mean
+    /// letter width.
     tabs: []const u32 = &.{},
+    /// The same for the tables in the notes.
+    body_tabs: []const u32 = &.{},
 };
 
 pub const Content = struct { index: []const u8, links: []const notes.Link, notes: notes.Notes };
@@ -34,8 +37,8 @@ heads: []const notes.Span = &.{},
 /// The link that was clicked.
 requested: ?notes.Link = null,
 
-/// `dialog` must not move while it is open, and what `content` points to
-/// must last as long.
+/// While it is open, `dialog` must not move, and what `content` points to
+/// must stay valid.
 pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: w.Handle, scale: f64, layout: Layout, content: Content) error{ OutOfMemory, WindowSystem }!void {
     const form = &dialog.form;
     if (form.handle != null) return;
@@ -56,6 +59,7 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: w.Handle, sca
 
     dialog.body = try .open(form.handle, form.font, .{ .fixed = true, .wrapped = true });
     form.put(dialog.body.handle, .{ margin, body_top, inner_width, bottom - margin - body_top });
+    if (layout.body_tabs.len > 0) dialog.body.setTabs(layout.body_tabs);
     try fill(arena, &dialog.body, content.notes.text);
     for (content.notes.heads) |head| dialog.body.bold(head.start, head.end);
     showLinks(&dialog.body, content.notes.links);
@@ -63,7 +67,7 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: w.Handle, sca
     const done = try form.child(arena, "BUTTON", "Close", w.control.tab_stop | w.control.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, w.id_cancel);
     form.show(done);
     for ([_]*const RichEdit{ &dialog.index, &dialog.body }) |edit| {
-        // Formatting selects, which scrolls.
+        // Formatting selects text, which scrolls.
         edit.selectRange(0, 0);
         edit.scrollTo(0);
     }
@@ -86,8 +90,8 @@ pub fn close(dialog: *NotesDialog) void {
     dialog.* = .{};
 }
 
-/// Follows the link that was clicked, and closes when the operator is
-/// done. Returns the license that was asked for, for the owner to show.
+/// Follows a clicked link, and closes when the operator is done. Returns the
+/// requested license, which the owner must show.
 pub fn update(dialog: *NotesDialog, arena: std.mem.Allocator) error{OutOfMemory}!?usize {
     if (dialog.requested) |link| {
         dialog.requested = null;

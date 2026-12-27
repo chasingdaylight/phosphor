@@ -1,5 +1,5 @@
-//! Completion of a command line: what the word at the cursor could
-//! be, and how it is written.
+//! Completion of a command line: what the word at the cursor could be, and
+//! how it is written.
 const std = @import("std");
 const grammar = @import("grammar.zig");
 const catalog = @import("../objects/catalog.zig");
@@ -28,8 +28,7 @@ fn isSpace(c: u8) bool {
     return c == ' ' or c == '\t' or c == ',';
 }
 
-/// The words before the cursor; the last is the one being typed and
-/// may be empty.
+/// The words before the cursor; the last is being typed and may be empty.
 fn split(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}![]const Word {
     var list: std.ArrayList(Word) = .empty;
     var i: usize = 0;
@@ -65,12 +64,12 @@ pub fn complete(arena: std.mem.Allocator, player: *Player, text: []const u8) err
 const Place = struct {
     next: grammar.Next,
     typed: []const u8,
-    /// Kept in front of what is chosen: `/`, or `100/`.
+    /// Kept in front of the choice: `/`, or `100/`.
     prefix: []const u8 = "",
 };
 
 fn placeOf(before: []const []const u8, word: Word) Place {
-    // The last qualifier, if one was begun, rules what follows.
+    // The last qualifier, if one was begun, decides what follows.
     var at = before.len;
     while (at > 1) {
         at -= 1;
@@ -100,7 +99,7 @@ const List = struct {
     arena: std.mem.Allocator,
     typed: []const u8,
     prefix: []const u8,
-    /// Those that start with what is typed, then those that hold it.
+    /// Items that start with the typed text; `rest` has those that contain it.
     first: std.ArrayList(Item) = .empty,
     rest: std.ArrayList(Item) = .empty,
 
@@ -112,7 +111,7 @@ const List = struct {
     }
 
     fn ranked(list: *List) error{OutOfMemory}![]const Item {
-        // Nothing left to say once the only candidate is typed out.
+        // Nothing to offer once the only candidate is typed in full.
         if (list.first.items.len == 1 and std.ascii.eqlIgnoreCase(list.first.items[0].label, list.typed)) return &.{};
         try list.first.appendSlice(list.arena, list.rest.items);
         return list.first.items;
@@ -125,7 +124,7 @@ const Lower = struct {
     }
 };
 
-/// Names of the entries of a folder of our copies, sorted.
+/// Sorted names of the entries in a folder of our copies.
 const Folder = struct {
     files: []const []const u8 = &.{},
     folders: []const []const u8 = &.{},
@@ -147,7 +146,7 @@ fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []co
         for (extensions) |extension| {
             if (!std.ascii.endsWithIgnoreCase(entry.name, extension)) continue;
             const stem = try arena.dupe(u8, if (whole) entry.name else entry.name[0 .. entry.name.len - extension.len]);
-            // Many are there both as a text and compiled.
+            // Many files exist both as text and compiled.
             if (!(try seen.getOrPut(arena, stem)).found_existing) try files.append(arena, stem);
             break;
         }
@@ -171,7 +170,7 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
         try std.Io.Dir.path.join(list.arena, &.{ folder, written })
     else
         null;
-    // Matched and shown by the last part, written with the whole path.
+    // Matched and shown by the last part, but written with the whole path.
     list.typed = typed[inside..];
     list.prefix = written;
     if (base) |folder| {
@@ -194,7 +193,7 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
     }
 }
 
-/// Objects in use first, then the standard ones, of the library's folder
+/// Objects in use first, then the standard ones: from the library folder
 /// and built in.
 fn objects(list: *List, player: *Player) error{OutOfMemory}!void {
     var names: std.ArrayList([]const u8) = .empty;

@@ -1,6 +1,6 @@
-//! Where the panes are: the dome at the top left with the messages
-//! below it; at the top right the audience's view, the buttons and the
-//! dials; the command window below those.
+//! Where the panes are. Left: the dome, with the messages below. Right: the
+//! audience view, beside it the buttons above the dials, and the command
+//! window below all of these.
 const std = @import("std");
 const Box = @import("Box.zig");
 const share = @import("../constants/layout.zig");

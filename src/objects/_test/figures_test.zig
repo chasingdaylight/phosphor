@@ -1,4 +1,4 @@
-//! Tests of the figures of the constellations.
+//! Tests of the constellation figures.
 const std = @import("std");
 const Model = @import("../../model/Model.zig");
 const vec = @import("../../render/vec.zig");
@@ -56,8 +56,8 @@ test "figures: they are the 88 constellations and five more" {
 }
 
 test "figures: every star is found, no line is drawn twice or is too long" {
-    // Degrees. The summer triangle and the winter circle have longer ones
-    // than the constellations.
+    // Degrees. The summer triangle and the winter circle have longer lines than
+    // the constellations.
     const longest = 40.0;
     const longest_in_constellation = 28.0;
     const Line = struct { figure: []const u8, a: *const Star, b: *const Star };

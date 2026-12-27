@@ -1,21 +1,20 @@
-//! The electron beam of a calligraphic display: a spot that rests on
-//! a dot or sweeps along a line at constant speed. The spot is a
-//! Gaussian core plus a wide, faint penumbra; defocus widens both and
-//! moves energy from the core to the penumbra, as around the center
-//! of a flashlight beam.
+//! The electron beam of a calligraphic display: a spot that rests on a dot or
+//! sweeps along a line at constant speed. The spot is a Gaussian core plus a
+//! wide, faint penumbra. Defocus widens both and moves energy from the core
+//! to the penumbra, as around the center of a flashlight beam.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const Image = @import("Image.zig");
 const gaussian = @import("gaussian.zig");
 
-/// The spot of an object as far out of focus as it goes, at focus
-/// `display.most_focus`. In between, it changes evenly.
+/// The spot of an object fully out of focus, at focus `display.most_focus`.
+/// In between, the core widens evenly.
 pub const Defocus = struct {
     /// Core sigma, in sharp sigmas of the usual width.
     core: f32 = display.defocus.core,
-    /// Penumbra sigma as a multiple of the core's, at any focus.
+    /// Penumbra sigma as a multiple of the core sigma, at any focus.
     penumbra: f32 = display.defocus.penumbra,
-    /// Part of the energy that is in the penumbra.
+    /// Share of the energy in the penumbra.
     share: f32 = display.defocus.share,
 };
 
@@ -23,20 +22,19 @@ pub const Defocus = struct {
 pub const Part = struct {
     /// Sigma in pixels.
     sigma: f32,
-    /// Fraction of the spot's energy.
+    /// Share of the energy of the spot.
     share: f32,
 };
 
 pub const Beam = struct {
     core: Part,
     penumbra: Part,
-    /// Peak energy of a dot of brightness 1 with all energy in a
-    /// sharp core.
+    /// Peak energy of a dot of brightness 1 with all energy in a sharp core.
     dot_peak: f32 = display.dot_peak,
     /// The same for a line.
     line_peak: f32 = display.line_peak,
-    /// Light goes as the brightness asked for to this power, as on the
-    /// face of a tube: what keeps faint stars faint.
+    /// Light is the requested brightness to this power, as on the face of a tube:
+    /// it keeps faint stars faint.
     response: f32 = display.response,
     /// The sigma in pixels at which the light would have the sharp peak.
     reference: f32,
@@ -46,16 +44,16 @@ pub const Beam = struct {
         return .ofWidth(size, focus, 1, .{});
     }
 
-    /// `width` makes the spot thicker or thinner, just as bright.
+    /// `width` makes the spot thicker or thinner at the same brightness.
     pub fn ofWidth(size: u32, focus: f32, width: f32, most: Defocus) Beam {
         const usual = display.sharp_sigma * @as(f32, @floatFromInt(size));
         const sharp = width * @max(display.coarse_sigma, usual);
-        // 0 is sharp, 1 as far out as it goes.
+        // 0 is sharp, 1 fully out of focus.
         const defocus = @max(0, focus - 1) / (display.most_focus - 1);
-        // Half the energy has moved where the two terms are equal.
+        // Half the energy has moved when the two terms are equal.
         const share = if (most.share > 0) defocus / (defocus + (1 - most.share) / most.share) else 0;
-        // Out of focus, the spot is as wide on the dome and as bright
-        // however fine the picture and however thin the sharp beam.
+        // Out of focus, the size and brightness of the spot on the dome do
+        // not depend on the resolution or the width of the sharp beam.
         const core = @max(display.least_sigma, std.math.lerp(sharp, most.core * usual, defocus));
         return .{
             .core = .{ .sigma = core, .share = 1 - share },
@@ -72,8 +70,8 @@ pub const Beam = struct {
         return std.math.pow(f32, @max(brightness, 0), beam.response);
     }
 
-    /// What to multiply a brightness by to have the light of `times`
-    /// sweeps over the same place.
+    /// Brightness factor that gives the light of `times` sweeps over the same
+    /// place.
     pub fn repeated(beam: Beam, times: u8) f32 {
         return std.math.pow(f32, @floatFromInt(times), 1 / beam.response);
     }
@@ -91,15 +89,15 @@ pub const Beam = struct {
 };
 
 const reach = display.reach;
-/// In pixels: a line that short has no direction.
+/// In pixels; a shorter line has no direction.
 const no_length = 1e-6;
-/// The slope below which a line runs along the row.
+/// Below this slope, a line runs along the row.
 const level = 1e-3;
 
 const table_steps = display.spot_steps;
 
-/// exp(-x^2 / 2) and its running integral (0 to 1), by x in sigmas
-/// from -`reach` to `reach`.
+/// exp(-x^2 / 2) and its running integral (0 to 1), for x in sigmas from
+/// -`reach` to `reach`.
 const Tables = struct {
     spot: [table_steps + 2]f32,
     sweep: [table_steps + 2]f32,
@@ -116,7 +114,7 @@ const tables: Tables = blk: {
     break :blk made;
 };
 
-/// `gaussian.zig` by the tables.
+/// `gaussian.zig` from the tables.
 const quick = struct {
     pub fn at(x: f32) f32 {
         return lookUp(&tables.spot, x);
@@ -148,9 +146,9 @@ pub fn dotPart(image: *Image, rows: [2]u32, sigma: f32, x: f32, y: f32, peak: f3
     }
 }
 
-/// Adds a spot swept from one pixel position to another: its energy
-/// integrated along the way, so that joined pieces add up without
-/// seams. The peak goes evenly from the first of `peaks` to the last.
+/// Adds a spot swept from one pixel position to another. Its energy is
+/// integrated along the way, so that joined pieces add up without seams. The
+/// peak changes linearly from the first of `peaks` to the last.
 pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f32, y1: f32, peaks: [2]f32) void {
     const dx = x1 - x0;
     const dy = y1 - y0;

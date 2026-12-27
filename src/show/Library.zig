@@ -1,6 +1,6 @@
-//! Finds and loads the files a show names: models, animations,
-//! other shows and include files. Digistar paths are mapped onto a
-//! copy of the user files and of the standard object library (`ad:`).
+//! Finds and loads the files a show names: models, animations, other shows,
+//! and include files. Maps Digistar paths onto a copy of the user files and
+//! of the standard object library (`ad:`).
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const catalog = @import("../objects/catalog.zig");
@@ -8,7 +8,8 @@ const Model = @import("../model/Model.zig");
 const Animation = @import("../anim/Animation.zig");
 const lists = @import("../anim/join.zig");
 const solids = @import("../model/join.zig");
-const twins = @import("../twins.zig");
+const file_pairs = @import("../file_pairs.zig");
+const Font = @import("glyphs.zig").Font;
 const Shape = @import("Stage.zig").Shape;
 const Stars = @import("../sky/Stars.zig");
 const Source = @import("../sky/catalogs/source.zig").Source;
@@ -16,21 +17,21 @@ const star_file = @import("../sky/catalogs/load.zig");
 
 const Library = @This();
 
-/// Stands for the folder of the object library where there is none. No
-/// folder can have this name on Windows.
+/// Stands for the object library folder if there is none. No folder can have
+/// this name on Windows.
 const built_in = "<built-in>";
 
 const path = std.Io.Dir.path;
 
-/// Where shows expect the user files, by the Digistar's own path.
+/// The Digistar path where shows expect the user files.
 pub const system_root = "/dsuser/";
 
 /// A name for a folder: `obj:ship` is `ship` in the folder of `obj`.
 pub const Alias = struct { name: []const u8, folder: []const u8 };
 
-/// Where a relative name is looked for.
+/// Where to look for a relative name.
 pub const Where = struct {
-    /// The show's `set directory` value, as written; may be empty.
+    /// The `set directory` value of the show, as written; may be empty.
     directory: []const u8 = "",
     /// The real folder of the file that names it.
     beside: []const u8,
@@ -44,13 +45,13 @@ pub const Text = struct {
 
 /// Files that people write.
 pub const text_extensions = [_][]const u8{ ".sfa", ".inc", ".vla", ".afa" };
-/// A text's extension and that of its compiled file.
+/// The extensions of a text and its compiled file.
 pub const Kind = struct { text: []const u8, compiled: []const u8 };
 pub const show_kind: Kind = .{ .text = ".sfa", .compiled = ".sf" };
 pub const model_kind: Kind = .{ .text = ".vla", .compiled = ".vl" };
 pub const animation_kind: Kind = .{ .text = ".afa", .compiled = ".af" };
 
-/// A file that may be there as a text, compiled, or both.
+/// A file that exists as text, compiled, or both.
 pub const Pair = struct {
     text: ?[]const u8,
     compiled: ?[]const u8,
@@ -77,26 +78,28 @@ io: std.Io,
 arena: std.heap.ArenaAllocator,
 /// The real folder of the user files.
 root: []const u8,
-/// The real folder standing for `ad:` and `/digistar/data/vl`.
+/// The real folder for `ad:` and `/digistar/data/vl`.
 ad: []const u8,
-/// The site's own, besides `ad:`.
+/// Those of the site, besides `ad:`.
 aliases: []const Alias = &.{},
 star_choice: StarChoice = .{},
-/// Null until it is asked for.
+/// For `definition characters` and text on the dome.
+text_font: Font = .hershey,
+/// Null until asked for.
 stars: ?Stars = null,
 shapes: std.StringHashMapUnmanaged(?*const Shape) = .empty,
 models: std.ArrayList(*Model) = .empty,
 animations: std.ArrayList(*Animation) = .empty,
-/// What there is to tell of the files, until the player takes it.
+/// Remarks on the files, until the player takes them.
 remarks: std.ArrayList([]const u8) = .empty,
-/// All that was told, each once.
+/// All past remarks, so that each is made once.
 told: std.StringHashMapUnmanaged(void) = .empty,
-/// The files edited here, by their real paths.
+/// The files edited here, by real path.
 edited: std.StringHashMapUnmanaged(void) = .empty,
-/// Counts what makes the shapes that were read outdated.
+/// Counts the changes that make loaded shapes outdated.
 version: u32 = 0,
 
-/// `ad` may be empty: then there are the built-in objects alone.
+/// An empty `ad` leaves only the built-in objects.
 pub fn init(gpa: std.mem.Allocator, io: std.Io, root: []const u8, ad: []const u8) Library {
     return .{ .gpa = gpa, .io = io, .arena = .init(gpa), .root = root, .ad = orBuiltIn(ad) };
 }
@@ -124,16 +127,16 @@ fn startsWith(whole: []const u8, prefix: []const u8) bool {
     return std.ascii.startsWithIgnoreCase(whole, prefix);
 }
 
-/// The real path of an absolute or aliased Digistar path; null for
-/// a relative one and for what has no place in our copies.
+/// The real path of an absolute or aliased Digistar path; null if relative or
+/// not in our copies.
 pub fn real(library: *Library, name: []const u8) error{OutOfMemory}!?[]const u8 {
     const arena = library.arena.allocator();
     const maps = [_]struct { []const u8, []const u8 }{
         .{ "ad:", library.ad },
         .{ "/digistar/data/vl/", library.ad },
-        // The user files keep a copy of this folder of the system.
+        // The user files have a copy of this system folder.
         .{ "/digistar/data/buttons/", try path.join(arena, &.{ library.root, "buttons" }) },
-        // Shows name the folders at the top of the user files by it.
+        // Shows use it for the folders at the top of the user files.
         .{ "/digistar/shows/", library.root },
         .{ system_root, library.root },
     };
@@ -143,7 +146,7 @@ pub fn real(library: *Library, name: []const u8) error{OutOfMemory}!?[]const u8 
     const colon = std.mem.findScalar(u8, name, ':') orelse return null;
     for (library.aliases) |alias| {
         if (!std.ascii.eqlIgnoreCase(alias.name, name[0..colon])) continue;
-        // The folder is a path of the Digistar or one of this system.
+        // The folder is a path of the Digistar or of this system.
         const whole = try std.mem.concat(arena, u8, &.{ std.mem.trimEnd(u8, alias.folder, "/\\"), "/", std.mem.trimStart(u8, name[colon + 1 ..], "/") });
         for (maps[1..]) |map| if (startsWith(whole, map[0])) return try path.join(arena, &.{ map[1], whole[map[0].len..] });
         return whole;
@@ -151,8 +154,8 @@ pub fn real(library: *Library, name: []const u8) error{OutOfMemory}!?[]const u8 
     return null;
 }
 
-/// Changes where things are. What was not found before is looked for
-/// again; what was stays as it is.
+/// Changes the folders. Names not found before are looked for again; found
+/// ones stay as they are.
 pub fn move(library: *Library, root: []const u8, ad: []const u8, aliases: []const Alias) void {
     library.root = root;
     library.ad = orBuiltIn(ad);
@@ -160,8 +163,8 @@ pub fn move(library: *Library, root: []const u8, ad: []const u8, aliases: []cons
     library.forget();
 }
 
-/// A file was edited: it counts more than its compiled one, and shapes are
-/// read again when they are next asked for.
+/// A file was edited: it now wins over its compiled one, and shapes are read
+/// again when next asked for.
 pub fn changed(library: *Library, file: []const u8) error{OutOfMemory}!void {
     try library.edited.put(library.arena.allocator(), try library.plain(file), {});
     library.forget();
@@ -172,8 +175,8 @@ fn forget(library: *Library) void {
     library.version += 1;
 }
 
-/// Read once. If the catalog chosen cannot be read, there is a remark, and
-/// the built-in stars take its place.
+/// Read once. If the chosen catalog cannot be read, adds a remark and uses
+/// the built-in stars.
 pub fn starTable(library: *Library) error{OutOfMemory}!*const Stars {
     if (library.stars == null) library.stars = try library.readStars();
     return &library.stars.?;
@@ -190,15 +193,15 @@ fn readStars(library: *Library) error{OutOfMemory}!Stars {
     return .init(arena);
 }
 
-/// Changes the star catalog. Objects that are drawn keep the stars they
-/// have until they are declared again.
+/// Changes the star catalog. Drawn objects keep their stars until declared
+/// again.
 pub fn chooseStars(library: *Library, choice: StarChoice) void {
     library.star_choice = choice;
     library.stars = null;
     library.forget();
 }
 
-/// Our own object for one that the object library lacks.
+/// Our own object for one missing from the object library.
 fn standIn(library: *Library, bases: []const []const u8) error{OutOfMemory}!?*const Shape {
     const inside = std.mem.trimEnd(u8, library.ad, "/\\");
     for (bases) |base| {
@@ -213,8 +216,8 @@ pub fn isRelative(name: []const u8) bool {
     return name.len > 0 and name[0] != '/' and name[0] != '[' and std.mem.findScalar(u8, name, ':') == null;
 }
 
-/// The real folder a relative name starts from; null if the show's
-/// directory has no place in our copies.
+/// The real folder a relative name starts from; null if the directory of the
+/// show is not in our copies.
 pub fn folder(library: *Library, where: Where) error{OutOfMemory}!?[]const u8 {
     if (where.directory.len == 0) return where.beside;
     const arena = library.arena.allocator();
@@ -222,8 +225,8 @@ pub fn folder(library: *Library, where: Where) error{OutOfMemory}!?[]const u8 {
     return if (isRelative(where.directory)) try path.join(arena, &.{ where.beside, where.directory }) else null;
 }
 
-/// The name so that it means the same from anywhere: as it is if it
-/// is absolute or not found under the root.
+/// The name in a form that works from anywhere; unchanged if absolute or not
+/// under the root.
 pub fn absolute(library: *Library, name: []const u8, where: Where) error{OutOfMemory}![]const u8 {
     if (!isRelative(name)) return name;
     const base = try library.folder(where) orelse return name;
@@ -258,7 +261,7 @@ fn read(library: *Library, file: []const u8) error{OutOfMemory}!?[]const u8 {
     };
 }
 
-/// The path in one spelling.
+/// The path in one uniform spelling.
 fn plain(library: *Library, file: []const u8) error{OutOfMemory}![]const u8 {
     const arena = library.arena.allocator();
     const whole = try path.resolve(arena, &.{file});
@@ -266,7 +269,7 @@ fn plain(library: *Library, file: []const u8) error{OutOfMemory}![]const u8 {
     return std.ascii.allocLowerString(arena, whole);
 }
 
-/// To be told once.
+/// Adds a remark, once.
 pub fn remark(library: *Library, words: ?[]const u8) error{OutOfMemory}!void {
     const arena = library.arena.allocator();
     const text_ = words orelse return;
@@ -281,11 +284,11 @@ fn wasEdited(library: *Library, text_file: []const u8, compiled_file: []const u8
     const cwd = std.Io.Dir.cwd();
     const ours = cwd.statFile(library.io, text_file, .{}) catch return false;
     const theirs = cwd.statFile(library.io, compiled_file, .{}) catch return false;
-    return ours.mtime.nanoseconds - theirs.mtime.nanoseconds > twins.clearly_newer;
+    return ours.mtime.nanoseconds - theirs.mtime.nanoseconds > file_pairs.clearly_newer;
 }
 
-/// The first of the candidates that is there, as a text or compiled. One
-/// written with an extension is of that kind.
+/// The first candidate that exists, as text or compiled. An extension in the
+/// name limits it to that kind.
 fn pairOf(library: *Library, bases: []const []const u8, kinds: []const Kind) error{OutOfMemory}!?Pair {
     const arena = library.arena.allocator();
     for (bases) |base| for (kinds) |kind| {
@@ -314,14 +317,14 @@ fn pairOf(library: *Library, bases: []const []const u8, kinds: []const Kind) err
     return null;
 }
 
-/// The show, model or animation in a real file, with the other file of the
-/// two; null if neither can be opened.
+/// The show, model, or animation in a real file, paired with its text or
+/// compiled counterpart; null if neither can be opened.
 pub fn at(library: *Library, file: []const u8) error{OutOfMemory}!?Pair {
     return library.pairOf(&.{file}, &.{ show_kind, model_kind, animation_kind });
 }
 
-/// A show; null if it is not found. With the extension `.sf` it is the
-/// compiled one alone.
+/// A show; null if not found. The extension `.sf` gives the compiled one
+/// alone.
 pub fn show(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?Pair {
     var found = try library.pairOf(try library.candidates(name, where), &.{show_kind}) orelse return null;
     if (std.ascii.endsWithIgnoreCase(name, show_kind.compiled) and found.compiled != null) found.text = null;
@@ -330,8 +333,8 @@ pub fn show(library: *Library, name: []const u8, where: Where) error{OutOfMemory
 
 const Found = struct { bytes: []const u8, file: []const u8 };
 
-/// The first file that exists among the candidates, each tried as
-/// written if it has one of the extensions, else with each in turn.
+/// The first candidate that exists, tried as written if it has one of the
+/// extensions, else with each in turn.
 fn open(library: *Library, bases: []const []const u8, extensions: []const []const u8) error{OutOfMemory}!?Found {
     const arena = library.arena.allocator();
     for (bases) |base| {
@@ -354,9 +357,9 @@ pub fn include(library: *Library, name: []const u8, where: Where) error{OutOfMem
     return .{ .bytes = found.bytes, .beside = path.dirname(found.file) orelse "." };
 }
 
-/// The real path of a file to edit. Without an extension it is the
-/// first there is of `text_extensions`. A name that has one need not be
-/// there, but its folder must.
+/// The real path of a file to edit. Without an extension: the first that
+/// exists of `text_extensions`. With one, the file may be missing, but its
+/// folder must exist.
 pub fn textFile(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?[]const u8 {
     const bases = try library.candidates(name, where);
     if (try library.open(bases, &text_extensions)) |found| return found.file;
@@ -373,8 +376,8 @@ pub fn isFolder(library: *const Library, real_path: []const u8) bool {
     return true;
 }
 
-/// The Digistar's path of the folder that `name` means from `where`;
-/// null if there is no such folder in our copies.
+/// The Digistar path of the folder that `name` means from `where`; null if
+/// not in our copies.
 pub fn enter(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?[]const u8 {
     const arena = library.arena.allocator();
     const top = system_root[0 .. system_root.len - 1];
@@ -390,14 +393,13 @@ pub fn enter(library: *Library, name: []const u8, where: Where) error{OutOfMemor
     return if (library.isFolder(folder_)) found else null;
 }
 
-/// The model or animation of that name; null if it is not found or
-/// cannot be read. Loaded once.
+/// The model or animation of that name, loaded once; null if not found or
+/// unreadable.
 pub fn shape(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?*const Shape {
     return library.shapeAt(name, where, 0);
 }
 
-/// What `shapes` has the shape of that name by; null if the name has no place
-/// in our copies.
+/// The key in `shapes` for that name; null if the name is not in our copies.
 pub fn keyOf(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?[]const u8 {
     const bases = try library.candidates(name, where);
     return if (bases.len > 0) bases[0] else null;

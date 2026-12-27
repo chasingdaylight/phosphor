@@ -1,6 +1,6 @@
 //! Turns a record of a compiled show into the action that its line in the
-//! text would give. The words of a dial's command are not kept there, only
-//! which it is.
+//! text would give. For a dial command, the record keeps only which it is,
+//! not the words.
 const std = @import("std");
 const act = @import("../Action.zig");
 const codes = @import("../../constants/compiled_show.zig");
@@ -12,7 +12,7 @@ const Records = @import("Records.zig");
 const Action = act.Action;
 
 pub const Error = Names.Error || error{
-    /// No show that is known has this command or this form of it.
+    /// No known show has this command or this form of it.
     UnknownCommand,
 };
 
@@ -21,7 +21,7 @@ pub const Read = struct { verb: words.Verb, action: Action, until: f32 = 0 };
 const word = Records.word;
 const float = Records.float;
 
-/// Which form of a command it is.
+/// The form of a command.
 fn formAt(comptime Form: type, record: []const u8, at: usize) error{UnknownCommand}!Form {
     return std.enums.fromInt(Form, word(record, at)) orelse error.UnknownCommand;
 }
@@ -39,7 +39,7 @@ fn small(record: []const u8, at: usize) u8 {
     return @intCast(std.math.clamp(integer(record, at), 0, 255));
 }
 
-/// Up to the zero byte at its end.
+/// Up to the terminating zero byte.
 fn text(record: []const u8, at: usize) []const u8 {
     if (at >= record.len) return "";
     const rest = record[at..];
@@ -77,12 +77,12 @@ fn frame(number: u32) Error!act.Frame {
     };
 }
 
-/// The Digistar's number of a star, for which there is no name here.
+/// A star by its Digistar number, for which there is no name here.
 fn star(arena: std.mem.Allocator, number: u32) error{OutOfMemory}!act.Star {
     return .{ "number", try arena.print("{d}", .{number}) };
 }
 
-/// `names` has the declarations so far, and gets the one of this record.
+/// `names` has the declarations so far, and receives that of this record.
 pub fn read(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
     return switch (try formAt(codes.Command, record, codes.at.command)) {
         .adjust => adjust(names, record),
@@ -303,10 +303,10 @@ fn slot(record: []const u8) ?u8 {
 
 fn show(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
     const dome = slot(record);
-    // The others show nothing in the picture.
+    // The others do not affect the picture.
     const form = std.enums.fromInt(codes.Show, word(record, 24)) orelse return .{ .verb = .show, .action = .ignored };
     if (form == .message) {
-        // The oldest compiler has the text 12 bytes later, after zeros.
+        // The oldest compiler puts the text 12 bytes later, after zeros.
         const old = record.len > 40 and std.mem.allEqual(u8, record[28..40], 0);
         return .{ .verb = .show, .action = .{ .message = .{ .text = text(record, if (old) 40 else 28), .dome = dome } } };
     }

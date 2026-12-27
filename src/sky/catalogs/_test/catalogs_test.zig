@@ -111,7 +111,7 @@ test "catalogs: the stars take their values and keep their names" {
     var by_place = at(sirius);
     by_place.magnitude = sirius.magnitude + 0.5;
     by_place.dec += 5 * physical.arc_second;
-    // Deneb's number, but somewhere else.
+    // The number of Deneb, but somewhere else.
     var wrong = at(sirius);
     wrong.dec += 0.5;
     wrong.hd = deneb.hd;

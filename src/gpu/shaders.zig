@@ -1,5 +1,5 @@
-//! All shaders, compiled to SPIR-V by the build. Every entry point is
-//! named after its file.
+//! All shaders, compiled to SPIR-V by the build. Entry points are named after
+//! their files.
 comptime {
     _ = @import("shaders/mark.zig");
     _ = @import("shaders/enlarge.zig");

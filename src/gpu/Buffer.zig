@@ -1,4 +1,4 @@
-//! Memory that both the processor and the GPU see.
+//! Memory visible to both the processor and the GPU.
 const std = @import("std");
 const vk = @import("vk.zig");
 const Gpu = @import("Gpu.zig");
@@ -12,8 +12,8 @@ memory: vk.DeviceMemory = .none,
 bytes: []align(16) u8 = &.{},
 use: Use,
 
-/// Makes room for `size` bytes; what was there is lost if it grows.
-/// The GPU must not be using the buffer.
+/// Makes room for `size` bytes; growing loses the contents. The GPU must not
+/// be using the buffer.
 pub fn reserve(buffer: *Buffer, gpu: *Gpu, size: usize) Gpu.Error!void {
     if (buffer.bytes.len >= size and size > 0) return;
     buffer.deinit(gpu);

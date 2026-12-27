@@ -1,7 +1,7 @@
-//! Where the built-in data is from, as the window shows it: the table
-//! `../data/sources.csv`, its sources leading to their pages, its
-//! terms to the licenses and the marks at the end of a row to its notes, and the notes
-//! `../data/sources.md` as plain text.
+//! The sources of the built-in data, as the window shows them: the table
+//! `../data/sources.csv` and the notes `../data/sources.md` as plain text. In
+//! the table, sources link to their pages, terms to the licenses, and the
+//! marks at the end of a row to its notes.
 const std = @import("std");
 const Csv = @import("../sky/Csv.zig");
 const licenses = @import("licenses.zig");
@@ -10,14 +10,14 @@ const notes = @import("notes.zig");
 pub const table = @embedFile("../data/sources.csv");
 pub const markdown = @embedFile("../data/sources.md");
 
-/// The columns shown, and what the window calls them.
+/// The columns shown, and their names in the window.
 pub const columns = [_][]const u8{ "category", "data", "source", "terms" };
 const heads = "Category\tData\tSource\tTerms\tNotes";
 
 pub const Table = struct { text: []const u8, links: []const notes.Link };
 
-/// A tab between the columns, a blank line after their names, and in
-/// the last column the numbers of the row's notes.
+/// Tabs between the columns, a blank line after their names, and the note
+/// numbers of the row in the last column.
 pub fn shownTable(arena: std.mem.Allocator) error{OutOfMemory}!Table {
     var shown: notes.Shown = .{};
     var links: std.ArrayList(notes.Link) = .empty;
@@ -43,7 +43,7 @@ pub fn shownTable(arena: std.mem.Allocator) error{OutOfMemory}!Table {
     return .{ .text = shown.text.items, .links = links.items };
 }
 
-/// Where a column of the row leads.
+/// What a column of the row links to.
 fn targetOf(csv: *const Csv, column: []const u8) ?notes.Target {
     if (std.mem.eql(u8, column, "source")) {
         const address = csv.text("url");

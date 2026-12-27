@@ -1,6 +1,5 @@
-//! The room under the dome and the visitor in it. Meters; the origin
-//! is the middle of the floor, z is up and -y the front, so that the
-//! audience's right is -x.
+//! The room under the dome and the visitor in it. In meters, from the middle
+//! of the floor; z is up and -y the front, so the audience's right is -x.
 const std = @import("std");
 const sizes = @import("../constants/theater.zig");
 const Block = @import("../gpu/shared.zig").Block;
@@ -11,6 +10,9 @@ const Theater = @This();
 pub const Vec = [3]f64;
 
 pub const Settings = @import("Settings.zig");
+
+/// Where the visitor is and looks.
+pub const Visitor = struct { eye: Vec, heading: f64, pitch: f64, view: f64 };
 
 settings: Settings = .{},
 seats: std.ArrayList(seating.Seat) = .empty,
@@ -38,8 +40,20 @@ pub fn deinit(theater: *Theater, gpa: std.mem.Allocator) void {
     theater.blocks.deinit(gpa);
 }
 
-/// Rebuilds the room. Who sits stays as near to the old place as the
-/// new seats allow.
+pub fn visitor(theater: *const Theater) Visitor {
+    return .{ .eye = theater.eye, .heading = theater.heading, .pitch = theater.pitch, .view = theater.view };
+}
+
+/// Moves the visitor to where another one in the same theater is.
+pub fn follow(theater: *Theater, other: Visitor) void {
+    theater.eye = other.eye;
+    theater.heading = other.heading;
+    theater.pitch = other.pitch;
+    theater.view = other.view;
+}
+
+/// Rebuilds the room. A seated visitor gets the new seat nearest to the old
+/// place.
 pub fn configure(theater: *Theater, gpa: std.mem.Allocator, settings: Settings) error{OutOfMemory}!void {
     const first = theater.blocks.items.len == 0;
     theater.settings = settings.within();
@@ -52,7 +66,7 @@ pub fn configure(theater: *Theater, gpa: std.mem.Allocator, settings: Settings) 
     theater.place(theater.eye);
 }
 
-/// Back to the first place, looking as at first.
+/// Back to the first place and direction.
 pub fn reset(theater: *Theater) void {
     theater.heading = 0;
     theater.pitch = sizes.first_pitch;
@@ -79,7 +93,7 @@ pub fn floorAt(theater: *const Theater, y: f64) f64 {
     return theater.settings.slope() * y;
 }
 
-/// Sits down, facing as the seat does.
+/// Sits down, facing the way the seat does.
 pub fn sit(theater: *Theater, index: usize) void {
     const seat = theater.seats.items[index];
     theater.eye = .{ seat.x, seat.y, theater.floorAt(seat.y) + sizes.seated_eye };
@@ -87,7 +101,7 @@ pub fn sit(theater: *Theater, index: usize) void {
     theater.seat = index;
 }
 
-/// Puts the eye at a point, or the nearest one inside the room.
+/// Puts the eye at a point, or at the nearest one inside the room.
 fn place(theater: *Theater, point: Vec) void {
     const rim = theater.settings.rim;
     const most = theater.settings.radius() - sizes.elbow_room;
@@ -111,8 +125,7 @@ pub fn axes(theater: *const Theater) Axes {
     };
 }
 
-/// Turns the view as if the picture were dragged, by parts of its
-/// height.
+/// Turns the view as if the picture were dragged, in fractions of its height.
 pub fn look(theater: *Theater, right: f64, down: f64) void {
     theater.heading = @mod(theater.heading - right * theater.view + 180, 360) - 180;
     theater.pitch = std.math.clamp(theater.pitch + down * theater.view, -sizes.steepest, sizes.steepest);
@@ -122,7 +135,7 @@ pub fn zoom(theater: *Theater, steps: f64) void {
     theater.view = std.math.clamp(theater.view * std.math.pow(f64, sizes.zoom_step, steps), sizes.least_view, sizes.widest_view);
 }
 
-/// Walks for some seconds: ahead, right and up are -1 to 1.
+/// Walks for some seconds; ahead, right, and up are -1 to 1.
 pub fn walk(theater: *Theater, seconds: f64, ahead: f64, right: f64, up: f64) void {
     if (ahead == 0 and right == 0 and up == 0) return;
     theater.seat = null;
@@ -137,8 +150,8 @@ pub fn walk(theater: *Theater, seconds: f64, ahead: f64, right: f64, up: f64) vo
     theater.place(to);
 }
 
-/// The direction of a point of the picture: `x` and `y` are -1 to 1,
-/// to the right and up.
+/// The direction of a point in the picture: `x` and `y` are -1 to 1, to the
+/// right and up.
 fn ray(theater: *const Theater, x: f64, y: f64, aspect: f64) Vec {
     const to = theater.axes();
     const half = @tan(std.math.degreesToRadians(theater.view / 2));
@@ -147,8 +160,7 @@ fn ray(theater: *const Theater, x: f64, y: f64, aspect: f64) Vec {
     return direction;
 }
 
-/// Goes to what was clicked: a seat, or a place on the floor. False if
-/// it was neither.
+/// Goes to the clicked seat or place on the floor. False if it was neither.
 pub fn click(theater: *Theater, x: f64, y: f64, aspect: f64) bool {
     const direction = theater.ray(x, y, aspect);
     const size = @sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);

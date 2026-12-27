@@ -1,5 +1,5 @@
-//! A flip-book animation: models shown in turn. The frames are named
-//! model files, or models stored in the animation file itself.
+//! A flip-book animation: models shown in turn. The frames are named model
+//! files, or models stored in the animation file.
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 
@@ -8,8 +8,8 @@ const Animation = @This();
 pub const Frames = union(enum) {
     /// Model file names, as written (a `.af` adds `.vl` to each).
     names: []const []const u8,
-    /// A packed `.af`; a frame without records is empty or repeats
-    /// the frame before it.
+    /// A packed `.af`; a frame without records is empty or repeats the one
+    /// before it.
     models: []const Model,
 };
 

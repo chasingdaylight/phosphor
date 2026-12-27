@@ -1,5 +1,5 @@
-//! `phosphor render OUT.png [options] MODEL...`: a still dome master
-//! of models seen from the origin.
+//! `phosphor render OUT.png [options] MODEL...`: a still dome master of
+//! models seen from the origin.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const Image = @import("../render/Image.zig");

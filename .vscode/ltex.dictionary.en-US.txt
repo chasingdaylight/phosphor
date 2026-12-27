@@ -228,7 +228,11 @@ COBE
 comctl
 comdlg
 Consolas
+constcru
 constorip
+constsco
+constuma
+Cosm
 Cujam
 Cursa
 cyg
@@ -540,6 +544,7 @@ Mermilliod
 Mesartim
 Meyssonnier
 milkyway
+milliarcseconds
 Minchir
 Minelauva
 Minkar
@@ -595,6 +600,7 @@ Ninnisig
 Niyat
 nosuch
 Notii
+NTIS
 NTSTATUS
 Nüchuang
 Nushaba

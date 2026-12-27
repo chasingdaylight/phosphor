@@ -44,7 +44,7 @@ test "theater: back to the first view" {
 test "theater: a click takes a seat or walks" {
     var theater: Theater = try .init(testing.allocator, .{ .seats = .rings, .tilt = 10 });
     defer theater.deinit(testing.allocator);
-    // Look at another seat's middle.
+    // Look at the middle of another seat.
     const seat = theater.seats.items[3];
     const dx = seat.x - theater.eye[0];
     const dy = seat.y - theater.eye[1];

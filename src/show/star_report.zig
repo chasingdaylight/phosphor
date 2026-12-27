@@ -21,10 +21,10 @@ pub fn text(arena: std.mem.Allocator, stars: *const Stars, what: act.StarReport,
         .hd => try numbered(arena, star.hd),
         .sao => try numbered(arena, star.sao),
         .starnumber => for (stars.list, 0..) |*one, index| {
-            // That it is the place in the table is a guess.
+            // That this is the place in the table is a guess.
             if (one == star) break try arena.print("{d}", .{index});
         } else "",
-        // The table does not have the number in the Durchmusterung.
+        // The table lacks the Durchmusterung number.
         .dm => "",
         .english => for (stars.names) |it| {
             if (star.hd > 0 and it.hd == star.hd and std.mem.eql(u8, it.language, Stars.english)) break it.name;

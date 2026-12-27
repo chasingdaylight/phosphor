@@ -14,15 +14,15 @@ pub const Options = struct {
     width: u32,
     height: u32,
     format: vk.Format = color_format,
-    /// With all its reduced copies, for `reduce`. Such a picture is
-    /// drawn to as usual, but reduced and read as light, not as its
-    /// coded values, which would darken what is fine.
+    /// Keep all reduced copies, for `reduce`. Such a picture is drawn to as
+    /// usual, but reduced and read as light: averaging coded values would darken
+    /// fine detail.
     levels: bool = false,
 };
 
 image: vk.Image = .none,
 memory: vk.DeviceMemory = .none,
-/// All levels, for shaders; the first, to draw to.
+/// `view` has all levels, for shaders; `target` the first, to draw to.
 view: vk.ImageView = .none,
 target: vk.ImageView = .none,
 set: vk.DescriptorSet = .none,
@@ -99,8 +99,7 @@ pub fn deinit(texture: *Texture, gpu: *Gpu) void {
     texture.* = .{};
 }
 
-/// Makes some levels of an image ready for `to`, after all that was
-/// done before.
+/// Makes some levels of an image ready for `to`, after all earlier work.
 pub fn barrier(gpu: *Gpu, image: vk.Image, aspect: vk.ImageAspectFlags, first: u32, levels: u32, from: vk.ImageLayout, to: vk.ImageLayout) void {
     const every = vk.VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
     const all = vk.VK_ACCESS_2_MEMORY_READ_BIT | vk.VK_ACCESS_2_MEMORY_WRITE_BIT;
@@ -119,7 +118,7 @@ pub fn barrier(gpu: *Gpu, image: vk.Image, aspect: vk.ImageAspectFlags, first: u
     gpu.d.vkCmdPipelineBarrier2(gpu.commands, &.{ .image_memory_barrier_count = 1, .p_image_memory_barriers = &change });
 }
 
-/// Prepares all of it for a use. What it held is lost if `fresh`.
+/// Prepares all levels for a use. `fresh` discards the contents.
 pub fn become(texture: *Texture, gpu: *Gpu, layout: vk.ImageLayout, fresh: bool) void {
     barrier(gpu, texture.image, texture.aspect, 0, texture.levels, if (fresh) vk.VK_IMAGE_LAYOUT_UNDEFINED else texture.layout, layout);
     texture.layout = layout;
@@ -133,8 +132,7 @@ pub fn readable(texture: *Texture, gpu: *Gpu) void {
     texture.become(gpu, vk.VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, false);
 }
 
-/// Fills the reduced copies from the first level and leaves all
-/// readable.
+/// Fills the reduced copies from the first level and leaves all readable.
 pub fn reduce(texture: *Texture, gpu: *Gpu) void {
     const color = vk.VK_IMAGE_ASPECT_COLOR_BIT;
     const source = vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
@@ -176,23 +174,6 @@ pub fn byteCount(texture: *const Texture) usize {
 pub fn copyFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
     texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, true);
     gpu.d.vkCmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, 1, &texture.whole());
-    texture.readable(gpu);
-}
-
-/// Copies only this part of it; the rest stays.
-pub const Part = struct { x: u32, y: u32, width: u32, height: u32 };
-
-/// `buffer` is laid out for the whole picture.
-pub fn copyPartsFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer, parts: []const Part) void {
-    texture.become(gpu, vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, false);
-    for (parts) |part| {
-        var copy = texture.whole();
-        copy[0].buffer_offset = (@as(u64, part.y) * texture.width + part.x) * 4;
-        copy[0].buffer_row_length = texture.width;
-        copy[0].image_offset = .{ .x = @intCast(part.x), .y = @intCast(part.y) };
-        copy[0].image_extent = .{ .width = part.width, .height = part.height, .depth = 1 };
-        gpu.d.vkCmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, 1, &copy);
-    }
     texture.readable(gpu);
 }
 

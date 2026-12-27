@@ -1,4 +1,4 @@
-//! One line of text that is being changed, as in the field of a dialog.
+//! One line of text being edited, as in a dialog field.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -12,12 +12,12 @@ const most = 63;
 buffer: [most + 1]u8 = undefined,
 length: usize = 0,
 cursor: usize = 0,
-/// The other end of what is selected.
+/// The other end of the selection.
 mark: usize = 0,
-/// The first character shown.
+/// The first visible character.
 from: usize = 0,
 
-/// With all of it selected.
+/// Starts with all of it selected.
 pub fn init(words: []const u8) ValueField {
     var field: ValueField = .{};
     field.insert(words);
@@ -43,7 +43,7 @@ pub fn selectAll(field: *ValueField) void {
     field.cursor = field.length;
 }
 
-/// In place of what is selected. What is no plain character is left out.
+/// Replaces the selection. Anything but plain characters is left out.
 pub fn insert(field: *ValueField, words: []const u8) void {
     field.remove();
     for (words) |char| {
@@ -57,7 +57,7 @@ pub fn insert(field: *ValueField, words: []const u8) void {
     }
 }
 
-/// Takes away what is selected.
+/// Removes the selection.
 pub fn remove(field: *ValueField) void {
     const from, const to = field.ends();
     @memmove(field.buffer[from .. from + field.length - to], field.buffer[to..field.length]);
@@ -66,7 +66,7 @@ pub fn remove(field: *ValueField) void {
     field.mark = from;
 }
 
-/// Goes to a character; what is passed is selected if `extend`.
+/// Moves to a character, selecting what is passed if `extend`.
 pub fn point(field: *ValueField, place: usize, extend: bool) void {
     field.cursor = @min(place, field.length);
     if (!extend) field.mark = field.cursor;
@@ -99,7 +99,7 @@ pub fn near(field: *const ValueField, font: Canvas.Font, box: Box, x: i32) usize
 
 pub fn draw(field: *ValueField, canvas: *Canvas, font: Canvas.Font, box: Box, color: Canvas.Color, cursor_on: bool) void {
     const room: usize = @intCast(@max(1, @divTrunc(box.width - 2, font.width)));
-    // The cursor stays in sight, and no room is wasted.
+    // Keeps the cursor in sight and wastes no room.
     if (field.cursor < field.from) field.from = field.cursor;
     if (field.cursor > field.from + room) field.from = field.cursor - room;
     field.from = @min(field.from, field.length -| room);

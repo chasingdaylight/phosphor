@@ -1,6 +1,6 @@
-//! Looks in the background whether there is a newer release of the time
-//! zones, and keeps it for the next time. The server is asked once a day,
-//! and in a program that runs on, each midnight.
+//! Checks in the background for a newer release of the time zones, and keeps
+//! it for the next time. The server is asked once a day, and at each midnight
+//! in a program that keeps running.
 const std = @import("std");
 const files = @import("../../files.zig");
 const web = @import("../../web.zig");
@@ -15,23 +15,24 @@ const stamp_bytes = 64;
 pub const Outcome = union(enum) {
     /// There is nothing newer.
     current,
-    /// The text of a newer release, which reads well; to be freed.
+    /// The text of a newer release, already checked; the caller frees it.
     newer: []u8,
     failed: anyerror,
 };
 
 gpa: std.mem.Allocator,
 io: std.Io,
-/// Where it is kept; null for nowhere. Both must stay until it is stopped.
+/// Where it is kept; null for nowhere. This and `version` must live until it
+/// is stopped.
 file: ?[]const u8,
-/// The release that is known.
+/// The release already known.
 version: []const u8,
 folder: []const u8 = source.folder,
 work: ?std.Io.Future(void) = null,
-/// Asks however short a time ago the server answered.
+/// Asks even if the server answered recently.
 at_once: bool = false,
 ended: std.atomic.Value(bool) = .init(false),
-/// Read when it has ended, and once.
+/// Read only once, after it has ended.
 outcome: ?Outcome = null,
 
 /// `update` must not move until it is stopped.
@@ -42,7 +43,7 @@ pub fn start(update: *Update) void {
     };
 }
 
-/// Looks once more, now that `version` is known.
+/// Checks again, now that `version` is known.
 pub fn again(update: *Update, version: []const u8) void {
     update.stop();
     update.ended.store(false, .release);
@@ -51,7 +52,7 @@ pub fn again(update: *Update, version: []const u8) void {
     update.start();
 }
 
-/// Ends it if it still runs.
+/// Ends it if still running.
 pub fn stop(update: *Update) void {
     if (update.work) |*work| work.cancel(update.io);
     update.work = null;
@@ -59,7 +60,7 @@ pub fn stop(update: *Update) void {
     update.outcome = null;
 }
 
-/// What came of it, once; null before and after.
+/// The outcome, once; null before and after.
 pub fn poll(update: *Update) ?Outcome {
     if (!update.ended.load(.acquire)) return null;
     defer update.outcome = null;
@@ -74,7 +75,7 @@ fn run(update: *Update) void {
 fn look(update: *Update) !Outcome {
     const gpa = update.gpa;
     if (!update.at_once and update.wasAsked()) return .current;
-    // A few bytes, so that the rest is fetched only when it is of use.
+    // A few bytes, so that the rest is fetched only if useful.
     const latest = try update.get(source.version_file, 64);
     defer gpa.free(latest);
     if (!Zones.isNewer(std.mem.trim(u8, latest, " \r\n"), update.version)) {
@@ -91,15 +92,15 @@ fn look(update: *Update) !Outcome {
         gpa.free(text);
         return .current;
     }
-    // If it cannot be kept it is fetched again the next time.
+    // If it cannot be kept, it is fetched again next time.
     if (update.file) |file| {
         if (files.save(update.io, file, text, .make)) try update.remember(zones.version) else |err| if (err == error.Canceled) return err;
     }
     return .{ .newer = text };
 }
 
-/// Whether the server has answered of late, and nothing newer than what is
-/// known was there.
+/// Whether the server answered recently and had nothing newer than the known
+/// release.
 fn wasAsked(update: *const Update) bool {
     var name: [std.Io.Dir.max_path_bytes]u8 = undefined;
     var buffer: [stamp_bytes]u8 = undefined;
@@ -108,11 +109,11 @@ fn wasAsked(update: *const Update) bool {
     const then = std.fmt.parseInt(i64, words.next() orelse return false, 10) catch return false;
     if (!std.mem.eql(u8, words.next() orelse return false, update.version)) return false;
     const now = std.Io.Clock.real.now(update.io).toSeconds();
-    // One of the future is of a clock that was wrong.
+    // A stamp from the future came from a wrong clock.
     return then <= now and now - then < source.asked_every.toSeconds();
 }
 
-/// If that fails the server is asked the next time.
+/// If this fails, the server is asked again next time.
 fn remember(update: *const Update, version: []const u8) error{Canceled}!void {
     var name: [std.Io.Dir.max_path_bytes]u8 = undefined;
     var buffer: [stamp_bytes]u8 = undefined;

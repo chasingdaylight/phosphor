@@ -1,21 +1,21 @@
-//! How the Earth's axis has turned since J2000. The time is in
-//! centuries from then.
+//! How the Earth's axis has turned since J2000. Time is in centuries from
+//! then.
 //!
-//! Source: the IAU 2006 precession, N. Capitaine, P. T. Wallace and J.
-//! Chapront 2003, Astronomy and Astrophysics 412, 567: without
-//! the powers of time above the third.
+//! Source: the IAU 2006 precession, N. Capitaine, P. T. Wallace, and J.
+//! Chapront 2003, Astronomy and Astrophysics 412, 567, without the powers of
+//! time above the third.
 const physical = @import("../constants/physical.zig");
 const mat = @import("../render/mat.zig");
 const clock = @import("clock.zig");
 
 const model = physical.precession;
 
-/// The tilt of the axis to the ecliptic of the date, in radians.
+/// Tilt of the axis to the ecliptic of the date, in radians.
 pub fn tilt(time: f64) f64 {
     return at(model.tilt, time);
 }
 
-/// Turns what is on the equator and equinox of the date to those of J2000.
+/// Turns from the equator and equinox of the date to those of J2000.
 pub fn toJ2000(time: f64) mat.Mat {
     return mat.transpose(fromJ2000(time));
 }

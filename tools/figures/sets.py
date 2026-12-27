@@ -18,7 +18,7 @@ nu xi omicron pi rho sigma tau upsilon phi chi psi omega""".split()
 ASTERISMS = {"dip": "Big Dipper", "ldp": "Little Dipper",
              "str": "Summer Triangle", "wtr": "Winter Triangle",
              "wcr": "Winter Circle"}
-# Phosphor's names, where they are others.
+# Phosphor names, where they differ.
 NAMES = {"crv": "cor"}
 
 IAU = ("https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/"

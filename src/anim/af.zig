@@ -1,5 +1,5 @@
-//! Reader for the compiled animation format (`.af`), in its two
-//! forms: a list of frame names, and frames packed into the file.
+//! Reader for the compiled animation format (`.af`) in its two forms: a
+//! list of frame names, or frames packed into the file.
 const std = @import("std");
 const codes = @import("../constants/compiled_model.zig");
 const Animation = @import("Animation.zig");
@@ -14,7 +14,7 @@ pub const Error = error{
     WrongMagic,
     OffsetOutOfRange,
     NegativeCount,
-    /// The frames do not fit the file's size.
+    /// The frames do not fit the file size.
     SizeMismatch,
     UnknownTypeCode,
 };
@@ -43,7 +43,7 @@ pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Animation {
         const end = std.mem.findScalar(u8, rest, 0) orelse return error.SizeMismatch;
         if (end == 0) return error.SizeMismatch;
         name.* = try arena.dupe(u8, std.mem.trim(u8, rest[0..end], " "));
-        // Blanks fill up a word only after the last one.
+        // Only the last name is padded to a full word.
         at += end + 1;
     }
     animation.frames = .{ .names = names };

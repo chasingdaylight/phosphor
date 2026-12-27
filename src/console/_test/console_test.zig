@@ -89,7 +89,7 @@ test "console: nothing is picked until an arrow key is used" {
         try setup.enter("cd");
         try console.press(.enter);
     }
-    // Tab takes the first item, and the folder's contents are not picked.
+    // Tab takes the first item, but picks nothing in the folder.
     try setup.enter("cd pa");
     try console.press(.tab);
     try testing.expectEqualStrings("cd park/", console.line.items);
@@ -235,7 +235,7 @@ test "console: cd changes where names start, edit names a file" {
     try testing.expectEqual(@as(usize, 1), setup.player.playing());
     try say(&setup, "cd");
     try testing.expectEqualStrings("/dsuser", setup.player.whereLive().directory);
-    // There is nothing above the user files, nor above the library.
+    // Nothing is above the user files or the library.
     try say(&setup, "cd ..");
     try testing.expectEqualStrings("/dsuser", setup.player.whereLive().directory);
     try say(&setup, "cd ad:");
@@ -313,7 +313,7 @@ test "console: selecting in the line, and pasting" {
     try testing.expectEqualStrings("play main", console.line.items);
     try testing.expectEqual(null, console.selected());
 
-    // One line after the other, each only run by Enter.
+    // One line after the other, each run only by Enter.
     console.selectAll();
     try console.paste("declare\tglobal one\r\n\r\ndeclare global two\n");
     try testing.expectEqualStrings("declare global one", console.line.items);

@@ -1,33 +1,33 @@
-//! Puts the text of a show and its compiled file together. The text
-//! counts (`twins.preferred`); the compiled file gives what the text has
-//! lost: the commands of an include file that is gone, lines with a
-//! damaged byte, and the end of a text that was cut off. A line that the
-//! Digistar's compiler refused is in neither, and stays refused.
+//! Joins the text of a show and its compiled file. The text wins
+//! (`file_pairs.preferred`); the compiled file supplies what the text has
+//! lost: the commands of a missing include file, lines with a damaged byte,
+//! and the end of a text that was cut off. A line that the Digistar compiler
+//! refused is in neither, and stays refused.
 const std = @import("std");
 const align_ = @import("align.zig");
 const check = @import("../check.zig");
-const mend = @import("mend.zig");
-const twins = @import("../../twins.zig");
+const repair = @import("repair.zig");
+const file_pairs = @import("../../file_pairs.zig");
 const Compiled = @import("Compiled.zig");
 const Records = @import("Records.zig");
 const Script = @import("../Script.zig");
 const comparing = @import("same.zig");
 
 pub const Input = struct {
-    /// Of the files, without an extension; for what is said.
+    /// Name of the files without extension, for messages.
     name: []const u8,
     text: []const u8,
     /// Read from the text.
     script: Script,
     compiled: []const u8,
-    /// The text was edited since it was compiled: nothing is put into it.
+    /// The text was edited since it was compiled: nothing is added to it.
     edited: bool = false,
     known: ?check.Known = null,
 };
 
 pub const Joined = struct {
     script: Script,
-    /// For the operator; null if there is nothing to tell.
+    /// Message for the operator; null if none.
     said: ?[]const u8 = null,
 };
 
@@ -52,7 +52,7 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
         error.TooShort, error.WrongMagic => return .{ .script = input.script, .said = damaged },
     };
     var mine: std.ArrayList(Script.Cue) = .empty;
-    // For each of the script's cues, how many of `mine` come before it.
+    // For each cue of the script, how many of `mine` come before it.
     const places = try arena.alloc(usize, input.script.cues.len + 1);
     for (input.script.cues, places[0..input.script.cues.len]) |cue, *place| {
         place.* = mine.items.len;
@@ -61,13 +61,13 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
     places[input.script.cues.len] = mine.items.len;
 
     var compiled: Compiled = try .of(arena, records);
-    var mended = false;
+    var repaired = false;
     const partner = while (true) {
         const found = try align_.pairs(arena, mine.items.len, compiled.cues.len, Pairing{ .mine = mine.items, .theirs = compiled.cues });
-        // A mended name changes the commands after it too.
-        records = try mend.record(arena, records, mine.items, compiled.cues, found) orelse break found;
+        // A repaired name also changes the commands after it.
+        records = try repair.record(arena, records, mine.items, compiled.cues, found) orelse break found;
         compiled = try .of(arena, records);
-        mended = true;
+        repaired = true;
     };
     var weaver: Weaver = .{ .arena = arena, .input = input, .mine = mine.items, .theirs = compiled.cues, .partner = partner, .places = places };
     try weaver.weave();
@@ -75,7 +75,7 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
         try arena.print("{s}: {d} command{s} missing or damaged in the text {s} taken from {s}.sf", .{
             input.name, weaver.taken, if (weaver.taken == 1) "" else "s", if (weaver.taken == 1) "is" else "are", input.name,
         })
-    else if (mended or !compiled.whole)
+    else if (repaired or !compiled.whole)
         damaged
     else if (weaver.differing > 0)
         try arena.print("{s}: the compiled file differs in {d} line{s}; the text is used", .{ input.name, weaver.differing, if (weaver.differing == 1) "" else "s" })
@@ -85,8 +85,8 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
     return .{ .script = .{ .cues = weaver.cues.items, .problems = weaver.problems.items }, .said = said };
 }
 
-/// Goes through both in step. Between two commands that are the same is a
-/// stretch in which they are not.
+/// Goes through both in step. Between two matching commands is a stretch of
+/// commands that do not match.
 const Weaver = struct {
     arena: std.mem.Allocator,
     input: Input,
@@ -96,14 +96,14 @@ const Weaver = struct {
     places: []const usize,
     cues: std.ArrayList(Script.Cue) = .empty,
     problems: std.ArrayList(Script.Problem) = .empty,
-    /// The next problem of the text to come to.
+    /// The next problem of the text.
     problem: usize = 0,
     taken: usize = 0,
     differing: usize = 0,
-    /// Lines that the Digistar's compiler refused; looked for when needed.
+    /// Lines that the Digistar compiler refused; found when needed.
     refused: ?std.AutoHashMapUnmanaged(u32, void) = null,
-    /// How much later the compiled file is, and whether its clock counts,
-    /// as it does after an include file that the text lacks.
+    /// How much later the compiled file is, and whether its clock counts, as it
+    /// does after an include file missing from the text.
     offset: f64 = 0,
     theirs_count: bool = false,
 
@@ -183,7 +183,7 @@ const Weaver = struct {
             }
             const their: ?Script.Cue = if (paired) theirs[next + given] else null;
             given += 1;
-            if (their) |it| if (!cue.included and try mend.line(weaver.arena, weaver.input.text, cue.line, it.action)) {
+            if (their) |it| if (!cue.included and try repair.line(weaver.arena, weaver.input.text, cue.line, it.action)) {
                 try weaver.take(&.{it});
                 continue;
             };
@@ -194,17 +194,17 @@ const Weaver = struct {
         if (theirs.len > my.len and !paired) weaver.differing += theirs.len - my.len;
     }
 
-    /// A line that cannot be read, and what may be its command.
+    /// Handles an unreadable line and what may be its command.
     fn refusedLine(weaver: *Weaver, problem: Script.Problem, their: ?Script.Cue) error{OutOfMemory}!void {
         if (their) |it| {
-            if (problem.file.len == 0 and try mend.line(weaver.arena, weaver.input.text, problem.line, it.action)) return weaver.take(&.{it});
+            if (problem.file.len == 0 and try repair.line(weaver.arena, weaver.input.text, problem.line, it.action)) return weaver.take(&.{it});
             weaver.differing += 1;
         }
         try weaver.keepProblem(problem);
     }
 
-    /// What the text has around the include stays; what the compiled file
-    /// has more is from the include.
+    /// Keeps what the text has around the include; the extra commands of the
+    /// compiled file are from the include.
     fn included(weaver: *Weaver, from: usize, my: []const Script.Cue, theirs: []const Script.Cue, problems: []const Script.Problem, at: usize) error{OutOfMemory}!void {
         const before = weaver.places[problems[at].before] - from;
         const after = my.len - before;

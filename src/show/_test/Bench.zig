@@ -8,14 +8,14 @@ const Stage = @import("../Stage.zig");
 const testing = std.testing;
 const Bench = @This();
 
-/// 2026-11-18, 03:00 UT; it is 20:00 on the day before at the site.
+/// 2026-11-18, 03:00 UT; at the site it is 20:00 on the day before.
 pub const evening: Moment = .{ .seconds = 1794970800, .zone = .{ .fixed = -7 * 3600 } };
 
 arena: std.heap.ArenaAllocator,
 library: Library,
 player: Player,
 
-/// `bench` must stay where it is.
+/// `bench` must not move after this.
 pub fn init(bench: *Bench) !void {
     bench.arena = .init(testing.allocator);
     bench.library = .init(testing.allocator, testing.io, "no such folder", "no such folder");
@@ -34,7 +34,7 @@ pub fn enter(bench: *Bench, line: []const u8) !void {
     try bench.player.command(line);
 }
 
-/// The last thing said after typing the line.
+/// Types the line and returns the last message.
 pub fn ask(bench: *Bench, line: []const u8) ![]const u8 {
     const before = bench.player.messages.items.len;
     try bench.enter(line);

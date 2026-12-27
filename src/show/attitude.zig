@@ -1,7 +1,7 @@
-//! Attitudes: right ascension, declination and heading in degrees,
-//! as the rotation Rz(ra) Ry(-dec) Rx(hdg). It turns the +x axis to
-//! (ra, dec). An object's own axes are +x forward, +y left, +z up;
-//! the observer's forward is the zenith.
+//! Attitudes: right ascension, declination, and heading in degrees, as the
+//! rotation Rz(ra) Ry(-dec) Rx(hdg), which turns the +x axis to (ra, dec).
+//! The axes of an object are +x forward, +y left, and +z up; forward for the
+//! observer is the zenith.
 const std = @import("std");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
@@ -17,8 +17,8 @@ pub fn toMatrix(angles: [3]f64) mat.Mat {
     );
 }
 
-/// The angles of a rotation. At a pole, where right ascension and
-/// heading turn the same axis, all of the turn is heading.
+/// The angles of a rotation. At a pole, where right ascension and heading
+/// turn the same axis, the whole turn is heading.
 pub fn fromMatrix(m: mat.Mat) [3]f64 {
     const dec = std.math.asin(std.math.clamp(m[2][0], -1, 1));
     const ra = if (@abs(m[2][0]) > 1 - 1e-12) 0 else std.math.atan2(m[1][0], m[0][0]);
@@ -29,17 +29,17 @@ pub fn fromMatrix(m: mat.Mat) [3]f64 {
     return .{ degrees(ra), degrees(dec), degrees(heading) };
 }
 
-/// `angles` turned by yaw, pitch and roll about its own axes.
+/// `angles` turned by yaw, pitch, and roll about its own axes.
 pub fn turned(angles: [3]f64, turn: [3]f64) [3]f64 {
     return fromMatrix(mat.mul(toMatrix(angles), toMatrix(turn)));
 }
 
-/// Angles on the equator of a date to those on that of J2000.
+/// Converts angles on the equator of a date to those on that of J2000.
 pub fn fromDate(angles: [3]f64, jed: f64) [3]f64 {
     return fromMatrix(mat.mul(precession.toJ2000(clock.centuriesAt(jed)), toMatrix(angles)));
 }
 
-/// The opposite.
+/// The inverse of `fromDate`.
 pub fn toDate(angles: [3]f64, jed: f64) [3]f64 {
     return fromMatrix(mat.mul(mat.transpose(precession.toJ2000(clock.centuriesAt(jed))), toMatrix(angles)));
 }
@@ -60,7 +60,7 @@ pub fn toward(direction: vec.Vec) ?[2]f64 {
     };
 }
 
-/// The opposite: `distance` along right ascension and declination.
+/// The inverse of `toward`: `distance` along right ascension and declination.
 pub fn away(ra: f64, dec: f64, distance: f64) vec.Vec {
     return vec.scale(vec.direction(radians(ra), radians(dec)), distance);
 }

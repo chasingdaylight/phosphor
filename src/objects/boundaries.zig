@@ -1,17 +1,17 @@
-//! The borders of the constellations, `boundori` and so on, and of all 88 at
-//! once, `bound88`: the lines of `../data/boundaries.txt`, as far away as the
-//! grids. They do not follow the stars, so none of them moves.
+//! The constellation borders, `boundori` and so on, and all 88 at once,
+//! `bound88`: the lines of `../data/boundaries.txt`, as far away as the grid
+//! lines. They do not follow the stars, so none of them moves.
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 const vec = @import("../render/vec.zig");
 const Pen = @import("Pen.zig");
 const figures = @import("figures.zig");
-const grids = @import("grids.zig");
+const distance = @import("../constants/grids.zig").distance;
 
 const prefix = "bound";
 const together = "88";
 
-/// Of the models. The constellations are called as their figures are.
+/// Model names. The constellations have the names of their figures.
 pub const names = all: {
     @setEvalBranchQuota(10_000);
     var made: []const []const u8 = &.{};
@@ -19,7 +19,7 @@ pub const names = all: {
     break :all made ++ .{prefix ++ together};
 };
 
-/// Null if there is none of that name.
+/// Null for an unknown name.
 pub fn make(gpa: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?Model {
     const known = for (names) |it| {
         if (std.ascii.eqlIgnoreCase(it, name)) break it[prefix.len..];
@@ -27,7 +27,7 @@ pub fn make(gpa: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?Model 
     return try draw(gpa, if (std.mem.eql(u8, known, together)) null else known);
 }
 
-/// All borders, each once, if `constellation` is null.
+/// If `constellation` is null, all borders, each once.
 fn draw(gpa: std.mem.Allocator, constellation: ?[]const u8) error{OutOfMemory}!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
@@ -51,17 +51,17 @@ fn draw(gpa: std.mem.Allocator, constellation: ?[]const u8) error{OutOfMemory}!M
 
 fn placeOf(point: []const u8) ?vec.Vec {
     const ascension, const declination = std.mem.cutScalar(u8, point, ' ') orelse return null;
-    return vec.scale(vec.direction(angle(ascension) orelse return null, angle(declination) orelse return null), grids.distance);
+    return vec.scale(vec.direction(angle(ascension) orelse return null, angle(declination) orelse return null), distance.lines);
 }
 
 fn angle(word: []const u8) ?f64 {
     return std.math.degreesToRadians(std.fmt.parseFloat(f64, word) catch return null);
 }
 
-/// Points that lines join, between two constellations.
+/// Points joined by lines, between two constellations.
 pub const Border = struct {
     between: [2][]const u8,
-    /// Each is right ascension and declination in degrees.
+    /// Right ascension and declination of each, in degrees.
     points: std.mem.SplitIterator(u8, .sequence),
 };
 

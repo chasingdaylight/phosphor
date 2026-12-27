@@ -1,4 +1,4 @@
-//! What the window needs of Windows: types, numbers and functions.
+//! What the window needs from Windows: types, numbers, and functions.
 const std = @import("std");
 
 pub const wide = std.unicode.utf8ToUtf16LeStringLiteral;
@@ -61,7 +61,7 @@ pub const Paint = extern struct {
 pub const BitmapInfo = extern struct {
     size: u32 = 40,
     width: i32,
-    /// Negative: the first row is the top one.
+    /// Negative if the first row is the top one.
     height: i32,
     planes: u16 = 1,
     bits: u16 = 32,
@@ -112,10 +112,10 @@ pub const DrawItem = extern struct {
     data: usize,
 };
 
-/// What a control tells its window.
+/// Sent by a control to its window.
 pub const Notification = extern struct { from: Handle, id: usize, code: u32 };
 
-/// The system's color of 0xRRGGBB.
+/// Converts 0xRRGGBB to a system color.
 pub fn colorOf(rgb: u32) u32 {
     return @byteSwap(rgb) >> 8;
 }
@@ -129,7 +129,7 @@ pub const wm = struct {
     pub const get_text_length = 0x000e;
     pub const frame_paint = 0x0085;
     pub const frame_activate = 0x0086;
-    /// Not documented: draw the menu bar, and an item of it.
+    /// Undocumented: draw the menu bar, and an item of it.
     pub const menu_bar = 0x0091;
     pub const menu_bar_item = 0x0092;
     pub const color_edit = 0x0133;
@@ -144,7 +144,7 @@ pub const wm = struct {
     pub const erase_background = 0x0014;
     pub const draw_item = 0x002b;
     pub const set_font = 0x0030;
-    /// Of an edit control: where a tab goes, in quarters of a letter's mean width.
+    /// For an edit control: tab stops, in quarters of the mean letter width.
     pub const set_tab_stops = 0x00cb;
     pub const command = 0x0111;
     pub const timer = 0x0113;
@@ -160,7 +160,7 @@ pub const wm = struct {
     pub const dpi_changed = 0x02e0;
 };
 
-/// Styles of what is in a dialog.
+/// Styles of dialog controls.
 pub const control = struct {
     pub const visible_child = 0x5000_0000;
     pub const disabled = 0x0800_0000;
@@ -170,38 +170,38 @@ pub const control = struct {
     /// Scrolls down too; Enter begins a line.
     pub const many_lines = 0x0020_0000 | 0x0004 | 0x0040 | 0x1000;
     pub const default_button = 0x0001;
-    /// With `many_lines`: a line does not wrap, the text scrolls sideways.
+    /// With `many_lines`: scrolls sideways instead of wrapping.
     pub const scroll_across = 0x0010_0000 | 0x0080;
-    /// Its text can be read and copied only.
+    /// Read and copy only.
     pub const read_only = 0x0800;
-    /// One of a list, that drops down.
+    /// A drop-down list.
     pub const choice = tab_stop | 0x0020_0000 | 0x0003;
-    /// The same, but anything can be typed.
+    /// The same, but any text can be typed.
     pub const typed_choice = tab_stop | 0x0020_0000 | 0x0040 | 0x0002;
-    /// A list that tells what is chosen and need not show whole lines.
+    /// A list that reports the choice and may show partial lines.
     pub const list = 0x0020_0000 | 0x0100 | 0x0001;
-    /// A list whose rows its window draws; it still keeps their texts.
+    /// A list whose rows are drawn by its window; it still keeps their texts.
     pub const drawn_list = 0x0010 | 0x0040;
-    /// Marks one of several.
+    /// Selects one of several.
     pub const radio = 0x0009;
-    /// Begins a group for the keys and the marks.
+    /// Begins a group for the arrow keys and the radio buttons.
     pub const group = 0x0002_0000;
-    /// Words that tell when they are clicked.
+    /// Text that reports clicks.
     pub const told = 0x0100;
-    /// A picture in the place of words.
+    /// An icon instead of text.
     pub const icon = 0x0003;
-    /// Of the extended styles.
+    /// An extended style.
     pub const sunken = 0x0000_0200;
 };
 
 /// The message that gives a control its icon.
 pub const set_icon = 0x0170;
-/// The number of the program's icon in `../phosphor.rc`.
+/// The number of the program icon in `../phosphor.rc`.
 pub const program_icon: *const anyopaque = @ptrFromInt(1);
 /// For `LoadImageA`.
 pub const image_icon = 1;
 
-/// Messages to a button that is a mark.
+/// Messages to a radio button.
 pub const get_mark = 0x00f0;
 pub const set_mark = 0x00f1;
 
@@ -212,7 +212,7 @@ pub const list_box = struct {
     pub const get_text = 0x0189;
     pub const get_text_length = 0x018a;
     pub const set_row_height = 0x01a0;
-    /// What it tells.
+    /// The notification it sends.
     pub const chosen = 1;
 };
 
@@ -225,7 +225,7 @@ pub const combo_box = struct {
 /// A slider.
 pub const track_bar = struct {
     pub const class = "msctls_trackbar32";
-    /// Without marks.
+    /// Without tick marks.
     pub const style = control.tab_stop | 0x0010;
     pub const place = 0x0400;
     pub const set_place = 0x0405;
@@ -234,26 +234,26 @@ pub const track_bar = struct {
     pub const set_page = 0x0415;
 };
 
-/// Numbers of `DrawItem.state`.
+/// Flags of `DrawItem.state`.
 pub const item_selected = 0x0001;
 pub const item_gray = 0x0002;
 pub const item_hot = 0x0040;
 pub const item_inactive = 0x0080;
 pub const item_no_keys = 0x0100;
-/// Of `DrawTextW`: in the middle, one line.
+/// For `DrawTextW`: in the middle, one line.
 pub const middle_line = 0x0004 | 0x0020 | 0x0800 | 0x8000;
 pub const centered_line = 0x0001 | 0x0004 | 0x0020;
 pub const hide_prefix = 0x0010_0000;
 pub const by_position = 0x0400;
 pub const menu_object = -3;
 pub const get_high_contrast = 0x0042;
-/// Of `HighContrast.flags`.
+/// Flag of `HighContrast.flags`.
 pub const high_contrast_on = 0x0001;
 /// For `DwmSetWindowAttribute`.
 pub const immersive_dark_mode = 20;
 pub const root_window = 2;
 
-/// The keys, by the system's numbers. Letters and digits have those of ASCII.
+/// System key codes. Letters and digits have their ASCII codes.
 pub const key = struct {
     pub const backspace = 0x08;
     pub const tab = 0x09;
@@ -272,16 +272,16 @@ pub const key = struct {
     pub const down = 0x28;
     pub const delete = 0x2e;
     pub const f11 = 0x7a;
-    /// The keys with signs, which differ between keyboards.
+    /// The punctuation keys, which differ between keyboards.
     pub const first_sign = 0xba;
     pub const last_sign = 0xe2;
 };
-/// What `wm.char` has for Ctrl and A, C, V and X.
+/// The `wm.char` codes for Ctrl with A, C, V, and X.
 pub const char_select_all = 0x01;
 pub const char_copy = 0x03;
 pub const char_paste = 0x16;
 pub const char_cut = 0x18;
-/// What `wm.wheel` has for a step of the wheel.
+/// The `wm.wheel` value of one wheel step.
 pub const wheel_notch = 120;
 /// Dots per inch at 100 percent.
 pub const usual_dpi = 96;
@@ -300,13 +300,16 @@ pub const font = struct {
 };
 
 pub const popup = 0x8000_0000;
+pub const shown = 0x1000_0000;
+/// Extended style: the parent is not told of its events.
+pub const quiet_child = 0x0000_0004;
 pub const caption = 0x00c0_0000;
 pub const system_menu = 0x0008_0000;
 pub const clip_children = 0x0200_0000;
 pub const menu_popup = 0x0010;
 pub const show_normal = 1;
 pub const show_restored = 9;
-/// The system's color for dialogs, as a brush.
+/// The system dialog color, as a brush.
 pub const dialog_background: Handle = @ptrFromInt(16);
 pub const apartment = 2;
 pub const in_process = 1;
@@ -321,6 +324,8 @@ pub const nearest_monitor = 2;
 pub const apply_style = 0x0020 | 0x0004 | 0x0040;
 pub const keep_size = 0x0001;
 pub const keep_place = 0x0002;
+pub const keep_order = 0x0004;
+pub const keep_focus = 0x0010;
 pub const peek_remove = 1;
 pub const source_copy = 0x00cc0020;
 pub const transparent = 1;
@@ -354,14 +359,14 @@ pub const rich_edit = struct {
         pub const set_text = wm.user + 97;
     };
 
-    /// It tells its window of changes and keys.
+    /// Tells its window of changes and keys.
     pub const changes_and_keys = 0x0001 | 0x0001_0000;
-    /// Or of a click on a link.
+    /// Tells its window of clicks on links.
     pub const links = 0x0400_0000;
     pub const changed = 0x0300;
     pub const key_pressed = 0x0700;
     pub const link_event = 0x070b;
-    /// What a format changes: the selection or all, and in what.
+    /// What a format applies to (the selection or all), and what it changes.
     pub const of_selection = 1;
     pub const of_all = 4;
     pub const link = 0x0020;
@@ -370,11 +375,11 @@ pub const rich_edit = struct {
     pub const utf16 = 1200;
     pub const unicode_text = 13;
     pub const style = control.visible_child | 0x0020_0000 | 0x0004 | 0x0040 | 0x0100 | 0x1000;
-    /// A line does not wrap: the text scrolls sideways.
+    /// Scrolls sideways instead of wrapping.
     pub const across = 0x0010_0000 | 0x0080;
     pub const read_only = 0x0800;
 
-    /// Numbers of the functions in the tables of the control's interfaces.
+    /// Function numbers in the interface tables of the control.
     pub const call = struct {
         pub const freeze = 18;
         pub const unfreeze = 19;
@@ -391,13 +396,12 @@ pub const rich_edit = struct {
     pub const document_id: [16]u8 = .{ 0xc0, 0x97, 0xc4, 0x8c, 0xdf, 0xa1, 0xce, 0x11, 0x80, 0x98, 0x00, 0xaa, 0x00, 0x47, 0xbe, 0x5d };
 };
 
-/// The window for choosing a folder or a file.
+/// The dialog for choosing a folder or a file.
 pub const file_dialog = struct {
     pub const class: [16]u8 = .{ 0x9c, 0x5a, 0x1c, 0xdc, 0x8a, 0xe8, 0xde, 0x4d, 0xa5, 0xa1, 0x60, 0xf8, 0x2a, 0x20, 0xae, 0xf7 };
     pub const id: [16]u8 = .{ 0x88, 0x72, 0x7c, 0xd5, 0xad, 0xd4, 0x68, 0x47, 0xbe, 0x02, 0x9d, 0x96, 0x95, 0x32, 0xd9, 0x60 };
 
-    /// Numbers of the functions in the tables of the dialog and of what is
-    /// chosen.
+    /// Function numbers in the tables of the dialog and of the chosen item.
     pub const call = struct {
         pub const show = 3;
         pub const set_options = 9;
@@ -405,19 +409,19 @@ pub const file_dialog = struct {
         pub const result = 20;
         pub const name = 5;
     };
-    /// Folders, and only those of the file system.
+    /// Only folders, and only those of the file system.
     pub const folders_only = 0x0020 | 0x0040;
     pub const files_only = 0x0040 | 0x1000;
     pub const file_path: i32 = @bitCast(@as(u32, 0x8005_8000));
 };
 
-/// Numbers of the functions that every object's table begins with.
+/// Numbers of the functions that begin the table of every object.
 pub const object = struct {
     pub const query = 0;
     pub const release = 2;
 };
 
-/// Numbers in uxtheme.dll of functions without a name, since Windows 10 1809.
+/// Numbers of unnamed functions in uxtheme.dll, since Windows 10 1809.
 pub const dark_theme = .{ .refreshColorPolicy = 104, .allowForWindow = 133, .setAppMode = 135, .flushMenuThemes = 136 };
 
 pub extern "kernel32" fn GetModuleHandleA(name: ?[*:0]const u8) callconv(.winapi) Handle;
@@ -429,7 +433,7 @@ pub extern "kernel32" fn GlobalFree(memory: Handle) callconv(.winapi) Handle;
 pub extern "kernel32" fn GlobalUnlock(memory: Handle) callconv(.winapi) i32;
 
 pub extern "kernel32" fn LoadLibraryA(name: [*:0]const u8) callconv(.winapi) Handle;
-/// `name` is a text's address, or a number.
+/// `name` is the address of a text, or a number.
 pub extern "kernel32" fn GetProcAddress(library: Handle, name: usize) callconv(.winapi) ?*const anyopaque;
 
 pub extern "user32" fn GetMenu(window: Handle) callconv(.winapi) Handle;

@@ -15,7 +15,7 @@ fn dialsOf(bench: *Bench) *Dials {
 fn turn(bench: *Bench, index: usize, turns: f64) !void {
     const dials = dialsOf(bench);
     const stage = &bench.player.stage;
-    try testing.expect(dials.turn(stage, index, turns, dials.perTurn(stage, index)));
+    try testing.expect(try dials.turn(stage, index, turns, dials.perTurn(stage, index)));
 }
 
 test "dials: the commands of the archive's shows" {
@@ -67,7 +67,7 @@ test "dials: turning moves a change in progress over" {
     try bench.enter("attitude inertial 2 0 0 /until +10");
     try bench.player.advance(5);
     try testing.expectApproxEqAbs(15, bench.get("", .attitude)[0], 1e-9);
-    try testing.expect(dialsOf(&bench).turn(stage, 0, 0.1, 100));
+    try testing.expect(try dialsOf(&bench).turn(stage, 0, 0.1, 100));
     try testing.expectApproxEqAbs(25, bench.get("", .attitude)[0], 1e-9);
     try bench.player.advance(7.5);
     try testing.expectApproxEqAbs(32.5, bench.get("", .attitude)[0], 1e-9);
@@ -85,15 +85,15 @@ test "dials: turning during a relative turn, and while facing" {
     try bench.enter("attitude relative 0 0 40 /until +10");
     try bench.player.advance(5);
     const before = bench.get("", .attitude);
-    try testing.expect(dialsOf(&bench).turn(stage, 1, 0.1, 100));
+    try testing.expect(try dialsOf(&bench).turn(stage, 1, 0.1, 100));
     try bench.player.advance(5 + 1e-6);
     try testing.expectApproxEqAbs(before[1] + 10, bench.get("", .attitude)[1], 1e-3);
     try testing.expectApproxEqAbs(before[2], bench.get("", .attitude)[2], 1e-3);
 
     try bench.enter("face cartesian 0 1 0");
-    try testing.expect(dialsOf(&bench).turn(stage, 2, 0.1, 100));
+    try testing.expect(try dialsOf(&bench).turn(stage, 2, 0.1, 100));
     try testing.expect(stage.bodies.items[0].facing != null);
-    try testing.expect(dialsOf(&bench).turn(stage, 0, 0.1, 100));
+    try testing.expect(try dialsOf(&bench).turn(stage, 0, 0.1, 100));
     try testing.expect(stage.bodies.items[0].facing == null);
 }
 
@@ -110,7 +110,7 @@ test "dials: the date moves the planets, also in a pause" {
     try turn(&bench, 4, 2);
     try testing.expectEqual(date + 2 * usual.days, bench.date());
     try testing.expect(before[0] != bench.get("mars", .position)[0]);
-    try testing.expect(dialsOf(&bench).set(stage, 4, 2451545));
+    try testing.expect(try dialsOf(&bench).set(stage, 4, 2451545));
     try testing.expectEqual(2451545, bench.date());
 }
 
@@ -121,7 +121,7 @@ test "dials: off, without an object, home at a reset" {
     const dials = dialsOf(&bench);
     const stage = &bench.player.stage;
     try bench.enter("dials off");
-    try testing.expect(!dials.turn(stage, 0, 1, 90));
+    try testing.expect(!try dials.turn(stage, 0, 1, 90));
     try bench.enter("dials on");
     try turn(&bench, 0, 0.25);
     try testing.expectEqual(0.25, dials.dials[0].angle);
@@ -146,9 +146,9 @@ test "dials: a position by its direction" {
     const stage = &bench.player.stage;
     try bench.enter("goto cartesian 10 0 0");
     try bench.enter("dials 1 goto spherical");
-    try testing.expect(dials.set(stage, 0, 90));
+    try testing.expect(try dials.set(stage, 0, 90));
     try testing.expectApproxEqAbs(10, bench.get("", .position)[1], 1e-9);
-    try testing.expect(dials.set(stage, 2, 4));
+    try testing.expect(try dials.set(stage, 2, 4));
     try testing.expectApproxEqAbs(4, bench.get("", .position)[1], 1e-9);
 }
 

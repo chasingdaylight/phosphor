@@ -1,6 +1,5 @@
-//! A window to edit one show, include, model or animation file, with
-//! colors for its parts and a list of what is wrong. It goes on beside
-//! the show.
+//! A window to edit one show, include, model, or animation file, with syntax
+//! colors and a list of flaws. The show goes on meanwhile.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const dark = @import("win32/dark.zig");
@@ -15,9 +14,9 @@ const Player = @import("../show/Player.zig");
 
 const Editor = @This();
 
-/// Rest after a change before the file is checked.
+/// Seconds without a change before the file is checked.
 const check_after = 0.4;
-/// Flaws listed at once.
+/// Most flaws listed at once.
 const most_listed = 500;
 const id_list = 10;
 const id_save = 20;
@@ -27,13 +26,13 @@ const list_rows = 6;
 
 gpa: std.mem.Allocator,
 io: std.Io,
-/// For what is the same as long as it is open.
+/// For what stays the same while it is open.
 arena: std.heap.ArenaAllocator,
-/// The text as it is now, and its flaws.
+/// For the present text and its flaws.
 now: std.heap.ArenaAllocator,
 document: Document,
 language: highlight.Language,
-/// Shown only: it holds something that would be lost.
+/// Read-only: the file holds something that saving would lose.
 fixed: bool = false,
 handle: w.Handle = null,
 edit: RichEdit = .{},
@@ -41,28 +40,28 @@ list: w.Handle = null,
 status: w.Handle = null,
 fonts: [2]w.Handle = .{ null, null },
 scale: f64 = 1,
-/// One byte to a character, a line feed after each line.
+/// One byte per character, a line feed after each line.
 text: []const u8 = "",
 flaws: []const check.Flaw = &.{},
 /// Where each line of `text` starts.
 starts: []const usize = &.{0},
 /// Differs from the file.
 changed: bool = false,
-/// `text` is not what is in the window.
+/// `text` differs from the window.
 stale: bool = false,
-/// Seconds until the check; null if it is done.
+/// Seconds until the check; null once done.
 until_check: ?f64 = null,
-/// The lines colored last.
+/// The lines last colored.
 colored: ?[2]usize = null,
-/// Save again to write over a file that changed.
+/// The next save overwrites a file that changed.
 warned: bool = false,
-/// What was asked for since the last step.
+/// Requests since the last step.
 requests: struct { save: bool = false, close: bool = false } = .{},
 question: Form = .{ .on_button = onButton },
-/// The window can go.
+/// The window can be closed.
 done: bool = false,
 
-/// Must be closed with `deinit`. `owner` gives the scale and place.
+/// Close it with `deinit`. `owner` gives the scale and place.
 pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: w.Handle, scale: f64) (Document.Error || error{WindowSystem})!*Editor {
     const editor = try gpa.create(Editor);
     errdefer gpa.destroy(editor);
@@ -182,7 +181,7 @@ pub fn raise(editor: *const Editor) void {
     _ = w.SetForegroundWindow(editor.handle);
 }
 
-/// Goes, or first asks about what is not saved.
+/// Closes, or first asks about unsaved changes.
 pub fn leave(editor: *Editor) error{OutOfMemory}!void {
     if (!editor.changed) {
         editor.done = true;
@@ -214,8 +213,8 @@ fn onButton(form: *Form, button: usize) void {
     if (button == id_drop) editor.done = true;
 }
 
-/// Does what was asked for and keeps colors and flaws up to date.
-/// True if the file was saved.
+/// Handles the requests and updates colors and flaws. True if the file was
+/// saved.
 pub fn step(editor: *Editor, player: *Player, seconds: f64) error{OutOfMemory}!bool {
     const requests = editor.requests;
     editor.requests = .{};
@@ -251,7 +250,7 @@ fn refresh(editor: *Editor) error{OutOfMemory}!void {
     defer editor.gpa.free(wide);
     _ = editor.now.reset(.retain_capacity);
     const arena = editor.now.allocator();
-    // They were in what was just freed.
+    // They were in the memory just freed.
     editor.flaws = &.{};
     const text = try arena.alloc(u8, wide.len);
     var starts: std.ArrayList(usize) = .empty;
@@ -395,11 +394,11 @@ fn goToFlaw(editor: *Editor) void {
     editor.edit.select(start + flaw.start, start + flaw.end);
 }
 
-/// 1 keeps the key from the text. Of the keys with Ctrl the text gets
-/// only those that do not change fonts and the like.
+/// Returns 1 to keep the key from the text control, as for Ctrl keys that
+/// change fonts and the like.
 fn key(editor: *Editor, it: *const RichEdit.KeyNotification) isize {
     if (it.message != w.wm.key_down or w.GetKeyState(w.key.control) >= 0) return 0;
-    // Alt with Ctrl types letters on some keyboards.
+    // Ctrl+Alt types letters on some keyboards.
     if (w.GetKeyState(w.key.alt) < 0) return 0;
     switch (it.wparam) {
         'S' => editor.requests.save = true,

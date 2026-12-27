@@ -1,5 +1,5 @@
-//! Changes a value beside what a show does with it: it is moved over, and
-//! a change in progress goes on from there and ends moved over as well.
+//! Shifts a value on top of what a show does with it; a change in progress
+//! goes on from there and ends shifted as well.
 const std = @import("std");
 const Stage = @import("../Stage.zig");
 const mat = @import("../../render/mat.zig");
@@ -35,7 +35,7 @@ pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
             tween.from = limited(prop, vec.add(tween.from, by));
             tween.to = limited(prop, vec.add(tween.to, by));
         } else if (prop == .attitude and tween.prop == .turn) {
-            // What it turns from, so that it is here now.
+            // Shift the start of the turn, so that the current attitude is `value`.
             const turned = orient.toMatrix(body.values.get(.turn));
             body.turn_base = orient.fromMatrix(mat.mul(orient.toMatrix(value), mat.transpose(turned)));
         }
@@ -46,7 +46,7 @@ pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
     if (prop == .date) stage.orbit();
 }
 
-/// What faces something can only be rolled, or it lets go.
+/// A body that faces something can only be rolled; otherwise it lets go.
 fn hold(body: *Stage.Body, by: [3]f64) void {
     const facing = if (body.facing) |*it| it else return;
     if (by[0] != 0 or by[1] != 0) {

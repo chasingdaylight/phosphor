@@ -27,7 +27,7 @@ test "system buttons: lamps follow the commands, and a press does the same" {
     try System.lens.press(&bench.player);
     try System.beam.press(&bench.player);
     try expectLit(&bench, true, false);
-    // Neither is moved by a reset.
+    // A reset moves neither.
     try bench.enter("reset");
     try expectLit(&bench, true, false);
     try bench.expectNoNotes();

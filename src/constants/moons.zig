@@ -1,22 +1,22 @@
-//! The orbits of the planets' moons, for `../sky/moons.zig`.
+//! The orbits of the moons of the planets, for `../sky/moons.zig`.
 //!
-//! Source: our own ellipses, fitted to positions from JPL's Horizons,
-//! <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.md`. Those that
-//! `moon_waves.zig` has are the means of 1900 to 2100, the others are for 1960
-//! to 2040. The planes of Mars's moons are those of JPL's "Planetary Satellite
-//! Mean Elements", <https://ssd.jpl.nasa.gov/sats/elem/>.
+//! Source: our own ellipses, fitted to positions from JPL Horizons,
+//! <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.md`. Those also
+//! in `moon_waves.zig` are the means of 1900 to 2100, the others are for 1960
+//! to 2040. The planes of the moons of Mars are from JPL, "Planetary
+//! Satellite Mean Elements", <https://ssd.jpl.nasa.gov/sats/elem/>.
 const Name = @import("../sky/Name.zig").Name;
 
-/// The most that the waves may make of an eccentricity.
+/// The largest eccentricity the waves may produce.
 pub const most_eccentricity = 0.97;
 
-/// Degrees, and degrees for each day.
+/// Degrees, and degrees per day.
 pub const Angle = struct { at_j2000: f64, per_day: f64 = 0 };
 
 pub const Moon = struct {
     parent: Name,
-    /// The north pole of the plane that the angles are measured on, and
-    /// from which its zero is a quarter turn to the east.
+    /// North pole of the plane on which the angles are measured. Their zero is a
+    /// quarter turn east of it.
     pole_ra: f64,
     pole_dec: f64,
     axis_km: f64,
@@ -26,12 +26,11 @@ pub const Moon = struct {
     /// Longitude of the point nearest to the planet.
     periapsis: Angle,
     node: Angle,
-    /// Degrees of longitude, times the square of the centuries: the tides
-    /// speed it up.
+    /// Degrees of longitude per square of the centuries: the tides speed it up.
     square: f64 = 0,
 };
 
-/// Null if it is no moon in this table.
+/// Null for a moon not in this table.
 pub fn of(name: Name) ?Moon {
     return switch (name) {
         .phobos => .{

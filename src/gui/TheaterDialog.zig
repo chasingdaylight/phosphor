@@ -1,5 +1,5 @@
-//! The window for the theater and the projector's beam. It stays open
-//! beside the main window, and what is changed in it is seen at once.
+//! The window for the theater and the projector beam. It stays open beside
+//! the main window, and changes show at once.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const Form = @import("Form.zig");
@@ -12,7 +12,7 @@ const Number = Settings.Number;
 
 const id_usual = 100;
 
-/// The slider goes by `step`; the box takes any number.
+/// The slider moves by `step`; the box takes any number.
 const rows = [_]struct { number: Number, label: []const u8, step: f64 }{
     .{ .number = .diameter, .label = "Dome: diameter (m)", .step = 0.5 },
     .{ .number = .tilt, .label = "Dome: tilt to the front (degrees)", .step = 1 },
@@ -41,12 +41,12 @@ const height = 2 * margin + (rows.len + 1) * line_height + about_height + note_h
 const Row = struct {
     slider: w.Handle = null,
     box: w.Handle = null,
-    /// As last seen, to tell what the operator changed.
+    /// As last seen, to detect changes by the operator.
     place: isize = 0,
     text: [32]u16 = undefined,
     length: usize = 0,
 
-    /// True if the text is another than the last time.
+    /// True if the text changed since the last call.
     fn look(row: *Row) bool {
         var text: [32]u16 = undefined;
         const length: usize = @intCast(@max(w.GetWindowTextW(row.box, &text, text.len), 0));
@@ -78,12 +78,12 @@ const Row = struct {
 form: Form = .{ .on_button = onButton },
 controls: [rows.len]Row = @splat(.{}),
 seats: w.Handle = null,
-/// What is saved, for the line below.
+/// The status line about what is saved.
 note: [:0]const u8 = "",
-/// When it was opened, and now.
+/// The settings when it was opened, and now.
 before: Settings = .{},
 settings: Settings = .{},
-/// The usual values were asked for.
+/// The usual values were requested.
 reset: bool = false,
 
 /// `dialog` must not move while it is open.
@@ -109,7 +109,7 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: w.Handle, s
         top += line_height;
     }
     _ = try form.child(arena, "STATIC", "Seats", 0, .{ margin, top + 3, label_width, Form.box_height }, 0);
-    // The height is that of the list when it is down.
+    // The height includes the open list.
     dialog.seats = try form.child(arena, "COMBOBOX", "", w.control.choice, .{ margin + label_width, top, 120, 6 * Form.box_height }, 0);
     for (plans) |plan| {
         const words = try Form.wideOf(arena, switch (plan) {
@@ -145,7 +145,7 @@ fn fill(dialog: *TheaterDialog) void {
     dialog.form.setStatus(dialog.note);
 }
 
-/// The rim's slider ends where the dome allows no more.
+/// Ends the rim slider at the highest rim the dome allows.
 fn boundRim(dialog: *TheaterDialog) void {
     for (rows, &dialog.controls) |it, *row| if (it.number == .rim) {
         _ = w.SendMessageW(row.slider, w.track_bar.set_most, 1, placeOf(Settings.highestRim(dialog.settings.diameter), it.step));
@@ -153,7 +153,7 @@ fn boundRim(dialog: *TheaterDialog) void {
     };
 }
 
-/// Takes what was changed since the last call; true if anything was.
+/// Takes the changes since the last call; true if there were any.
 pub fn update(dialog: *TheaterDialog) bool {
     if (dialog.form.handle == null) return false;
     const old = dialog.settings;
@@ -194,7 +194,7 @@ fn placeOf(value: f64, step: f64) isize {
     return @intFromFloat(@round(value / step));
 }
 
-/// Without the last digits that steps of a tenth leave.
+/// Rounds off the stray digits that steps of a tenth leave.
 fn valueOf(place: isize, step: f64) f64 {
     return @round(@as(f64, @floatFromInt(place)) * step * 10) / 10;
 }

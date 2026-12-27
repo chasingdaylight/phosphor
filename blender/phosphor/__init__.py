@@ -1,5 +1,5 @@
 """Phosphor in Blender: Digistar II models and shows, a render engine
-that draws with the beam of a vector projector, and the audience's view.
+that draws with the beam of a vector projector, and the audience view.
 """
 
 from . import engine, models, panel, settings, shows, theater

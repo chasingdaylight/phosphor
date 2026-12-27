@@ -1,4 +1,4 @@
-//! The window's program without a window, on an empty library.
+//! The window program without a window, on an empty library.
 const std = @import("std");
 const App = @import("../App.zig");
 const Box = @import("../Box.zig");
@@ -13,7 +13,7 @@ library: Library,
 player: Player,
 app: App,
 
-/// `bench` must stay where it is. Nothing is drawn yet.
+/// `bench` must not move. Nothing is drawn yet.
 pub fn init(bench: *Bench, width: u32, height: u32) !void {
     bench.arena = .init(testing.allocator);
     bench.library = .init(testing.allocator, testing.io, "no", "");

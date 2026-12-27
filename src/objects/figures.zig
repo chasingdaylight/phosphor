@@ -1,7 +1,7 @@
-//! The figures of the constellations: chains of stars from
-//! `../data/figures.txt`, still (`constori`) and moving (`constorip`), and all
-//! 88 at once (`const88`, `const88p`). Which stars they join is entered by
-//! hand; where those are is from `sky/Stars.zig`. See `../data/sources.md`.
+//! The constellation figures: chains of stars from `../data/figures.txt`,
+//! still (`constori`) and moving (`constorip`), and all 88 at once
+//! (`const88`, `const88p`). Which stars they join is entered by hand; the
+//! places of the stars are from `sky/Stars.zig`. See `../data/sources.md`.
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 const Stars = @import("../sky/Stars.zig");
@@ -14,7 +14,7 @@ const prefix = "const";
 const moving = "p";
 const together = "88";
 
-/// The figures that are no constellation, so not in `const88`.
+/// Figures that are not constellations, so not in `const88`.
 pub const others = [_][]const u8{ "dip", "ldp", "str", "wtr", "wcr" };
 
 /// Without their prefix, in the order of the file.
@@ -29,7 +29,7 @@ pub const list = figures: {
     break :figures found;
 };
 
-/// Of the models.
+/// Model names.
 pub const names = all: {
     @setEvalBranchQuota(10_000);
     var made: []const []const u8 = &.{};
@@ -43,7 +43,7 @@ pub const Chain = struct {
     stars: std.mem.SplitIterator(u8, .sequence),
 };
 
-/// The chains of the file, those of a figure one after the other.
+/// The chains of the file, those of a figure in sequence.
 pub const Chains = struct {
     lines: std.mem.TokenIterator(u8, .any),
 
@@ -59,12 +59,12 @@ pub const Chains = struct {
     }
 };
 
-/// Null if there is none of that name.
+/// Null for an unknown name.
 pub fn make(gpa: std.mem.Allocator, stars: *const Stars, name: []const u8) Error!?Model {
     const index = for (names, 0..) |it, i| {
         if (std.ascii.eqlIgnoreCase(it, name)) break i;
     } else return null;
-    // Each figure has two names, the second one for the moving one.
+    // Each figure has two names; the second is the moving one.
     const figure = if (index / 2 < list.len) list[index / 2] else null;
     return try draw(gpa, stars, figure, index % 2 == 1);
 }
@@ -80,7 +80,7 @@ fn draw(gpa: std.mem.Allocator, stars: *const Stars, figure: ?[]const u8, moves:
         var words = chain.stars;
         var begins = true;
         while (words.next()) |word| {
-            // Where a table lacks a star, the chain is broken.
+            // A star missing in the table breaks the chain.
             const star = stars.find(word) orelse {
                 begins = true;
                 continue;

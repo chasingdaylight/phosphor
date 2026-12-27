@@ -1,17 +1,15 @@
-//! The time code that `synchronize` speaks of. There is no device that
-//! gives one, so it is taken to begin with the first code a show asks
-//! for, and to run along with the show.
+//! The time code for `synchronize`. No device supplies one, so it starts with
+//! the first code a show asks for and runs along with the show.
 const TimeCode = @This();
 
-/// `ignore` lets `synchronize` do nothing. The other two differ only in
-/// what they do when the show and the code drift apart, which these
-/// cannot.
+/// `ignore` makes `synchronize` do nothing. The other two differ only when
+/// the show and the code drift apart, which cannot happen here.
 pub const Mode = enum { follow, ignore, lock };
 
 const Point = struct { code: f64, stage: f64 };
 
 mode: Mode = .follow,
-/// Null while no show has asked for a code.
+/// Null until a show asks for a code.
 known: ?Point = null,
 
 pub fn at(code: *const TimeCode, stage: f64) ?f64 {
@@ -23,8 +21,8 @@ pub fn set(code: *TimeCode, seconds: f64, stage: f64) void {
     if (code.mode != .ignore) code.known = .{ .code = seconds, .stage = stage };
 }
 
-/// How long to wait for a code, in seconds of the stage. One that is
-/// past, or the first, is there at once.
+/// How long to wait for a code, in stage seconds; 0 if it is past or the
+/// first.
 pub fn wait(code: *TimeCode, seconds: f64, stage: f64) f64 {
     if (code.mode == .ignore) return 0;
     if (code.at(stage)) |now| if (seconds > now) return seconds - now;

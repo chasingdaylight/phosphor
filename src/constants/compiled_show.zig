@@ -1,29 +1,29 @@
-//! The numbers that a compiled show (`.sf`) has for its commands and their
-//! forms, for the readers in `../show/compiled/`. No show that is known has
-//! the numbers that are missing here.
+//! The numbers of the commands and their forms in a compiled show (`.sf`),
+//! for the readers in `../show/compiled/`. No known show has the numbers
+//! missing here.
 
 /// The file around the records.
 pub const file = struct {
     pub const magic = 0x8F9E8D9C;
     pub const header_size = 24;
-    /// Where the header has the size of the file and the number of records.
+    /// Where the header has the file size and the number of records.
     pub const size_at = 4;
     pub const count_at = 8;
     /// Zeros at the end.
     pub const trailer_size = 8;
 };
 
-/// The size of a record, in bytes.
+/// Bytes of a record.
 pub const size = struct {
-    /// Without operands but for the older ones: length, time, command and
+    /// Without operands, except for the older ones: length, time, command, and
     /// a zero.
     pub const least = 24;
-    /// A longer one is taken for damage.
+    /// A longer one counts as damage.
     pub const most = 1024;
     pub const multiple = 8;
 };
 
-/// Where the words that every record begins with are, in bytes.
+/// Byte positions of the words that begin every record.
 pub const at = struct {
     pub const size = 0;
     pub const time = 4;
@@ -32,7 +32,7 @@ pub const at = struct {
     pub const zero = 12;
 };
 
-/// The table that an object is in. The locals of a show have other numbers.
+/// The table of an object. The locals of a show have other numbers.
 pub const table = struct {
     pub const bodies = -1;
     pub const globals = -2;
@@ -84,7 +84,7 @@ pub const Command = enum(u32) {
 
 /// Where a thing is drawn.
 pub const Frame = enum(u32) { stellar = 0, galactic = 1, precess = 2, obstinate = 3 };
-/// In place of a frame, for `erase`.
+/// For `erase`, in place of a frame.
 pub const erase_all = 4;
 /// Any other number ends the tour.
 pub const tour_begin = 1;
@@ -122,14 +122,14 @@ pub const Attitude = enum(u32) {
     stop = 6,
     terrestrial = 7,
     terrestrial_here = 8,
-    /// Added to the rate it has.
+    /// Added to the present rate.
     rate_change = 10,
 };
 
 pub const Goto = enum(u32) { position = 0, rate = 1, relative = 2, relative_rate = 3, object = 4, stop = 5 };
 
 pub const Face = enum(u32) { point = 0, object = 1, stop = 2, attitude = 3 };
-/// Any other number is without a roll.
+/// Any other number means no roll.
 pub const Roll = enum(u32) { rate = 1, angle = 2 };
 
 pub const Body = enum(u32) { disk = 0, phased = 1, dot = 2, off = 3, trail_on = 4, trail_off = 5 };
@@ -165,7 +165,7 @@ pub const Dial = enum(u32) {
 pub const Date = enum(u32) { date = 0, rate = 1, now = 2, today = 3, diurnal = 4, step = 5, diurnal_change = 6, rate_change = 7 };
 
 pub const Set = enum(u32) {
-    /// Also `advance`, if `advance` is what follows.
+    /// Also, `advance`, if `advance` follows.
     showtime = 1,
     zenith = 2,
     most_advance = 3,

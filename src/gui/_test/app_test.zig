@@ -12,7 +12,7 @@ test "app: the full screen is the dome master or the audience's view" {
     const app = &bench.app;
     try app.handle(.{ .full = .audience });
     try testing.expectEqual(.audience, app.full);
-    // The keys walk, and the window is the view but for the line below.
+    // The keys walk, and the view fills the window except for the line below.
     try testing.expect(app.walking);
     const box = app.audienceBox().?;
     try testing.expectEqual(800, box.width);
@@ -46,13 +46,11 @@ test "app: the arrows below the button box turn through its levels" {
     const app = &bench.app;
     const player = &bench.player;
     const pane = &app.screen.?.buttons;
-    const row = pane.box.bottom() - 12;
-    const left = pane.box.x + 20;
-    const width = @divTrunc(pane.box.width, 5);
+    const row = pane.cellAt(0, 3).bottom() + pane.gap + 5;
     const Case = struct { i32, u8 };
     // Back from the first, on again, the level itself, and on.
     for ([_]Case{ .{ 0, 4 }, .{ 0, 3 }, .{ 3, 4 }, .{ 1, 4 }, .{ 2, 4 }, .{ 3, 1 } }) |case| {
-        try app.handle(.{ .down = .{ .x = left + case[0] * width, .y = row } });
+        try app.handle(.{ .down = .{ .x = pane.cellAt(case[0], 0).x + 5, .y = row } });
         try app.handle(.up);
         try testing.expectEqual(case[1], player.box.level);
     }
@@ -69,14 +67,14 @@ test "app: text is selected with the mouse, copied and scrolled" {
     const row = view.font.height;
     const left = view.box.x;
     const bottom = view.box.bottom();
-    // From the middle of the last line but one to the end of the last.
+    // From the middle of the second to last line to the end of the last.
     try app.handle(.{ .down = .{ .x = left + 5 * view.font.width, .y = bottom - 2 * row + 1 } });
     try app.handle(.{ .move = .{ .x = left + 50 * view.font.width, .y = bottom - 2 } });
     try app.advance(0);
     try app.handle(.up);
     try expectCopied(app, "198\r\nline 199");
 
-    // What one reads stays in place when there are new lines.
+    // Text being read stays in place when new lines arrive.
     try app.handle(.{ .key = .page_up });
     const before = view.scroll;
     try testing.expect(before > 5);
@@ -84,7 +82,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     _ = try app.draw();
     try testing.expectEqual(before + 1, view.scroll);
     try expectCopied(app, "198\r\nline 199");
-    // The bar goes to the oldest line that is kept.
+    // The bar goes to the oldest line kept.
     app.scrollback = 100;
     app.touched = true;
     _ = try app.draw();
@@ -92,7 +90,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try app.handle(.up);
     try testing.expectEqual(100, view.scroll + @as(usize, @intCast(@divTrunc(view.box.height, row))));
 
-    // Typing goes back to the end, and is what is copied then.
+    // Typing goes back to the end, and Copy then takes the typed line.
     try app.paste("draw stars\r\nerase stars\r\n");
     try testing.expectEqual(0, view.scroll);
     try testing.expectEqual(null, try app.copy(testing.allocator));
@@ -144,12 +142,12 @@ test "app: the line on what is playing is copied" {
     try app.handle(.{ .down = .{ .x = view.box.x + 8 * view.font.width, .y = view.box.y + 1 } });
     try app.handle(.{ .move = .{ .x = view.box.right() - 1, .y = view.box.y + 1 } });
     try app.advance(0);
-    // The clock goes on, the selection stays.
+    // The clock advances, the selection stays.
     _ = try app.draw();
     try expectCopied(app, "shows/long/main");
     try app.handle(.select_all);
     try expectCopied(app, "playing shows/long/main");
-    // Another text begins anew, also while the button is held.
+    // A new text ends the selection, even while the button is held.
     try player.command("stop");
     app.touched = true;
     _ = try app.draw();

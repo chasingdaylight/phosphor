@@ -1,5 +1,5 @@
-//! The part of the settings window where the star catalog is chosen: a
-//! line for each, with its file and a button that downloads it.
+//! The part of the settings window for choosing the star catalog: a line for
+//! each, with its file and a download button.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const file_dialog = @import("folder_dialog.zig");
@@ -26,13 +26,13 @@ const mark_width = 18;
 const label_width = 252;
 const gap = 8;
 const line_height = 30;
-/// Of all of it.
+/// Total height.
 pub const height = 26 + sources.len * line_height + 6;
 
 arena: std.mem.Allocator = undefined,
 marks: Handles = .initFill(null),
 boxes: Handles = .initFill(null),
-/// Where each is kept if it is downloaded; null for nowhere.
+/// Where each download is kept; null for nowhere.
 files: std.EnumArray(Source, ?[]const u8) = .initFill(null),
 mirrors: std.EnumArray(Source, []const []const u8) = .initFill(&.{}),
 download: ?Download = null,
@@ -43,7 +43,7 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
     _ = try form.child(arena, "STATIC", "The stars; those that are not built in are downloaded, each under its own terms:", 0, .{ left, first, width, Form.box_height }, 0);
     const lines = first + 26;
     const locked: u32 = if (site.fixed.contains(.stars)) w.control.disabled else 0;
-    // The marks come first: they are one group for the keys.
+    // The radio buttons come first, to be one group for the keys.
     for (sources, 0..) |source, i| {
         const top = lines + @as(i32, @intCast(i)) * line_height;
         const group: u32 = if (i == 0) w.control.group | w.control.tab_stop else 0;
@@ -72,7 +72,7 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
     choices.mark(site.stars.source);
 }
 
-/// Before the form is closed.
+/// Call before the form is closed.
 pub fn close(choices: *StarChoices) void {
     if (choices.download) |*download| download.stop();
     choices.download = null;
@@ -88,8 +88,8 @@ fn marked(choices: *const StarChoices) Source {
     } else .sao;
 }
 
-/// Puts what was chosen into `settings`. False, with a word to the
-/// operator, if a file is missing; nothing is changed then.
+/// Puts the choice into `settings`. If a file is missing, tells the operator,
+/// changes nothing, and returns false.
 pub fn take(choices: *StarChoices, form: *Form, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
     if (choices.download != null) return form.rejectInput(null, "Wait for the download, or press Cancel to give it up.");
     const chosen = choices.marked();
@@ -127,7 +127,7 @@ fn begin(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std.Io,
     };
 }
 
-/// Tells how the download goes, and takes its file when it is done.
+/// Shows the download progress, and takes the file when done.
 pub fn update(choices: *StarChoices, form: *Form) error{OutOfMemory}!void {
     const download = if (choices.download) |*it| it else return;
     const source = download.source;
@@ -153,7 +153,7 @@ pub fn update(choices: *StarChoices, form: *Form) error{OutOfMemory}!void {
     choices.close();
 }
 
-/// Short, as it is for the operator.
+/// Shortened for the operator.
 fn hostOf(address: []const u8) []const u8 {
     const uri = std.Uri.parse(address) catch return "?";
     const host = uri.host orelse return "?";

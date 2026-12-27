@@ -1,5 +1,5 @@
-//! The system's text control for long texts, with its colors set from
-//! outside. Positions count a line's end as one character.
+//! The system text control for long texts, with colors set from outside.
+//! Positions count a line end as one character.
 const std = @import("std");
 const com = @import("com.zig");
 const dark = @import("win32/dark.zig");
@@ -19,8 +19,8 @@ pub const changed = code.changed;
 pub const key_pressed = code.key_pressed;
 pub const link_event = code.link_event;
 
-/// `fixed`: it can be read and copied only. `wrapped`: a long line goes
-/// on in the next; else the text scrolls sideways.
+/// `fixed`: read and copy only. `wrapped`: long lines wrap; otherwise the
+/// text scrolls sideways.
 pub const How = struct { fixed: bool = false, wrapped: bool = false };
 
 const GetText = extern struct {
@@ -32,7 +32,7 @@ const GetText = extern struct {
 };
 const SetText = extern struct { flags: u32 = 0, code_page: u32 = code.utf16 };
 
-/// What it sends with `key_pressed`.
+/// Sent with `key_pressed`.
 pub const KeyNotification = extern struct {
     notification: w.Notification,
     message: u32,
@@ -40,7 +40,7 @@ pub const KeyNotification = extern struct {
     lparam: isize align(4),
 };
 
-/// What it sends with `link_event`; `message` says how.
+/// Sent with `link_event`; `message` says how.
 pub const LinkNotification = extern struct {
     notification: w.Notification,
     message: u32,
@@ -52,7 +52,7 @@ pub const LinkNotification = extern struct {
 
 const Range = extern struct { start: i32, end: i32 };
 
-/// The system's CHARFORMAT2W: `mask` says which of the others count.
+/// CHARFORMAT2W of the system: `mask` says which other fields count.
 const Format = extern struct {
     size: u32 = @sizeOf(Format),
     mask: u32,
@@ -106,7 +106,7 @@ pub fn open(parent: w.Handle, font: w.Handle, how: How) error{WindowSystem}!Rich
     return edit;
 }
 
-/// The window itself goes with its parent.
+/// The control window itself is destroyed with its parent.
 pub fn close(edit: *RichEdit) void {
     free(edit.font);
     free(edit.range);
@@ -118,20 +118,19 @@ fn send(edit: *const RichEdit, id: u32, wparam: usize, lparam: isize) isize {
     return w.SendMessageW(edit.handle, id, wparam, lparam);
 }
 
-/// Tells its window of a click on a link from here on.
+/// From here on, tells its window of clicks on links.
 pub fn enableLinkEvents(edit: *const RichEdit) void {
     _ = edit.send(message.event_mask, 0, code.links);
 }
 
-/// Where the columns after the first begin, in quarters of a letter's
-/// mean width.
+/// Where the columns after the first begin, in quarters of the mean letter
+/// width.
 pub fn setTabs(edit: *const RichEdit, stops: []const u32) void {
     _ = edit.send(w.wm.set_tab_stops, stops.len, @bitCast(@intFromPtr(stops.ptr)));
 }
 
-/// Makes a part of the text a link, which the system colors. Like
-/// `bold` and `setTextColor` it works on a text that cannot be edited, which
-/// `color` does not.
+/// Makes a part of the text a link, which the system colors. Like `bold` and
+/// `setTextColor`, and unlike `color`, it works on read-only text.
 pub fn link(edit: *const RichEdit, start: usize, end: usize) void {
     edit.selectRange(start, end);
     edit.format(code.of_selection, .{ .mask = code.link, .effects = code.link });
@@ -151,31 +150,31 @@ fn format(edit: *const RichEdit, where: usize, how: Format) void {
     _ = edit.send(message.format, where, @bitCast(@intFromPtr(&how)));
 }
 
-/// Scrolls until the line of a place is the first, if the text is that
-/// long.
+/// Scrolls until the line at `place` is the first, if the text is long
+/// enough.
 pub fn scrollTo(edit: *const RichEdit, place: usize) void {
     const line = edit.send(message.line_of, 0, @intCast(place));
     _ = edit.send(message.scroll_lines, 0, line - edit.send(message.first_line, 0, 0));
 }
 
-/// Marks a part without scrolling to it or taking the keys.
+/// Selects a part without scrolling to it or taking the focus.
 pub fn selectRange(edit: *const RichEdit, start: usize, end: usize) void {
     const range: Range = .{ .start = @intCast(start), .end = @intCast(end) };
     _ = edit.send(message.select_range, 0, @bitCast(@intFromPtr(&range)));
 }
 
-/// Listens from here on, or not.
+/// Turns its events on or off.
 pub fn enableEvents(edit: *const RichEdit, on: bool) void {
     _ = edit.send(message.event_mask, 0, if (on) code.changes_and_keys else 0);
 }
 
-/// Replaces everything; it cannot be undone.
+/// Replaces everything; cannot be undone.
 pub fn setText(edit: *const RichEdit, text: [*:0]const u16) void {
     const how: SetText = .{};
     _ = edit.send(message.set_text, @intFromPtr(&how), @bitCast(@intFromPtr(text)));
 }
 
-/// Its lines end in a CR.
+/// Lines end in a CR.
 pub fn getText(edit: *const RichEdit, gpa: std.mem.Allocator) error{OutOfMemory}![]u16 {
     const room = @as(usize, @intCast(@max(0, edit.send(w.wm.get_text_length, 0, 0)))) + 1;
     const buffer = try gpa.alloc(u16, room);
@@ -193,7 +192,7 @@ pub fn lineStart(edit: *const RichEdit, line: usize) usize {
     return @intCast(@max(0, edit.send(message.line_index, line, 0)));
 }
 
-/// The first and the last line that can be seen.
+/// The first and last visible lines.
 pub fn visible(edit: *const RichEdit) [2]usize {
     var all: w.Rect = .{};
     _ = w.GetClientRect(edit.handle, &all);
@@ -209,13 +208,13 @@ pub fn select(edit: *const RichEdit, start: usize, end: usize) void {
     _ = w.SetFocus(edit.handle);
 }
 
-/// Without the colors and fonts it had elsewhere.
+/// Pastes without the colors and fonts of the source.
 pub fn paste(edit: *const RichEdit) void {
     _ = edit.send(message.paste_special, code.unicode_text, 0);
 }
 
-/// Between `beginColors` and `endColors` nothing is shown, heard or
-/// kept for undoing.
+/// Between `beginColors` and `endColors` nothing is shown, reported, or kept
+/// for undo.
 pub fn beginColors(edit: *const RichEdit) void {
     edit.enableEvents(false);
     edit.undo(code.suspend_undo);

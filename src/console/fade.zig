@@ -1,5 +1,5 @@
-//! The show that `fade` plays: the picture goes dark in a second, then
-//! all shows are stopped and everything is as at the start.
+//! The show that `fade` plays: the picture goes dark in a second, then all
+//! shows stop and everything is reset.
 
 pub const show =
     \\ show message 'starting fade out' /t 1

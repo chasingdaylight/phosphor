@@ -30,7 +30,7 @@ fn tolerance(name: Name) f64 {
         .mars => 0.05,
         .jupiter, .saturn => 0.1,
         .uranus, .neptune, .pluto => 0.05,
-        // Its orbit is that of its return in 1986.
+        // The orbit is that of its return in 1986.
         .halley => 0.5,
         else => 0.6,
     };
@@ -75,7 +75,7 @@ test "sky: no body jumps where the planets change tables" {
 test "sky: the equator of a date, by another program's figures" {
     const mat = @import("../../render/mat.zig");
     const precession = @import("../precession.zig");
-    // 2010-01-04 02:00, from J2000, as a Digistar II worked it out.
+    // 2010-01-04 02:00, from J2000, as computed by a Digistar II.
     const turn = mat.transpose(precession.toJ2000(clock.centuriesAt(2455200.5 + 2.0 / 24.0)));
     const wanted = mat.Mat{
         .{ 9.99997022e-01, -2.23812548e-03, -9.72515956e-04 },
@@ -85,7 +85,7 @@ test "sky: the equator of a date, by another program's figures" {
     for (turn, wanted) |row, wanted_row| for (row, wanted_row) |value, right| try testing.expectApproxEqAbs(right, value, 3e-7);
 }
 
-// By its orbit in JPL's Small-Body Database.
+// By its orbit in the JPL Small-Body Database.
 test "sky: Hyakutake is nearest to the Sun on 1996-05-01, 9:31 PM" {
     const sky: Sky = .{};
     const at = 2450204.8964713;

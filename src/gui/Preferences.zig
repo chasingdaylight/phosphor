@@ -1,5 +1,5 @@
-//! Keeps the site's settings and its own planets while the window is open:
-//! the dialogs for them, their files, and what changes when they do.
+//! Keeps the settings and planets of the site while the window is open:
+//! their dialogs, their files, and the effects of a change.
 const std = @import("std");
 const App = @import("App.zig");
 const Files = @import("../cli/gui.zig").Files;
@@ -28,15 +28,15 @@ given: Site.Given,
 file: ?[]const u8,
 settings: Settings,
 site: Site,
-/// Why the file was not read; it is not written over then.
+/// Why the file could not be read; it is then not overwritten.
 unread: ?anyerror = null,
 /// There is no file yet.
 new: bool = false,
-/// The world's time zones.
+/// The time zones of the world.
 zones: Zones,
 zones_update: Update,
-/// When to look for newer ones again, in seconds from the beginning of 1970:
-/// at midnight by the site's clocks, once the program has run for a day.
+/// When to look for newer ones again, in seconds since the start of 1970: at
+/// midnight, site time, once the program has run for a day.
 zones_due: f64 = std.math.inf(f64),
 /// The operator's asteroids and comets.
 slots: Slots,
@@ -68,16 +68,16 @@ pub fn close(preferences: *Preferences) void {
     preferences.zones_update.stop();
     preferences.dialog.close();
     preferences.editor.form.close();
-    // There is no one left to tell if it fails.
+    // Nobody is left to tell if it fails.
     const changed = preferences.takeTheater() catch false;
     preferences.theater.form.close();
     const file = preferences.file orelse return;
     if (changed and preferences.unread == null) preferences.settings.save(preferences.io, file) catch {};
 }
 
-/// Writes the file the first time, and looks for newer time zones. If it
-/// cannot be written there is time to say so when something is changed.
-/// `preferences` must not move from then on.
+/// Writes the file the first time, and looks for newer time zones. A failed
+/// write is reported only when something is changed. `preferences` must not
+/// move from then on.
 pub fn begin(preferences: *Preferences) void {
     preferences.zones_update.start();
     preferences.zones_due = preferences.midnightAfter(preferences.seconds() + asked_every);
@@ -85,7 +85,7 @@ pub fn begin(preferences: *Preferences) void {
     preferences.new = false;
 }
 
-/// Says in the command window what is wrong with the settings.
+/// Reports problems with the settings in the command window.
 pub fn complain(preferences: *const Preferences, app: *App) error{OutOfMemory}!void {
     if (preferences.unread) |err| try app.console.say(.problem, try preferences.arena.print("Cannot read {s}: {t}", .{ preferences.file.?, err }));
     if (try preferences.site.complaint(preferences.arena)) |words| try app.console.say(.problem, words);
@@ -105,7 +105,7 @@ fn isFolder(preferences: *const Preferences, path: []const u8) bool {
 
 const program = "Phosphor v" ++ version;
 
-/// The program, its version and the site.
+/// Sets the title: the program, its version, and the site.
 pub fn title(preferences: *const Preferences, window: *Window) error{OutOfMemory}!void {
     const name = preferences.site.values.get(.site);
     const words = if (name.len > 0) try preferences.arena.print(program ++ " - {s}", .{name}) else program;
@@ -133,7 +133,7 @@ pub fn openTheater(preferences: *Preferences, window: *Window, app: *const App) 
     };
 }
 
-/// Does what the open dialogs were told since the last call.
+/// Applies the input to the open dialogs since the last call.
 pub fn update(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemory}!void {
     try preferences.dialog.update();
     try preferences.updateTheater(app);
@@ -157,7 +157,7 @@ fn takeSettings(preferences: *Preferences, window: *Window, app: *App) error{Out
     return true;
 }
 
-/// From the beginning of 1970.
+/// Since the start of 1970.
 fn seconds(preferences: *const Preferences) f64 {
     return @as(f64, @floatFromInt(std.Io.Clock.real.now(preferences.io).toNanoseconds())) / std.time.ns_per_s;
 }
@@ -166,8 +166,7 @@ fn midnightAfter(preferences: *const Preferences, time: f64) f64 {
     return preferences.site.position.zone.midnightAfter(time);
 }
 
-/// Looks for newer time zones when it is due, and takes them when they have
-/// come.
+/// Looks for newer time zones when due, and applies them once downloaded.
 fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     const arena = preferences.arena;
     const now = preferences.seconds();
@@ -185,7 +184,7 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
             defer preferences.gpa.free(text);
             preferences.zones = Zones.parse(arena, try arena.dupe(u8, text)) catch |err| switch (err) {
                 error.OutOfMemory => |it| return it,
-                // It was read before it was sent here.
+                // It was already parsed before it was sent here.
                 error.Malformed => return,
             };
             preferences.zones.origin = .kept;
@@ -206,9 +205,9 @@ fn updateTheater(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     if (changed) try preferences.save(app);
 }
 
-/// Puts what was changed in the theater's dialog into the settings, and
-/// not what only the command line or the environment says. True if
-/// anything was.
+/// Puts the changes from the theater dialog into the settings, but not values
+/// that only the command line or the environment gives. True if there were
+/// any.
 fn takeTheater(preferences: *Preferences) error{OutOfMemory}!bool {
     const dialog = &preferences.theater;
     if (dialog.form.handle == null) return false;
@@ -227,11 +226,11 @@ fn takeTheater(preferences: *Preferences) error{OutOfMemory}!bool {
 }
 
 fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
-    // One that could not be read is not written over.
+    // A file that could not be read is not overwritten.
     const kept = if (preferences.slots.problem) |problem| problem == .not_read else false;
     const before = preferences.slots.problem;
     if (!try preferences.editor.take(preferences.arena, &preferences.slots)) return false;
-    app.player.stage.setSky(.{ .slots = preferences.slots });
+    try app.player.stage.change(.{ .sky = .{ .slots = preferences.slots } });
     app.touched = true;
     try app.console.say(.answer, "The asteroids and comets are changed.");
     const file = preferences.slots_file orelse return true;
@@ -249,6 +248,7 @@ fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemor
     try preferences.site.settle(preferences.arena, &preferences.zones);
     app.player.library.move(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
     app.player.library.chooseStars(preferences.site.stars);
+    app.player.library.text_font = preferences.site.text_font;
     app.player.resettle(preferences.site.position);
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;

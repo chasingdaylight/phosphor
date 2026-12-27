@@ -1,4 +1,4 @@
-//! The audience's view: the theater with the picture on its dome.
+//! The audience view: the theater with the picture on its dome.
 const std = @import("std");
 const vk = @import("vk.zig");
 const Gpu = @import("Gpu.zig");
@@ -12,7 +12,7 @@ const Theater = @import("../theater/Theater.zig");
 
 const Scene = @This();
 
-/// Pixels drawn for each shown, across: smooths the seats' edges.
+/// Pixels drawn per pixel shown, across; smooths the edges of the seats.
 const detail = 1.5;
 
 picture: Texture = .{},
@@ -26,7 +26,7 @@ pub fn deinit(scene: *Scene, gpu: *Gpu) void {
     scene.blocks.deinit(gpu);
 }
 
-/// Fits the picture to where it is shown. The GPU must be idle.
+/// Fits the picture to the size it is shown at. The GPU must be idle.
 pub fn resize(scene: *Scene, gpu: *Gpu, width: u32, height: u32) Gpu.Error!void {
     const wide: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(width, 1))) * detail);
     const high: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(height, 1))) * detail);
@@ -41,8 +41,8 @@ fn four(v: Theater.Vec, w: f64) [4]f32 {
     return .{ @floatCast(v[0]), @floatCast(v[1]), @floatCast(v[2]), @floatCast(w) };
 }
 
-/// Records the drawing; `dome` must be readable with its reduced
-/// copies, and the GPU must be done with the last frame.
+/// Records the drawing. `dome` must be readable with its reduced copies, and
+/// the GPU must be done with the last frame.
 pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, lids: Lids) Gpu.Error!void {
     if (theater.rebuilt or scene.blocks.handle == .none) {
         const blocks = theater.blocks.items;

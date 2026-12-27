@@ -1,4 +1,4 @@
-"""Writes src/constants/lunar.zig: the terms of the Moon's motion.
+"""Writes src/constants/lunar.zig: the terms of the motion of the Moon.
 
 usage: python tools/lunar_terms.py CACHE_FOLDER src/constants/lunar.zig
 

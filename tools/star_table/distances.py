@@ -74,7 +74,7 @@ def drift(ways, speeds):
 
 def by_motion(sky, across, speeds, mean, stray, tried):
     """How likely each distance is by the motion, as logarithms. `sky` has
-    the ways to the east, to the north and outward for each star."""
+    the ways to the east, to the north, and outward for each star."""
     ways = sky @ GALAXY.T
     usual = ways @ mean
     spread = numpy.einsum("nij,j,nkj->nik", ways, stray**2, ways)

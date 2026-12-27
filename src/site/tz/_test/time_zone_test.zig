@@ -17,17 +17,17 @@ fn seconds(words: []const []const u8) f64 {
     return @round((calendar.julianDate(words).? - physical.unix_epoch) * physical.seconds_per_day);
 }
 
-test "time zone: summer time as it was, and as it will be" {
+test "time zone: daylight saving time as it was, and as it will be" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const zones: Zones = try .builtIn(arena.allocator());
     const chicago: Zone = .{ .named = (try zones.find(arena.allocator(), "America/Chicago")).? };
     for ([_]struct { []const []const u8, f64 }{
         .{ &.{ "nov", "20", "1981", "06:20:49" }, -6 },
-        // In 1981 summer time began on the last Sunday of April.
+        // In 1981, daylight saving time began on the last Sunday of April.
         .{ &.{ "apr", "20", "1981" }, -6 },
         .{ &.{ "apr", "20", "2012" }, -5 },
-        // The second at which it begins, and the one before.
+        // The second before it begins, and the one at which it does.
         .{ &.{ "mar", "8", "2026", "07:59:59" }, -6 },
         .{ &.{ "mar", "8", "2026", "08:00:00" }, -5 },
         .{ &.{ "nov", "1", "2026", "06:59:59" }, -5 },
@@ -35,14 +35,14 @@ test "time zone: summer time as it was, and as it will be" {
         // By the rule alone.
         .{ &.{ "jul", "4", "9000" }, -5 },
         .{ &.{ "dec", "25", "9000" }, -6 },
-        // By the Sun, before there were zones.
+        // Solar time, before there were zones.
         .{ &.{ "jul", "4", "1776" }, -21036.0 / 3600.0 },
     }) |case| try testing.expectApproxEqAbs(case[1] * 3600, chicago.offsetAt(seconds(case[0])), 1e-6);
-    // In the south summer is over the new year; and half hours.
+    // In the south, summer spans the new year; also, half hours.
     const adelaide: Zone = .{ .named = (try zones.find(arena.allocator(), "Australia/Adelaide")).? };
     try testing.expectEqual(10.5 * 3600, adelaide.offsetAt(seconds(&.{ "jan", "1", "2090" })));
     try testing.expectEqual(9.5 * 3600, adelaide.offsetAt(seconds(&.{ "jul", "1", "2090" })));
-    // Whatever a show makes of the date.
+    // Any date a show may come up with.
     for ([_]f64{ 1e300, -1e300, std.math.inf(f64) }) |far| _ = chicago.offsetAt(far);
 }
 
@@ -69,7 +69,7 @@ test "time zone: an hour of today, on the days when clocks change" {
     defer arena.deinit();
     const zones: Zones = try .builtIn(arena.allocator());
     const zone: Zone = .{ .named = (try zones.find(arena.allocator(), "US/Central")).? };
-    // Midnight is still winter time, the evening is summer time.
+    // Midnight is still standard time; the evening is daylight saving time.
     const spring: Moment = .{ .seconds = seconds(&.{ "mar", "8", "2026", "12:00" }), .zone = zone };
     try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "8", "2026", "06:00" }).?, spring.today(0), 1e-6);
     try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "9", "2026", "01:00" }).?, spring.today(20), 1e-6);
@@ -83,7 +83,7 @@ test "time zone: the next midnight, on the days when clocks change too" {
     defer arena.deinit();
     const zones: Zones = try .builtIn(arena.allocator());
     const zone: Zone = .{ .named = (try zones.find(arena.allocator(), "America/New_York")).? };
-    // A day of 23 hours and one of 25.
+    // Days of 23 and 25 hours, and a normal one.
     for ([_]struct { [2]u8, f64 }{ .{ .{ 3, 8 }, 23 }, .{ .{ 11, 1 }, 25 }, .{ .{ 7, 4 }, 24 } }) |case| {
         const day, const hours = case;
         const begins = zone.universal((calendar.midnight(2026, day[0], @floatFromInt(day[1])) - physical.unix_epoch) * physical.seconds_per_day);
@@ -179,7 +179,7 @@ test "time zones: the server is asked once a day, and for each release" {
     var buffer: [128]u8 = undefined;
     const file = try std.mem.print(&buffer, ".zig-cache/tmp/{s}/tzdata.zi", .{&tmp.sub_path});
     const now = std.Io.Clock.real.now(testing.io).toSeconds();
-    // A server that cannot be asked tells whether it was tried.
+    // With an unreachable server, a failure shows that it was asked.
     for ([_]struct { i64, []const u8, bool }{ .{ 0, "2026f", false }, .{ 3600, "2026f", false }, .{ 3600, "2026e", true }, .{ 90000, "2026f", true }, .{ -3600, "2026f", true } }) |case| {
         const ago, const version, const asked = case;
         var stamp: [64]u8 = undefined;

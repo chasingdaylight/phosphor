@@ -1,4 +1,4 @@
-//! An off-screen picture to draw panes, text and pixels on.
+//! An off-screen picture for drawing panes, text, and pixels.
 const std = @import("std");
 const w = @import("win32/constants.zig");
 const Box = @import("Box.zig");
@@ -10,7 +10,7 @@ pub const Color = u32;
 
 pub const Error = error{WindowSystem};
 
-/// A fixed-width font and its cell.
+/// A fixed-width font and its cell size.
 pub const Font = struct {
     handle: w.Handle,
     width: i32,
@@ -27,7 +27,7 @@ previous: w.Handle,
 pixels: []u32,
 width: u32,
 height: u32,
-/// What was drawn last, if it was not all.
+/// The parts drawn last; null if all was drawn.
 parts: ?[]const Box = null,
 
 pub fn init(width: u32, height: u32) Error!Canvas {
@@ -64,7 +64,7 @@ pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
     return .{ .handle = handle, .width = @max(size.x, 1), .height = @max(size.y, 1) };
 }
 
-/// Call before touching `pixels`: text is drawn by the system, late.
+/// Call before touching `pixels`: the system draws text with a delay.
 pub fn sync(_: *Canvas) void {
     _ = w.GdiFlush();
 }
@@ -79,10 +79,23 @@ pub fn fill(canvas: *Canvas, box: Box, color: Color) void {
     for (seen.top..seen.bottom) |y| @memset(canvas.row(@intCast(y))[seen.left..seen.right], color);
 }
 
-/// Of pixels; `right` and `bottom` are the first ones outside.
+pub fn whole(canvas: *const Canvas) Box {
+    return .{ .width = @intCast(canvas.width), .height = @intCast(canvas.height) };
+}
+
+/// Copies in a finished picture, four bytes per pixel like the canvas.
+/// `box` must be on the canvas.
+pub fn put(canvas: *Canvas, box: Box, pixels: []const u8) void {
+    canvas.sync();
+    const from = std.mem.bytesAsSlice(u32, pixels);
+    const wide: usize = @intCast(box.width);
+    for (0..@intCast(box.height)) |y| @memcpy(canvas.row(@intCast(@as(usize, @intCast(box.y)) + y))[@intCast(box.x)..][0..wide], from[y * wide ..][0..wide]);
+}
+
+/// In pixels; `right` and `bottom` are exclusive.
 pub const Part = struct { left: u32, top: u32, right: u32, bottom: u32 };
 
-/// What of a box is on the canvas; without width or height if nothing is.
+/// The part of a box on the canvas; zero width or height if none is.
 pub fn within(canvas: *const Canvas, box: Box) Part {
     const width: i32 = @intCast(canvas.width);
     const height: i32 = @intCast(canvas.height);
@@ -103,7 +116,7 @@ pub fn outline(canvas: *Canvas, box: Box, color: Color) void {
     canvas.fill(.{ .x = box.right() - 1, .y = box.y, .width = 1, .height = box.height }, color);
 }
 
-/// One line of text; what leaves `clip` is cut off.
+/// Draws one line of text, cut off at `clip`.
 pub fn text(canvas: *Canvas, face: Font, x: i32, y: i32, clip: Box, color: Color, words: []const u8) void {
     if (words.len == 0) return;
     const before = w.SelectObject(canvas.context, face.handle);

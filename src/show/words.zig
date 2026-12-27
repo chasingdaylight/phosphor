@@ -1,5 +1,5 @@
-//! Keywords and their abbreviations: a word stands for the one
-//! keyword it is a prefix of, among those valid at its position.
+//! Keywords and their abbreviations: a word stands for the one keyword it is
+//! a prefix of, among those valid at its position.
 const std = @import("std");
 
 pub const MatchError = error{ UnknownWord, AmbiguousWord };
@@ -52,8 +52,8 @@ pub fn namesOf(comptime E: type) []const []const u8 {
     };
 }
 
-/// The keyword of enum `E` that `word` abbreviates, case ignored. A
-/// word longer than a keyword matches it too (`definitions`).
+/// The keyword of enum `E` that `word` abbreviates, ignoring case. A word
+/// longer than a keyword also matches it (`definitions`).
 pub fn match(comptime E: type, word: []const u8) MatchError!E {
     var found: ?E = null;
     var count: usize = 0;

@@ -1,7 +1,7 @@
-//! The records of a compiled show (`.sf`). All numbers are big-endian. A
-//! file is a header of 24 bytes, a record for each command, and 8 zero
-//! bytes. A record begins with its length in bytes, a multiple of 8, the
-//! start time and the number of the command.
+//! The records of a compiled show (`.sf`). All numbers are big-endian. A file
+//! is a header of 24 bytes, a record per command, and 8 zero bytes. A record
+//! begins with its length in bytes (a multiple of 8), the start time, and the
+//! command number.
 const std = @import("std");
 const codes = @import("../../constants/compiled_show.zig");
 
@@ -17,9 +17,9 @@ pub const Error = error{
 };
 
 list: []const []const u8,
-/// The sizes and counts agree and every record follows the one before.
+/// The sizes and counts agree, and the records follow without gaps.
 whole: bool,
-/// Places where bytes had to be passed over.
+/// Places where bytes had to be skipped.
 gaps: usize = 0,
 
 pub fn word(bytes: []const u8, at: usize) u32 {
@@ -30,7 +30,7 @@ pub fn float(bytes: []const u8, at: usize) f32 {
     return @bitCast(word(bytes, at));
 }
 
-/// The records point into `bytes`. Of a damaged file they are those that
+/// The records point into `bytes`. From a damaged file, returns those that
 /// can still be told apart.
 pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
     if (bytes.len < codes.file.header_size + codes.file.trailer_size) return error.TooShort;
@@ -54,7 +54,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
     return .{ .list = list.items, .whole = whole, .gaps = gaps };
 }
 
-/// The record that begins there, if one can.
+/// The record that begins at `at`, if one can.
 fn recordAt(bytes: []const u8, at: usize, last: f32) ?[]const u8 {
     if (at + codes.size.least > bytes.len) return null;
     const rest = bytes[at..];
@@ -75,7 +75,7 @@ fn isStart(rest: []const u8, last: f32) bool {
         float(rest, codes.at.time) >= last and word(rest, codes.at.command) <= most_command and word(rest, codes.at.zero) == 0;
 }
 
-/// After a gap one record alone is not trusted.
+/// After a gap, a single record is not trusted.
 fn follows(bytes: []const u8, at: usize, last: f32) bool {
     const first = recordAt(bytes, at, last) orelse return false;
     const next = at + first.len;

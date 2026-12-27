@@ -1,17 +1,17 @@
-//! Draws a dial: a disk with a notch that shows how far it is turned.
+//! Draws a dial: a disk with a notch that shows its turn.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 
 pub const Colors = struct { rim: Canvas.Color, face: Canvas.Color, notch: Canvas.Color };
 
-/// Of the radius.
+/// Share of the radius.
 const face_share = 0.88;
 const notch_from = 0.42;
 const notch_to = 0.74;
 const notch_half = 0.075;
 
-/// `turns` are clockwise from the top.
+/// `turns` is clockwise from the top.
 pub fn draw(canvas: *Canvas, box: Box, turns: f64, colors: Colors) void {
     canvas.sync();
     const radius = @as(f64, @floatFromInt(@min(box.width, box.height))) / 2;
@@ -37,7 +37,7 @@ pub fn draw(canvas: *Canvas, box: Box, turns: f64, colors: Colors) void {
     }
 }
 
-/// How much of a pixel is inside an edge that is so far away.
+/// How much of a pixel is inside an edge at this distance.
 fn covered(distance: f64) f64 {
     return std.math.clamp(distance + 0.5, 0, 1);
 }
@@ -53,8 +53,8 @@ fn mix(under: Canvas.Color, over: Canvas.Color, part: f64) Canvas.Color {
     return made;
 }
 
-/// Clockwise from the top, in turns, where a point is seen from the middle
-/// of the box; null too near to it to tell.
+/// Direction of a point from the middle of the box, in turns clockwise from
+/// the top; null if too near to tell.
 pub fn turnsAt(box: Box, x: i32, y: i32) ?f64 {
     const dx = @as(f64, @floatFromInt(2 * (x - box.x) - box.width)) / 2;
     const dy = @as(f64, @floatFromInt(2 * (y - box.y) - box.height)) / 2;

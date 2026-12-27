@@ -1,5 +1,5 @@
-//! Lines of text that fill a box from its bottom up, wrapped. They can be
-//! scrolled, and selected to be copied. A source of lines has `len()` and
+//! Wrapped lines of text that fill a box from the bottom up, with scrolling
+//! and selection for copying. A source of lines has `len()` and
 //! `get(index) Line`.
 const std = @import("std");
 const Box = @import("Box.zig");
@@ -10,7 +10,7 @@ const TextView = @This();
 
 pub const Line = struct { color: Canvas.Color, text: []const u8 };
 
-/// Between two characters.
+/// A place between two characters.
 const Place = struct {
     line: usize,
     byte: usize,
@@ -26,16 +26,16 @@ const Row = struct { line: usize, start: usize, end: usize };
 const Held = enum { nothing, text, bar };
 
 font: Canvas.Font,
-/// Where the rows were drawn last, and the scroll bar right of them.
+/// Where the rows were last drawn, and the scroll bar right of them.
 box: Box = .{},
 bar: Box = .{},
 /// Rows scrolled back.
 scroll: usize = 0,
-/// Lines kept to go back to.
+/// Lines kept for scrolling back.
 limit: usize = std.math.maxInt(usize),
-/// Lines there were when last drawn.
+/// Number of lines when last drawn.
 known: usize = 0,
-/// Where a selection began, and where it ends now.
+/// Start and present end of the selection.
 from: Place = .{ .line = 0, .byte = 0 },
 to: Place = .{ .line = 0, .byte = 0 },
 held: Held = .nothing,
@@ -52,12 +52,12 @@ fn roomOf(view: *const TextView) usize {
     return @intCast(@max(0, @divTrunc(view.box.height, view.font.height)));
 }
 
-/// The oldest line that is kept.
+/// The oldest line kept.
 fn firstOf(view: *const TextView, source: anytype) usize {
     return source.len() -| view.limit;
 }
 
-/// Rows from the newest up.
+/// Iterates over the rows from the newest up.
 fn Rows(comptime Source: type) type {
     return struct {
         source: Source,
@@ -84,7 +84,7 @@ fn rowsFrom(view: *const TextView, source: anytype) Rows(@TypeOf(source)) {
     return .{ .source = source, .columns = view.columnsOf(), .first = view.firstOf(source), .line = source.len() };
 }
 
-/// Rows that the lines take, up to `most`, if they are `width` wide.
+/// Rows that the lines take at this `width`, up to `most`.
 pub fn count(view: *const TextView, source: anytype, width: i32, most: usize) usize {
     const columns: usize = @intCast(@max(1, @divTrunc(width, view.font.width)));
     var rows: usize = 0;
@@ -111,11 +111,11 @@ pub fn page(view: *TextView, source: anytype, pages: i64) void {
     view.scrollBy(source, pages * @as(i64, @intCast(@max(view.roomOf(), 2) - 1)));
 }
 
-/// Draws the rows into `box`, and the bar into `bar` if there are more.
+/// Draws the rows into `box`, and the scroll bar into `bar` if not all fit.
 pub fn draw(view: *TextView, canvas: *Canvas, box: Box, bar: Box, source: anytype) void {
     view.box = box;
     view.bar = bar;
-    // What one has scrolled back to stays where it is.
+    // Text that was scrolled back to stays in place.
     if (view.scroll > 0) for (@min(view.known, source.len())..source.len()) |line| {
         view.scroll += rowsOf(source.get(line).text.len, view.columnsOf());
     };
@@ -145,7 +145,7 @@ pub fn draw(view: *TextView, canvas: *Canvas, box: Box, bar: Box, source: anytyp
     }
 }
 
-/// The part of the bar that shows where one is; null if all rows fit.
+/// The part of the bar that shows the scroll position; null if all rows fit.
 fn thumb(view: *const TextView, source: anytype) ?Box {
     const all = view.total(source);
     const room = view.roomOf();
@@ -177,8 +177,8 @@ fn placeAt(view: *const TextView, source: anytype, x: i32, y: i32) ?Place {
     return .{ .line = row.line, .byte = @min(row.start + @as(usize, @intCast(@max(across, 0))), row.end) };
 }
 
-/// The mouse button goes down: on the bar, or where a selection begins.
-/// False if that is beside both.
+/// The mouse button went down: takes the bar or begins a selection. False if
+/// the point is on neither.
 pub fn press(view: *TextView, source: anytype, x: i32, y: i32) bool {
     if (view.bar.holds(x, y) and view.thumb(source) != null) {
         view.held = .bar;
@@ -193,8 +193,8 @@ pub fn press(view: *TextView, source: anytype, x: i32, y: i32) bool {
     return true;
 }
 
-/// The mouse moved with the button down. Beyond the box the text scrolls by a
-/// row each time.
+/// The mouse moved with the button down. Outside the box, the text scrolls by
+/// one row each time.
 pub fn drag(view: *TextView, source: anytype, x: i32, y: i32) void {
     switch (view.held) {
         .nothing => {},
@@ -224,7 +224,7 @@ fn ends(view: *const TextView) ?[2]Place {
     return null;
 }
 
-/// The part of a line that is selected.
+/// The selected part of a line.
 fn within(selected: [2]Place, line: usize, length: usize) ?[2]usize {
     if (line < selected[0].line or line > selected[1].line) return null;
     return .{
@@ -237,12 +237,12 @@ fn selectedIn(view: *const TextView, row: Row) ?[2]usize {
     const part = within(view.ends() orelse return null, row.line, std.math.maxInt(usize)) orelse return null;
     if (part[1] < row.start or part[0] > row.end) return null;
     const found: [2]usize = .{ @max(part[0], row.start), @min(part[1], row.end) };
-    // An empty line inside the selection is shown too.
+    // An empty line within the selection is shown too.
     return if (found[0] < found[1] or row.start == row.end) found else null;
 }
 
-/// What is selected, for the caller to free; null if nothing is. A wrapped
-/// line stays one.
+/// The selection, which the caller frees; null if there is none. A wrapped
+/// line stays one line.
 pub fn copy(view: *const TextView, gpa: std.mem.Allocator, source: anytype) error{OutOfMemory}!?[]u8 {
     const selected = view.ends() orelse return null;
     if (selected[1].line >= source.len()) return null;

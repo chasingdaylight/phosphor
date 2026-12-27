@@ -1,23 +1,27 @@
-//! Draws the button box, with the system's buttons in a column at its
-//! right and a row below that turns through the levels, and says which button
+//! Draws the button box, two columns at its right for the renderer and the
+//! system, and a row below for changing the level. Also tells which button
 //! is where.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const theme = @import("theme.zig");
+const renderer_buttons = @import("renderer_buttons.zig");
 const ButtonBox = @import("../show/ButtonBox.zig");
 const Player = @import("../show/Player.zig");
 const system_buttons = @import("../show/system_buttons.zig");
 const System = system_buttons.System;
+const Renderer = renderer_buttons.Renderer;
 
 const ButtonPane = @This();
 
 const across = 4;
 const down = ButtonBox.count / across;
-/// The system's column stands this many gaps from the box.
+/// One for the renderer, one for the system.
+const columns_beside = 2;
+/// Gaps between them and the box.
 const apart = 2;
 
-pub const Button = union(enum) { box: u8, system: System, previous, next };
+pub const Button = union(enum) { box: u8, renderer: Renderer, system: System, previous, next };
 
 box: Box,
 gap: i32,
@@ -34,11 +38,11 @@ pub fn init(canvas: *Canvas, box: Box, head: Canvas.Font, gap: i32) Canvas.Error
     return pane;
 }
 
-/// The largest font that fits so much text; a character is about half as
+/// The largest font that fits this much text; a character is about half as
 /// wide as tall.
 fn sizeFor(cell: Box, gap: i32, columns: i32, rows: i32) i32 {
-    const by_width = @divTrunc((cell.width - gap) * 20, columns * 11);
-    return @min(by_width, @divTrunc(cell.height - gap, rows));
+    const room = cell.width - @divTrunc(gap, 2);
+    return @min(@divTrunc(room * 20, columns * 11), @divTrunc(room, rows));
 }
 
 pub fn deinit(pane: ButtonPane) void {
@@ -51,8 +55,10 @@ fn cellOf(pane: *const ButtonPane, number: u8) Box {
     return pane.cellAt(@mod(index, across), @divTrunc(index, across));
 }
 
-fn systemCellOf(pane: *const ButtonPane, button: System) Box {
-    var cell = pane.cellAt(across, @backingInt(button));
+/// A cell in the columns beside the box, for a `Renderer` or a `System`.
+fn besideCellOf(pane: *const ButtonPane, button: anytype) Box {
+    const column: i32 = if (@TypeOf(button) == Renderer) 0 else 1;
+    var cell = pane.cellAt(across + column, @backingInt(button));
     cell.x += pane.gap * (apart - 1);
     return cell;
 }
@@ -61,7 +67,7 @@ fn turnHeight(pane: *const ButtonPane) i32 {
     return pane.head.height + pane.gap;
 }
 
-/// In the row that turns through the levels: below some of the box's columns.
+/// A cell in the level row, below columns `first` to `last` of the box.
 fn turnCell(pane: *const ButtonPane, first: i32, last: i32) Box {
     const left = pane.cellAt(first, down - 1);
     return .{
@@ -74,20 +80,25 @@ fn turnCell(pane: *const ButtonPane, first: i32, last: i32) Box {
 
 const turns = [_]struct { button: ?Button, first: i32, last: i32 }{
     .{ .button = .previous, .first = 0, .last = 0 },
-    // Tells the level; no button.
+    // Shows the level; not a button.
     .{ .button = null, .first = 1, .last = across - 2 },
     .{ .button = .next, .first = across - 1, .last = across - 1 },
 };
 
-fn cellAt(pane: *const ButtonPane, column: i32, row: i32) Box {
-    const top = pane.box.y + pane.gap;
-    const width = @divTrunc(pane.box.width - pane.gap * (across + 1 + apart), across + 1);
-    const height = @divTrunc(pane.box.bottom() - top - pane.turnHeight() - pane.gap * (down + 1), down);
+/// Square, as on the Digistar panel, and centered in the pane, whose width
+/// is set by the dials below.
+pub fn cellAt(pane: *const ButtonPane, column: i32, row: i32) Box {
+    const columns = across + columns_beside;
+    const gaps = pane.gap * (columns + apart - 2);
+    const below = pane.turnHeight() + pane.gap * down;
+    const by_width = @divTrunc(pane.box.width - 2 * pane.gap - gaps, columns);
+    const by_height = @divTrunc(pane.box.height - 2 * pane.gap - below, down);
+    const side = @max(@min(by_width, by_height), 0);
     return .{
-        .x = pane.box.x + pane.gap + column * (width + pane.gap),
-        .y = top + row * (height + pane.gap),
-        .width = @max(width, 0),
-        .height = @max(height, 0),
+        .x = pane.box.x + @divTrunc(pane.box.width - columns * side - gaps, 2) + column * (side + pane.gap),
+        .y = pane.box.y + @divTrunc(pane.box.height - down * side - below, 2) + row * (side + pane.gap),
+        .width = side,
+        .height = side,
     };
 }
 
@@ -96,13 +107,16 @@ pub fn at(pane: *const ButtonPane, x: i32, y: i32) ?Button {
         if (pane.cellOf(@intCast(number)).holds(x, y)) return .{ .box = @intCast(number) };
     }
     for (std.enums.values(System)) |button| {
-        if (pane.systemCellOf(button).holds(x, y)) return .{ .system = button };
+        if (pane.besideCellOf(button).holds(x, y)) return .{ .system = button };
+    }
+    for (std.enums.values(Renderer)) |button| {
+        if (pane.besideCellOf(button).holds(x, y)) return .{ .renderer = button };
     }
     for (turns) |turn| if (pane.turnCell(turn.first, turn.last).holds(x, y)) return turn.button;
     return null;
 }
 
-pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, pressed: ?Button) void {
+pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, renderer: renderer_buttons.Status, pressed: ?Button) void {
     const buttons = &player.box;
     const held: ?u8 = if (pressed) |it| if (it == .box) it.box else null else null;
     const held_system: ?System = if (pressed) |it| if (it == .system) it.system else null else null;
@@ -130,20 +144,23 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, pre
         }
     }
     for (std.enums.values(System)) |button| {
-        // The others show at once what the press did.
+        // The other buttons show the effect of a press at once.
         const lit = button.lit(player) or (button == .stop and held_system == button);
-        const lamp: Canvas.Color = if (lit) theme.system_lamp else theme.system_dark;
-        const ink: Canvas.Color = if (lit) theme.on_system_lamp else theme.on_system_dark;
-        const cell = pane.systemCellOf(button);
-        canvas.fill(cell, lamp);
-        write(canvas, pane.system_face, cell, ink, button.label(player));
+        pane.drawBeside(canvas, button, lit, theme.system_lamps, button.label(player));
+    }
+    for (std.enums.values(Renderer)) |button| {
+        const held_now = if (pressed) |it| std.meta.eql(it, .{ .renderer = button }) else false;
+        const lit = button.lit(renderer) or (held_now and button.wish(renderer) != null);
+        var room: renderer_buttons.Room = undefined;
+        pane.drawBeside(canvas, button, lit, if (button.warns(renderer)) theme.warning_lamps else theme.renderer_lamps, button.label(renderer, &room));
     }
     for (turns) |turn| {
         const cell = pane.turnCell(turn.first, turn.last);
         const button = turn.button orelse {
             var buffer: [32]u8 = undefined;
             const level = std.mem.print(&buffer, "LEVEL {d} OF {d}", .{ buttons.level, buttons.levels() }) catch "";
-            write(canvas, pane.head, cell, theme.text, level);
+            const fits = @as(i32, @intCast(level.len)) * pane.head.width <= cell.width;
+            write(canvas, pane.head, cell, theme.text, if (fits) level else level[@min("LEVEL ".len, level.len)..]);
             continue;
         };
         const down_now = if (pressed) |it| std.meta.eql(it, button) else false;
@@ -152,7 +169,13 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, pre
     }
 }
 
-/// Lines of text in the middle of a cell.
+fn drawBeside(pane: *const ButtonPane, canvas: *Canvas, button: anytype, lit: bool, lamps: theme.Lamps, label: []const u8) void {
+    const cell = pane.besideCellOf(button);
+    canvas.fill(cell, if (lit) lamps.lit else lamps.dark);
+    write(canvas, pane.system_face, cell, if (lit) lamps.on_lit else lamps.on_dark, label);
+}
+
+/// Writes lines of text in the middle of a cell.
 fn write(canvas: *Canvas, face: Canvas.Font, cell: Box, ink: Canvas.Color, text: []const u8) void {
     const rows: i32 = @intCast(std.mem.countScalar(u8, text, '\n') + 1);
     var y = cell.y + @divTrunc(cell.height - rows * face.height, 2);

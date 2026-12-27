@@ -14,7 +14,7 @@ ALSO = {"I": "Ib"}
 # From the most common to the rarest, of the stars seen with the eye.
 COMMON = {"OBAF": ("V", "III", "IV", "II", "I"),  # cspell:disable-line
           "GKM": ("III", "IV", "II", "V", "I")}
-# Carbon, S and Wolf-Rayet stars, which the table of magnitudes lacks, and
+# Carbon, S, and Wolf-Rayet stars, which the table of magnitudes lacks, and
 # what they are counted as: giants of class M with their own number, and
 # the earliest type that it has.
 ODD = {"C": ("M", None, "III"), "N": ("M", None, "III"),
@@ -24,7 +24,7 @@ PREFIXES = {"d": "V", "g": "III", "sg": "IV", "c": "Ib"}
 
 
 def spectrum(text):
-    """The class, its number and the luminosity class, "" if not said."""
+    """The class, its number, and the luminosity class, "" if not said."""
     first = re.split(r"[+&]", text)[0].strip()
     # The hydrogen lines of a star with odd metals tell its true type.
     found = re.search(r"h([A-M])(\d(?:\.\d)?)?", first)
@@ -49,7 +49,7 @@ def agreed(texts):
         return odd[0]
     found = [it for it in found if it[0] not in ODD]
     sure = [it for it in found if it[2]]
-    # Ia, Iab and Ib are first counted as one.
+    # Ia, Iab, and Ib are first counted as one.
     votes = collections.Counter(it[2].rstrip("ab") for it in sure)
     # cspell:disable-next-line
     order = COMMON["OBAF" if found[0][0] in "OBAF" else "GKM"]

@@ -1,4 +1,4 @@
-//! What the panes with text have in common.
+//! What the text panes have in common.
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const theme = @import("theme.zig");

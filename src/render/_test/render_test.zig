@@ -69,7 +69,7 @@ test "beam: defocus spreads a dot, with the light of its source" {
     defer sharp.deinit();
     var soft: Marks = try .init(size);
     defer soft.deinit();
-    // The width for the light is that of the source by then.
+    // The width at which the sharp dot has the light of the defocused source.
     const defocus = 2.0 / (display.most_focus - 1);
     const width = std.math.lerp(1, display.defocus.source, defocus);
     try sharp.raster.dot(.ofWidth(size, 1, width, .{}), 128, 128, 1);
@@ -153,7 +153,7 @@ test "beam: a line fades evenly, in one piece as in many" {
         defer pieces.deinit();
         var half: Marks = try .init(300);
         defer half.deinit();
-        // Light, not brightness, goes evenly within one.
+        // Within a piece, light changes linearly, not brightness.
         const steps = 40;
         try whole.raster.line(beam, 30, 150.5, 270, 150.5, .{ 1, 0 });
         for (0..steps) |i| {
@@ -192,7 +192,7 @@ test "draw: a line fades from point to point" {
     const rising = pictures[1].image.row(200);
     const even = pictures[2].image.row(200);
     try testing.expect(falling[110] > 10 * falling[280]);
-    // Halfway they are all as bright, and one is the mirror of the other.
+    // Halfway, all are equally bright; rising mirrors falling.
     try testing.expectApproxEqRel(even[200], falling[200], 0.03);
     for (0..400) |x| try testing.expectApproxEqAbs(falling[x], rising[399 - x], 0.01);
 }

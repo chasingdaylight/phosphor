@@ -1,5 +1,5 @@
-//! A spot of the beam: the GPU's `dotPart` and `linePart` (beam.zig),
-//! added to what is there by blending.
+//! A spot of the beam: `dotPart` and `linePart` (beam.zig) on the GPU, added
+//! up by blending.
 const std = @import("std");
 const display = @import("display");
 const gaussian = @import("gaussian");
@@ -14,7 +14,7 @@ const beam = io.in(io.Vec3, "beam", 1);
 /// Position along and across the sweep, and its length, all in sigmas.
 const place_out = io.out(io.Vec3, "place", 0);
 const place = io.in(io.Vec3, "place", 0);
-/// The peak energy at its ends.
+/// Peak energy at the two ends.
 const peaks_out = io.out(io.Vec2, "peaks", 1);
 const peaks = io.in(io.Vec2, "peaks", 1);
 const energy = io.out(io.Vec4, "energy", 0);

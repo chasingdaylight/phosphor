@@ -59,6 +59,26 @@ test "objects: the finest disk has a line in the middle and none at the edge" {
     try testing.expectApproxEqAbs(0, model.records[model.records.len / 2].point.pos[2], 1e-9 * radius);
 }
 
+test "objects: N and S are below the horizon too, half a turn around" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const stars: Stars = try .init(arena.allocator());
+    const records = (try catalog.make(arena.allocator(), &stars, "cardinal")).?.records;
+    var below: usize = 0;
+    for (records) |record| {
+        const place = record.point.pos;
+        if (place[1] > 0) continue;
+        below += 1;
+        // Only in the north and the south.
+        try testing.expect(@abs(place[2]) > 10 * @abs(place[0]));
+        for (records) |other| {
+            const twin = other.point.pos;
+            if (@abs(twin[0] + place[0]) + @abs(twin[1] + place[1]) + @abs(twin[2] - place[2]) < 1) break;
+        } else return error.TestUnexpectedResult;
+    }
+    try testing.expect(below > 0 and below < records.len / 2);
+}
+
 test "objects: a phased disk is new at 0 and full at 1" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
@@ -88,12 +108,12 @@ test "objects: they stand in for what the library lacks" {
     const where: Library.Where = .{ .beside = "." };
     try testing.expect(try library.shape("ad:sphere", where) != null);
     try testing.expect(try library.shape("ad:nosuch", where) == null);
-    // Only the library's folder has them.
+    // Only the library folder has them.
     try testing.expect(try library.shape("/dsuser/sphere", where) == null);
     var bare: Library = .init(testing.allocator, io, root, "");
     defer bare.deinit();
     try testing.expect(try bare.shape("ad:sphere", where) != null);
     try testing.expect(try bare.shape("ad:nosuch", where) == null);
-    // The user's own comes first.
+    // The object of the user comes first.
     try testing.expectEqual(1, (try library.shape("ad:cube", where)).?.frames[0].?.records.len);
 }

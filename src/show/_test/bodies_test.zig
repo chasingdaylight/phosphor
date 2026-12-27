@@ -85,7 +85,7 @@ test "bodies: a changed solar system takes the observer along" {
     try it.player.advance(1);
     const eye = &it.player.stage.bodies.items[Stage.observer];
     const earth = try it.body("earth");
-    // As if it had been somewhere else before.
+    // As if it had been elsewhere before.
     const off: vec.Vec = .{ 1e-6, 0, 0 };
     earth.values.set(.position, vec.add(earth.values.get(.position), off));
     eye.values.set(.position, vec.add(eye.values.get(.position), off));
@@ -115,7 +115,7 @@ test "bodies: the Sun's disk faces one who has backed away from it" {
     defer it.deinit();
     try it.run(&.{ "goto object sun", "attitude inertial 6 0 0", "backaway 9 au", "body sun render disk" });
     try it.player.advance(1);
-    // The zenith is at +y, so one is at -y.
+    // The zenith is at +y, so the observer is at -y.
     const turn = it.player.stage.shown(try it.body("sun")).?.turn;
     const wanted: vec.Vec = .{ 0, -1, 0 };
     for (turn, wanted) |row, part| try testing.expectApproxEqAbs(part, row[1], 1e-6);
@@ -152,7 +152,7 @@ test "bodies: a dot's space is its orbit" {
         const place = body.values.get(.position);
         const size = vec.length(vec.sub(place, parent));
         try testing.expect(vec.length(vec.sub(map.apply(.{ meter, 0, 0 }), place)) < 1e-9 * size);
-        // A little later it is still on the circle, ahead, that is toward +z.
+        // A little later it is still on the circle, but ahead, toward +z.
         const days: f64 = if (star == .io) 0.1 else 2;
         const moved = vec.sub(stage.sky.position(star, start + days), stage.sky.position(stage.sky.parentOf(star), start + days));
         var nearest: f64 = std.math.inf(f64);
@@ -204,7 +204,7 @@ test "frames: only stellar ones come nearer when the observer travels" {
     try testing.expectApproxEqAbs(2, vec.length(stellar), 1e-9);
     try testing.expectApproxEqAbs(7, vec.length(galactic), 1e-9);
     try testing.expect(vec.length(vec.sub(vec.scale(stellar, 3.5), galactic)) < 1e-9);
-    // At this date its equator is that of the stars.
+    // At this date, its equator is that of the stars.
     try testing.expect(vec.length(vec.sub(paint.frameToDome(eye, .precess).apply(place), galactic)) < 1e-6);
 }
 

@@ -14,7 +14,8 @@ pub const phased_100: Disk = .{ .radius = 0.5, .lines = 100, .phased = true };
 pub const radius = struct {
     pub const earth = 1.0 / physical.light_year;
     pub const moon = 1;
-    pub const milky_way = 30;
+    pub const milky_way = 31.9;
     pub const nebula = 1000;
-    pub const survey = 1e9;
+    pub const survey = 1e25 / physical.light_year;
+    pub const infrared_12 = 1e24 / physical.light_year;
 };

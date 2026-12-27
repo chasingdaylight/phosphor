@@ -1,5 +1,4 @@
-//! The dome drawn by the processor into the canvas, where there is no
-//! GPU to do it.
+//! Draws the dome into the canvas on the CPU if there is no GPU.
 const std = @import("std");
 const lens_cover = @import("lens_cover");
 const Box = @import("Box.zig");
@@ -15,7 +14,7 @@ const Stage = @import("../show/Stage.zig");
 const Fallback = @This();
 
 table: tone.Table,
-/// Fits the pane it was drawn to last.
+/// Fits the pane it was last drawn to.
 made: ?struct { raster: Raster, image: Image, painter: Painter } = null,
 
 pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
@@ -26,7 +25,7 @@ pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
     fallback.made = null;
 }
 
-/// The lids are glass within a `bezel` and dark in the full screen.
+/// The lids are glass within a `bezel`, and dark in the full screen.
 pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Canvas, box: Box, stage: *const Stage, beam_width: f32, defocus: Defocus, bezel: ?u32, lids: cover.Lids) error{OutOfMemory}!void {
     const size: u32 = @intCast(box.width);
     if (fallback.made == null or fallback.made.?.image.size != size) {

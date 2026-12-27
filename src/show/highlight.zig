@@ -1,5 +1,5 @@
-//! What the parts of a line of a show, model or animation file are, for
-//! an editor to color.
+//! Classifies the parts of a line of a show, model, or animation file, for an
+//! editor to color.
 const std = @import("std");
 const lex = @import("lex.zig");
 const parser = @import("parse.zig");
@@ -31,14 +31,14 @@ const Spans = struct {
     fn add(spans: *Spans, part: []const u8, kind: Kind) error{OutOfMemory}!void {
         if (part.len == 0) return;
         const start = @intFromPtr(part.ptr) - @intFromPtr(spans.raw.ptr);
-        // A string is without its closing quote.
+        // A string part lacks its closing quote.
         const closed = kind == .string and start + part.len < spans.raw.len and spans.raw[start + part.len] == '\'';
         try spans.list.append(spans.arena, .{ .start = start, .end = start + part.len + @intFromBool(closed), .kind = kind });
     }
 };
 
-/// The parts in no certain order; what is between them is plain. They
-/// live in `arena`.
+/// The parts in no particular order, in `arena`; what is between them is
+/// plain.
 pub fn line(arena: std.mem.Allocator, language: Language, raw: []const u8) error{OutOfMemory}![]const Span {
     var spans: Spans = .{ .arena = arena, .raw = raw };
     switch (language) {
@@ -79,7 +79,7 @@ fn kindOf(word: []const u8, is_number: bool) Kind {
     return if (is_number or value.number(word) != null) .number else .name;
 }
 
-/// Of a model, a letter and three or four numbers; of an animation, the
+/// For a model: a letter and three or four numbers. For an animation: the
 /// name of a frame. Both can begin with `set` lines.
 fn listing(spans: *Spans, numbers: bool) error{OutOfMemory}!void {
     const text = std.mem.trim(u8, spans.raw, blank);
@@ -90,7 +90,7 @@ fn listing(spans: *Spans, numbers: bool) error{OutOfMemory}!void {
     if (std.ascii.startsWithIgnoreCase(text, "set")) {
         _ = tokens.next();
         try spans.add(first[0..3], .command);
-        // `setint` is taken too.
+        // `setint` is also accepted.
         try spans.add(if (first.len > 3) first[3..] else tokens.next() orelse "", .keyword);
         return spans.add(std.mem.trim(u8, tokens.rest(), blank), .string);
     }
@@ -104,6 +104,6 @@ fn listing(spans: *Spans, numbers: bool) error{OutOfMemory}!void {
         const token = tokens.next() orelse break;
         try spans.add(token, if (std.fmt.parseFloat(f64, token)) |_| .number else |_| .wrong);
     }
-    // More is not read.
+    // The rest is not read.
     try spans.add(tokens.rest(), .comment);
 }

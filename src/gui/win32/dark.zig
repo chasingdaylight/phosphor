@@ -1,8 +1,8 @@
-//! Dark title bars, menus and standard controls. Windows has them, but
-//! no documented way for a program of this kind to ask for them: the
-//! functions are in uxtheme.dll without names, by number. After
-//! <https://github.com/chasingdaylight/windarkmode>, with the menu bar,
-//! which that leaves light, drawn here.
+//! Dark title bars, menus, and standard controls. Windows has no documented
+//! way for this kind of program to ask for them; the functions are in
+//! uxtheme.dll, by number and without names. Based on
+//! <https://github.com/chasingdaylight/windarkmode>, which leaves the menu
+//! bar light; it is drawn here.
 const std = @import("std");
 const w = @import("constants.zig");
 const theme = @import("../theme.zig");
@@ -11,30 +11,31 @@ const theme = @import("../theme.zig");
 const Hidden = struct {
     refreshColorPolicy: *const fn () callconv(.winapi) void,
     allowForWindow: *const fn (w.Handle, bool) callconv(.winapi) bool,
-    /// Before Windows 10 1903 it took only yes or no.
+    /// Before Windows 10 1903 it took only true or false.
     setAppMode: *const fn (AppMode) callconv(.winapi) i32,
     flushMenuThemes: *const fn () callconv(.winapi) void,
 };
 
 const AppMode = enum(i32) { default, allow_dark, force_dark, force_light };
 
-/// Null if this Windows has none, or shows high contrast.
+/// Null if this Windows lacks them or uses high contrast.
 var hidden: ?Hidden = null;
 var panel_brush: w.Handle = null;
 var box_brush: w.Handle = null;
 var hot_brush: w.Handle = null;
 
-/// Before the first window.
+/// Call before opening the first window.
 pub fn begin() void {
     if (highContrast()) return;
     const library = w.LoadLibraryA("uxtheme.dll") orelse return;
     var found: Hidden = undefined;
     inline for (@typeInfo(Hidden).@"struct".field_names) |name| {
-        // A number in place of the name.
+        // A number instead of the name.
         const number: usize = @field(w.dark_theme, name);
         @field(found, name) = @ptrCast(@alignCast(w.GetProcAddress(library, number) orelse return));
     }
-    // The picture is dark whatever the system prefers, so all of it is.
+    // The picture is always dark, so the rest is too, whatever the system
+    // prefers.
     _ = found.setAppMode(.force_dark);
     found.refreshColorPolicy();
     found.flushMenuThemes();
@@ -44,7 +45,7 @@ pub fn begin() void {
     hidden = found;
 }
 
-/// The color of dialogs; null if they are not dark.
+/// The dialog color; null if dialogs are not dark.
 pub fn panelBrush() w.Handle {
     return if (hidden != null) panel_brush else null;
 }
@@ -62,7 +63,7 @@ pub fn window(handle: w.Handle) void {
     _ = w.DwmSetWindowAttribute(handle, w.immersive_dark_mode, &yes, @sizeOf(i32));
 }
 
-/// What a control is, for the theme that suits it.
+/// The kind of control, to choose its theme.
 pub const Control = enum { button, box, other };
 
 pub fn control(handle: w.Handle, kind: Control) void {
@@ -74,8 +75,8 @@ pub fn control(handle: w.Handle, kind: Control) void {
     }, null);
 }
 
-/// Whether a list is to have its rows drawn by `row`: the system shows
-/// the chosen one white.
+/// Whether `row` should draw the rows of a list: the system shows the chosen
+/// one white.
 pub fn drawsRows() bool {
     return hidden != null;
 }
@@ -94,8 +95,8 @@ fn row(it: *const w.DrawItem) void {
     _ = w.DrawTextW(it.context, &buffer, @intCast(length), &box, w.middle_line);
 }
 
-/// Answers what is about colors, for the procedure of any window; null
-/// if the message is something else.
+/// Answers messages about colors, for any window procedure; null for other
+/// messages.
 pub fn answer(handle: w.Handle, id: u32, wparam: usize, lparam: isize) ?isize {
     if (hidden == null) return null;
     switch (id) {
@@ -140,8 +141,7 @@ fn colors(wparam: usize, text: u32, back: u32, brush: w.Handle) isize {
     return @bitCast(@intFromPtr(brush));
 }
 
-/// The menu bar in the coordinates of the whole window; null if it has
-/// none.
+/// The menu bar in whole-window coordinates; null if there is none.
 fn barOf(handle: w.Handle) ?w.Rect {
     var info: w.MenuBarInfo = .{};
     var all: w.Rect = .{};
@@ -151,7 +151,7 @@ fn barOf(handle: w.Handle) ?w.Rect {
     return .{ .left = bar.left - all.left, .top = bar.top - all.top, .right = bar.right - all.left, .bottom = bar.bottom - all.top };
 }
 
-/// What the system sends to have a menu bar drawn; not documented.
+/// Sent by the system to have a menu bar drawn; undocumented.
 const MenuBar = extern struct { menu: w.Handle, context: w.Handle, flags: u32 };
 
 const MenuBarItem = extern struct { draw: w.DrawItem, bar: MenuBar, position: i32 };

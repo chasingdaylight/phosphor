@@ -1,4 +1,4 @@
-"""The Phosphor panels in the scene's and an object's properties."""
+"""The Phosphor panels in the scene and object properties."""
 
 import bpy  # pyright: ignore[reportMissingImports]
 

@@ -6,16 +6,15 @@ const Runner = @This();
 
 name: []const u8 = "",
 script: Script,
-/// Stage time at which the file's clock read 0.
+/// Stage time at which the file clock read 0.
 start: f64,
 /// File seconds per stage second.
 rate: f64,
 next: usize = 0,
 where: Library.Where,
-/// The tour that it is telling of, by the number that the stage gave it; 0 if
-/// none.
+/// The current tour, by its number on the stage; 0 if none.
 touring: u32 = 0,
-/// Not a file, but one of the Digistar's own that Phosphor has built in.
+/// Not a file, but a Digistar system show built into Phosphor.
 system: bool = false,
 /// It has the `main` command.
 main: bool = false,
@@ -39,7 +38,7 @@ pub fn stageTime(runner: Runner, time: f64) f64 {
     return runner.start + time / runner.rate;
 }
 
-/// Lets what comes next come `seconds` of the stage later.
+/// Delays what comes next by `seconds` of stage time.
 pub fn hold(runner: *Runner, now: f64, seconds: f64) void {
     runner.start += seconds;
     runner.held = now + seconds;
