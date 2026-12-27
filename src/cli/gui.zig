@@ -169,7 +169,7 @@ test "window options" {
     try std.testing.expectEqual(@as(f64, 2), options.shot.?.at);
     try std.testing.expectEqualStrings("50", options.given.get(.beam_brightness).?);
     try std.testing.expectEqualStrings("3.5", options.given.get(.theater_rim).?);
-    try std.testing.expectEqualStrings("300", options.given.get(.beam_width).?);
+    try std.testing.expectEqualStrings("500", options.given.get(.beam_width).?);
     try std.testing.expect(options.given.get(.theater_light) == null);
     try std.testing.expectError(error.UnknownOption, parse(arena, &.{"--rot"}));
     try std.testing.expect(!wanted(&.{ "play", "x" }));

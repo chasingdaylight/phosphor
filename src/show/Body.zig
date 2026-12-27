@@ -56,6 +56,8 @@ facing: ?Facing = null,
 /// Attitude at the start of a gradual relative turn.
 turn_base: [3]f64 = .{ 0, 0, 0 },
 blink: ?u8 = null,
+/// The number of the shape that is being read for it.
+awaited: ?u32 = null,
 builtin: bool = false,
 /// Of the solar system: the date moves it.
 star: ?Sky.Name = null,
@@ -77,3 +79,9 @@ passes: ?u8 = null,
 /// The next `reset` leaves it as it is.
 saved: bool = false,
 members: std.ArrayList(u32) = .empty,
+
+/// Shows another shape from now on, whatever is still being read for it.
+pub fn give(body: *Body, shape: ?*const Shape) void {
+    body.shape = shape;
+    body.awaited = null;
+}

@@ -13,6 +13,7 @@ const Site = @import("../site/Site.zig");
 const Update = @import("../site/tz/Update.zig");
 const Zones = @import("../site/tz/Zones.zig");
 const Slots = @import("../sky/Slots.zig");
+const asked_every: f64 = @floatFromInt(@import("../constants/time_zones.zig").asked_every.toSeconds());
 const Number = @import("../theater/Settings.zig").Number;
 const version = @import("build_options").version;
 
@@ -34,6 +35,9 @@ new: bool = false,
 /// The world's time zones.
 zones: Zones,
 zones_update: Update,
+/// When to look for newer ones again, in seconds from the beginning of 1970:
+/// at midnight by the site's clocks, once the program has run for a day.
+zones_due: f64 = std.math.inf(f64),
 /// The operator's asteroids and comets.
 slots: Slots,
 /// Their file; null if there is no place for one.
@@ -76,6 +80,7 @@ pub fn close(preferences: *Preferences) void {
 /// `preferences` must not move from then on.
 pub fn begin(preferences: *Preferences) void {
     preferences.zones_update.start();
+    preferences.zones_due = preferences.midnightAfter(preferences.seconds() + asked_every);
     if (preferences.new) preferences.settings.save(preferences.io, preferences.file.?) catch {};
     preferences.new = false;
 }
@@ -152,9 +157,24 @@ fn takeSettings(preferences: *Preferences, window: *Window, app: *App) error{Out
     return true;
 }
 
-/// Takes newer time zones when they have come.
+/// From the beginning of 1970.
+fn seconds(preferences: *const Preferences) f64 {
+    return @as(f64, @floatFromInt(std.Io.Clock.real.now(preferences.io).toNanoseconds())) / std.time.ns_per_s;
+}
+
+fn midnightAfter(preferences: *const Preferences, time: f64) f64 {
+    return preferences.site.position.zone.midnightAfter(time);
+}
+
+/// Looks for newer time zones when it is due, and takes them when they have
+/// come.
 fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     const arena = preferences.arena;
+    const now = preferences.seconds();
+    if (now >= preferences.zones_due) {
+        preferences.zones_due = preferences.midnightAfter(now);
+        preferences.zones_update.again(preferences.zones.version);
+    }
     const words = switch (preferences.zones_update.poll() orelse return) {
         .current => return,
         .failed => try arena.print("The latest time zone data could not be downloaded; release {s}, {s}, is used.", .{ preferences.zones.version, switch (preferences.zones.origin) {

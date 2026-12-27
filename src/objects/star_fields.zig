@@ -6,6 +6,7 @@ const kinds = @import("../constants/star_fields.zig");
 const brightness = @import("../constants/stars.zig");
 const counts = @import("../constants/star_counts.zig");
 const Model = @import("../model/Model.zig");
+const depth = @import("../render/depth.zig");
 const vec = @import("../render/vec.zig");
 const Stars = @import("../sky/Stars.zig");
 const galaxies = @import("galaxies.zig");
@@ -19,6 +20,9 @@ pub const Field = struct {
     faintest: f64 = std.math.inf(f64),
     dark: f64 = brightness.darkest,
     full: f64 = brightness.brightest,
+    /// They get brighter as one comes near; the magnitude seen at full
+    /// brightness.
+    in_space: ?f64 = null,
 
     fn level(it: Field, magnitude: f64) f32 {
         return @floatCast(std.math.clamp((it.dark - magnitude) / (it.dark - it.full), 0, 1));
@@ -30,11 +34,15 @@ pub fn field(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model
     errdefer pen.drop();
     for (stars.list) |star| {
         if (star.magnitude > it.faintest) continue;
-        pen.brightness = it.level(star.magnitude);
+        pen.brightness = if (it.in_space) |full| depth.brightnessAt(@exp2(brightness.doublings * (full - star.magnitude)), cue, vec.length(star.place)) else it.level(star.magnitude);
         try pen.dot(star.place);
     }
+    if (it.in_space != null) pen.model.depth_cue = cue;
     return pen.finish();
 }
+
+/// Light thins with the square of the distance.
+const cue = 2;
 
 /// How far a star goes as the parameter goes to 1.
 pub fn drifted(star: *const Stars.Star) vec.Vec {

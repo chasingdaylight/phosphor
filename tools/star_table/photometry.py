@@ -22,6 +22,8 @@ PRINTED = 21000
 # A measure farther than this from both older magnitudes is of another part
 # of a double star, of a variable star at another time, or an error.
 OTHER = 0.45
+# So many measures that agree are believed up to this far.
+ENOUGH, WIDER = 2, 0.6
 # Measures of one star differ by less.
 SAME = 0.06
 # Differences over this are not of the scale.
@@ -30,7 +32,8 @@ ROUNDS = 4
 
 
 def measured(cache, stars, doubles):
-    """The magnitude by HD number, and by double the one of all its parts."""
+    """The magnitude by HD number, by double the one of all its parts, and
+    the stars whose measures agree with each other."""
     by_hr = dict(stars)
     listed = collections.Counter(by_hr.values())
     double = {hd: parts for parts in doubles for hd in parts}
@@ -68,6 +71,10 @@ def measured(cache, stars, doubles):
                 whole[double[star]].append(value)
     single = {hd: statistics.median(values)
               for hd, values in (by_number | found).items()}
+    trusted = {hd for hd, values in (by_number | found).items()
+               if hd not in double
+               and len(values) >= ENOUGH
+               and max(values) - min(values) < 2 * SAME}
     whole = {parts: statistics.median(values)
              for parts, values in whole.items()
              if not all(hd in single for hd in parts)}
@@ -76,7 +83,7 @@ def measured(cache, stars, doubles):
         for hd in parts:
             if hd in single and single[hd] < value + SAME:
                 del single[hd]
-    return single, whole
+    return single, whole, trusted
 
 
 def divided(whole, parts):
@@ -93,11 +100,11 @@ def divided(whole, parts):
     return found
 
 
-def agreeing(values, *older):
+def agreeing(values, trusted, *older):
     """Those that one of the older magnitudes is near."""
     return {hd: value for hd, value in values.items()
-            if any(hd in it and abs(value - it[hd]) <= OTHER
-                   for it in older)}
+            if any(hd in it and abs(value - it[hd])
+                   <= (WIDER if hd in trusted else OTHER) for it in older)}
 
 
 def terms(value, kind):

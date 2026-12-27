@@ -40,6 +40,9 @@ pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
             body.turn_base = orient.fromMatrix(mat.mul(orient.toMatrix(value), mat.transpose(turned)));
         }
     }
+    if (prop == .position) for (stage.tours.items) |*tour| {
+        if (tour.body == index) tour.shift(by);
+    };
     if (prop == .date) stage.orbit();
 }
 

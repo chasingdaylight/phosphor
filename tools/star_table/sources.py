@@ -1,6 +1,7 @@
 """Where the star table is from, and how it is fetched and read."""
 import csv
 import gzip
+import itertools
 import sys
 import urllib.parse
 import urllib.request
@@ -18,6 +19,7 @@ CATALOGS = {
     "sao": ("I/131A/sao", "SAO,delFlag,HD,GC,Vmag,SpType,RA2000,pmRA2000,"
             "DE2000,pmDE2000"),
     "draper": ("III/135A/catalog", "HD,_RA.icrs,_DE.icrs,Ptm,SpT"),
+    "velocities": ("III/21/gcrv", "HD,RV,q_RV"),
     "boss": ("I/113A/catalog", "GC,HD,pmRA,pmDE,_RA.icrs,_DE.icrs"),
 }
 
@@ -61,11 +63,13 @@ def ask(address, query):
 
 def lines_of(file, path, query, start):
     """The lines of a file of VizieR, which begins so; asked for once."""
-    for server in SERVERS:
+    # Some servers have a file as it is, others packed.
+    kinds = ("",) if query else ("", ".gz")
+    for server, kind in itertools.product(SERVERS, kinds):
         if file.exists():
             break
         try:
-            data = ask(f"{server}/{path}", query)
+            data = ask(f"{server}/{path}{kind}", query)
         except OSError as error:
             print(f"{server}: {error}")
             continue

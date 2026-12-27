@@ -28,6 +28,37 @@ test "objects: every name makes a model that can be drawn" {
     try testing.expectEqual(null, try catalog.make(testing.allocator, &stars, "nosuch"));
 }
 
+test "objects: the other dot is opposite the dot" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const stars: Stars = try .init(arena.allocator());
+    const dot = (try catalog.make(arena.allocator(), &stars, "dot")).?;
+    const other = (try catalog.make(arena.allocator(), &stars, "otherdot")).?;
+    try testing.expect(dot.records[0].point.pos[0] > 0);
+    for (dot.records[0].point.pos, other.records[0].point.pos) |a, b| try testing.expectEqual(-a, b);
+}
+
+test "objects: the stars to fly among are cued by their distance, the others are not" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const stars: Stars = try .init(arena.allocator());
+    const plain = (try catalog.make(arena.allocator(), &stars, "stars")).?;
+    const deep = (try catalog.make(arena.allocator(), &stars, "dstars")).?;
+    try testing.expect(plain.depth_cue == 0 and deep.depth_cue > 0);
+    try testing.expectEqual(plain.records.len, deep.records.len);
+}
+
+test "objects: the finest disk has a line in the middle and none at the edge" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const stars: Stars = try .init(arena.allocator());
+    const model = (try catalog.make(arena.allocator(), &stars, "ras100")).?;
+    const radius = 1000 * Pen.meter;
+    // Each line is a move and a draw.
+    try testing.expectApproxEqAbs(0.99 * radius, model.records[0].point.pos[2], 1e-9 * radius);
+    try testing.expectApproxEqAbs(0, model.records[model.records.len / 2].point.pos[2], 1e-9 * radius);
+}
+
 test "objects: a phased disk is new at 0 and full at 1" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

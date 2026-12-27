@@ -62,13 +62,18 @@ test "beam: a line in two pieces deposits what one piece does" {
     for (whole.finish().energy, pieces.finish().energy) |a, b| try testing.expectApproxEqAbs(a, b, 1e-3);
 }
 
-test "beam: defocus spreads a dot without changing its energy" {
-    var sharp: Marks = try .init(256);
+test "beam: defocus spreads a dot, with the light of its source" {
+    // Fine enough for the sharp beam.
+    const size = 2048;
+    var sharp: Marks = try .init(size);
     defer sharp.deinit();
-    var soft: Marks = try .init(256);
+    var soft: Marks = try .init(size);
     defer soft.deinit();
-    try sharp.raster.dot(.init(256, 1), 128, 128, 1);
-    try soft.raster.dot(.init(256, 3), 128, 128, 1);
+    // The width for the light is that of the source by then.
+    const defocus = 2.0 / (display.most_focus - 1);
+    const width = std.math.lerp(1, display.defocus.source, defocus);
+    try sharp.raster.dot(.ofWidth(size, 1, width, .{}), 128, 128, 1);
+    try soft.raster.dot(.init(size, 3), 128, 128, 1);
     try testing.expectApproxEqRel(total(sharp.finish()), total(soft.finish()), 0.01);
     try testing.expect(sharp.image.row(128)[128] > 5 * soft.image.row(128)[128]);
 }
@@ -95,6 +100,21 @@ test "beam: a defocused spot has a penumbra beyond its core" {
     const far: usize = @intFromFloat(128 + 4 * beam.core.sigma);
     try testing.expect(image.row(128)[far] > 0);
     try testing.expect(image.row(128)[far] < 0.2 * image.row(128)[128]);
+}
+
+test "beam: defocus is as wide and as bright at any size and thickness" {
+    const one: beam_mod.Beam = .ofWidth(4096, display.most_focus, 1, .{});
+    for ([_]beam_mod.Beam{ .ofWidth(4096, display.most_focus, 0.6, .{}), .ofWidth(1024, display.most_focus, 0.6, .{}) }, [_]f32{ 1, 4 }) |other, smaller| {
+        for (one.parts(), other.parts()) |a, b| {
+            try testing.expectApproxEqRel(a.sigma, b.sigma * smaller, 1e-5);
+            try testing.expectApproxEqRel(one.linePeak(a, 0.7), other.linePeak(b, 0.7), 1e-5);
+        }
+    }
+}
+
+test "beam: drawn twice, a line has twice the light" {
+    const beam: beam_mod.Beam = .init(4096, 1);
+    try testing.expectApproxEqRel(2 * beam.linePeak(beam.core, 0.75), beam.linePeak(beam.core, 0.75 * beam.repeated(2)), 1e-5);
 }
 
 test "beam: the most defocus is what was asked for" {

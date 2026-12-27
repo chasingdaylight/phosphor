@@ -33,6 +33,12 @@ pub fn brightnessOf(stored: f64) f64 {
     return std.math.clamp(between(1, 0, @log2(stored)), 0, 1);
 }
 
+/// The brightness of which `light`, 1 being full, is seen at `distance`
+/// light years.
+pub fn brightnessAt(light: f64, power: Power, distance: f64) f32 {
+    return @floatCast(brightnessOf(light * std.math.pow(f64, distance * physical.light_year, @floatFromInt(power))));
+}
+
 /// What is seen of a brightness at `distance` light years.
 pub fn seen(brightness: f64, power: Power, distance: f64) f64 {
     if (power == 0) return brightness;

@@ -20,7 +20,9 @@ SKYVIEW = ('https://skyview.gsfc.nasa.gov/current/cgi/runquery.pl?'
 EQUATORIAL = SKYVIEW + 'Coordinates=J2000&Pixels=720,360&Survey='
 GALACTIC = SKYVIEW + 'Coordinates=Galactic&Pixels=1024,512&Survey='
 HEASARC = 'https://heasarc.gsfc.nasa.gov/xamin/vo/tap/sync?'
+QUERY = {'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'text'}
 HEAO_QUERY = 'SELECT name,ra,dec,count_rate FROM a1 ORDER BY name'
+RADIO_QUERY = 'SELECT name,ra,dec,flux_20_cm FROM north20cm ORDER BY name'
 
 URLS = {
     'coast.json': NATURAL_EARTH + 'ne_110m_coastline.geojson',
@@ -36,13 +38,13 @@ URLS = {
     'ir25.fits': EQUATORIAL + 'IRIS+25',
     'ir60.fits': EQUATORIAL + 'IRIS+60',
     'ir100.fits': EQUATORIAL + 'IRIS+100',
-    'hydrogen.fits': EQUATORIAL + 'nH',
     'gamma70.fits': EQUATORIAL + 'EGRET+(3D)&ebins=2,2,1',
     'gamma150.fits': EQUATORIAL + 'EGRET+(3D)&ebins=4,1,1',
     'gamma300.fits': EQUATORIAL + 'EGRET+(3D)&ebins=5,4,1',
-    'heao_a1.txt': HEASARC + urllib.parse.urlencode({
-        'REQUEST': 'doQuery', 'LANG': 'ADQL', 'FORMAT': 'text',
-        'QUERY': HEAO_QUERY}),
+    'heao_a1.txt': HEASARC + urllib.parse.urlencode(
+        QUERY | {'QUERY': HEAO_QUERY}),
+    'north20cm.txt': HEASARC + urllib.parse.urlencode(
+        QUERY | {'QUERY': RADIO_QUERY, 'MAXREC': 100000}),
 }
 MAGIC = {'.fits': b'SIMPLE', '.jpg': b'\xff\xd8', '.zip': b'PK',
          '.json': b'{', '.txt': b'name'}

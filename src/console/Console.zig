@@ -9,6 +9,7 @@ const lex = @import("../show/lex.zig");
 const parser = @import("../show/parse.zig");
 const ls = @import("ls.zig");
 const shell = @import("shell.zig");
+const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 
 const Console = @This();
@@ -80,6 +81,16 @@ pub fn deinit(console: *Console) void {
     console.line.deinit(console.gpa);
     console.arena.deinit();
     console.scratch.deinit();
+}
+
+/// The folder that names start from, as `/dsuser/park`. The text is in
+/// `buffer`, if it has room, or stays.
+pub fn folder(console: *const Console, buffer: []u8) []const u8 {
+    const top = Library.system_root;
+    const name = console.player.whereLive().directory;
+    if (name.len == 0) return top[0 .. top.len - 1];
+    if (!Library.isRelative(name)) return name;
+    return std.mem.print(buffer, "{s}{s}", .{ top, name }) catch name;
 }
 
 /// The list to show under the cursor.
@@ -288,6 +299,10 @@ fn runOwn(console: *Console, own: shell.Command) error{OutOfMemory}!void {
         .directory => |name| {
             if (try player.enter(name)) return console.say(.answer, player.whereLive().directory);
             try console.say(.problem, if (std.mem.startsWith(u8, name, "..")) try arena.print("{s} is not in a folder that shows can use; the top is /dsuser or an alias", .{name}) else try arena.print("there is no folder {s}", .{name}));
+        },
+        .present => {
+            var buffer: [1024]u8 = undefined;
+            try console.say(.answer, console.folder(&buffer));
         },
         .list => |name| {
             const lines = try ls.of(arena, player.library, name, player.whereLive()) orelse

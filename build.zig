@@ -14,6 +14,8 @@ pub fn build(b: *std.Build) void {
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
     mod.addOptions("build_options", options);
     const exe = b.addExecutable(.{ .name = "phosphor", .root_module = mod, .win32_manifest = b.path("src/gui/phosphor.manifest") });
+    // Left out where programs have no resources.
+    mod.addWin32ResourceFile(.{ .file = b.path("src/gui/phosphor.rc") });
     b.installArtifact(exe);
 
     const test_mod = b.createModule(.{

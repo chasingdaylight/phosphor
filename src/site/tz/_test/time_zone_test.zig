@@ -3,6 +3,7 @@ const Bench = @import("../../_test/Bench.zig");
 const Moment = @import("../../Moment.zig");
 const Site = @import("../../Site.zig");
 const Update = @import("../Update.zig");
+const source = @import("../../../constants/time_zones.zig");
 const Zones = @import("../Zones.zig");
 const os = @import("../../../os.zig");
 const windows_time = @import("../../../constants/windows_time.zig");
@@ -75,6 +76,20 @@ test "time zone: an hour of today, on the days when clocks change" {
     const autumn: Moment = .{ .seconds = seconds(&.{ "nov", "1", "2026", "05:30" }), .zone = zone };
     try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "1", "2026", "05:00" }).?, autumn.today(0), 1e-6);
     try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "2", "2026", "02:00" }).?, autumn.today(20), 1e-6);
+}
+
+test "time zone: the next midnight, on the days when clocks change too" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const zones: Zones = try .builtIn(arena.allocator());
+    const zone: Zone = .{ .named = (try zones.find(arena.allocator(), "America/New_York")).? };
+    // A day of 23 hours and one of 25.
+    for ([_]struct { [2]u8, f64 }{ .{ .{ 3, 8 }, 23 }, .{ .{ 11, 1 }, 25 }, .{ .{ 7, 4 }, 24 } }) |case| {
+        const day, const hours = case;
+        const begins = zone.universal((calendar.midnight(2026, day[0], @floatFromInt(day[1])) - physical.unix_epoch) * physical.seconds_per_day);
+        try testing.expectEqual(begins + hours * 3600, zone.midnightAfter(begins));
+        try testing.expectEqual(begins, zone.midnightAfter(begins - 1));
+    }
 }
 
 test "time zones: a file as people write it" {
@@ -156,6 +171,28 @@ test "time zones: an update that fails says so, once" {
     };
     try testing.expect(outcome == .failed);
     try testing.expectEqual(null, update.poll());
+}
+
+test "time zones: the server is asked once a day, and for each release" {
+    var tmp = testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var buffer: [128]u8 = undefined;
+    const file = try std.mem.print(&buffer, ".zig-cache/tmp/{s}/tzdata.zi", .{&tmp.sub_path});
+    const now = std.Io.Clock.real.now(testing.io).toSeconds();
+    // A server that cannot be asked tells whether it was tried.
+    for ([_]struct { i64, []const u8, bool }{ .{ 0, "2026f", false }, .{ 3600, "2026f", false }, .{ 3600, "2026e", true }, .{ 90000, "2026f", true }, .{ -3600, "2026f", true } }) |case| {
+        const ago, const version, const asked = case;
+        var stamp: [64]u8 = undefined;
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "tzdata.zi" ++ source.asked_ending, .data = try std.mem.print(&stamp, "{d} {s}\n", .{ now - ago, version }) });
+        var update: Update = .{ .gpa = testing.allocator, .io = testing.io, .file = file, .version = "2026f", .folder = "http://" };
+        update.start();
+        defer update.stop();
+        const outcome = while (true) {
+            if (update.poll()) |it| break it;
+            try testing.io.sleep(.fromMilliseconds(1), .awake);
+        };
+        try testing.expectEqual(asked, outcome == .failed);
+    }
 }
 
 test "site: the time zone is a setting" {

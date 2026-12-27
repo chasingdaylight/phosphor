@@ -12,6 +12,11 @@ pub fn dot(gpa: std.mem.Allocator) Error!Model {
     return oneDot(gpa, meter);
 }
 
+/// The same on the other side.
+pub fn dotOpposite(gpa: std.mem.Allocator) Error!Model {
+    return oneDot(gpa, -meter);
+}
+
 pub fn dotAtOrigin(gpa: std.mem.Allocator) Error!Model {
     return oneDot(gpa, 0);
 }
@@ -58,20 +63,21 @@ pub fn cube(gpa: std.mem.Allocator) Error!Model {
     return pen.finish();
 }
 
-/// A ball of a meter across, by its circles of latitude and longitude every
-/// 15 degrees.
+/// A ball of a meter across, by its circles of longitude every 12 degrees and
+/// of latitude every 9.
 pub fn sphere(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
     const radius = 0.5 * meter;
     const pieces = 60;
-    const step = std.math.pi / 12.0;
-    for (0..12) |i| {
-        const angle = step * @as(f64, @floatFromInt(i));
+    const meridians = 15;
+    const parallels = 20;
+    for (0..meridians) |i| {
+        const angle = std.math.pi * @as(f64, @floatFromInt(i)) / meridians;
         try pen.circle(.{ 0, 0, 0 }, .{ radius * @cos(angle), radius * @sin(angle), 0 }, .{ 0, 0, radius }, pieces);
     }
-    for (1..12) |i| {
-        const angle = step * (@as(f64, @floatFromInt(i)) - 6);
+    for (1..parallels) |i| {
+        const angle = std.math.pi * (@as(f64, @floatFromInt(i)) / parallels - 0.5);
         const around = radius * @cos(angle);
         try pen.circle(.{ 0, 0, radius * @sin(angle) }, .{ around, 0, 0 }, .{ 0, around, 0 }, pieces);
     }

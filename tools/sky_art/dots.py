@@ -14,6 +14,15 @@ from scipy.spatial import cKDTree
 from . import sphere
 
 CELL = 0.5  # degrees per pixel of the maps
+# How many radio sources there are, and what the weakest that the catalog can
+# have is, in thousandths of a jansky.
+RADIO = 8000
+WEAK = 100
+# What it lacks, too strong or too wide for it: Cassiopeia A, Cygnus A and the
+# Crab nebula. Right ascension, declination and flux, by the spectra of Baars
+# et al. 1977, A&A 61, 99.
+STRONGEST = [(350.86, 58.81, 2.1e6), (299.87, 40.73, 1.59e6),
+             (83.63, 22.01, 9.4e5)]
 
 
 def infrared(name, microns, count, strays, seed, cache):
@@ -31,21 +40,24 @@ def infrared(name, microns, count, strays, seed, cache):
     return about, [(0.5, dot) for dot in dots]
 
 
-def radio(count, strays, seed, cache, strip=None):
-    about = ['The radio sky at 1420 MHz, the 21 cm line of hydrogen: '
-             'brightness, then J2000 right ascension and declination.',
-             'Density after the map of Dickey and Lockman (1990), from NASA '
-             'SkyView.']
-    grid = cache.sky('hydrogen.fits')
-    grid = fill(np.where(grid > 0, grid, np.nan))
-    density = cut(compress(blur(grid, 0.6), 1.3), 0.08)
-    if strip:
-        about.append('More dots for the strip between declination '
-                     f'{strip[0]} and {strip[1]}, to add to radio.dots.')
-        lat = np.arange(-90, 90, CELL) + CELL / 2
-        density[(lat < strip[0]) | (lat > strip[1])] = 0
-    dots = scatter(density, count, seed, strays)
-    return about, [(0.5, dot) for dot in dots]
+def radio(first, count, cache, strip=(-90, 90)):
+    """The strongest sources in a strip of declination, after the first."""
+    about = ['Radio sources at 1.4 GHz: brightness by the logarithm of the '
+             'flux, then J2000 right ascension and declination.',
+             'From the Northern Sky Catalog of White and Becker (1992), from '
+             'HEASARC, which ends at declination -6, and three stronger ones.']
+    rows = np.array([row[1:4] for row in cache.table('north20cm.txt')], float)
+    rows = np.concatenate([STRONGEST, rows])
+    rows = rows[np.argsort(-rows[:, 2], kind='stable')]
+    top = rows[0, 2]
+    if first:
+        about.append(f'More sources between declination {strip[0]} and '
+                     f'{strip[1]}, to add to radio.dots.')
+    rows = rows[first:]
+    rows = rows[(rows[:, 1] >= strip[0]) & (rows[:, 1] <= strip[1])][:count]
+    level = np.log(rows[:, 2] / WEAK) / np.log(top / WEAK)
+    return about, [(0.4 + 0.6 * up, [spot])
+                   for up, spot in zip(level, rows[:, :2])]
 
 
 def gamma(name, energies, smoothing, count, seed, cache):
@@ -80,8 +92,8 @@ DRAWINGS = {
     'ir25.dots': functools.partial(infrared, 'ir25', 25, 6800, 150, 25),
     'ir60.dots': functools.partial(infrared, 'ir60', 60, 7200, 80, 60),
     'ir100.dots': functools.partial(infrared, 'ir100', 100, 7600, 80, 100),
-    'radio.dots': functools.partial(radio, 8000, 300, 1420),
-    'radio1.dots': functools.partial(radio, 500, 0, 1421, strip=(53, 82)),
+    'radio.dots': functools.partial(radio, 0, RADIO),
+    'radio1.dots': functools.partial(radio, RADIO, 500, strip=(53, 82)),
     'gamma70.dots': functools.partial(gamma, 'gamma70', '70 to 150', 1.5,
                                       6000, 70),
     'gamma150.dots': functools.partial(gamma, 'gamma150', '150 to 300', 1.1,

@@ -2,7 +2,7 @@
 //! a dot or sweeps along a line at constant speed. The spot is a
 //! Gaussian core plus a wide, faint penumbra; defocus widens both and
 //! moves energy from the core to the penumbra, as around the center
-//! of a flashlight beam. The total energy does not change.
+//! of a flashlight beam.
 const std = @import("std");
 const display = @import("../constants/display.zig");
 const Image = @import("Image.zig");
@@ -11,7 +11,7 @@ const gaussian = @import("gaussian.zig");
 /// The spot of an object as far out of focus as it goes, at focus
 /// `display.most_focus`. In between, it changes evenly.
 pub const Defocus = struct {
-    /// Core sigma, in sharp sigmas.
+    /// Core sigma, in sharp sigmas of the usual width.
     core: f32 = display.defocus.core,
     /// Penumbra sigma as a multiple of the core's, at any focus.
     penumbra: f32 = display.defocus.penumbra,
@@ -38,7 +38,7 @@ pub const Beam = struct {
     /// Light goes as the brightness asked for to this power, as on the
     /// face of a tube: what keeps faint stars faint.
     response: f32 = display.response,
-    /// The sharp sigma in pixels, however thin.
+    /// The sigma in pixels at which the light would have the sharp peak.
     reference: f32,
 
     /// `focus` 1 is sharp; larger is softer.
@@ -48,16 +48,19 @@ pub const Beam = struct {
 
     /// `width` makes the spot thicker or thinner, just as bright.
     pub fn ofWidth(size: u32, focus: f32, width: f32, most: Defocus) Beam {
-        const reference = width * @max(display.least_sigma, display.sharp_sigma * @as(f32, @floatFromInt(size)));
+        const usual = display.sharp_sigma * @as(f32, @floatFromInt(size));
+        const sharp = width * @max(display.coarse_sigma, usual);
         // 0 is sharp, 1 as far out as it goes.
         const defocus = @max(0, focus - 1) / (display.most_focus - 1);
         // Half the energy has moved where the two terms are equal.
         const share = if (most.share > 0) defocus / (defocus + (1 - most.share) / most.share) else 0;
-        const core = @max(display.least_sigma, reference * (1 + (most.core - 1) * defocus));
+        // Out of focus, the spot is as wide on the dome and as bright
+        // however fine the picture and however thin the sharp beam.
+        const core = @max(display.least_sigma, std.math.lerp(sharp, most.core * usual, defocus));
         return .{
             .core = .{ .sigma = core, .share = 1 - share },
             .penumbra = .{ .sigma = core * most.penumbra, .share = share },
-            .reference = reference,
+            .reference = std.math.lerp(sharp, display.defocus.source * usual, defocus),
         };
     }
 
@@ -67,6 +70,12 @@ pub const Beam = struct {
 
     fn light(beam: Beam, brightness: f32) f32 {
         return std.math.pow(f32, @max(brightness, 0), beam.response);
+    }
+
+    /// What to multiply a brightness by to have the light of `times`
+    /// sweeps over the same place.
+    pub fn repeated(beam: Beam, times: u8) f32 {
+        return std.math.pow(f32, @floatFromInt(times), 1 / beam.response);
     }
 
     /// Peak energy of one part of the spot at rest.

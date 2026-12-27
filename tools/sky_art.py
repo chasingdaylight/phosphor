@@ -17,7 +17,7 @@ Sources (terms and acknowledgments: src/data/licenses.md):
   m31.lines       drawn from published position, size and tilt
   m42.lines       drawn by hand from published positions
   ir*.dots        IRAS, IRIS reprocessing, through NASA SkyView
-  radio*.dots     Dickey and Lockman 21 cm (1420 MHz) hydrogen map, SkyView
+  radio*.dots     White and Becker 1.4 GHz Northern Sky Catalog, HEASARC
   gamma*.dots     Compton EGRET 10 channel map, SkyView
   xray.dots       HEAO 1 A-1 X-ray source catalog, HEASARC
 """

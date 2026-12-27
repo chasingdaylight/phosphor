@@ -3,6 +3,7 @@ const Bench = @import("Bench.zig");
 const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
 const Library = @import("../../show/Library.zig");
+const display = @import("../../constants/display.zig");
 const Defocus = @import("../../render/beam.zig").Defocus;
 
 const Source = @import("../../sky/catalogs/source.zig").Source;
@@ -111,11 +112,11 @@ test "site: how far the beam goes out of focus" {
     try settings.set("PHOSPHOR_DEFOCUS_SHARE", "50");
     site = try bench.site(Site.nothing);
     try testing.expectEqual(Defocus{ .core = 4, .share = 0.5 }, site.defocus);
-    for ([_][]const u8{ "0", "100", "nan", "wide" }) |text| {
+    for ([_][]const u8{ "0", "1000", "nan", "wide" }) |text| {
         try settings.set("PHOSPHOR_DEFOCUS_CORE", text);
         site = try bench.site(Site.nothing);
         try testing.expectEqual(Site.Field.defocus_core, site.unreadable.?);
-        try testing.expectEqual(@as(f32, 12), site.defocus.core);
+        try testing.expectEqual(@as(f32, display.defocus.core), site.defocus.core);
     }
 }
 

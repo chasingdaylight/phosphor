@@ -93,6 +93,8 @@ remarks: std.ArrayList([]const u8) = .empty,
 told: std.StringHashMapUnmanaged(void) = .empty,
 /// The files edited here, by their real paths.
 edited: std.StringHashMapUnmanaged(void) = .empty,
+/// Counts what makes the shapes that were read outdated.
+version: u32 = 0,
 
 /// `ad` may be empty: then there are the built-in objects alone.
 pub fn init(gpa: std.mem.Allocator, io: std.Io, root: []const u8, ad: []const u8) Library {
@@ -155,14 +157,19 @@ pub fn move(library: *Library, root: []const u8, ad: []const u8, aliases: []cons
     library.root = root;
     library.ad = orBuiltIn(ad);
     library.aliases = aliases;
-    library.shapes.clearRetainingCapacity();
+    library.forget();
 }
 
 /// A file was edited: it counts more than its compiled one, and shapes are
 /// read again when they are next asked for.
 pub fn changed(library: *Library, file: []const u8) error{OutOfMemory}!void {
     try library.edited.put(library.arena.allocator(), try library.plain(file), {});
+    library.forget();
+}
+
+fn forget(library: *Library) void {
     library.shapes.clearRetainingCapacity();
+    library.version += 1;
 }
 
 /// Read once. If the catalog chosen cannot be read, there is a remark, and
@@ -188,7 +195,7 @@ fn readStars(library: *Library) error{OutOfMemory}!Stars {
 pub fn chooseStars(library: *Library, choice: StarChoice) void {
     library.star_choice = choice;
     library.stars = null;
-    library.shapes.clearRetainingCapacity();
+    library.forget();
 }
 
 /// Our own object for one that the object library lacks.
@@ -202,7 +209,7 @@ fn standIn(library: *Library, bases: []const []const u8) error{OutOfMemory}!?*co
     return null;
 }
 
-fn isRelative(name: []const u8) bool {
+pub fn isRelative(name: []const u8) bool {
     return name.len > 0 and name[0] != '/' and name[0] != '[' and std.mem.findScalar(u8, name, ':') == null;
 }
 
@@ -387,6 +394,13 @@ pub fn enter(library: *Library, name: []const u8, where: Where) error{OutOfMemor
 /// cannot be read. Loaded once.
 pub fn shape(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?*const Shape {
     return library.shapeAt(name, where, 0);
+}
+
+/// What `shapes` has the shape of that name by; null if the name has no place
+/// in our copies.
+pub fn keyOf(library: *Library, name: []const u8, where: Where) error{OutOfMemory}!?[]const u8 {
+    const bases = try library.candidates(name, where);
+    return if (bases.len > 0) bases[0] else null;
 }
 
 fn shapeAt(library: *Library, name: []const u8, where: Where, depth: usize) error{OutOfMemory}!?*const Shape {

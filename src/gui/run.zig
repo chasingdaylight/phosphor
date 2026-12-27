@@ -6,9 +6,11 @@ const App = @import("App.zig");
 const OpenEditors = @import("OpenEditors.zig");
 const Renderer = @import("Renderer.zig");
 const Form = @import("Form.zig");
+const Frames = @import("Frames.zig");
 const Window = @import("Window.zig");
 const cli = @import("../cli/gui.zig");
 const dials = @import("../constants/dials.zig");
+const shot_step = @import("../constants/frames.zig").shot_step;
 const links = @import("../constants/links.zig");
 const Rows = @import("../cli/frames.zig").Rows;
 const History = @import("../console/History.zig");
@@ -17,16 +19,10 @@ const Swapchain = @import("../gpu/Swapchain.zig");
 const png = @import("../render/png.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
+const Ahead = @import("../show/Ahead.zig");
 const Preferences = @import("Preferences.zig");
 
 const path = std.Io.Dir.path;
-
-/// Longest step the show takes for one picture: after a stall it goes
-/// on where it was, not where it would have been.
-const longest_step = 0.1;
-/// Step of the show while preparing a shot.
-const shot_step = 1.0 / 30.0;
-const fallback_wait: std.Io.Duration = .fromMilliseconds(16);
 
 pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, files: cli.Files) !void {
     const gpa = init.gpa;
@@ -50,6 +46,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
     try preferences.complain(&app);
+    // They are asked for in the middle of a show otherwise.
+    _ = try library.starTable();
+    var ahead: Ahead = try .init(&library);
+    defer ahead.deinit();
+    // A shot must have everything in time.
+    if (options.shot == null) player.ahead = &ahead;
     if (options.show) |show| {
         if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
             return out.print("cannot read {s}\n", .{show});
@@ -82,7 +84,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         }
     }
     if (renderer == null) app.fallback = .{ .table = .init(options.look) };
-    var last = std.Io.Clock.awake.now(io);
+    var frames: Frames = .init(io, &app, &window, if (renderer) |*it| it else null, if (chain) |*it| it else null);
+    frames.goOnWaiting();
+    defer window.waiting = null;
     while (true) {
         if (window.closed or app.console.ended) {
             if (try editors.leave()) break;
@@ -111,31 +115,14 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .about => try about.open(arena, window.handle, window.scale()),
                     _ => {},
                 },
-                else => try app.handle(event),
+                else => try frames.handle(event),
             }
         }
         try preferences.update(&window, &app);
         try about.update(arena);
         if ((app.full != .none) != (window.before != null)) window.toggleFull();
-        const now = std.Io.Clock.awake.now(io);
-        const passed = @as(f64, @floatFromInt(last.durationTo(now).toNanoseconds())) / std.time.ns_per_s;
-        last = now;
-        try editors.update(&window, &app, passed);
-        if (passed > 0) app.rate += (1 / passed - app.rate) * 0.05;
-        const step = @min(passed, longest_step);
-        if (app.walking) walk(&app, &window, step);
-        try app.advance(step);
-        if (window.size()) |size| {
-            if (chain == null) window.shown = null;
-            try app.resize(size[0], size[1], window.scale());
-            if (chain) |*it| {
-                if (try renderer.?.show(&app, it, size[0], size[1])) continue;
-            } else {
-                _ = try app.draw();
-                if (window.present(&app.screen.?.canvas)) continue;
-            }
-        }
-        try io.sleep(fallback_wait, .awake);
+        try editors.update(&window, &app, frames.takePassed());
+        try frames.next();
     }
 }
 
@@ -147,16 +134,6 @@ fn startRenderer(gpa: std.mem.Allocator, io: std.Io, app: *App, size: u32, for_w
         app.console.say(.problem, words) catch {};
         return null;
     }
-}
-
-fn walk(app: *App, window: *const Window, seconds: f64) void {
-    const held = &window.held;
-    const axis = struct {
-        fn of(more: bool, less: bool) f64 {
-            return @as(f64, @floatFromInt(@intFromBool(more))) - @as(f64, @floatFromInt(@intFromBool(less)));
-        }
-    }.of;
-    app.theater.walk(seconds, axis(held['W'], held['S']), axis(held['D'], held['A']), axis(held['E'], held['Q']));
 }
 
 fn paste(gpa: std.mem.Allocator, window: *Window, app: *App) error{OutOfMemory}!void {

@@ -11,11 +11,12 @@ M31_ANGLE = 35
 
 # The Trapezium.
 M42_CENTER = (83.819, -5.387)
-# Offsets from it in arc minutes, east and north. The nebula opens to the
-# southwest; the dark bay ("fish's mouth") cuts in from the northeast.
-M42_WINGS = [(3, 3), (9, 5), (15, 2), (20, -6), (21, -16), (16, -26),
-             (6, -33), (-6, -34), (-17, -27), (-25, -15), (-27, -2),
-             (-22, 9), (-13, 15), (-5, 13), (0, 7), (3, 3)]
+# Offsets from it in arc minutes, east and north. The nebula is 85 by 60 wide
+# and opens to the south; the dark bay ("fish's mouth") cuts in from the
+# northeast.
+M42_WINGS = [(3, 3), (11, 6), (20, 3), (27, -9), (30, -26), (24, -46),
+             (12, -60), (-4, -66), (-18, -56), (-27, -36), (-30, -14),
+             (-26, 6), (-16, 17), (-6, 19), (0, 9), (3, 3)]
 M42_BRIGHT = [(1, 2), (5, -1), (4, -5), (-1, -6), (-6, -3), (-7, 3),
               (-3, 5), (1, 2)]
 # M43, the detached patch north of the bay.

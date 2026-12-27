@@ -6,6 +6,8 @@ const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
 const attitude = @import("../attitude.zig");
 const paint = @import("../paint.zig");
+const physical = @import("../../constants/physical.zig");
+const mat = @import("../../render/mat.zig");
 const vec = @import("../../render/vec.zig");
 const Sky = @import("../../sky/Sky.zig");
 
@@ -117,6 +119,55 @@ test "bodies: the Sun's disk faces one who has backed away from it" {
     const turn = it.player.stage.shown(try it.body("sun")).?.turn;
     const wanted: vec.Vec = .{ 0, -1, 0 };
     for (turn, wanted) |row, part| try testing.expectApproxEqAbs(part, row[1], 1e-6);
+}
+
+test "bodies: the Sun's disk stays whole while one moves with the Earth" {
+    var it: Fixture = undefined;
+    try it.init();
+    defer it.deinit();
+    try it.run(&.{ "goto object earth", "attitude inertial 0 -90 0", "backaway 8 au", "date rate 20", "body sun render disk" });
+    for (0..100) |_| {
+        try it.player.advance(it.player.stage.now + 0.03);
+        const turn = it.player.stage.shown(try it.body("sun")).?.turn;
+        const same = mat.mul(turn, mat.transpose(turn));
+        for (same, 0..) |row, i| for (row, 0..) |part, j| {
+            try testing.expectApproxEqAbs(@as(f64, if (i == j) 1 else 0), part, 1e-9);
+        };
+    }
+}
+
+test "bodies: a dot's space is its orbit" {
+    var it: Fixture = undefined;
+    try it.init();
+    defer it.deinit();
+    const stage = &it.player.stage;
+    const meter = 1.0 / physical.light_year;
+    for ([_][]const u8{ "mercury", "earth", "moon", "io", "halley" }) |name| {
+        try it.run(&.{ "date 2451545", try it.arena.allocator().print("body {s} render dot", .{name}) });
+        try it.player.advance(stage.now + 1);
+        const body = try it.body(name);
+        const star = body.star.?;
+        const parent = stage.sky.position(stage.sky.parentOf(star), start);
+        const map = stage.placement(body);
+        const place = body.values.get(.position);
+        const size = vec.length(vec.sub(place, parent));
+        try testing.expect(vec.length(vec.sub(map.apply(.{ meter, 0, 0 }), place)) < 1e-9 * size);
+        // A little later it is still on the circle, ahead, that is toward +z.
+        const days: f64 = if (star == .io) 0.1 else 2;
+        const moved = vec.sub(stage.sky.position(star, start + days), stage.sky.position(stage.sky.parentOf(star), start + days));
+        var nearest: f64 = std.math.inf(f64);
+        var ahead = false;
+        for (0..3600) |i| {
+            const angle = std.math.tau * @as(f64, @floatFromInt(i)) / 3600;
+            const off = vec.length(vec.sub(vec.sub(map.apply(.{ meter * @cos(angle), 0, meter * @sin(angle) }), parent), moved));
+            if (off < nearest) {
+                nearest = off;
+                ahead = angle < std.math.pi;
+            }
+        }
+        errdefer std.debug.print("{s}: {d} of its distance\n", .{ name, nearest / size });
+        try testing.expect(ahead and nearest < 0.003 * size);
+    }
 }
 
 test "bodies: a star to go to and to face" {

@@ -160,6 +160,7 @@ Azha
 Azimech
 Azmidi
 Azmidiske
+Baars
 backaway
 Bagu
 Baham
@@ -341,6 +342,7 @@ Gassendi
 Genam
 Genghe
 Genubi
+Genzel
 Ghurab
 Gianfar
 Giansar
@@ -488,6 +490,7 @@ Lockman
 Lokono
 Longomontanus
 lroc
+lstsq
 Lucida
 Lumbung
 lysithea
@@ -592,6 +595,7 @@ Ninnisig
 Niyat
 nosuch
 Notii
+NTSTATUS
 Nüchuang
 Nushaba
 Nushshabah
@@ -670,6 +674,7 @@ Rasalhague
 Rasalnaqa
 rasterizer
 Rayet
+rcond
 rdfs
 Rechen-Institut
 Reda
@@ -845,6 +850,7 @@ Tonatiuh
 Tonglingxing
 Torcular
 Torcularis
+Toth
 Touze
 Touzé
 Trianguli
@@ -863,6 +869,7 @@ Udkadua
 Ukdah
 Ulfskeptr
 unblank
+undrawn
 UNORM
 Unuk
 Unukalhai
@@ -887,6 +894,7 @@ VizieR
 vla
 Vmag
 vsop
+vtable
 Vulkan
 Waiping
 Wasat

@@ -6,6 +6,8 @@ pub const Command = union(enum) {
     leave,
     /// `cd`; empty for the folder of the user files.
     directory: []const u8,
+    /// `pwd`: says which folder it is in.
+    present,
     /// `ls`; empty for the present folder.
     list: []const u8,
     /// `edit`; may be empty.
@@ -15,7 +17,7 @@ pub const Command = union(enum) {
 };
 
 /// For the list of commands. `end` is of the show language too.
-pub const names = [_][]const u8{ "cd", "edit", "exit", "fade", "ls", "quit" };
+pub const names = [_][]const u8{ "cd", "edit", "exit", "fade", "ls", "pwd", "quit" };
 
 pub fn parse(line: []const u8) ?Command {
     const text = std.mem.trim(u8, line, " \t");
@@ -24,6 +26,7 @@ pub fn parse(line: []const u8) ?Command {
     if (is(text[0..end], "cd")) return .{ .directory = rest };
     if (is(text[0..end], "ls")) return .{ .list = rest };
     if (is(text[0..end], "edit")) return .{ .edit = rest };
+    if (is(text, "pwd")) return .present;
     if (is(text, "fade")) return .fade;
     for ([_][]const u8{ "end", "exit", "quit" }) |word| if (is(text, word)) return .leave;
     return null;

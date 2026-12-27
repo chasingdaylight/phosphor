@@ -135,7 +135,7 @@ fn resultant(stage: *const Stage, index: u32) vec.Vec {
     for (0..limits.nesting) |_| {
         member = for (stage.bodies.items[1..], 1..) |*parent, at| {
             if (std.mem.findScalar(u32, parent.members.items, member) == null) continue;
-            point = paint.placement(parent).apply(point);
+            point = stage.placement(parent).apply(point);
             break @intCast(at);
         } else return point;
     }
@@ -143,6 +143,7 @@ fn resultant(stage: *const Stage, index: u32) vec.Vec {
 }
 
 fn definition(arena: std.mem.Allocator, name: []const u8, body: *const Stage.Body) Error![]const u8 {
+    if (body.awaited != null) return arena.print("{s} is still being read", .{name});
     const shape = body.shape orelse return arena.print("{s} has no definition", .{name});
     if (shape.frames.len != 1) return arena.print("{s} is an animation of {d} frames", .{ name, shape.frames.len });
     const model = shape.frames[0] orelse return arena.print("{s} has no definition", .{name});

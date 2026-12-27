@@ -1,4 +1,5 @@
-# Phosphor
+<!-- markdownlint-disable-next-line MD033 -->
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo/wordmark.svg"><img src="docs/images/logo/wordmark-light.svg" alt="Phosphor" height="110"></picture></h1>
 
 Phosphor plays the original show files of an Evans & Sutherland Digistar II planetarium projector and draws them as its vector display did, in real time or as numbered frames for a modern dome.
 

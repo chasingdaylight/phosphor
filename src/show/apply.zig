@@ -1,5 +1,6 @@
 //! Carries out the commands of show files, and those typed live.
 const std = @import("std");
+const Ahead = @import("Ahead.zig");
 const attitude = @import("attitude.zig");
 const buttons = @import("buttons.zig");
 const physical = @import("../constants/physical.zig");
@@ -28,28 +29,38 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .declare => |it| try names.declare(player, it.name, it.global),
         .picture => |it| {
             const body = try names.object(player, it.name) orelse return;
-            const shape = try player.library.shape(it.path, runner.where);
+            const reader = if (runner.system) null else player.ahead;
+            const answer: Ahead.Answer = if (reader) |ahead| try ahead.ask(it.path, runner.where, true) else .{ .known = try player.library.shape(it.path, runner.where) };
+            const shape = switch (answer) {
+                .known => |known| known,
+                .later => |number| {
+                    stage.bodies.items[body].awaited = number;
+                    return;
+                },
+            };
             if (shape == null and !runner.system) try player.note("file not found: {s}", .{it.path});
-            stage.bodies.items[body].shape = shape;
+            stage.bodies.items[body].give(shape);
         },
         .ibid => |it| {
             const body = try names.object(player, it.name) orelse return;
             const source = try names.object(player, it.other) orelse return;
             stage.bodies.items[body].shape = stage.bodies.items[source].shape;
+            stage.bodies.items[body].awaited = stage.bodies.items[source].awaited;
         },
         .undefine => |name| if (try names.object(player, name)) |body| {
-            stage.bodies.items[body].shape = null;
+            stage.bodies.items[body].give(null);
         },
         .set => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            try stage.set(body, it.prop, it.value, it.relative, until, runner.touring and it.prop == .position);
+            if (runner.touring != 0 and it.prop == .position) return stage.tourTo(body, runner.touring, it.value, it.relative, until);
+            try stage.set(body, it.prop, it.value, it.relative, until);
         },
         .terrestrial => |it| {
             const latitude = if (it.here) player.site.latitude else it.latitude;
             const longitude = if (it.here) player.site.longitude else it.longitude;
             const date = stage.bodies.items[Stage.observer].values.get(.date)[0];
             const ra = @mod(siderealDegrees(date) + longitude, 360);
-            try stage.set(Stage.observer, .attitude, attitude.fromDate(.{ ra, latitude, it.heading }, date), false, until, false);
+            try stage.set(Stage.observer, .attitude, attitude.fromDate(.{ ra, latitude, it.heading }, date), false, until);
         },
         .celestial => |it| {
             const body = try names.actor(player, it.target) orelse return;
@@ -59,19 +70,19 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             if (it.relative) for (&angles, attitude.toDate(stage.bodies.items[body].values.get(.attitude), date)) |*angle, base| {
                 angle.* += base;
             };
-            try stage.set(body, .attitude, attitude.fromDate(angles, date), false, until, false);
+            try stage.set(body, .attitude, attitude.fromDate(angles, date), false, until);
         },
         .goto_object => |it| {
             const body = try names.actor(player, it.target) orelse return;
             const goal = try names.goalOf(player, it.name) orelse return player.note("goto object: {s}", .{it.name});
-            try stage.goTo(body, goal, until);
+            try stage.goTo(body, goal, until, runner.touring);
         },
         .goto_star => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            try stage.goTo(body, try names.starBy(player, it.star) orelse return, until);
+            try stage.goTo(body, try names.starBy(player, it.star) orelse return, until, runner.touring);
         },
         .turn => |it| if (try names.actor(player, it.target)) |body| try stage.turn(body, it.by, until),
-        .slide => |it| if (try names.actor(player, it.target)) |body| try stage.slide(body, it.by, until),
+        .slide => |it| if (try names.actor(player, it.target)) |body| try stage.slide(body, it.by, until, runner.touring),
         .goto_stop => |target| if (try names.actor(player, target)) |body| {
             try stage.stop(body, &.{ .position_rate, .slide_rate }, until);
         },
@@ -96,7 +107,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             stage.bodies.items[body].facing = null;
         },
         .characters => |it| if (try names.object(player, it.name)) |body| {
-            stage.bodies.items[body].shape = try names.textShape(player.arena, it.text);
+            stage.bodies.items[body].give(try names.textShape(player.arena, it.text));
         },
         .blink => |it| if (try names.object(player, it.name)) |body| {
             stage.bodies.items[body].blink = it.group;
@@ -185,8 +196,8 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .date_today => |hours| try setDate(stage, player.wallClock().today(hours), until),
         .date_step => |it| {
             const every = it.every orelse
-                return stage.set(Stage.observer, .date, .{ it.days, 0, 0 }, true, until, false);
-            try stage.set(Stage.observer, .date_rate, .{ 0, 0, 0 }, false, null, false);
+                return stage.set(Stage.observer, .date, .{ it.days, 0, 0 }, true, until);
+            try stage.set(Stage.observer, .date_rate, .{ 0, 0, 0 }, false, null);
             if (it.days != 0) stage.date_step = .{ .days = it.days, .every = every, .next = stage.now + every };
         },
         .synchronize => |it| switch (it) {
@@ -214,13 +225,13 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .pause => |seconds| player.pauseFor(seconds),
         .@"continue" => player.goOn(),
         .stop => try player.stopFiles(index),
-        .tour_begin => player.runners.items[index].touring = true,
-        .tour_end => player.runners.items[index].touring = false,
+        .tour_begin => player.runners.items[index].touring = stage.newTour(),
+        .tour_end => player.runners.items[index].touring = 0,
         .end => player.runners.items[index].finish(),
         .depth, .ignored => {},
     }
 }
 
 fn setDate(stage: *Stage, date: f64, until: ?f64) error{OutOfMemory}!void {
-    try stage.set(Stage.observer, .date, .{ date, 0, 0 }, false, until, false);
+    try stage.set(Stage.observer, .date, .{ date, 0, 0 }, false, until);
 }

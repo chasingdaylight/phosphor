@@ -1,4 +1,5 @@
 //! The pictures a window shows in turn.
+const patience = @import("../constants/frames.zig").patience;
 const vk = @import("vk.zig");
 const Gpu = @import("Gpu.zig");
 const Texture = @import("Texture.zig");
@@ -115,12 +116,14 @@ pub fn next(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u3
         if (!try chain.fit(gpu, width, height)) return null;
     }
     var index: u32 = 0;
-    const result = acquire(gpu.device, chain.chain, Gpu.forever, chain.free, .none, &index);
+    const result = acquire(gpu.device, chain.chain, patience, chain.free, .none, &index);
     if (result == vk.VK_ERROR_OUT_OF_DATE_KHR) {
         chain.stale = true;
         return null;
     }
     try Gpu.check(result);
+    // The other good ones are that there is none yet.
+    if (result != 0 and result != vk.VK_SUBOPTIMAL_KHR) return null;
     return index;
 }
 

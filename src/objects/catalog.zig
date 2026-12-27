@@ -28,7 +28,7 @@ const Maker = union(enum) {
 
 const makers = std.StaticStringMapWithEql(Maker, std.static_string_map.eqlAsciiIgnoreCase).initComptime(.{
     .{ "dot", Maker{ .figure = shapes.dot } },
-    .{ "otherdot", Maker{ .figure = shapes.dot } },
+    .{ "otherdot", Maker{ .figure = shapes.dotOpposite } },
     .{ "sundot", Maker{ .figure = shapes.dotAtOrigin } },
     .{ "smpdot", Maker{ .figure = shapes.dotAtOrigin } },
     .{ "cross", Maker{ .figure = shapes.cross } },
@@ -53,7 +53,7 @@ const makers = std.StaticStringMapWithEql(Maker, std.static_string_map.eqlAsciiI
     .{ "precircle", Maker{ .figure = grids.precessionCircles } },
 
     .{ "stars", Maker{ .field = star_kinds.all } },
-    .{ "dstars", Maker{ .field = star_kinds.all } },
+    .{ "dstars", Maker{ .field = star_kinds.in_space } },
     .{ "stars625", Maker{ .field = star_kinds.visible } },
     .{ "stars0", Maker{ .field = star_kinds.contrast_0 } },
     .{ "stars05", Maker{ .field = star_kinds.contrast_05 } },

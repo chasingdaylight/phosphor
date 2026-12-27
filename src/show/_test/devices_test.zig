@@ -72,7 +72,7 @@ test "show /dome: text for the audience" {
     const first = &stage.bodies.items[stage.find("dome1").?];
     try testing.expect(first.drawn == .obstinate);
     // Upright at the front, from left to right.
-    const map = paint.frameToDome(&stage.bodies.items[Stage.observer], .obstinate).after(paint.placement(first));
+    const map = paint.frameToDome(&stage.bodies.items[Stage.observer], .obstinate).after(stage.placement(first));
     const meter = 1.0 / physical.light_year;
     const left = vec.normalize(map.apply(.{ 0, 0, 0 })).?;
     const right = vec.normalize(map.apply(.{ 7 * meter, 0, 0 })).?;

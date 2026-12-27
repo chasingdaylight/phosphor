@@ -2,6 +2,7 @@
 //! Database.
 const std = @import("std");
 const os = @import("../os.zig");
+const seconds_per_day = @import("../constants/physical.zig").seconds_per_day;
 const most_seconds = @import("../constants/time_zones.zig").most_seconds;
 const Zones = @import("tz/Zones.zig");
 
@@ -29,5 +30,12 @@ pub const Zone = union(enum) {
     pub fn universal(zone: Zone, local: f64) f64 {
         const near = local - zone.offsetAt(local);
         return local - zone.offsetAt(near);
+    }
+
+    /// The next midnight by the clocks there, in seconds from the beginning
+    /// of 1970.
+    pub fn midnightAfter(zone: Zone, seconds: f64) f64 {
+        const day = @floor((seconds + zone.offsetAt(seconds)) / seconds_per_day);
+        return zone.universal((day + 1) * seconds_per_day);
     }
 };

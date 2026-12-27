@@ -143,3 +143,6 @@ pub const sidereal_per_day = 360.98564736629;
 /// How many times the Moon's mass the Earth's is: from the IAU 2009 system
 /// of constants, rounded.
 pub const earth_per_moon = 81.30057;
+/// The mass of the Earth and the Moon times the constant of gravitation, in
+/// m^3/s^2: the Earth's from the IAU 2009 system of constants.
+pub const earth_moon_gravity = 3.986004418e14 * (1.0 + 1.0 / earth_per_moon);

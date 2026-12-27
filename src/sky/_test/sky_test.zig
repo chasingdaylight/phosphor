@@ -28,11 +28,10 @@ fn tolerance(name: Name) f64 {
         .moon => 0.006,
         .mercury, .venus, .earth => 0.02,
         .mars => 0.05,
-        .jupiter, .saturn => 0.25,
+        .jupiter, .saturn => 0.1,
         .uranus, .neptune, .pluto => 0.05,
         // Its orbit is that of its return in 1986.
         .halley => 0.5,
-        .phobos => 3,
         else => 0.6,
     };
 }

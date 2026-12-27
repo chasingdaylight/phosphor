@@ -12,6 +12,7 @@ pub const Player = @import("show/Player.zig");
 
 test {
     _ = @import("twins.zig");
+    _ = @import("_test/connect_test.zig");
     _ = @import("model/numbers.zig");
     _ = @import("model/_test/join_test.zig");
     _ = @import("anim/_test/join_test.zig");
@@ -21,6 +22,7 @@ test {
     _ = @import("show/_test/show_test.zig");
     _ = @import("show/_test/check_test.zig");
     _ = @import("show/_test/motion_test.zig");
+    _ = @import("show/_test/tour_test.zig");
     _ = @import("show/_test/bodies_test.zig");
     _ = @import("show/_test/time_test.zig");
     _ = @import("show/_test/pace_test.zig");
@@ -31,6 +33,7 @@ test {
     _ = @import("show/_test/system_buttons_test.zig");
     _ = @import("show/_test/report_test.zig");
     _ = @import("show/_test/library_test.zig");
+    _ = @import("show/_test/ahead_test.zig");
     _ = @import("show/glyphs.zig");
     _ = @import("console/_test/console_test.zig");
     _ = @import("console/_test/complete_test.zig");

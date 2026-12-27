@@ -4,6 +4,7 @@
 //! Approximate Positions of the Major Planets", JPL,
 //! <https://ssd.jpl.nasa.gov/planets/approx_pos.html>. Both tables, the
 //! formula and the rows for Pluto are from there; see `../data/sources.md`.
+//! What `planet_waves.zig` has is added to the first.
 const Name = @import("../sky/Name.zig").Name;
 
 /// Centuries from J2000: from when to when the first table alone is

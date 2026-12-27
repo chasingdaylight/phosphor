@@ -12,7 +12,9 @@ start: f64,
 rate: f64,
 next: usize = 0,
 where: Library.Where,
-touring: bool = false,
+/// The tour that it is telling of, by the number that the stage gave it; 0 if
+/// none.
+touring: u32 = 0,
 /// Not a file, but one of the Digistar's own that Phosphor has built in.
 system: bool = false,
 /// It has the `main` command.

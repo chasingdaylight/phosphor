@@ -23,8 +23,10 @@ const sources_layout: NotesDialog.Layout = .{
 const licenses_layout: NotesDialog.Layout = .{ .title = w.wide("Licenses"), .width = 760, .index_height = 206 };
 
 // Sizes at 100 percent.
-const width = 480;
+const width = 560;
 const margin = 14;
+const icon_size = 64;
+const text_left = margin + icon_size + margin;
 const line_height = 22;
 const button_height = Form.box_height + 4;
 
@@ -45,6 +47,8 @@ form: Form = .{ .on_button = onButton },
 sources_dialog: NotesDialog = .{},
 /// Over About or over the sources.
 licenses_dialog: NotesDialog = .{},
+/// The program's icon.
+picture: w.Handle = null,
 /// The button that was pressed.
 requested: ?usize = null,
 
@@ -61,10 +65,14 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle, scale:
     if (form.handle != null) return;
     const bottom = 2 * margin + lines.len * line_height;
     try form.open(owner, scale, w.wide("About Phosphor"), .{ .width = width, .height = bottom + button_height + margin });
-    errdefer form.close();
+    errdefer dialog.closeForm();
+    const side = form.at(icon_size);
+    dialog.picture = w.LoadImageA(w.GetModuleHandleA(null), w.program_icon, w.image_icon, side, side, 0);
+    const frame = try form.child(arena, "STATIC", "", w.control.icon, .{ margin, margin, icon_size, icon_size }, 0);
+    _ = w.SendMessageW(frame, w.set_icon, @intFromPtr(dialog.picture), 0);
     for (lines, 0..) |line, row| {
         const top: i32 = @intCast(margin + row * line_height);
-        if (line.len > 0) _ = try form.child(arena, "STATIC", line, 0, .{ margin, top, width - 2 * margin, line_height }, 0);
+        if (line.len > 0) _ = try form.child(arena, "STATIC", line, 0, .{ text_left, top, width - text_left - margin, line_height }, 0);
     }
     _ = try form.child(arena, "BUTTON", "Sources...", w.control.tab_stop, .{ margin, bottom, Form.button_width + 10, button_height }, id_sources);
     _ = try form.child(arena, "BUTTON", "Licenses...", w.control.tab_stop, .{ margin + Form.button_width + 18, bottom, Form.button_width + 10, button_height }, id_licenses);
@@ -75,7 +83,13 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle, scale:
 pub fn close(dialog: *AboutDialog) void {
     dialog.licenses_dialog.close();
     dialog.sources_dialog.close();
+    dialog.closeForm();
+}
+
+fn closeForm(dialog: *AboutDialog) void {
     dialog.form.close();
+    if (dialog.picture != null) _ = w.DestroyIcon(dialog.picture);
+    dialog.picture = null;
 }
 
 /// Opens the windows that were asked for, and closes what the operator is

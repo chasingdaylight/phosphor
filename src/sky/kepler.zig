@@ -1,16 +1,25 @@
 //! A place on an ellipse, by Kepler's equation as in any textbook, such as
 //! Meeus, "Astronomical Algorithms", chapter 30.
 const std = @import("std");
+const Ellipse = @import("Ellipse.zig");
 const vec = @import("../render/vec.zig");
 
 /// Angles in radians. `periapsis` is the longitude of the periapsis,
 /// `anomaly` the mean anomaly.
 pub const Elements = struct { a: f64, e: f64, i: f64, node: f64, periapsis: f64, anomaly: f64 };
 
-pub fn place(it: Elements) vec.Vec {
+pub fn ellipse(it: Elements) Ellipse {
     const eccentric = solve(it.anomaly, it.e);
-    const x = it.a * (@cos(eccentric) - it.e);
-    const y = it.a * @sqrt(1 - it.e * it.e) * @sin(eccentric);
+    const short = it.a * @sqrt(1 - it.e * it.e);
+    return .{
+        .center = inPlane(it, -it.a * it.e, 0),
+        .toward = inPlane(it, it.a * @cos(eccentric), short * @sin(eccentric)),
+        .ahead = inPlane(it, -it.a * @sin(eccentric), short * @cos(eccentric)),
+    };
+}
+
+/// `x` toward the periapsis, `y` a quarter turn on.
+fn inPlane(it: Elements, x: f64, y: f64) vec.Vec {
     const argument = it.periapsis - it.node;
     const along = x * @cos(argument) - y * @sin(argument);
     const across = x * @sin(argument) + y * @cos(argument);

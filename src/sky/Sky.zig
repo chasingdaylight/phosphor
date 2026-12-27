@@ -4,6 +4,7 @@
 const physical = @import("../constants/physical.zig");
 const vec = @import("../render/vec.zig");
 const clock = @import("clock.zig");
+const Ellipse = @import("Ellipse.zig");
 const halley = @import("../constants/halley.zig").orbit;
 const lunar = @import("lunar.zig");
 const moons = @import("moons.zig");
@@ -31,19 +32,39 @@ pub fn parentOf(sky: *const Sky, name: Name) Name {
     return moons.parentOf(name) orelse .sun;
 }
 
+/// The way of a body around its parent, in meters on the equator of J2000.
+/// The Sun has none.
+pub fn orbit(sky: *const Sky, name: Name, jed: f64) ?Ellipse {
+    const ticks = clock.fromJed(jed);
+    if (name == .sun) return null;
+    if (name == .halley) return halley.ellipse(ticks);
+    if (name == .moon) {
+        const before = lunar.fromEarth(ticks - lunar_seconds / 2.0 * physical.ticks_per_second);
+        const after = lunar.fromEarth(ticks + lunar_seconds / 2.0 * physical.ticks_per_second);
+        const velocity = vec.scale(vec.sub(after, before), 1.0 / lunar_seconds);
+        return .ofMotion(lunar.fromEarth(ticks), velocity, physical.earth_moon_gravity);
+    }
+    if (Slots.indexOf(name)) |index| return sky.slots.list[index].orbit.ellipse(ticks);
+    return planets.fromSun(name, ticks) orelse moons.fromParent(name, ticks);
+}
+
+/// The time in which the Moon's speed is measured.
+const lunar_seconds = 600.0;
+
 /// From the Sun in meters.
 fn place(sky: *const Sky, name: Name, ticks: f64) vec.Vec {
     if (name == .sun) return .{ 0, 0, 0 };
-    if (name == .halley) return halley.place(ticks);
-    if (planets.fromSun(name, ticks)) |found| {
+    if (name == .halley) return halley.ellipse(ticks).place();
+    if (planets.fromSun(name, ticks)) |way| {
+        const found = way.place();
         return if (name == .earth) vec.sub(found, vec.scale(lunar.fromEarth(ticks), moon_share)) else found;
     }
     const from_parent = if (name == .moon)
         lunar.fromEarth(ticks)
     else if (Slots.indexOf(name)) |index|
-        sky.slots.list[index].orbit.place(ticks)
+        sky.slots.list[index].orbit.ellipse(ticks).place()
     else
-        moons.fromParent(name, ticks).?;
+        moons.fromParent(name, ticks).?.place();
     // No orbit goes around a slot's body, so that this ends.
     return vec.add(sky.place(sky.parentOf(name), ticks), from_parent);
 }

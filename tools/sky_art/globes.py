@@ -12,24 +12,29 @@ MIN_LAKE = 2.5
 MOON_RADIUS_KM = 1737.4
 # Contours of the smoothed color map: gray level, brightness, tolerance. The
 # first is the shore of the maria, the second bounds their darkest parts.
-MARE_LEVELS = [(152, 1, 0.45), (131, 0.35, 0.7)]
+MARE_LEVELS = [(152, 1, 0.45), (131, 0.7, 0.7)]
 MIN_MARE = 4.5
+# Mare Frigoris is paler than the others: gray level, and the box of its
+# longitudes and latitudes.
+FRIGORIS = 164, (-48, 40), (48, 66)
 
 # Brightness and names of the craters drawn.
 CRATERS = {
     1.0: '''Tycho Copernicus Kepler Aristarchus Plato Langrenus Proclus
         Theophilus Tsiolkovskiy''',
-    0.7: '''Clavius Ptolemaeus Alphonsus Arzachel Cyrillus Catharina Petavius
+    0.85: '''Clavius Ptolemaeus Alphonsus Arzachel Cyrillus Catharina Petavius
         Grimaldi Gassendi Archimedes Aristoteles Eudoxus Posidonius
         Eratosthenes Cleomedes Endymion Atlas Hercules Schickard
         Longomontanus Maginus Albategnius Hipparchus Furnerius Piccolomini
         Fracastorius Purbach Walther Macrobius Bullialdus Pitatus Stofler
         Maurolycus Janssen Vendelinus Riccioli Aristillus Humboldt Bailly''',
-    0.5: '''Hertzsprung Korolev Apollo Gagarin Mendeleev Poincare Planck
+    0.65: '''Hertzsprung Korolev Apollo Gagarin Mendeleev Poincare Planck
         Schrodinger Compton Fabry d_Alembert Campbell Birkhoff Mach Aitken
         Jackson Leibnitz Landau Fermi Milne Pasteur Rowland Lorentz Galois
         Oppenheimer''',
 }
+# All others this wide, in km, are drawn too.
+OTHER_CRATERS = 100, 0.65
 # The two great ring scarps of Mare Orientale: center, diameters in km.
 ORIENTALE = ((-94.7, -19.9), (620, 930))
 # The bright rays: crater, bearing from north through east, length.
@@ -67,13 +72,18 @@ def moon(cache):
              'of Planetary Nomenclature. Rays: drawn by hand.']
     strokes = maria(cache.gray('moon.jpg'))
     craters = cache.craters()
-    for brightness, names in CRATERS.items():
-        for name in names.split():
-            lon, lat, diameter = craters[name.replace("_", " ")]
-            radius = np.degrees(diameter / 2 / MOON_RADIUS_KM)
-            sides = 7 if radius < 1.2 else 10 if radius < 3 else 15
-            strokes.append((brightness, sphere.ellipse(
-                (lon, lat), radius, radius, 0, sides)))
+    chosen = {name.replace('_', ' '): brightness
+              for brightness, names in CRATERS.items()
+              for name in names.split()}
+    least, faint = OTHER_CRATERS
+    chosen = {name: faint for name, (_, _, diameter) in craters.items()
+              if diameter >= least} | chosen
+    for name, brightness in chosen.items():
+        lon, lat, diameter = craters[name]
+        radius = np.degrees(diameter / 2 / MOON_RADIUS_KM)
+        sides = 7 if radius < 1.2 else 10 if radius < 3 else 15
+        strokes.append((brightness, sphere.ellipse(
+            (lon, lat), radius, radius, 0, sides)))
     center, rings = ORIENTALE
     for diameter in rings:
         radius = np.degrees(diameter / 2 / MOON_RADIUS_KM)
@@ -105,4 +115,12 @@ def maria(gray):
             if (sphere.extent(line) >= MIN_MARE
                     and np.abs(line[:, 1]).max() < 72):
                 strokes.append((brightness, sphere.simplify(line, tolerance)))
+    level, east, north = FRIGORIS
+    inside = (lon >= east[0]) & (lon <= east[1])
+    rows = (lat >= north[0]) & (lat <= north[1])
+    contours = contourpy.contour_generator(lon[inside], lat[rows],
+                                           smooth[np.ix_(rows, inside)])
+    for line in contours.lines(level):
+        if sphere.extent(line) >= MIN_MARE:
+            strokes.append((1, sphere.simplify(line, MARE_LEVELS[0][2])))
     return strokes

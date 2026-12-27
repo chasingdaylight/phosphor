@@ -11,6 +11,8 @@ const theme = @import("theme.zig");
 const ConsolePane = @This();
 
 const prompt = "> ";
+/// Stands for the beginning of a folder too long for its place.
+const left_out = "...";
 /// Entries of the list shown at once.
 const list_rows = 10;
 /// Characters across the list.
@@ -90,9 +92,17 @@ pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_
     pane.view.draw(canvas, .{ .x = inner.x, .y = top, .width = inner.width, .height = line_y - top }, pane.box.edgeBar(top, pane.gap), output);
 
     // A long line is shown around its cursor.
-    const wide = pane.columns() -| (prompt.len + 1);
+    var buffer: [256]u8 = undefined;
+    const folder = console.folder(&buffer);
+    const room = pane.columns() / 2;
+    const cut = folder.len > room;
+    const kept_folder = if (cut) folder[folder.len - (room -| left_out.len) ..] else folder;
+    const dots: []const u8 = if (cut) left_out else "";
+    const before = dots.len + kept_folder.len;
+    const wide = pane.columns() -| (before + prompt.len + 1);
     const from = console.cursor -| wide;
-    const left = inner.x + @as(i32, prompt.len) * font.width;
+    const mark_x = inner.x + @as(i32, @intCast(before)) * font.width;
+    const left = mark_x + @as(i32, prompt.len) * font.width;
     pane.line = .{ .x = left, .y = line_y, .width = inner.right() - left, .height = font.height };
     pane.from = from;
     if (console.selected()) |it| {
@@ -101,7 +111,9 @@ pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_
         const wide_part = @as(i32, @intCast(it[1] -| begins)) * font.width;
         canvas.fill(.{ .x = x, .y = line_y, .width = @min(wide_part, inner.right() - x), .height = font.height }, theme.selection);
     }
-    canvas.text(font, inner.x, line_y, inner, theme.phosphor, prompt);
+    canvas.text(font, inner.x, line_y, inner, theme.faint, dots);
+    canvas.text(font, inner.x + @as(i32, @intCast(dots.len)) * font.width, line_y, inner, theme.faint, kept_folder);
+    canvas.text(font, mark_x, line_y, inner, theme.phosphor, prompt);
     canvas.text(font, left, line_y, inner, theme.phosphor, console.line.items[from..]);
     if (blink_on) {
         const x = left + @as(i32, @intCast(console.cursor - from)) * font.width;

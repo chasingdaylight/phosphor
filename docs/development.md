@@ -37,6 +37,8 @@ Every file begins with a line or two that say what it is for, and tests are in t
 | A command: how it is read | `src/show/parse.zig`, and `src/show/parse/` for dates, reports and devices; its result is an action of `src/show/Action.zig` |
 | A command: what it does | `src/show/apply.zig` |
 | Starting and stopping show files, and what is told to the operator | `src/show/Player.zig`; a file that plays, `src/show/Runner.zig` |
+| Tours: the curve | `src/show/Tour.zig`; which body has one, `src/show/tours.zig` |
+| Reading models while the window goes on | `src/show/Ahead.zig` |
 | Pauses, running fast, time code | `src/show/pace.zig`, `src/show/TimeCode.zig` |
 | What the clock on the wall shows | `src/site/Moment.zig` |
 | Time zones | `src/site/time_zone.zig`; the database's file, read by `src/site/tz/Zones.zig`, `src/site/tz/when.zig` and `src/site/tz/compile.zig`, renewed by `src/site/tz/Update.zig`, and built in from `src/data/tzdata.zi` |
@@ -59,12 +61,13 @@ Every file begins with a line or two that say what it is for, and tests are in t
 | Dials | `src/show/dials/Dials.zig`; what they can turn, `src/show/dials/variable.zig`; turns from outside the program, `src/show/dials/Input.zig`; how far a turn goes, `src/constants/dials.zig` |
 | Projectors for the Sun and the Moon | `src/show/Devices.zig`, `src/show/DiscProjector.zig` |
 | **Sky** | |
+| The timing of the window's pictures | `src/gui/Frames.zig`; its numbers, `src/constants/frames.zig` |
 | Astronomical constants and units | `src/constants/physical.zig` |
 | Largest picture, longest show, other limits | `src/constants/limits.zig` |
 | Where a body is | `src/sky/Sky.zig`; the names shows use, `src/sky/Name.zig` |
-| The planets | `src/sky/planets.zig`; their orbits, `src/constants/planets.zig` |
+| The planets | `src/sky/planets.zig`; their orbits, `src/constants/planets.zig` and `planet_waves.zig` |
 | The Moon | `src/sky/lunar.zig`; the terms of its motion, `src/constants/lunar.zig` |
-| The other moons | `src/sky/moons.zig`; their orbits, `src/constants/moons.zig` |
+| The other moons | `src/sky/moons.zig`; their orbits, `src/constants/moons.zig` and `moon_waves.zig` |
 | The orbit of Halley's comet | `src/constants/halley.zig` |
 | The asteroid and comet slots | `src/sky/Slots.zig`; their usual values, `src/constants/small_bodies.zig` |
 | Dates, precession, the ecliptic, places on an ellipse | `src/sky/clock.zig`, `src/sky/precession.zig`, `src/sky/ecliptic.zig`, `src/sky/kepler.zig` |
@@ -90,6 +93,7 @@ Every file begins with a line or two that say what it is for, and tests are in t
 | The settings dialog, the planet editor and the theater's window | `src/gui/SettingsDialog.zig`, `src/gui/PlanetEditor.zig`, `src/gui/TheaterDialog.zig`; what they share, `src/gui/Form.zig`; what happens after OK, `src/gui/Preferences.zig` |
 | About, the sources of the built-in data, the licenses | `src/gui/AboutDialog.zig`; the window that both lists use, `src/gui/NotesDialog.zig`; the table of sources and its notes, `src/data/sources.csv` and `src/data/sources.md`, joined in `src/gui/sources.zig`; the licenses, `src/data/licenses.md` and `src/gui/licenses.zig` |
 | The text editor | `src/gui/Editor.zig`; which part gets which color, `src/show/highlight.zig` |
+| The logo and the program's icon | `docs/images/logo/` and `src/gui/phosphor.ico`, all written by `tools/logo.py`; change them there |
 | Windows: its functions, types and numbers | `src/gui/win32/constants.zig` |
 | Dark title bars, menus and controls | `src/gui/win32/dark.zig` |
 | The command window: typing and answers | `src/console/Console.zig` |

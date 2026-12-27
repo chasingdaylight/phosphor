@@ -25,6 +25,8 @@ pub const history_lines = 1000;
 pub const served_records = 1 << 26;
 /// Pixels of all the frames that wait to be written, for the memory they take.
 pub const waiting_pixels = 1 << 28;
+/// Models and animations that are read in the background in one go.
+pub const read_ahead = 8;
 /// How deep objects may be members of one another.
 pub const nesting = 12;
 /// How deep include files may include others.

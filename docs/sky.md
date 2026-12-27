@@ -8,13 +8,14 @@ The Sun, the planets, Pluto, their moons, Halley's comet, and ten asteroids and 
 | --- | --- |
 | Mercury, Venus, the Earth | under 0.01 from 1950 to 2050 |
 | Mars, Uranus | 0.03 |
-| Jupiter, Saturn | 0.14 and 0.16 |
+| Jupiter, Saturn | 0.016 and 0.075 |
 | Neptune, Pluto | 0.016 |
 | The planets back to 2000 BC | about 0.35 at most |
 | The Moon | 0.004, and 12 km in distance, from 1950 to 2050; 0.08 at 2000 BC |
-| The planets' larger moons, 1960 to 2040 | mostly under 0.5 |
-| Phobos, Miranda, Hyperion, Phoebe | about 2 to 4 at worst |
-| Jupiter's small outer moons | 4 to 32 at worst |
+| The planets' larger moons, 1960 to 2040 | under 0.6 |
+| Phobos and Deimos | 0.06 at worst |
+| Hyperion, Himalia, Elara, Lysithea, Nereid | 0.8 to 1.4 at worst |
+| Ananke, Carme, Pasiphae, Sinope, which go around Jupiter backward | 3 to 6 at worst |
 
 Halley's comet is right only around its return of 1986. A show's date is taken as it is, without the minute or so by which clocks and the planets' own time differ.
 

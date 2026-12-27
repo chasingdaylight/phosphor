@@ -13,7 +13,7 @@ pub const usual = struct {
     /// Of the picture, the beam's thickness and its brightness, in percent.
     /// The Blender add-on has the last two too, in `settings.py`.
     pub const light = 100;
-    pub const beam = 60;
+    pub const beam = 100;
     pub const brightness = 75;
     pub const seats: seating.Plan = .rows;
 };

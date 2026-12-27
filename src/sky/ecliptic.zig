@@ -1,6 +1,10 @@
 //! The ecliptic and the equator.
 const physical = @import("../constants/physical.zig");
+const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
+
+/// The same as `toEquator`.
+pub const to_equator = mat.rotX(physical.obliquity);
 
 /// Both of J2000.
 pub fn toEquator(v: vec.Vec) vec.Vec {

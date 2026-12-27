@@ -134,27 +134,22 @@ const Stage = @import("../Stage.zig");
 
 // cspell:ignore xyzzy
 
-test "stage: a gradual change, a rate and a chained tour" {
+test "stage: a gradual change and a rate" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var stage: Stage = try .init(arena.allocator());
     const drop = try stage.declare("Drop");
     try testing.expectEqual(drop, stage.find("DROP").?);
     try testing.expectEqual(@as(f64, 100), stage.bodies.items[drop].values.get(.brightness)[0]);
-    try stage.set(drop, .brightness, .{ 0, 0, 0 }, false, 4, false);
-    try stage.set(drop, .attitude_rate, .{ 10, 0, 0 }, false, null, false);
+    try stage.set(drop, .brightness, .{ 0, 0, 0 }, false, 4);
+    try stage.set(drop, .attitude_rate, .{ 10, 0, 0 }, false, null);
     stage.advance(1);
     try testing.expectApproxEqAbs(@as(f64, 75), stage.bodies.items[drop].values.get(.brightness)[0], 1e-9);
     try testing.expectApproxEqAbs(@as(f64, 10), stage.bodies.items[drop].values.get(.attitude)[0], 1e-9);
     stage.advance(5);
     try testing.expectEqual(@as(f64, 0), stage.bodies.items[drop].values.get(.brightness)[0]);
     try testing.expect(!stage.busy());
-    try stage.set(drop, .position, .{ 2, 0, 0 }, false, 6, true);
-    try stage.set(drop, .position, .{ 2, 4, 0 }, false, 8, true);
-    stage.advance(5.5);
-    try testing.expectApproxEqAbs(@as(f64, 1), stage.bodies.items[drop].values.get(.position)[0], 1e-9);
-    stage.advance(7);
-    try testing.expectApproxEqAbs(@as(f64, 2), stage.bodies.items[drop].values.get(.position)[1], 1e-9);
+    try stage.set(drop, .position, .{ 2, 0, 0 }, false, 6);
     stage.resetAll();
     try testing.expectEqual(@as(f64, 0), stage.bodies.items[drop].values.get(.position)[1]);
 }

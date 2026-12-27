@@ -3,9 +3,9 @@
 //! ecliptic and equinox of J2000.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
-const vec = @import("../render/vec.zig");
 const clock = @import("clock.zig");
 const ecliptic = @import("ecliptic.zig");
+const Ellipse = @import("Ellipse.zig");
 const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
 
@@ -33,16 +33,16 @@ pub fn possible(orbit: Orbit) bool {
 }
 
 /// Meters from the parent, on the equator of J2000.
-pub fn place(orbit: Orbit, ticks: f64) vec.Vec {
+pub fn ellipse(orbit: Orbit, ticks: f64) Ellipse {
     const radians = std.math.degreesToRadians;
     const period = orbit.year * physical.days_per_tropical_year * clock.ticks_per_day;
     const turns = (ticks - clock.fromJed(orbit.epoch)) / period;
-    return ecliptic.toEquator(kepler.place(.{
+    return kepler.ellipse(.{
         .a = orbit.axis * physical.astronomical_unit,
         .e = orbit.eccentricity,
         .i = radians(orbit.inclination),
         .node = radians(orbit.node),
         .periapsis = radians(orbit.perihelion),
         .anomaly = radians(orbit.longitude - orbit.perihelion) + std.math.tau * turns,
-    }));
+    }).turned(ecliptic.to_equator);
 }

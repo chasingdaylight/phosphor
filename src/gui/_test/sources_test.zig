@@ -90,7 +90,7 @@ test "sources: every mark in the star table is in the table of sources" {
             try testing.expect(csv.text(column).len > 0);
         }
         try testing.expectEqual(csv.text("name").len > 0, csv.text("name_from").len > 0);
-        for ([_][]const u8{ "angles_from", "magnitude_from", "spectral_from", "distance_from", "name_from" }) |column| {
+        for ([_][]const u8{ "angles_from", "magnitude_from", "spectral_from", "distance_from", "velocity_from", "name_from" }) |column| {
             var it = std.mem.tokenizeScalar(u8, csv.text(column), ' ');
             while (it.next()) |mark| {
                 for (marks[0..count]) |other| {

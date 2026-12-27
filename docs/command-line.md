@@ -4,7 +4,7 @@
 
 ## Write frames
 
-`phosphor play SHOW.sfa OUTDIR --dsuser /path/to/dsuser` runs a show and writes dome master frames (`frame-NNNNNN.png`), then lists what it could not do. It draws on the GPU if there is one (`--cpu` for the processor) and writes the files on several cores. `--beam PERCENT` sets the thickness of the lines and `--exposure E` their brightness, as in the window; without them it takes what the window saved, or 60 and 0.75. Without `--to` it runs to the show's end, at most two hours.
+`phosphor play SHOW.sfa OUTDIR --dsuser /path/to/dsuser` runs a show and writes dome master frames (`frame-NNNNNN.png`), then lists what it could not do. It draws on the GPU if there is one (`--cpu` for the processor) and writes the files on several cores. `--beam PERCENT` sets the thickness of the lines and `--exposure E` their brightness, as in the window; without them, it takes what the window saved, or 100 and 0.75. Without `--to` it runs to the show's end, at most two hours.
 
 ## Render models
 

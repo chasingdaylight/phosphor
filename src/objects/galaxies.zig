@@ -34,8 +34,19 @@ pub const Spiral = struct {
     radius: f64,
     bar: f64 = 0,
     bulge_size: f64,
-    /// Turns from the inner to the outer end of an arm.
+    /// Of the bulge's other two sizes to the first.
+    bulge_flatness: f64 = 0.6,
+    /// Of the dots of the bulge, if there is a bar.
+    bar_share: f64 = 0.7,
+    /// Which way the bar lies in the plane, in turns from its first axis.
+    heading: f64 = 0,
+    /// From the inner to the outer end of an arm; less than 0 is the other
+    /// way around.
     turns: f64,
+    /// Across an arm in radians, at its inner end and how much more at the
+    /// outer.
+    arm_width: f64 = 0.10,
+    arm_widening: f64 = 0.06,
     thickness: f64,
     dimmest: f32 = 1,
 };
@@ -57,6 +68,7 @@ fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
     const random = source.random();
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
+    const heading = std.math.tau * it.heading;
     for (0..it.dots) |_| {
         pen.brightness = it.dimmest + (1 - it.dimmest) * random.float(f32);
         const share = random.float(f64);
@@ -64,8 +76,10 @@ fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
         if (share < it.bulge) {
             const size = it.bulge_size;
             // The bar is a part of the bulge, drawn out.
-            const along = if (it.bar > 0 and random.float(f64) < shapes.bar_share) it.bar * (2 * random.float(f64) - 1) else size * random.floatNorm(f64);
-            try pen.dot(vec.scale(it.plane.place(along, size * shapes.bulge_flatness * random.floatNorm(f64), size * shapes.bulge_flatness * random.floatNorm(f64)), meter));
+            const along = if (it.bar > 0 and random.float(f64) < it.bar_share) it.bar * (2 * random.float(f64) - 1) else size * random.floatNorm(f64);
+            const across = size * it.bulge_flatness * random.floatNorm(f64);
+            const up = size * it.bulge_flatness * random.floatNorm(f64);
+            try pen.dot(vec.scale(it.plane.place(along * @cos(heading) - across * @sin(heading), along * @sin(heading) + across * @cos(heading), up), meter));
             continue;
         }
         if (share < it.bulge + it.arms) {
@@ -75,7 +89,7 @@ fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
             const count: f64 = @floatFromInt(it.arm_count);
             // A logarithmic spiral, looser to the outside.
             const radius = inner * std.math.pow(f64, it.radius / inner, t);
-            const angle = std.math.tau * (arm / count + it.turns * t) + (shapes.arm_width + shapes.arm_widening * t) * random.floatNorm(f64);
+            const angle = heading + std.math.tau * (arm / count + it.turns * t) + (it.arm_width + it.arm_widening * t) * random.floatNorm(f64);
             const spread = radius * (1 + shapes.arm_spread * random.floatNorm(f64));
             try pen.dot(vec.scale(it.plane.place(spread * @cos(angle), spread * @sin(angle), off), meter));
             continue;

@@ -6,6 +6,7 @@ const dark = @import("win32/dark.zig");
 const user_data = @import("win32/user_data.zig");
 const Form = @import("Form.zig");
 const menu = @import("menu.zig");
+const timing = @import("../constants/frames.zig");
 const Full = @import("../cli/gui.zig").Full;
 const Key = @import("../console/Console.zig").Key;
 
@@ -51,6 +52,14 @@ wheel: i32 = 0,
 held: [256]bool = @splat(false),
 /// How to go back from the full screen; null while not on it.
 before: ?Before = null,
+/// Called again and again while the system runs a loop of its own, as for a
+/// menu, its dialogs, or a window being moved.
+waiting: ?Waiting = null,
+
+pub const Waiting = struct { context: *anyopaque, call: *const fn (context: *anyopaque) void };
+
+/// The timer that `waiting` goes by.
+const waiting_timer = 1;
 
 const Before = struct { style: isize, placement: w.Placement };
 
@@ -62,6 +71,7 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     const class: w.Class = .{
         .procedure = procedure,
         .instance = instance,
+        .icon = w.LoadIconA(instance, w.program_icon),
         .cursor = w.LoadCursorA(null, w.arrow),
         .name = "phosphor",
     };
@@ -71,6 +81,7 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     window.handle = w.CreateWindowExA(0, class.name, title, w.overlapped_window, at, at, at, at, null, window.bar, instance, null) orelse return error.WindowSystem;
     dark.window(window.handle);
     user_data.set(window.handle, window);
+    _ = w.SetTimer(window.handle, waiting_timer, timing.waiting_period, null);
     _ = w.ShowWindow(window.handle, w.show_maximized);
 }
 
@@ -126,6 +137,8 @@ pub fn poll(window: *Window) []const Event {
     window.count = 0;
     var message: w.Message = .{};
     while (window.count < max_events - 1 and w.PeekMessageW(&message, null, 0, 0, w.peek_remove) != 0) {
+        // This loop needs none, so what `procedure` gets is from another.
+        if (message.id == w.wm.timer and message.window == window.handle) continue;
         const root = w.GetAncestor(message.window, w.root_window);
         if (Form.isOne(root) and w.IsDialogMessageW(root, &message) != 0) continue;
         _ = w.TranslateMessage(&message);
@@ -223,6 +236,7 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
     if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.wm.close => window.closed = true,
+        w.wm.timer => if (window.waiting) |it| it.call(it.context),
         w.wm.command => window.push(.{ .menu = @fromBackingInt(@as(u16, @truncate(wparam))) }),
         w.wm.erase_background => return 1,
         w.wm.paint => {

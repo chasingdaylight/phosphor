@@ -10,6 +10,8 @@ phosphor [SHOW.sfa] [--dsuser /path/to/dsuser]
 
 The dome master in real time is at the top left. Below it are the clock of the show and, at the right, the date and time of its sky, then the files playing and the messages of the shows. The sky's time is told in the site's time zone, with its difference from Universal Time on that day (`UTC-6`), and follows every change of the date.
 
+A show goes on in real time while the window is minimized, behind others or kept waiting by a menu; when it is seen again it shows where the show is by then.
+
 ## The audience's view
 
 At the top middle is the same picture on the dome of a theater. Drag to look around, click a seat to sit in it or the floor to stand there; after a click there W A S D walk, E and Q go up and down, the wheel zooms, Backspace goes back to the first seat and view, and Esc gives the keys back to the command window.
@@ -36,14 +38,19 @@ A list below the cursor offers what can come next: keywords, objects, qualifiers
 
 `pause` and `continue` hold the show; `exit`, `quit` or `end` closes the window.
 
+The folder that names start from is shown before the line that you type, as a whole path. In a narrow window its beginning is left out.
+
 It has commands of its own too:
 
 - `cd FOLDER` changes where names in `play` and the like start, `cd ..` goes up, and `cd` alone goes back to the user files, `/dsuser`, where it begins.
+- `pwd` prints the whole path of the folder it is in.
 - `ls` lists the folder it is in, and `ls FOLDER` another.
 - `edit NAME` opens a file in the editor.
 - `fade` fades the dome out in a second, and then resets everything.
 
 `stop` ends the show files that are playing, and no more: the picture stays, and motions under way go on. `reset` or `fade` clears the dome.
+
+Models and animations are read in the background, those of a show from when it starts, so that the window and the show go on meanwhile. What is due before it is read appears as soon as it is; until then the object shows what it did before. `phosphor play` and pictures made with `--shot` wait for everything instead.
 
 ## Copying and scrolling
 

@@ -147,6 +147,7 @@ pub const wm = struct {
     /// Of an edit control: where a tab goes, in quarters of a letter's mean width.
     pub const set_tab_stops = 0x00cb;
     pub const command = 0x0111;
+    pub const timer = 0x0113;
     pub const key_down = 0x0100;
     pub const key_up = 0x0101;
     pub const char = 0x0102;
@@ -187,9 +188,18 @@ pub const control = struct {
     pub const group = 0x0002_0000;
     /// Words that tell when they are clicked.
     pub const told = 0x0100;
+    /// A picture in the place of words.
+    pub const icon = 0x0003;
     /// Of the extended styles.
     pub const sunken = 0x0000_0200;
 };
+
+/// The message that gives a control its icon.
+pub const set_icon = 0x0170;
+/// The number of the program's icon in `../phosphor.rc`.
+pub const program_icon: *const anyopaque = @ptrFromInt(1);
+/// For `LoadImageA`.
+pub const image_icon = 1;
 
 /// Messages to a button that is a mark.
 pub const get_mark = 0x00f0;
@@ -445,6 +455,7 @@ pub extern "user32" fn ShowWindow(window: Handle, how: i32) callconv(.winapi) i3
 pub extern "user32" fn DefWindowProcA(window: Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize;
 pub extern "user32" fn SetWindowLongPtrA(window: Handle, index: i32, value: isize) callconv(.winapi) isize;
 pub extern "user32" fn GetWindowLongPtrA(window: Handle, index: i32) callconv(.winapi) isize;
+pub extern "user32" fn SetTimer(window: Handle, id: usize, milliseconds: u32, call: ?*const anyopaque) callconv(.winapi) usize;
 pub extern "user32" fn PeekMessageW(message: *Message, window: Handle, first: u32, last: u32, remove: u32) callconv(.winapi) i32;
 pub extern "user32" fn TranslateMessage(message: *const Message) callconv(.winapi) i32;
 pub extern "user32" fn DispatchMessageW(message: *const Message) callconv(.winapi) isize;
@@ -460,6 +471,9 @@ pub extern "user32" fn ScreenToClient(window: Handle, point: *Point) callconv(.w
 pub extern "user32" fn SetCapture(window: Handle) callconv(.winapi) Handle;
 pub extern "user32" fn ReleaseCapture() callconv(.winapi) i32;
 pub extern "user32" fn LoadCursorA(instance: Handle, name: ?*const anyopaque) callconv(.winapi) Handle;
+pub extern "user32" fn LoadIconA(instance: Handle, name: ?*const anyopaque) callconv(.winapi) Handle;
+pub extern "user32" fn LoadImageA(instance: Handle, name: ?*const anyopaque, kind: u32, width: i32, height: i32, flags: u32) callconv(.winapi) Handle;
+pub extern "user32" fn DestroyIcon(icon: Handle) callconv(.winapi) i32;
 pub extern "user32" fn GetDC(window: Handle) callconv(.winapi) Handle;
 pub extern "user32" fn ReleaseDC(window: Handle, context: Handle) callconv(.winapi) i32;
 pub extern "user32" fn BeginPaint(window: Handle, paint: *Paint) callconv(.winapi) Handle;

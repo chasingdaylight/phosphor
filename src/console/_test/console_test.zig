@@ -326,3 +326,20 @@ test "console: selecting in the line, and pasting" {
     try testing.expect(setup.player.stage.find("two") != null);
     try testing.expectEqual(0, console.line.items.len);
 }
+
+test "console: the folder before the line is a whole path" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    var buffer: [64]u8 = undefined;
+    try testing.expectEqualStrings("/dsuser", setup.console.folder(&buffer));
+    try setup.enter("cd park/rides");
+    try setup.console.press(.enter);
+    try testing.expectEqualStrings("/dsuser/park/rides", setup.console.folder(&buffer));
+    try setup.enter("set directory park");
+    try setup.console.press(.enter);
+    try testing.expectEqualStrings("/dsuser/park", setup.console.folder(&buffer));
+    try setup.enter("pwd");
+    try setup.console.press(.enter);
+    try testing.expectEqualStrings("/dsuser/park", setup.console.output.items[setup.console.output.items.len - 1].text);
+}

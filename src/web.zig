@@ -1,5 +1,6 @@
 //! Fetches files from the web.
 const std = @import("std");
+const connect = @import("connect.zig");
 
 const glance: std.Io.Duration = .fromMilliseconds(100);
 const piece = 1 << 16;
@@ -49,7 +50,8 @@ const Attempt = struct {
     }
 
     fn fetch(attempt: *Attempt) ![]u8 {
-        var client: std.http.Client = .{ .allocator = attempt.gpa, .io = attempt.io };
+        var table: std.Io.VTable = undefined;
+        var client: std.http.Client = .{ .allocator = attempt.gpa, .io = connect.telling(attempt.io, &table) };
         defer client.deinit();
         // As it is stored: a packed file stays packed.
         var request = try client.request(.GET, try .parse(attempt.address), .{ .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });

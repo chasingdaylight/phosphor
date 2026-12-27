@@ -2,18 +2,20 @@
 # are variable stars. From the Revised Harvard Photometry (Annals of Harvard
 # College Observatory 50, 1908), by its number (HR): its table, or else its
 # remarks. Two are from the Second Catalogue of Variable Stars (Annals 55,
-# 1907). Typed in from the scans. See src/data/sources.md.
+# 1907), and that of Algol, which the others have as in an eclipse, from the
+# General Catalogue of Stellar Radial Velocities (Wilson 1953). Typed in from the scans. See src/data/sources.md.
 # cspell:ignore Andromedae Trianguli Horologii Innes Tauri Indi Ceti
-hd,magnitude,from
-14028,6.5,"W Andromedae: maximum, remark to HR 663"
-16210,6.5,"R Trianguli: maximum, Annals 55"
-18242,5.8,"R Horologii: maximum, Annals 55 (remarks; Innes)"
-38307,7.32,"Y Tauri: measured, remark to HR 1977"
-93308,6.32,"eta Carinae: measured, remark to HR 4210"
-117360,6.48,"table, HR 5082"
-134453,5.53,"X Trianguli Australis: mean of the two measures, 5.28 and 5.78, remark to HR 5644"
-143454,9.98,"T Coronae Borealis: as still visible after the nova of 1866, remark to HR 5958"
-146323,6.6,"S Normae: maximum, remark to HR 6062"
-202874,6.16,"T Indi: table, HR 8145"
-203133,6.10,"table, HR 8156"
-224960,6.5,"W Ceti: maximum, remark to HR 9090"
+hd,magnitude,mark,from
+14028,6.5,harvard,"W Andromedae: maximum, remark to HR 663"
+16210,6.5,harvard,"R Trianguli: maximum, Annals 55"
+18242,5.8,harvard,"R Horologii: maximum, Annals 55 (remarks; Innes)"
+19356,2.2,wilson,"beta Persei: 2.2, variable, GCRV 1731"
+38307,7.32,harvard,"Y Tauri: measured, remark to HR 1977"
+93308,6.32,harvard,"eta Carinae: measured, remark to HR 4210"
+117360,6.48,harvard,"table, HR 5082"
+134453,5.53,harvard,"X Trianguli Australis: mean of the two measures, 5.28 and 5.78, remark to HR 5644"
+143454,9.98,harvard,"T Coronae Borealis: as still visible after the nova of 1866, remark to HR 5958"
+146323,6.6,harvard,"S Normae: maximum, remark to HR 6062"
+202874,6.16,harvard,"T Indi: table, HR 8145"
+203133,6.10,harvard,"table, HR 8156"
+224960,6.5,harvard,"W Ceti: maximum, remark to HR 9090"

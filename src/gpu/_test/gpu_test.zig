@@ -15,7 +15,7 @@ const testing = std.testing;
 
 fn addMarks(raster: *Raster) !void {
     for ([_]f32{ 1, 1.6, 4 }, 0..) |focus, i| {
-        const beam: beam_mod.Beam = .init(raster.size, focus);
+        const beam: beam_mod.Beam = .ofWidth(raster.size, focus, 2, .{});
         const y: f32 = 60 + 60 * @as(f32, @floatFromInt(i));
         try raster.dot(beam, 90.3, y, 0.8);
         try raster.line(beam, 60, y, 140.5, y + 31, .{ 0.7, 0.7 });

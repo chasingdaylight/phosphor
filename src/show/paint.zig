@@ -87,7 +87,7 @@ pub const Painter = struct {
         };
         const level = gain * @as(f32, @floatCast(own.percent / 100));
         if (depth > limits.nesting or stage.blinkedOff(item)) return;
-        var map = outer.after(placement(item));
+        var map = outer.after(stage.placement(item));
         if (stage.shown(item)) |it| {
             map = map.after(.{ .m = it.turn });
             if (item.rendering == .phased) own.phase = it.lit;
@@ -99,8 +99,8 @@ pub const Painter = struct {
                 if (shape.frames[at]) |model| {
                     const focus = if (own.sharp) 3 else @min(own.focus, 3);
                     const u: f32 = @floatCast(std.math.clamp(own.phase orelse item.values.get(.parameter)[0], 0, 1));
-                    const passes: f32 = @floatFromInt(@max(own.passes, 1));
-                    try draw.model(raster, &painter.view, painter.beams[focus], model, u, .{ .map = map, .gain = level * passes, .depth = model.depth_cue });
+                    const beam = painter.beams[focus];
+                    try draw.model(raster, &painter.view, beam, model, u, .{ .map = map, .gain = level * beam.repeated(@max(own.passes, 1)), .depth = model.depth_cue });
                 }
             }
         };
@@ -109,14 +109,6 @@ pub const Painter = struct {
 };
 
 const radians = std.math.degreesToRadians;
-
-/// An object's own space to its parent's.
-pub fn placement(body: *const Stage.Body) mat.Affine {
-    return .{
-        .m = mat.scaled(orient.toMatrix(body.values.get(.attitude)), body.values.get(.scale)),
-        .t = body.values.get(.position),
-    };
-}
 
 /// Obstinate objects: +x to the right of one who looks to the front, +y
 /// up, -z to the front.

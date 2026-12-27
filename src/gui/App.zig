@@ -429,6 +429,9 @@ pub fn lookNow(app: *const App) tone.Look {
 pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
     app.idle += seconds;
     try app.pull();
+    if (app.player.ahead) |ahead| if (try ahead.poll(app.player)) {
+        app.stale = true;
+    };
     if (app.dial_input.apply(&app.player.devices.dials, &app.player.stage, seconds)) app.stale = true;
     if (app.player.paused and app.player.nap == null and !app.player.stage.cover.moving()) return;
     try app.player.advance(app.player.time + seconds);

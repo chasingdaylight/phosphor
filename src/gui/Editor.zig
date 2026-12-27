@@ -117,7 +117,7 @@ fn at(editor: *const Editor, length: i32) i32 {
 
 fn makeWindow(editor: *Editor, owner: w.Handle) error{WindowSystem}!void {
     const instance = w.GetModuleHandleA(null);
-    _ = w.RegisterClassExW(&.{ .procedure = procedure, .instance = instance, .cursor = w.LoadCursorA(null, w.arrow), .name = class_name });
+    _ = w.RegisterClassExW(&.{ .procedure = procedure, .instance = instance, .icon = w.LoadIconA(instance, w.program_icon), .cursor = w.LoadCursorA(null, w.arrow), .name = class_name });
     var over: w.Rect = .{};
     _ = w.GetWindowRect(owner, &over);
     const bar = w.CreateMenu();

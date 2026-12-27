@@ -65,10 +65,10 @@ test "stage: a member follows its parent's brightness until it has its own" {
     const cup = try stage.declare("cup");
     const seat = try stage.declare("seat");
     try stage.addMember(cup, seat);
-    try stage.set(cup, .brightness, .{ 40, 0, 0 }, false, null, false);
+    try stage.set(cup, .brightness, .{ 40, 0, 0 }, false, null);
     try testing.expect(!stage.bodies.items[seat].lit);
     // A fade of the member's own starts from what it had.
-    try stage.set(seat, .brightness, .{ 100, 0, 0 }, false, 2, false);
+    try stage.set(seat, .brightness, .{ 100, 0, 0 }, false, 2);
     stage.advance(1);
     try testing.expectApproxEqAbs(@as(f64, 70), stage.bodies.items[seat].values.get(.brightness)[0], 1e-9);
 }
@@ -79,10 +79,10 @@ test "stage: relative turns and drifts, facing and blinking" {
     var stage: Stage = try .init(arena.allocator());
     const rock = try stage.declare("rock");
     const goal = try stage.declare("goal");
-    try stage.set(goal, .position, .{ 0, 10, 0 }, false, null, false);
+    try stage.set(goal, .position, .{ 0, 10, 0 }, false, null);
     stage.face(rock, .{ .goal = .{ .body = goal }, .roll = null, .end = 0 });
     try expectNear(.{ 90, 0, 0 }, stage.bodies.items[rock].values.get(.attitude));
-    try stage.set(rock, .slide_rate, .{ 2, 0, 0 }, false, null, false);
+    try stage.set(rock, .slide_rate, .{ 2, 0, 0 }, false, null);
     stage.advance(3);
     try expectNear(.{ 0, 6, 0 }, stage.bodies.items[rock].values.get(.position));
     try stage.stop(rock, &.{ .position_rate, .slide_rate }, null);

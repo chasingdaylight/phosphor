@@ -88,7 +88,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
     )
     width: FloatProperty(
         name='Beam Width',
-        default=60,
+        default=100,
         min=10,
         max=400,
         subtype='PERCENTAGE',

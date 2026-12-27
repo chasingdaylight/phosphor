@@ -2,6 +2,7 @@
 //! clock, and their commands are applied in time order.
 const std = @import("std");
 const act = @import("Action.zig");
+const Ahead = @import("Ahead.zig");
 const buttons = @import("buttons.zig");
 const dome_text = @import("dome_text.zig");
 const lex = @import("lex.zig");
@@ -66,6 +67,8 @@ devices: Devices = .{},
 /// Where `date now` reads the date: the system's clock, or one that read
 /// this when the show time was 0.
 wall: union(enum) { system, show: Moment } = .system,
+/// Reads shapes in the background; without it the show waits for them.
+ahead: ?*Ahead = null,
 /// The number of the file whose own objects are found first.
 scope: u32 = live,
 
@@ -223,7 +226,19 @@ pub fn play(player: *Player, name: []const u8, where: Library.Where, rate: f64) 
         .rate = if (rate > 0) rate else 1,
         .where = beside,
     });
+    try player.readAhead(script, beside);
     return true;
+}
+
+/// Lets the shapes that a show will ask for be read before.
+fn readAhead(player: *Player, script: Script, from: Library.Where) error{OutOfMemory}!void {
+    const ahead = player.ahead orelse return;
+    var where = from;
+    for (script.cues) |cue| switch (cue.action) {
+        .directory => |directory| where.directory = directory,
+        .picture => |it| _ = try ahead.ask(it.path, where, false),
+        else => {},
+    };
 }
 
 /// Null if neither the text nor the compiled file can be read. `where` is

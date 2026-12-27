@@ -147,15 +147,14 @@ The drawings acknowledge:
 - Milky Way: COBE team, NASA. Public domain, by SkyView's description of the survey.
 - Gamma-ray sky: EGRET instrument team, NASA Goddard Space Flight Center. Public domain, by SkyView's description of the survey.
 - Infrared sky: original IRAS data NASA/JPL IPAC; Miville-Deschenes and Lagache 2005, ApJS 157, 302. Public, by SkyView's description of the survey.
-- Radio sky: Dickey and Lockman 1990, ARA&A 28, 215; provided by S. Snowden. Public domain, by SkyView's description of the survey.
-- These four maps: NASA's SkyView virtual observatory, <https://skyview.gsfc.nasa.gov/>, developed under the auspices of HEASARC at the NASA/GSFC Astrophysics Science Division.
-- X-ray sources: "This research has made use of data and/or software provided by the High Energy Astrophysics Science Archive Research Center (HEASARC), which is a service of the Astrophysics Science Division at NASA/GSFC." The page of the catalog states no terms and no restriction.
+- These three maps: NASA's SkyView virtual observatory, <https://skyview.gsfc.nasa.gov/>, developed under the auspices of HEASARC at the NASA/GSFC Astrophysics Science Division.
+- X-ray and radio sources: "This research has made use of data and/or software provided by the High Energy Astrophysics Science Archive Research Center (HEASARC), which is a service of the Astrophysics Science Division at NASA/GSFC." The pages of the two catalogs state no terms and no restriction. The radio sources are those of White and Becker 1992, ApJS 79, 331.
 
 ## Older works (public domain in the United States)
 
 Published before 1931: Star-Names and Their Meanings (Allen 1899), the Henry Draper Catalogue, the Revised Harvard Photometry and the Second Catalogue of Variable Stars.
 
-Published from 1931 to 1963, and in the public domain because the copyright was not renewed: the General Catalogue of 33342 Stars and the General Catalogue of Trigonometric Stellar Parallaxes. Renewals were looked for in the Copyright Office's records as transcribed by the New York Public Library, <https://github.com/NYPL/cce-renewals>, by title and author, in the three years in which one could have been filed. None is on record.
+Published from 1931 to 1963, and in the public domain because the copyright was not renewed: the General Catalogue of 33342 Stars, the General Catalogue of Trigonometric Stellar Parallaxes and the General Catalogue of Stellar Radial Velocities. Renewals were looked for in the Copyright Office's records as transcribed by the New York Public Library, <https://github.com/NYPL/cce-renewals>, by title and author, in the three years in which one could have been filed. None is on record.
 
 ## JPL (no terms stated)
 
@@ -163,6 +162,7 @@ The orbits of the planets, their moons, the asteroids and the comets. JPL states
 
 ## Other data (no terms stated)
 
+- The strengths of three radio sources, which are measurements: Baars, Genzel, Pauliny-Toth and Witzel 1977, A&A 61, 99.
 - The Bright Star Catalogue, 5th edition: pairs of catalog numbers, which are facts, and names of stars from its remarks.
 - The Photoelectric Catalogue: magnitudes, which are measurements, in the Publications of the United States Naval Observatory, second series, volume 21 (1968), a publication of the U.S. government.
 - The IAU's abbreviations of the constellations and its precession of 2006: published standards.

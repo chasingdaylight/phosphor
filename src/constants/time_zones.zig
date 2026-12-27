@@ -7,6 +7,11 @@ const std = @import("std");
 pub const folder = "https://data.iana.org/time-zones/tzdb/";
 pub const version_file = "version";
 pub const data_file = "tzdata.zi";
+/// The server is asked again when so much has passed since it answered.
+pub const asked_every: std.Io.Duration = .fromSeconds(24 * std.time.s_per_hour);
+/// Added to the name of the file with the time zones: when it was asked, and
+/// the release that was known then.
+pub const asked_ending = ".asked";
 /// A server that sends nothing for so long is given up.
 pub const patience: std.Io.Duration = .fromSeconds(10);
 /// The first and the last year that the file may name, all of them of the

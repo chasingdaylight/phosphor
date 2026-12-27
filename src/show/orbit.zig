@@ -30,7 +30,7 @@ pub fn toggle(player: *Player, name: []const u8, body: u32) error{OutOfMemory}!v
     }
     const center = (try names.goalOf(player, @tagName(parent))).?;
     const jed = stage.bodies.items[Stage.observer].values.get(.date)[0];
-    try stage.goTo(index, center, null);
+    try stage.goTo(index, center, null, 0);
     const orbit = &stage.bodies.items[index];
     orbit.shape = try names.shapeOf(player.arena, try line(player.arena, &stage.sky, which, parent, jed));
     orbit.drawn = .stellar;

@@ -22,7 +22,7 @@ Shows, models and animations are often there twice, as a text and compiled. Phos
 
 ## The picture
 
-- The beam: the spot is a Gaussian core with a wide faint penumbra, and a line is the spot swept at constant speed, whose pieces add up without seams. The sharp core's sigma is 0.03 % of the picture's width. Light goes as the brightness asked for to the power 2.2, which is what keeps faint stars faint. Defocus widens both parts and moves energy into the penumbra without changing the total, so a defocused object is softer and dimmer. The phosphor saturates: light = 1 - exp(-energy), in green or white.
+- The beam: the spot is a Gaussian core with a wide faint penumbra, and a line is the spot swept at constant speed, whose pieces add up without seams. The sharp core's sigma is 0.018 % of the picture's width. Light goes as the brightness asked for to the power 2.2, which is what keeps faint stars faint. Defocus widens both parts and moves energy into the penumbra, so a defocused object is softer and dimmer. How wide it gets depends neither on the thickness set for the beam nor on the size of the picture. `adjust ... draw` 2 to 4 gives that many times the light. The phosphor saturates: light = 1 - exp(-energy), in green or white.
 - Each point of a line has its own brightness, and the line fades evenly from one point to the next, as the Digistar's beam could. So a line between two dark points is dark.
 - The dome master is an ideal equidistant fisheye; lines are cut into short pieces where it bends them.
 - Models are kept right-handed, in light-years, with +z the north celestial pole.
@@ -50,12 +50,14 @@ The archive does not settle these; each is marked in the code.
 - `dials 1 scale` is how far a turn goes, in degrees, light years, days or percent.
 - `dials 1 adjust vectors` is about the size of a vector model along its axes.
 - An observer or object that goes to a body moves along with it.
+- A body rendered as `dot` has its orbit for a space, as on the Digistar: a circle of a meter around the origin, such as the library's `orrery`, is the ellipse on which it goes around its parent, and a dot at a meter on +x is the body itself.
 - A trail is drawn where the observer saw the body pass, at half its brightness unless `set brightness trails` says otherwise.
 
 ### Time and files
 
 - A file's local objects stay until the last change it began is complete.
 - `advance` takes a span of time, not a time of day of the show.
+- A `tour` goes through its places in a curve without corners, at each in its time. The curve is drawn by the distances between the places, sets off the way the object was already going, and comes to rest at the last place; a tour of one place is a straight line with a soft start and stop. The kind of curve is a guess, chosen because it keeps the rider of a roller coaster in one show above its rails.
 - A picture is due every 40 ms and passes over at most 1 s of the show, unless `set update` and `set advance` say otherwise.
 - A `pause` with a time ends by itself.
 - Time code begins with the first `synchronize` and runs along with the show, so that `/wait` waits only for later codes.
@@ -69,4 +71,4 @@ The archive does not settle these; each is marked in the code.
 
 ## Not yet
 
-Time code from a device or a soundtrack, the window and the GPU on other systems than Windows (where, unless the site's time zone is set, local time is taken for Universal Time), live output to a second display, and tours that go around their corners in a curve. `show dm star` has no number to tell. The beam's energies and widths are guesses set by eye, not measured against the real display.
+Time code from a device or a soundtrack, the window and the GPU on other systems than Windows (where, unless the site's time zone is set, local time is taken for Universal Time), and live output to a second display. `show dm star` has no number to tell. The beam's energies and widths are guesses set by eye, not measured against the real display.

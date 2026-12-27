@@ -7,11 +7,18 @@ const Chance = star_fields.Chance;
 const Field = star_fields.Field;
 
 pub const all: Field = .{};
+/// As bright as they are, seen from anywhere among them.
+pub const in_space: Field = .{ .in_space = full_in_space };
 pub const visible: Field = .{ .faintest = naked_eye };
 pub const contrast_0: Field = .{ .faintest = naked_eye, .dark = naked_eye, .full = 0 };
 pub const contrast_05: Field = .{ .faintest = naked_eye, .dark = naked_eye, .full = 0.5 };
 pub const contrast_1: Field = .{ .faintest = naked_eye, .dark = naked_eye, .full = 1 };
 pub const bright: Field = .{ .full = 1 };
+
+/// The magnitude that a depth-cued star is seen with when it is at full
+/// brightness. Such light is in true proportion, a magnitude being a factor
+/// of 2.5, so that brighter ones are cut to it.
+const full_in_space = 0.35;
 
 /// How many stars move, the brightest ones, and for how long.
 pub const moving = struct {

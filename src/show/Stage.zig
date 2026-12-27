@@ -10,6 +10,8 @@ const orient = @import("attitude.zig");
 const Sky = @import("../sky/Sky.zig");
 const motion = @import("motion.zig");
 const Cover = @import("Cover.zig");
+const Tour = @import("Tour.zig");
+const touring = @import("tours.zig");
 
 const Stage = @This();
 
@@ -19,6 +21,8 @@ pub const Values = Body.Values;
 pub const Shape = Body.Shape;
 pub const Facing = Body.Facing;
 pub const defaults = Body.defaults;
+pub const newTour = touring.newTour;
+pub const tourTo = touring.tourTo;
 
 /// Seconds: lit for `on` of every `period`.
 pub const Blink = struct { period: f64, on: f64, offset: f64 };
@@ -42,6 +46,10 @@ pub const observer = 0;
 arena: std.mem.Allocator,
 bodies: std.ArrayList(Body) = .empty,
 tweens: std.ArrayList(Tween) = .empty,
+/// One for a body at most.
+tours: std.ArrayList(Tour) = .empty,
+/// How many have begun.
+tour_count: u32 = 0,
 blinks: std.AutoHashMapUnmanaged(u8, Blink) = .empty,
 sky: Sky = .{},
 /// The date the solar system stands at; null if some body is new.
@@ -127,7 +135,10 @@ pub fn trailLight(stage: *const Stage) f32 {
     return @floatCast(stage.bodies.items[observer].values.get(.trails)[0] / 100);
 }
 
-fn dropTweens(stage: *Stage, body: u32, prop: ?Prop) void {
+pub fn dropTweens(stage: *Stage, body: u32, prop: ?Prop) void {
+    if (prop == null or prop.? == .position) {
+        if (touring.tourOf(stage, body)) |at| _ = stage.tours.swapRemove(at);
+    }
     var i: usize = 0;
     while (i < stage.tweens.items.len) {
         const tween = stage.tweens.items[i];
@@ -137,9 +148,8 @@ fn dropTweens(stage: *Stage, body: u32, prop: ?Prop) void {
     }
 }
 
-/// Sets a value now, or moves it there by `until`. With `chain`, a
-/// change still in progress is kept and this one follows it (tours).
-pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, until: ?f64, chain: bool) error{OutOfMemory}!void {
+/// Sets a value now, or moves it there by `until`.
+pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, until: ?f64) error{OutOfMemory}!void {
     const item = &stage.bodies.items[body];
     switch (prop) {
         .brightness => stage.ownBrightness(body),
@@ -160,16 +170,8 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
         .date_rate => stage.date_step = null,
         else => {},
     }
-    var from = item.values.get(prop);
-    var start = stage.now;
-    if (chain) {
-        for (stage.tweens.items) |tween| {
-            if (tween.body == body and tween.prop == prop and tween.end >= start) {
-                start = tween.end;
-                from = tween.to;
-            }
-        }
-    } else stage.dropTweens(body, prop);
+    const from = item.values.get(prop);
+    stage.dropTweens(body, prop);
     var to = value;
     if (relative) {
         for (&to, from) |*slot, base| slot.* += base;
@@ -182,7 +184,7 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
         stage.bodies.items[body].values.set(prop, to);
         return;
     }
-    try stage.tweens.append(stage.arena, .{ .body = body, .prop = prop, .from = from, .to = to, .start = @min(start, end), .end = end });
+    try stage.tweens.append(stage.arena, .{ .body = body, .prop = prop, .from = from, .to = to, .start = stage.now, .end = end });
 }
 
 /// Ends a motion or a rate at once.
@@ -215,18 +217,21 @@ fn brightness(stage: *const Stage, index: u32, depth: usize) f64 {
 pub fn turn(stage: *Stage, index: u32, by: [3]f64, until: ?f64) error{OutOfMemory}!void {
     const body = &stage.bodies.items[index];
     const base = body.values.get(.attitude);
-    if (until == null or until.? <= stage.now) return stage.set(index, .attitude, orient.turned(base, by), false, null, false);
+    if (until == null or until.? <= stage.now) return stage.set(index, .attitude, orient.turned(base, by), false, null);
     stage.dropTweens(index, .attitude);
     body.facing = null;
     body.turn_base = base;
     body.values.set(.turn, .{ 0, 0, 0 });
-    try stage.set(index, .turn, by, false, until, false);
+    try stage.set(index, .turn, by, false, until);
 }
 
-/// Moves a body along its own axes, by `until` if given.
-pub fn slide(stage: *Stage, index: u32, by: [3]f64, until: ?f64) error{OutOfMemory}!void {
+/// Moves a body along its own axes, by `until` if given; `tour` is 0 outside
+/// of one.
+pub fn slide(stage: *Stage, index: u32, by: [3]f64, until: ?f64, tour: u32) error{OutOfMemory}!void {
     const attitude = stage.bodies.items[index].values.get(.attitude);
-    try stage.set(index, .position, mat.apply(orient.toMatrix(attitude), by), true, until, false);
+    const way = mat.apply(orient.toMatrix(attitude), by);
+    if (tour != 0) return stage.tourTo(index, tour, way, true, until);
+    try stage.set(index, .position, way, true, until);
 }
 
 /// Ends the motions of `props`, slowing down by `until` if given.
@@ -235,7 +240,7 @@ pub fn stop(stage: *Stage, index: u32, props: []const Prop, until: ?f64) error{O
         const speed = stage.bodies.items[index].values.get(prop);
         stage.dropTweens(index, prop);
         // Only the motion in use: setting one kind ends the other.
-        if (vec.length(speed) > 0) try stage.set(index, prop, .{ 0, 0, 0 }, false, until, false);
+        if (vec.length(speed) > 0) try stage.set(index, prop, .{ 0, 0, 0 }, false, until);
     }
 }
 
@@ -311,18 +316,20 @@ fn move(stage: *Stage, to: f64) void {
     var i: usize = 0;
     while (i < stage.tweens.items.len) {
         const tween = stage.tweens.items[i];
-        if (to < tween.start) {
-            i += 1;
-            continue;
-        }
         const span = tween.end - tween.start;
-        const t = if (span <= 0) 1 else @min(1, (to - tween.start) / span);
+        const t = @min(1, (to - tween.start) / span);
         var value: [3]f64 = undefined;
         for (&value, tween.from, tween.to) |*slot, a, b| slot.* = a + (b - a) * t;
         const body = &stage.bodies.items[tween.body];
         body.values.set(tween.prop, value);
         if (tween.prop == .turn) body.values.set(.attitude, orient.turned(body.turn_base, value));
         if (to >= tween.end) _ = stage.tweens.swapRemove(i) else i += 1;
+    }
+    i = 0;
+    while (i < stage.tours.items.len) {
+        const tour = &stage.tours.items[i];
+        stage.bodies.items[tour.body].values.set(.position, tour.at(to));
+        if (to >= tour.last().time) _ = stage.tours.swapRemove(i) else i += 1;
     }
     stage.orbit();
     for (stage.bodies.items) |*body| stage.follow(body);
@@ -371,9 +378,11 @@ fn leaveTrails(stage: *Stage) void {
     }
 }
 
-/// Goes to another body, by `until` if given, and stays with it.
-pub fn goTo(stage: *Stage, index: u32, goal: u32, until: ?f64) error{OutOfMemory}!void {
-    try stage.set(index, .position, stage.bodies.items[goal].values.get(.position), false, until, false);
+/// Goes to another body, by `until` if given, and stays with it;
+/// `tour` is 0 outside of one.
+pub fn goTo(stage: *Stage, index: u32, goal: u32, until: ?f64, tour: u32) error{OutOfMemory}!void {
+    const place = stage.bodies.items[goal].values.get(.position);
+    if (tour != 0) try stage.tourTo(index, tour, place, false, until) else try stage.set(index, .position, place, false, until);
     if (index != goal and stage.bodies.items[goal].star != null) stage.bodies.items[index].rides = goal;
 }
 
@@ -382,6 +391,22 @@ fn eyePlace(stage: *const Stage) vec.Vec {
     const values = &stage.bodies.items[observer].values;
     const away = mat.apply(orient.toMatrix(values.get(.attitude)), .{ values.get(.backaway)[0], 0, 0 });
     return vec.sub(values.get(.position), away);
+}
+
+/// How the space of a body's own things lies in its frame. That of a body
+/// shown as a dot is its orbit, as the Digistar had it: a circle of a meter
+/// around the origin is the way it goes, and at a meter on +x it is itself.
+pub fn placement(stage: *const Stage, body: *const Body) mat.Affine {
+    const own = mat.scaled(orient.toMatrix(body.values.get(.attitude)), body.values.get(.scale));
+    const place = body.values.get(.position);
+    if (body.rendering == .dot) if (body.star) |star| {
+        const jed = stage.bodies.items[observer].values.get(.date)[0];
+        if (stage.sky.orbit(star, jed)) |way| if (way.stretch()) |stretch| {
+            const toward = vec.scale(way.toward, 1.0 / physical.light_year);
+            return .{ .m = mat.mul(stretch, own), .t = vec.sub(place, toward) };
+        };
+    };
+    return .{ .m = own, .t = place };
 }
 
 /// How the body turns its own things for its rendering, and the lit
@@ -393,7 +418,10 @@ pub fn shown(stage: *const Stage, body: *const Body) ?struct { turn: mat.Mat, li
     const sun = if (vec.normalize(vec.scale(place, -1))) |way| way else sight;
     // The raster disks lie in their x-z plane, and the phased ones
     // are lit from their -x side.
-    const dark = vec.normalize(vec.sub(vec.scale(sight, vec.dot(sun, sight)), sun)) orelse blk: {
+    const across = vec.sub(vec.scale(sight, vec.dot(sun, sight)), sun);
+    // Seen along the Sun's light, as the Sun itself always is, only
+    // rounding errors are left of it.
+    const dark = if (vec.length(across) > 1e-9) vec.normalize(across).? else blk: {
         const other: vec.Vec = if (@abs(sight[2]) < 0.9) .{ 0, 0, 1 } else .{ 1, 0, 0 };
         break :blk vec.normalize(vec.cross(other, sight)).?;
     };
@@ -405,7 +433,7 @@ pub fn shown(stage: *const Stage, body: *const Body) ?struct { turn: mat.Mat, li
 }
 
 pub fn busy(stage: *const Stage) bool {
-    return stage.tweens.items.len > 0;
+    return stage.tweens.items.len > 0 or stage.tours.items.len > 0;
 }
 
 /// Back to the startup values; shape and members stay.
@@ -458,7 +486,7 @@ fn resetSettings(stage: *Stage) void {
 pub fn initBodies(stage: *Stage) void {
     for (stage.bodies.items) |*body| if (body.star != null) {
         body.members.clearRetainingCapacity();
-        body.shape = null;
+        body.give(null);
     };
 }
 
@@ -472,7 +500,7 @@ pub fn addMember(stage: *Stage, parent: u32, child: u32) error{OutOfMemory}!void
 pub fn initialize(stage: *Stage, definitions: bool, memberships: bool) void {
     for (stage.bodies.items) |*body| {
         if (memberships) body.members.clearRetainingCapacity();
-        if (definitions and !body.builtin) body.shape = null;
+        if (definitions and !body.builtin) body.give(null);
     }
 }
 

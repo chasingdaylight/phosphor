@@ -54,6 +54,7 @@ pub fn open(form: *Form, owner: w.Handle, scale: f64, title: [*:0]const u16, siz
     _ = w.RegisterClassExW(&.{
         .procedure = procedure,
         .instance = instance,
+        .icon = w.LoadIconA(instance, w.program_icon),
         .cursor = w.LoadCursorA(null, w.arrow),
         .background = w.dialog_background,
         .name = class_name,
@@ -126,7 +127,7 @@ pub fn rejectInput(form: *Form, box: w.Handle, words: [*:0]const u8) bool {
     return false;
 }
 
-fn at(form: *const Form, length: i32) i32 {
+pub fn at(form: *const Form, length: i32) i32 {
     return @intFromFloat(@round(@as(f64, @floatFromInt(length)) * form.scale));
 }
 
