@@ -1,9 +1,18 @@
 //! What may come next in a command, for completion. The parser is
 //! the authority on what is accepted; this lists what is useful.
 const std = @import("std");
+const shell = @import("shell.zig");
+const act = @import("../show/Action.zig");
 const words = @import("../show/words.zig");
+const DiscProjector = @import("../show/DiscProjector.zig");
 
-pub const Files = enum { shows, pictures, folders };
+pub const Files = enum {
+    shows,
+    pictures,
+    folders,
+    /// What can be edited, listed with the extension.
+    texts,
+};
 
 pub const Next = struct {
     keywords: []const []const u8 = &.{},
@@ -22,14 +31,22 @@ const adjust_keys = [_][]const u8{
     "scale",   "sharp",
 };
 const show_keys = [_][]const u8{
-    "backaway", "brightness", "cartesian", "date",    "galactic",
-    "globals",  "inertial",   "jed",       "message", "obstinate",
-    "precess",  "scale",      "showtime",  "stellar", "zenith",
+    "all",         "backaway",    "bayer",     "blink",     "bodies",
+    "brightness",  "bs",          "cartesian", "celestial", "date",
+    "declination", "definition",  "directory", "distance",  "dm",
+    "draw",        "english",     "flamsteed", "galactic",  "gc",
+    "globals",     "hd",          "inertial",  "info",      "jed",
+    "locals",      "memberships", "message",   "obstinate", "parallax",
+    "parent",      "precess",     "ra",        "resultant", "sao",
+    "scale",       "showtime",    "spectral",  "spherical", "starnumber",
+    "stellar",     "synchronize", "trails",    "update",    "vmag",
+    "zenith",
 };
-const set_keys = [_][]const u8{ "blink", "brightness", "directory", "zenith" };
+const set_keys = [_][]const u8{ "advance", "blink", "brightness", "directory", "showtime", "target", "update", "zenith" };
 const date_keys = [_][]const u8{
-    "rate", "january", "february",  "march",   "april",    "may",      "june",
-    "july", "august",  "september", "october", "november", "december",
+    "now",       "today",   "step",     "rate",     "january", "february",
+    "march",     "april",   "may",      "june",     "july",    "august",
+    "september", "october", "november", "december",
 };
 
 /// `text` as one of `keys`, by the language's rule for abbreviations.
@@ -48,34 +65,20 @@ fn is(found: ?[]const u8, name: []const u8) bool {
     return std.mem.eql(u8, found orelse return false, name);
 }
 
-/// Typed alone in the window, these close it. Only `end` is of the
-/// show language.
-const leaving = [_][]const u8{ "end", "exit", "quit" };
-
-pub fn leaves(line: []const u8) bool {
-    for (leaving) |word| {
-        if (std.ascii.eqlIgnoreCase(line, word)) return true;
-    }
-    return false;
-}
-
 pub fn verbs() []const []const u8 {
     return comptime blk: {
-        const all = std.enums.values(words.Verb);
-        const own = leaving[1..];
-        var names: [all.len + own.len][]const u8 = undefined;
-        @memcpy(names[all.len..], own);
-        for (all, 0..) |verb, i| names[i] = @tagName(verb);
-        const result = names;
-        break :blk &result;
+        const result = words.namesOf(words.Verb) ++ shell.names;
+        break :blk result;
     };
 }
 
 /// What can follow the complete words `before`.
 pub fn after(before: []const []const u8) Next {
     if (before.len == 0) return .{ .keywords = verbs() };
-    const verb = words.match(words.Verb, before[0]) catch return .{};
     const rest = before[1..];
+    if (shell.is(before[0], "cd") or shell.is(before[0], "ls")) return if (rest.len == 0) .{ .files = .folders } else .{};
+    if (shell.is(before[0], "edit")) return if (rest.len == 0) .{ .files = .texts } else .{};
+    const verb = words.match(words.Verb, before[0]) catch return .{};
     return switch (verb) {
         .adjust => adjust(rest),
         .attitude => attitude(rest),
@@ -98,22 +101,52 @@ pub fn after(before: []const []const u8) Next {
             1 => .{ .hint = "<name>" },
             else => .{},
         },
-        .reset, .save => if (rest.len == 0) .{ .objects = true } else .{},
+        .reset, .save, .make => if (rest.len == 0) .{ .objects = true } else .{},
         .set => set(rest),
         .show => show(rest),
-        .date => if (rest.len == 0)
-            .{ .keywords = &date_keys, .hint = "<month> <day>, <year> [<time>], or a Julian date" }
-        else if (is(key(&date_keys, rest[0]), "rate"))
-            .{ .hint = "<days per second>, or <years>y" }
-        else
-            .{ .hint = "<day>, <year> [<hh:mm:ss>]" },
+        .date => date(rest),
+        .body => switch (rest.len) {
+            0 => .{ .objects = true },
+            1 => .{ .keywords = &.{ "rendering", "trail" } },
+            2 => .{ .keywords = if (is(key(&.{ "rendering", "trail" }, rest[1]), "trail")) &.{ "off", "on" } else words.namesOf(act.Rendering) },
+            else => .{},
+        },
+        .diurnal => if (rest.len == 0) .{ .hint = "<times as fast as the Earth turns>" } else .{},
+        .advance => if (rest.len == 0) .{ .hint = "<seconds or m:s>" } else .{},
+        .pause => if (rest.len == 0) .{ .hint = "<seconds>, or nothing" } else .{},
+        .synchronize => if (rest.len == 0) .{ .keywords = &.{ "follow", "ignore", "lock" }, .hint = "<time code>" } else .{},
+        .dials => if (rest.len == 0) .{ .keywords = &.{ "off", "on" }, .hint = "<column> <command>" } else .{ .hint = "<command>" },
+        .output => if (rest.len == 0) .{ .keywords = &.{"stop"}, .hint = "<time>" } else .{},
+        .psun, .pmoon => disc(rest),
         .tour => if (rest.len == 0) .{ .keywords = &.{ "begin", "end" } } else .{},
         .backaway => if (rest.len == 0) .{ .hint = "<distance>[km|au|ly]" } else .{},
         .initialize => if (rest.len == 0) .{ .keywords = &.{ "bodies", "definitions", "memberships" } } else .{},
         .buttons => buttons(rest),
-        .projector => if (rest.len == 0) .{ .keywords = &.{ "beam", "lenscover" } } else .{},
+        .projector => switch (rest.len) {
+            0 => .{ .keywords = &.{ "beam", "lenscover" } },
+            1 => .{ .keywords = if (is(key(&.{ "beam", "lenscover" }, rest[0]), "beam")) &.{ "off", "on" } else &.{ "close", "open" } },
+            else => .{},
+        },
         else => .{},
     };
+}
+
+fn date(rest: []const []const u8) Next {
+    if (rest.len == 0) return .{ .keywords = &date_keys, .hint = "<month> <day>, <year> [<time>], or a Julian date" };
+    const what = key(&date_keys, rest[0]);
+    if (is(what, "now")) return .{};
+    if (is(what, "today")) return if (rest.len == 1) .{ .hint = "<local time as hh:mm>, or nothing for midnight" } else .{};
+    if (is(what, "rate")) return .{ .hint = "<days per second>, or <years>y" };
+    if (is(what, "step")) return .{ .hint = "<days>, or <years>y; /clock <seconds> repeats it" };
+    return .{ .hint = "<day>, <year> [<hh:mm:ss>]" };
+}
+
+/// The projectors for the Sun and the Moon.
+fn disc(rest: []const []const u8) Next {
+    if (rest.len == 0) return .{ .keywords = comptime words.namesOf(DiscProjector.Setting) ++ .{ "autoiris", "beam", "elevator", "reset", "status" } };
+    if (is(rest[0], "elevator")) return .{ .keywords = &.{ "down", "up" } };
+    if (is(rest[0], "autoiris") or is(rest[0], "beam")) return .{ .keywords = &.{ "off", "on" } };
+    return if (is(rest[0], "reset") or is(rest[0], "status")) .{} else .{ .hint = "<number>" };
 }
 
 fn adjust(rest: []const []const u8) Next {
@@ -143,6 +176,7 @@ fn adjust(rest: []const []const u8) Next {
     if (is(what, "sharp") or is(what, "blink")) return .{ .keywords = &.{ "on", "off" } };
     if (is(what, "brightness")) return .{ .hint = "<percent>" };
     if (is(what, "parameter")) return .{ .hint = "<0 to 1>" };
+    if (is(what, "depth")) return .{ .hint = "<number>, without effect" };
     if (is(what, "focus")) return .{ .hint = "<0 (softest) to 3 (sharp)>" };
     return .{ .hint = "<number>" };
 }
@@ -165,8 +199,7 @@ fn goto(rest: []const []const u8) Next {
     const kind = key(&kinds, rest[0]);
     if (is(kind, "stop")) return .{};
     if (is(kind, "object")) return if (rest.len == 1) .{ .objects = true } else .{};
-    if (is(kind, "spherical")) return .{ .hint = "<ra hours> <dec> <distance>" };
-    const hint = if (is(kind, "relative")) "<forward> <left> <up>" else "<x> <y> <z>";
+    const hint = if (is(kind, "relative")) "<forward> <left> <up>" else if (is(kind, "spherical")) "<ra hours> <dec> <distance>" else "<x> <y> <z>";
     return if (rest.len == 1) .{ .keywords = &.{"rate"}, .hint = hint } else .{ .hint = hint };
 }
 
@@ -185,24 +218,30 @@ fn set(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &set_keys };
     const what = key(&set_keys, rest[0]);
     if (is(what, "directory")) return if (rest.len == 1) .{ .files = .folders } else .{};
-    if (is(what, "brightness")) return .{ .hint = "<percent>" };
+    if (is(what, "brightness")) return if (rest.len == 1) .{ .keywords = &.{"trails"}, .hint = "<percent>" } else .{ .hint = "<percent>" };
+    if (is(what, "advance")) return .{ .hint = "<seconds>" };
+    if (is(what, "showtime")) return .{ .hint = "<seconds or m:s>" };
+    if (is(what, "update")) return .{ .hint = "<milliseconds>" };
+    if (is(what, "target")) return if (rest.len == 1) .{ .objects = true } else .{};
     if (is(what, "blink")) return .{ .hint = "<group> <period> <on time> <offset>" };
     return .{ .keywords = if (rest.len == 1) &.{"rate"} else &.{}, .hint = "<yaw> <pitch> <roll>" };
 }
 
 fn show(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &show_keys };
+    const what = key(&show_keys, rest[0]) orelse return .{};
+    if (std.meta.stringToEnum(act.StarReport, what) != null) return if (rest.len == 1) .{ .keywords = &.{"star"} } else .{ .hint = "<star, as vega or tau cet>" };
     if (rest.len > 1) return .{};
-    const what = key(&show_keys, rest[0]);
     if (is(what, "message")) return .{ .hint = "'<text>'" };
-    for ([_][]const u8{ "brightness", "cartesian", "inertial", "scale" }) |name| {
+    if (is(what, "date")) return .{ .keywords = &.{"rate"} };
+    for ([_][]const u8{ "all", "brightness", "cartesian", "celestial", "definition", "inertial", "memberships", "parent", "resultant", "scale", "spherical" }) |name| {
         if (is(what, name)) return .{ .objects = true };
     }
     return .{};
 }
 
 fn buttons(rest: []const []const u8) Next {
-    const jobs = [_][]const u8{ "clear", "label", "level", "object", "pause", "play" };
+    const jobs = [_][]const u8{ "body", "clear", "label", "level", "object", "pause", "play" };
     if (rest.len == 0) return .{ .keywords = &.{ "all", "level", "off", "on" }, .hint = "<level>, <button>" };
     var numbers: usize = 0;
     while (numbers < rest.len and std.ascii.isDigit(rest[numbers][0])) numbers += 1;
@@ -212,6 +251,7 @@ fn buttons(rest: []const []const u8) Next {
     const more = rest.len - numbers - 1;
     if (is(job, "play") and more == 0) return .{ .files = .shows };
     if (is(job, "label") and more == 0) return .{ .hint = "'<three rows of six characters>'" };
+    if (is(job, "body")) return if (more == 0) .{ .objects = true } else if (more == 1) .{ .keywords = &.{ "dot", "orrery", "trail" } } else .{};
     if (is(job, "object")) return if (more == 0) .{ .objects = true } else if (more == 1) .{ .keywords = &frames } else .{};
     return .{};
 }
@@ -224,8 +264,13 @@ pub fn qualifiers(first: []const u8) []const []const u8 {
         .attitude => &.{ "until", "object", "relative" },
         .goto => &.{ "until", "object" },
         .face => &.{ "until", "object", "roll" },
-        .date => &.{ "until", "relative" },
-        .set => &.{"until"},
+        .date => &.{ "until", "relative", "clock" },
+        .diurnal => &.{ "until", "relative" },
+        .advance => &.{ "pause", "wait" },
+        .synchronize => &.{"wait"},
+        .output => &.{"continuous"},
+        .dials => &.{"object"},
+        .set => &.{ "until", "pause", "wait" },
         .play => &.{"clock"},
         .show => &.{ "object", "terminal", "dome" },
         .clear => &.{ "terminal", "dome" },
@@ -235,11 +280,11 @@ pub fn qualifiers(first: []const u8) []const []const u8 {
 
 /// What follows a qualifier.
 pub fn afterQualifier(name: []const u8) Next {
-    const all = [_][]const u8{ "until", "object", "dome", "terminal", "clock", "roll", "relative" };
+    const all = [_][]const u8{ "until", "object", "dome", "terminal", "clock", "roll", "relative", "pause", "wait", "continuous" };
     const what = key(&all, name);
     if (is(what, "object")) return .{ .objects = true };
     if (is(what, "until")) return .{ .hint = "+<seconds>" };
-    if (is(what, "clock")) return .{ .hint = "<speed, 1 is normal>" };
+    if (is(what, "clock")) return .{ .hint = "<speed, 1 is normal>, or for date step <seconds>" };
     if (is(what, "roll")) return .{ .hint = "<heading>" };
     if (is(what, "dome") or is(what, "terminal")) return .{ .hint = "<slot>" };
     return .{};

@@ -3,6 +3,8 @@ const orient = @import("../attitude.zig");
 const calendar = @import("../calendar.zig");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
+const Library = @import("../Library.zig");
+const Player = @import("../Player.zig");
 const Stage = @import("../Stage.zig");
 const mat = @import("../../render/mat.zig");
 
@@ -50,7 +52,7 @@ test "parse: relative motion, face, blink and text" {
     try testing.expect(spin.prop == .turn_rate);
     const face = (try parser.parse(try lex.split(a, "face obj sun/o comet/roll 0"))).action.face;
     try testing.expectEqualStrings("sun", face.goal.object);
-    try testing.expectEqual(@as(?f64, 0), face.roll);
+    try testing.expectEqual(0, face.roll.?.angle);
     const text = (try parser.parse(try lex.split(a, "adj t def char ' HELLO '"))).action.characters;
     try testing.expectEqualStrings(" HELLO ", text.text);
     const group = (try parser.parse(try lex.split(a, "set blink 2 0.5 0.25 0.1"))).action.blink_group;
@@ -96,4 +98,22 @@ test "stage: relative turns and drifts, facing and blinking" {
     try testing.expect(!stage.blinkedOff(&stage.bodies.items[rock]));
     stage.advance(6.75);
     try testing.expect(stage.blinkedOff(&stage.bodies.items[rock]));
+}
+
+test "player: stop ends the other files, not the one that says it" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var library: Library = .init(testing.allocator, testing.io, ".", ".");
+    defer library.deinit();
+    var player: Player = try .init(arena.allocator(), &library, .{ .latitude = 0, .longitude = 0 });
+    try player.playText("long", " dec g ship\n1:00 end\n");
+    try player.playText("short", "1 stop\n adj ship bri 40\n9 end\n");
+    try player.advance(2);
+    try testing.expectEqual(@as(usize, 1), player.playing());
+    try testing.expectEqual(@as(f64, 40), player.stage.bodies.items[player.stage.find("ship").?].values.get(.brightness)[0]);
+    player.holds = true;
+    try player.command("pause");
+    try player.command("stop");
+    try testing.expect(!player.paused);
+    try testing.expectEqual(@as(usize, 0), player.playing());
 }

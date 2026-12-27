@@ -1,6 +1,6 @@
 //! An off-screen picture to draw panes, text and pixels on.
 const std = @import("std");
-const w = @import("win32.zig");
+const w = @import("win32/constants.zig");
 const Box = @import("Box.zig");
 
 const Canvas = @This();
@@ -54,7 +54,7 @@ pub fn deinit(canvas: *Canvas) void {
 
 /// A font whose lines are `height` pixels tall.
 pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
-    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, if (bold) 700 else 400, 0, 0, 0, 0, 0, 0, 5, 1, "Consolas") orelse return error.WindowSystem;
+    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, if (bold) w.font.bold else w.font.normal, 0, 0, 0, 0, 0, 0, w.font.smooth, w.font.fixed_pitch, "Consolas") orelse return error.WindowSystem;
     const before = w.SelectObject(canvas.context, handle);
     defer _ = w.SelectObject(canvas.context, before);
     var size: w.Point = .{};

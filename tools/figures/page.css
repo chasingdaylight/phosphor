@@ -1,0 +1,243 @@
+#range {
+  display: block;
+  font-size: 14px;
+}
+#range input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+#names {
+  max-height: 34vh;
+}
+.space {
+  flex: 1;
+}
+#panels {
+  --big: max(380px, min(calc(100vh - 100px), calc(100vw - 580px)));
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) var(--big) minmax(
+      150px,
+      calc((var(--big) - (var(--sets) - 1) * 10px - var(--sets) * 78px) / var(--sets))
+    );
+  gap: 14px;
+  justify-content: center;
+  align-items: start;
+}
+#side {
+  padding: 0 2px;
+}
+#side > * {
+  margin: 0 0 12px;
+}
+#side p {
+  color: var(--dim);
+  font-size: 13px;
+}
+#base {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#base .panel {
+  width: 100%;
+}
+#base .cap {
+  min-height: 0;
+  padding: 4px 8px;
+}
+#base .cap b {
+  font-size: 14px;
+}
+#base .cap span {
+  font-size: 12px;
+}
+#base button {
+  padding: 2px 8px;
+  font-size: 12px;
+  align-self: flex-start;
+}
+#base > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 900px) {
+  #panels {
+    --big: calc(100vw - 40px);
+    grid-template-columns: 1fr;
+  }
+  #base {
+    flex-direction: row;
+  }
+  #base > div {
+    flex: 1;
+  }
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+  text-align: left;
+  border: 3px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.panel:hover {
+  border-color: #5a6785;
+}
+.panel canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.cap {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  min-height: 62px;
+}
+.cap b {
+  font-size: 16px;
+}
+.cap span {
+  color: var(--dim);
+  display: block;
+  font-size: 13px;
+}
+.groups {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 8px;
+  margin-top: 8px;
+  align-items: start;
+}
+.groups button {
+  padding: 1px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.groups div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.groups input {
+  width: 17px;
+  height: 17px;
+  margin: 3px 2px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.groups input.hot,
+.groups input:hover {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+.big canvas {
+  cursor: pointer;
+  touch-action: none;
+}
+#side .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+#side .row button {
+  padding: 3px 9px;
+  font-size: 13px;
+}
+#foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin: 14px 0;
+  color: var(--dim);
+}
+#note {
+  flex: 1;
+  min-width: 260px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+#all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.tile {
+  padding: 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  overflow: hidden;
+}
+.tile canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--panel);
+  border-radius: 5px;
+}
+.tile.now {
+  border-color: var(--text);
+}
+.tile i {
+  font-style: normal;
+  color: var(--pick);
+  display: block;
+}
+.hint {
+  color: var(--dim);
+}
+#show .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+  margin-bottom: 14px;
+  color: var(--dim);
+}
+#show label input {
+  vertical-align: middle;
+}
+#figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--size));
+  gap: 12px;
+  justify-content: center;
+}
+.finished {
+  padding: 0 0 6px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.finished canvas {
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: 6px;
+}
+#credits {
+  padding: 0 18px 18px;
+  color: var(--dim);
+}
+#credits a {
+  color: var(--pick);
+}
+#credits p,
+#credits pre {
+  max-width: 900px;
+  white-space: pre-wrap;
+}

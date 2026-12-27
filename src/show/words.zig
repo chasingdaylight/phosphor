@@ -41,6 +41,17 @@ pub const Verb = enum {
     tour,
 };
 
+/// The keywords of enum `E`.
+pub fn namesOf(comptime E: type) []const []const u8 {
+    return comptime blk: {
+        const tags = std.enums.values(E);
+        var names: [tags.len][]const u8 = undefined;
+        for (&names, tags) |*name, tag| name.* = @tagName(tag);
+        const result = names;
+        break :blk &result;
+    };
+}
+
 /// The keyword of enum `E` that `word` abbreviates, case ignored. A
 /// word longer than a keyword matches it too (`definitions`).
 pub fn match(comptime E: type, word: []const u8) MatchError!E {

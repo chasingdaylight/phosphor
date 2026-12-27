@@ -1,6 +1,7 @@
 //! `phosphor render OUT.png [options] MODEL...`: a still dome master
 //! of models seen from the origin.
 const std = @import("std");
+const limits = @import("../constants/limits.zig");
 const Image = @import("../render/Image.zig");
 const Model = @import("../model/Model.zig");
 const View = @import("../render/View.zig");
@@ -46,7 +47,7 @@ fn vector(args: []const []const u8, at: *usize) ArgError![3]f64 {
 }
 
 pub fn readModel(gpa: std.mem.Allocator, io: std.Io, path: []const u8) !Model {
-    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(1 << 30));
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(limits.file_bytes));
     defer gpa.free(bytes);
     return if (std.ascii.endsWithIgnoreCase(path, ".vla")) vla.parse(gpa, bytes) else vl.parse(gpa, bytes);
 }
@@ -76,7 +77,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, args: []cons
             try options.models.append(gpa, arg);
         }
     }
-    if (options.size == 0 or options.size > 16384 or options.focus <= 0) return error.BadNumber;
+    if (options.size == 0 or options.size > limits.picture or options.focus <= 0) return error.BadNumber;
     const view: View = try .init(options.up, options.front, options.fov, options.size);
     var image: Image = try .init(gpa, options.size);
     defer image.deinit(gpa);

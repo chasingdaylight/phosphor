@@ -5,6 +5,8 @@
 const std = @import("std");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
+const clock = @import("../sky/clock.zig");
+const precession = @import("../sky/precession.zig");
 
 fn radians(degrees: f64) f64 {
     return std.math.degreesToRadians(degrees);
@@ -34,6 +36,23 @@ pub fn turned(angles: [3]f64, turn: [3]f64) [3]f64 {
     return fromMatrix(mat.mul(toMatrix(angles), toMatrix(turn)));
 }
 
+/// Angles on the equator of a date to those on that of J2000.
+pub fn fromDate(angles: [3]f64, jed: f64) [3]f64 {
+    return fromMatrix(mat.mul(precession.toJ2000(clock.centuriesAt(jed)), toMatrix(angles)));
+}
+
+/// The opposite.
+pub fn toDate(angles: [3]f64, jed: f64) [3]f64 {
+    return fromMatrix(mat.mul(mat.transpose(precession.toJ2000(clock.centuriesAt(jed))), toMatrix(angles)));
+}
+
+/// The same angles, each within half a turn of the wanted one.
+pub fn near(angles: [3]f64, wanted: [3]f64) [3]f64 {
+    var moved = angles;
+    for (&moved, wanted) |*angle, goal| angle.* += 360 * @round((goal - angle.*) / 360);
+    return moved;
+}
+
 /// Right ascension and declination of a direction; null for zero.
 pub fn toward(direction: vec.Vec) ?[2]f64 {
     const d = vec.normalize(direction) orelse return null;
@@ -41,6 +60,13 @@ pub fn toward(direction: vec.Vec) ?[2]f64 {
         std.math.radiansToDegrees(std.math.atan2(d[1], d[0])),
         std.math.radiansToDegrees(std.math.asin(std.math.clamp(d[2], -1, 1))),
     };
+}
+
+/// The opposite: `distance` along right ascension and declination.
+pub fn away(ra: f64, dec: f64, distance: f64) vec.Vec {
+    const a = radians(ra);
+    const d = radians(dec);
+    return vec.scale(.{ @cos(d) * @cos(a), @cos(d) * @sin(a), @sin(d) }, distance);
 }
 
 /// The attitude a fraction `t` of the shortest way from `a` to `b`.

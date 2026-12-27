@@ -76,9 +76,10 @@ class PhosphorScene(bpy.types.PropertyGroup):
         update=changed,
         description='The frame at which the show begins',
     )
+    # These two as in src/constants/theater.zig.
     exposure: FloatProperty(
         name='Brightness',
-        default=100,
+        default=75,
         min=0,
         soft_max=400,
         subtype='PERCENTAGE',
@@ -87,7 +88,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
     )
     width: FloatProperty(
         name='Beam Width',
-        default=100,
+        default=60,
         min=10,
         max=400,
         subtype='PERCENTAGE',

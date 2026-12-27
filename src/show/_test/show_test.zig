@@ -56,6 +56,38 @@ test "value: angles and distances" {
     try testing.expectEqual(list.len, at);
 }
 
+test "value: m is a mile, and units may be shortened" {
+    const light_year = 9.460528404879359e15;
+    for ([_]struct { []const []const u8, f64 }{
+        .{ &.{"1.5e6m"}, 1.5e6 * 1609.344 }, .{ &.{ "2", "miles" }, 2 * 1609.344 }, .{ &.{"3mi"}, 3 * 1609.344 },
+        .{ &.{"4k"}, 4000 },                 .{ &.{"1a"}, 149597870700 },           .{ &.{ "1", "L" }, light_year },
+        .{ &.{"1"}, light_year },
+    }) |case| {
+        var at: usize = 0;
+        try testing.expectApproxEqRel(case[1] / light_year, value.distance(case[0], &at).?, 1e-9);
+        try testing.expectEqual(case[0].len, at);
+    }
+    var at: usize = 0;
+    try testing.expect(value.distance(&.{"5mm"}, &at) == null);
+}
+
+test "value: angles within half a turn" {
+    for ([_][2]f64{ .{ -219, 141 }, .{ 180, 180 }, .{ -180, -180 }, .{ 540, 180 }, .{ 725, 5 }, .{ 300, -60 } }) |case| {
+        try testing.expectApproxEqAbs(case[1], value.wrapped(case[0]), 1e-9);
+    }
+}
+
+test "lex: a command goes on after a qualifier" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const line = try lex.split(arena.allocator(), "goto cart /relative 1 /o ship 2 3 /roll rate 5 /u +2");
+    try testing.expectEqual(5, line.words.len);
+    try testing.expectEqualStrings("3", line.words[4]);
+    try testing.expectEqualStrings("ship", line.option(.object).?.args[0]);
+    try testing.expectEqualStrings("5", line.option(.roll).?.args[1]);
+    try testing.expectEqualStrings("+2", line.option(.until).?.args[0]);
+}
+
 const includes = struct {
     fn read(_: *anyopaque, _: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?[]const u8 {
         return if (std.mem.eql(u8, name, "rain")) "+1\tdraw st drop\n+1\terase st drop\nend\n" else null;
@@ -80,7 +112,27 @@ test "script: clock, until and includes" {
     try testing.expectEqual(@as(u32, 6), script.problems[0].line);
 }
 
+test "lex: a file name goes on to the next blank" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][2][]const u8{
+        .{ "adj t def pic objects/t-horns /u +2", "objects/t-horns" },
+        .{ "play data/dome /clock 2", "data/dome" },
+        .{ "set dir /dsuser/p", "/dsuser/p" },
+        .{ "buttons 1 2 play a/o", "a/o" },
+        .{ "play /clock 2 ship", "ship" },
+    }) |case| {
+        const line = try lex.split(arena.allocator(), case[0]);
+        try testing.expectEqualStrings(case[1], line.words[line.words.len - 1]);
+    }
+    // Of two qualifiers of a kind the last one counts.
+    const twice = try lex.split(arena.allocator(), "g c 1 2 3/u +8/o ship/ until +40");
+    try testing.expectEqualStrings("+40", twice.option(.until).?.args[0]);
+}
+
 const Stage = @import("../Stage.zig");
+
+// cspell:ignore xyzzy
 
 test "stage: a gradual change, a rate and a chained tour" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);

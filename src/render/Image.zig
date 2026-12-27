@@ -1,6 +1,8 @@
 //! A square of accumulated beam energy, one value per pixel.
 const std = @import("std");
 
+const cover = @import("../gpu/cover.zig");
+
 const Image = @This();
 
 size: u32,
@@ -19,6 +21,16 @@ pub fn deinit(image: *Image, gpa: std.mem.Allocator) void {
 pub fn row(image: *Image, y: u32) []f32 {
     const start = @as(usize, y) * image.size;
     return image.energy[start..][0..image.size];
+}
+
+/// Darkens a dome master by the shadow of the lens cover.
+pub fn shade(image: *Image, lids: cover.Lids) void {
+    if (lids.away > 0) return;
+    const half = @as(f32, @floatFromInt(image.size)) / 2;
+    for (0..image.size) |y| {
+        const up = (@as(f32, @floatFromInt(y)) + 0.5) / half - 1;
+        for (image.row(@intCast(y)), 0..) |*energy, x| energy.* *= cover.past(lids, (@as(f32, @floatFromInt(x)) + 0.5) / half - 1, up);
+    }
 }
 
 /// The pixel range [first, last) that centers within `reach` of

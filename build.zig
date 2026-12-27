@@ -10,9 +10,11 @@ pub fn build(b: *std.Build) void {
     });
     const shaders = compileShaders(b);
     mod.addAnonymousImport("shaders.spv", .{ .root_source_file = shaders });
+    mod.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });
     const options = b.addOptions();
     options.addOption([]const u8, "version", @import("build.zig.zon").version);
     mod.addOptions("build_options", options);
+    mod.addAnonymousImport("license", .{ .root_source_file = b.path("LICENSE") });
     const exe = b.addExecutable(.{ .name = "phosphor", .root_module = mod, .win32_manifest = b.path("src/gui/phosphor.manifest") });
     b.installArtifact(exe);
 
@@ -22,6 +24,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_mod.addAnonymousImport("shaders.spv", .{ .root_source_file = shaders });
+    test_mod.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });
+    test_mod.addAnonymousImport("license", .{ .root_source_file = b.path("LICENSE") });
     const tests = b.addTest(.{ .root_module = test_mod });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }
@@ -42,6 +46,11 @@ fn compileShaders(b: *std.Build) std.Build.LazyPath {
             .optimize = .fast,
         }),
     });
+    // A module does not import files from outside its own folder.
+    object.root_module.addAnonymousImport("display", .{ .root_source_file = b.path("src/constants/display.zig") });
+    object.root_module.addAnonymousImport("erf", .{ .root_source_file = b.path("src/constants/erf.zig") });
+    object.root_module.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });
+    object.root_module.addAnonymousImport("theater_light", .{ .root_source_file = b.path("src/constants/theater_light.zig") });
     b.step("shaders", "Write the shaders to zig-out/shaders.spv").dependOn(&b.addInstallFile(object.getEmittedBin(), "shaders.spv").step);
     return object.getEmittedBin();
 }

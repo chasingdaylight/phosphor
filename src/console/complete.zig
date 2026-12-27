@@ -2,6 +2,7 @@
 //! be, and how it is written.
 const std = @import("std");
 const grammar = @import("grammar.zig");
+const catalog = @import("../objects/catalog.zig");
 const lex = @import("../show/lex.zig");
 const Player = @import("../show/Player.zig");
 const Library = @import("../show/Library.zig");
@@ -130,7 +131,7 @@ const Folder = struct {
     folders: []const []const u8 = &.{},
 };
 
-fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []const []const u8) error{OutOfMemory}!Folder {
+fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []const []const u8, whole: bool) error{OutOfMemory}!Folder {
     var dir = std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true }) catch return .{};
     defer dir.close(io);
     var files: std.ArrayList([]const u8) = .empty;
@@ -145,8 +146,8 @@ fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []co
         }
         for (extensions) |extension| {
             if (!std.ascii.endsWithIgnoreCase(entry.name, extension)) continue;
-            const stem = try arena.dupe(u8, entry.name[0 .. entry.name.len - extension.len]);
-            // A model is often there both as `.vla` and as `.vl`.
+            const stem = try arena.dupe(u8, if (whole) entry.name else entry.name[0 .. entry.name.len - extension.len]);
+            // Many are there both as a text and compiled.
             if (!(try seen.getOrPut(arena, stem)).found_existing) try files.append(arena, stem);
             break;
         }
@@ -175,11 +176,12 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
     list.prefix = written;
     if (base) |folder| {
         const found = try read(list.arena, library.io, folder, switch (files) {
-            .shows => &.{".sfa"},
+            .shows => &.{ ".sfa", ".sf" },
             .pictures => &.{ ".vla", ".vl", ".afa", ".af" },
             .folders => &.{},
-        });
-        for (found.files) |name| try list.add(name, name, if (files == .shows) .show else .picture);
+            .texts => &Library.text_extensions,
+        }, files == .texts);
+        for (found.files) |name| try list.add(name, name, if (files == .pictures) .picture else .show);
         for (found.folders) |name| {
             const marked = try std.mem.concat(list.arena, u8, &.{ name, "/" });
             try list.add(marked, marked, .folder);
@@ -192,14 +194,23 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
     }
 }
 
-/// Objects in use first, then those of the standard library.
+/// Objects in use first, then the standard ones, of the library's folder
+/// and built in.
 fn objects(list: *List, player: *Player) error{OutOfMemory}!void {
     var names: std.ArrayList([]const u8) = .empty;
-    for (player.stage.bodies.items[1..]) |body| try names.append(list.arena, body.name);
+    for (player.stage.bodies.items[1..]) |body| {
+        const theirs = body.owner != null and body.owner != Player.live;
+        if (body.name.len > 0 and !theirs) try names.append(list.arena, body.name);
+    }
     std.mem.sort([]const u8, names.items, {}, Lower.lessThan);
     for (names.items) |name| try list.add(name, name, .object);
-    const standard = try read(list.arena, player.library.io, player.library.ad, &.{ ".vla", ".vl" });
-    for (standard.files) |name| {
-        if (player.stage.find(name) == null) try list.add(name, name, .object);
-    }
+    const standard = try read(list.arena, player.library.io, player.library.ad, &.{ ".vla", ".vl" }, false);
+    var all: std.ArrayList([]const u8) = .empty;
+    var found: std.StringHashMapUnmanaged(void) = .empty;
+    for ([_][]const []const u8{ standard.files, catalog.names() }) |each| for (each) |name| {
+        if ((try found.getOrPut(list.arena, try std.ascii.allocLowerString(list.arena, name))).found_existing) continue;
+        if (player.stage.find(name) == null) try all.append(list.arena, name);
+    };
+    std.mem.sort([]const u8, all.items, {}, Lower.lessThan);
+    for (all.items) |name| try list.add(name, name, .object);
 }

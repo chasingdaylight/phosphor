@@ -1,0 +1,258 @@
+//! Lines of text that fill a box from its bottom up, wrapped. They can be
+//! scrolled, and selected to be copied. A source of lines has `len()` and
+//! `get(index) Line`.
+const std = @import("std");
+const Box = @import("Box.zig");
+const Canvas = @import("Canvas.zig");
+const theme = @import("theme.zig");
+
+const TextView = @This();
+
+pub const Line = struct { color: Canvas.Color, text: []const u8 };
+
+/// Between two characters.
+const Place = struct {
+    line: usize,
+    byte: usize,
+
+    fn before(place: Place, other: Place) bool {
+        return if (place.line == other.line) place.byte < other.byte else place.line < other.line;
+    }
+};
+
+const Row = struct { line: usize, start: usize, end: usize };
+
+/// What the mouse holds.
+const Held = enum { nothing, text, bar };
+
+font: Canvas.Font,
+/// Where the rows were drawn last, and the scroll bar right of them.
+box: Box = .{},
+bar: Box = .{},
+/// Rows scrolled back.
+scroll: usize = 0,
+/// Lines kept to go back to.
+limit: usize = std.math.maxInt(usize),
+/// Lines there were when last drawn.
+known: usize = 0,
+/// Where a selection began, and where it ends now.
+from: Place = .{ .line = 0, .byte = 0 },
+to: Place = .{ .line = 0, .byte = 0 },
+held: Held = .nothing,
+
+fn rowsOf(length: usize, columns: usize) usize {
+    return @max(1, std.math.divCeil(usize, length, columns) catch 1);
+}
+
+fn columnsOf(view: *const TextView) usize {
+    return @intCast(@max(1, @divTrunc(view.box.width, view.font.width)));
+}
+
+fn roomOf(view: *const TextView) usize {
+    return @intCast(@max(0, @divTrunc(view.box.height, view.font.height)));
+}
+
+/// The oldest line that is kept.
+fn firstOf(view: *const TextView, source: anytype) usize {
+    return source.len() -| view.limit;
+}
+
+/// Rows from the newest up.
+fn Rows(comptime Source: type) type {
+    return struct {
+        source: Source,
+        columns: usize,
+        first: usize,
+        line: usize,
+        part: usize = 0,
+
+        fn next(rows: *@This()) ?Row {
+            if (rows.part == 0) {
+                if (rows.line <= rows.first) return null;
+                rows.line -= 1;
+                rows.part = rowsOf(rows.source.get(rows.line).text.len, rows.columns);
+            }
+            rows.part -= 1;
+            const length = rows.source.get(rows.line).text.len;
+            const start = @min(rows.part * rows.columns, length);
+            return .{ .line = rows.line, .start = start, .end = @min(start + rows.columns, length) };
+        }
+    };
+}
+
+fn rowsFrom(view: *const TextView, source: anytype) Rows(@TypeOf(source)) {
+    return .{ .source = source, .columns = view.columnsOf(), .first = view.firstOf(source), .line = source.len() };
+}
+
+/// Rows that the lines take, up to `most`, if they are `width` wide.
+pub fn count(view: *const TextView, source: anytype, width: i32, most: usize) usize {
+    const columns: usize = @intCast(@max(1, @divTrunc(width, view.font.width)));
+    var rows: usize = 0;
+    var line = source.len();
+    while (line > view.firstOf(source) and rows < most) {
+        line -= 1;
+        rows += rowsOf(source.get(line).text.len, columns);
+    }
+    return @min(rows, most);
+}
+
+fn total(view: *const TextView, source: anytype) usize {
+    return view.count(source, view.box.width, std.math.maxInt(usize));
+}
+
+/// Up is positive.
+pub fn scrollBy(view: *TextView, source: anytype, rows: i64) void {
+    const most: i64 = @intCast(view.total(source) -| view.roomOf());
+    view.scroll = @intCast(std.math.clamp(@as(i64, @intCast(view.scroll)) + rows, 0, most));
+}
+
+/// Up is positive.
+pub fn page(view: *TextView, source: anytype, pages: i64) void {
+    view.scrollBy(source, pages * @as(i64, @intCast(@max(view.roomOf(), 2) - 1)));
+}
+
+/// Draws the rows into `box`, and the bar into `bar` if there are more.
+pub fn draw(view: *TextView, canvas: *Canvas, box: Box, bar: Box, source: anytype) void {
+    view.box = box;
+    view.bar = bar;
+    // What one has scrolled back to stays where it is.
+    if (view.scroll > 0) for (@min(view.known, source.len())..source.len()) |line| {
+        view.scroll += rowsOf(source.get(line).text.len, view.columnsOf());
+    };
+    if (source.len() < view.known) view.clear();
+    view.known = source.len();
+    view.scrollBy(source, 0);
+
+    const font = view.font;
+    var rows = view.rowsFrom(source);
+    for (0..view.scroll) |_| _ = rows.next();
+    var y = box.bottom();
+    for (0..view.roomOf()) |_| {
+        const row = rows.next() orelse break;
+        y -= font.height;
+        const line = source.get(row.line);
+        if (view.selectedIn(row)) |it| canvas.fill(.{
+            .x = box.x + @as(i32, @intCast(it[0] - row.start)) * font.width,
+            .y = y,
+            .width = @max(@as(i32, @intCast(it[1] - it[0])) * font.width, @divTrunc(font.width, 2)),
+            .height = font.height,
+        }, theme.selection);
+        canvas.text(font, box.x, y, box, line.color, line.text[row.start..row.end]);
+    }
+    if (view.thumb(source)) |now| {
+        canvas.fill(bar, theme.panel);
+        canvas.fill(now, if (view.held == .bar) theme.faint else theme.edge);
+    }
+}
+
+/// The part of the bar that shows where one is; null if all rows fit.
+fn thumb(view: *const TextView, source: anytype) ?Box {
+    const all = view.total(source);
+    const room = view.roomOf();
+    if (all <= room or view.bar.height <= 0) return null;
+    const high: f64 = @floatFromInt(view.bar.height);
+    const tall = @min(high, @max(@as(f64, @floatFromInt(view.font.height)), high * @as(f64, @floatFromInt(room)) / @as(f64, @floatFromInt(all))));
+    const up = @as(f64, @floatFromInt(view.scroll)) / @as(f64, @floatFromInt(all - room));
+    return .{ .x = view.bar.x, .y = view.bar.y + @as(i32, @intFromFloat((high - tall) * (1 - up))), .width = view.bar.width, .height = @intFromFloat(tall) };
+}
+
+fn pullBar(view: *TextView, source: anytype, y: i32) void {
+    const now = view.thumb(source) orelse return;
+    const way: f64 = @floatFromInt(@max(view.bar.height - now.height, 1));
+    const down = @as(f64, @floatFromInt(y - view.bar.y - @divTrunc(now.height, 2))) / way;
+    const most: f64 = @floatFromInt(view.total(source) - view.roomOf());
+    view.scroll = @intFromFloat(@round(most * (1 - std.math.clamp(down, 0, 1))));
+}
+
+/// The place nearest to a point; null if there are no rows.
+fn placeAt(view: *const TextView, source: anytype, x: i32, y: i32) ?Place {
+    const room = view.roomOf();
+    if (room == 0) return null;
+    const up = std.math.clamp(@divFloor(view.box.bottom() - 1 - y, view.font.height), 0, @as(i32, @intCast(room - 1)));
+    var rows = view.rowsFrom(source);
+    var found: ?Row = null;
+    for (0..view.scroll + @as(usize, @intCast(up)) + 1) |_| found = rows.next() orelse break;
+    const row = found orelse return null;
+    const across = @divFloor(x - view.box.x + @divTrunc(view.font.width, 2), view.font.width);
+    return .{ .line = row.line, .byte = @min(row.start + @as(usize, @intCast(@max(across, 0))), row.end) };
+}
+
+/// The mouse button goes down: on the bar, or where a selection begins.
+/// False if that is beside both.
+pub fn press(view: *TextView, source: anytype, x: i32, y: i32) bool {
+    if (view.bar.holds(x, y) and view.thumb(source) != null) {
+        view.held = .bar;
+        view.pullBar(source, y);
+        return true;
+    }
+    view.clear();
+    if (!view.box.holds(x, y)) return false;
+    view.from = view.placeAt(source, x, y) orelse return false;
+    view.to = view.from;
+    view.held = .text;
+    return true;
+}
+
+/// The mouse moved with the button down. Beyond the box the text scrolls by a
+/// row each time.
+pub fn drag(view: *TextView, source: anytype, x: i32, y: i32) void {
+    switch (view.held) {
+        .nothing => {},
+        .bar => view.pullBar(source, y),
+        .text => {
+            if (y < view.box.y) view.scrollBy(source, 1);
+            if (y >= view.box.bottom()) view.scrollBy(source, -1);
+            view.to = view.placeAt(source, x, y) orelse return;
+        },
+    }
+}
+
+pub fn clear(view: *TextView) void {
+    view.to = view.from;
+}
+
+pub fn selectAll(view: *TextView, source: anytype) void {
+    if (source.len() == 0) return;
+    const last = source.len() - 1;
+    view.from = .{ .line = view.firstOf(source), .byte = 0 };
+    view.to = .{ .line = last, .byte = source.get(last).text.len };
+}
+
+fn ends(view: *const TextView) ?[2]Place {
+    if (view.from.before(view.to)) return .{ view.from, view.to };
+    if (view.to.before(view.from)) return .{ view.to, view.from };
+    return null;
+}
+
+/// The part of a line that is selected.
+fn within(selected: [2]Place, line: usize, length: usize) ?[2]usize {
+    if (line < selected[0].line or line > selected[1].line) return null;
+    return .{
+        if (line == selected[0].line) selected[0].byte else 0,
+        if (line == selected[1].line) selected[1].byte else length,
+    };
+}
+
+fn selectedIn(view: *const TextView, row: Row) ?[2]usize {
+    const part = within(view.ends() orelse return null, row.line, std.math.maxInt(usize)) orelse return null;
+    if (part[1] < row.start or part[0] > row.end) return null;
+    const found: [2]usize = .{ @max(part[0], row.start), @min(part[1], row.end) };
+    // An empty line inside the selection is shown too.
+    return if (found[0] < found[1] or row.start == row.end) found else null;
+}
+
+/// What is selected, for the caller to free; null if nothing is. A wrapped
+/// line stays one.
+pub fn copy(view: *const TextView, gpa: std.mem.Allocator, source: anytype) error{OutOfMemory}!?[]u8 {
+    const selected = view.ends() orelse return null;
+    if (selected[1].line >= source.len()) return null;
+    var text: std.ArrayList(u8) = .empty;
+    errdefer text.deinit(gpa);
+    for (selected[0].line..selected[1].line + 1) |line| {
+        const words = source.get(line).text;
+        const part = within(selected, line, words.len).?;
+        if (line > selected[0].line) try text.appendSlice(gpa, "\r\n");
+        try text.appendSlice(gpa, words[part[0]..part[1]]);
+    }
+    return try text.toOwnedSlice(gpa);
+}

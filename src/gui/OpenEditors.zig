@@ -1,0 +1,65 @@
+//! The files being edited, each in a window of its own.
+const std = @import("std");
+const App = @import("App.zig");
+const Editor = @import("Editor.zig");
+const Window = @import("Window.zig");
+
+const OpenEditors = @This();
+
+gpa: std.mem.Allocator,
+io: std.Io,
+open: std.ArrayList(*Editor) = .empty,
+
+pub fn deinit(editors: *OpenEditors) void {
+    for (editors.open.items) |editor| editor.deinit();
+    editors.open.deinit(editors.gpa);
+}
+
+fn start(editors: *OpenEditors, window: *const Window, app: *App, file: []const u8) error{OutOfMemory}!void {
+    for (editors.open.items) |editor| {
+        if (std.ascii.eqlIgnoreCase(editor.document.file, file)) return editor.raise();
+    }
+    try editors.open.ensureUnusedCapacity(editors.gpa, 1);
+    const editor = Editor.open(editors.gpa, editors.io, file, window.handle, window.scale()) catch |err| {
+        const words = switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.FileTooBig => "the file is too big to edit",
+            error.CannotRead => "the file cannot be read",
+            error.WindowSystem => "the system has no window for it",
+        };
+        return app.console.say(.problem, words);
+    };
+    editors.open.appendAssumeCapacity(editor);
+}
+
+/// Opens what the console was asked for, and lets every window do its
+/// work.
+pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: f64) error{OutOfMemory}!void {
+    if (app.console.wanted) |file| {
+        app.console.wanted = null;
+        try editors.start(window, app, file);
+    }
+    var index: usize = 0;
+    while (index < editors.open.items.len) {
+        const editor = editors.open.items[index];
+        if (try editor.step(app.player, seconds)) {
+            try app.player.library.changed(editor.document.file);
+            try app.console.say(.answer, try app.console.arena.allocator().print("Saved {s}; load it again to see it.", .{editor.document.file}));
+            app.touched = true;
+        }
+        if (editor.done) {
+            _ = editors.open.orderedRemove(index);
+            editor.deinit();
+        } else index += 1;
+    }
+}
+
+/// Before the program ends. False if a file is not saved, which is then
+/// asked about.
+pub fn leave(editors: *OpenEditors) error{OutOfMemory}!bool {
+    for (editors.open.items) |editor| {
+        try editor.leave();
+        if (!editor.done) return false;
+    }
+    return true;
+}

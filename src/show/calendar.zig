@@ -1,7 +1,12 @@
 //! Calendar dates as show files write them: `November 20, 1981
 //! 06:20:49`, the year perhaps with `ad` or `bc`.
 const std = @import("std");
+const physical = @import("../constants/physical.zig");
 const value = @import("value.zig");
+const count = physical.calendar_count;
+
+/// Taken from a sum of years, months and days to get the day number.
+const days_before = count.days_before_julian_date + count.days_at_march;
 
 const Month = enum { january, february, march, april, may, june, july, august, september, october, november, december };
 
@@ -29,7 +34,7 @@ fn yearOf(word: []const u8, era: ?[]const u8) ?f64 {
 pub fn julianDate(words: []const []const u8) ?f64 {
     if (words.len < 3) return null;
     const month = monthNamed(words[0]) orelse return null;
-    const day = value.number(words[1]) orelse return null;
+    const day = @trunc(value.number(words[1]) orelse return null);
     if (day < 1 or day >= 32) return null;
     const has_era = words.len > 3 and std.ascii.isAlphabetic(words[3][0]);
     const year = yearOf(words[2], if (has_era) words[3] else null) orelse return null;
@@ -37,12 +42,35 @@ pub fn julianDate(words: []const []const u8) ?f64 {
     if (rest.len > 1) return null;
     const hours = if (rest.len == 1) value.angle(rest[0]) orelse return null else 0;
 
-    // Meeus, Astronomical Algorithms, chapter 7.
     const early = month <= 2;
     const y = if (early) year - 1 else year;
     const m: f64 = @floatFromInt(if (early) month + 12 else month);
-    const gregorian = year * 10000 + @as(f64, @floatFromInt(month)) * 100 + day >= 15821015;
+    const julian = @floor(physical.days_per_julian_year * (y + count.years_before_zero)) + @floor(count.days_per_month * (m + 1)) + day - days_before - 0.5;
     const century = @floor(y / 100);
-    const shift = if (gregorian) 2 - century + @floor(century / 4) else 0;
-    return @floor(365.25 * (y + 4716)) + @floor(30.6001 * (m + 1)) + day + shift - 1524.5 + hours / 24;
+    const gregorian = julian + 2 - century + @floor(century / 4);
+    return (if (gregorian >= physical.gregorian_calendar) gregorian else julian) + hours / 24;
+}
+
+/// A Julian date as `November 20, 1981 06:20:49`.
+pub fn text(arena: std.mem.Allocator, jd: f64) error{OutOfMemory}![]const u8 {
+    const seconds = @round((jd + 0.5) * physical.seconds_per_day);
+    const day_number = @floor(seconds / physical.seconds_per_day);
+    const time: u32 = @intFromFloat(@mod(seconds, physical.seconds_per_day));
+    const century = @floor((day_number - count.gregorian_centuries_from) / physical.days_per_gregorian_century);
+    const shifted = if (day_number - 0.5 < physical.gregorian_calendar) day_number else day_number + 1 + century - @floor(century / 4);
+    const b = shifted + days_before;
+    // Without the 0.1, February 29 would be taken for the next year: it ends
+    // a whole number of years of 365.25 days.
+    const c = @floor((b - count.days_at_march - 0.1) / physical.days_per_julian_year);
+    const d = @floor(physical.days_per_julian_year * c);
+    const e = @floor((b - d) / count.days_per_month);
+    const month = if (e < 14) e - 1 else e - 13;
+    const year = if (month > 2) c - count.years_before_zero else c - count.years_before_zero + 1;
+    const month_name = @tagName(std.enums.values(Month)[@intFromFloat(month - 1)]);
+    return arena.print("{c}{s} {d}, {d}{s} {d:0>2}:{d:0>2}:{d:0>2}", .{
+        std.ascii.toUpper(month_name[0]),         month_name[1..],
+        b - d - @floor(count.days_per_month * e), if (year > 0) year else 1 - year,
+        if (year > 0) "" else " BC",              time / std.time.s_per_hour,
+        time / std.time.s_per_min % 60,           time % 60,
+    });
 }

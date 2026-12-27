@@ -1,17 +1,16 @@
 //! From beam energy to the color of a pixel.
 const std = @import("std");
+const display = @import("../constants/display.zig");
 
 pub const Look = struct {
     /// Linear color of a saturated phosphor.
-    color: [3]f32 = .{ 0.55, 1.0, 0.35 },
-    exposure: f32 = 1.0,
-    gamma: f32 = 2.2,
+    color: [3]f32 = display.phosphor,
+    exposure: f32 = display.exposure,
+    gamma: f32 = display.gamma,
 };
 
-const steps = 4096;
-/// Exposed energy at the table's end, where light is within half a
-/// step of 1.
-const full = 8.0;
+const steps = display.tone_steps;
+const full = display.full_energy;
 
 /// Colors by energy. Light is 1 - exp(-energy), as a phosphor
 /// saturates. The steps are finer toward zero.

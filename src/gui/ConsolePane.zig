@@ -4,7 +4,7 @@ const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Console = @import("../console/Console.zig");
-const lines = @import("lines.zig");
+const TextView = @import("TextView.zig");
 const theme = @import("theme.zig");
 
 const ConsolePane = @This();
@@ -15,25 +15,26 @@ const list_rows = 10;
 /// Characters across the list.
 const list_least = 24;
 const list_most = 48;
-const max_scroll = 100_000;
 
 box: Box,
 font: Canvas.Font,
 gap: i32,
-/// Rows of output scrolled back.
-scroll: usize = 0,
+view: TextView,
+/// Where the typed line was drawn last, and its first character shown.
+line: Box = .{},
+from: usize = 0,
 /// Where the list was drawn last, and its first entry.
 list: Box = .{},
 first: usize = 0,
 
-const Output = struct {
+pub const Output = struct {
     console: *const Console,
 
     pub fn len(output: Output) usize {
         return output.console.output.items.len;
     }
 
-    pub fn get(output: Output, index: usize) lines.Line {
+    pub fn get(output: Output, index: usize) TextView.Line {
         const line = output.console.output.items[index];
         return .{ .text = line.text, .color = switch (line.kind) {
             .command => theme.faint,
@@ -56,9 +57,18 @@ pub fn at(pane: *const ConsolePane, console: *const Console, x: i32, y: i32) ?us
 
 pub fn wheel(pane: *ConsolePane, console: *Console, x: i32, y: i32, by: i32) void {
     if (pane.list.holds(x, y)) return console.select(-by);
-    const all = lines.count(Output{ .console = console }, pane.columns(), max_scroll);
-    const to = @as(i64, @intCast(pane.scroll)) + by;
-    pane.scroll = @intCast(std.math.clamp(to, 0, @as(i64, @intCast(all -| 1))));
+    pane.view.scrollBy(Output{ .console = console }, by);
+}
+
+/// The character of the typed line nearest to a point, in the whole width of
+/// the pane; null above and below the line.
+pub fn charAt(pane: *const ConsolePane, x: i32, y: i32) ?usize {
+    if (y < pane.line.y or y >= pane.line.bottom()) return null;
+    return pane.charNear(x);
+}
+
+pub fn charNear(pane: *const ConsolePane, x: i32) usize {
+    return pane.from + @as(usize, @intCast(@max(0, @divFloor(x - pane.line.x + @divTrunc(pane.font.width, 2), pane.font.width))));
 }
 
 pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_on: bool) void {
@@ -76,14 +86,22 @@ pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_
     // The typed line follows the output, but leaves room for the list.
     const kept: usize = if (open) @min(list_rows + 1, rows - 1) else 0;
     const output: Output = .{ .console = console };
-    const above = lines.count(output, pane.columns(), rows - 1 - kept);
+    const above = pane.view.count(output, inner.width, rows - 1 - kept);
     const line_y = top + @as(i32, @intCast(above)) * font.height;
-    lines.draw(canvas, font, .{ .x = inner.x, .y = top, .width = inner.width, .height = line_y - top }, output, pane.scroll);
+    pane.view.draw(canvas, .{ .x = inner.x, .y = top, .width = inner.width, .height = line_y - top }, pane.box.edgeBar(top, pane.gap), output);
 
     // A long line is shown around its cursor.
     const wide = pane.columns() -| (prompt.len + 1);
     const from = console.cursor -| wide;
     const left = inner.x + @as(i32, prompt.len) * font.width;
+    pane.line = .{ .x = left, .y = line_y, .width = inner.right() - left, .height = font.height };
+    pane.from = from;
+    if (console.selected()) |it| {
+        const begins = @max(it[0], from);
+        const x = left + @as(i32, @intCast(begins - from)) * font.width;
+        const wide_part = @as(i32, @intCast(it[1] -| begins)) * font.width;
+        canvas.fill(.{ .x = x, .y = line_y, .width = @min(wide_part, inner.right() - x), .height = font.height }, theme.selection);
+    }
     canvas.text(font, inner.x, line_y, inner, theme.phosphor, prompt);
     canvas.text(font, left, line_y, inner, theme.phosphor, console.line.items[from..]);
     if (blink_on) {
@@ -104,15 +122,16 @@ fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32
     const room: usize = @intCast(@max(0, @divTrunc(inner.bottom() - y, font.height)));
     const hint_rows: usize = @intFromBool(hint.len > 0 or items.len > list_rows);
     const shown = @min(items.len, list_rows, room -| hint_rows);
-    if (console.selected < pane.first) pane.first = console.selected;
-    if (console.selected >= pane.first + shown) pane.first = console.selected + 1 - shown;
+    const picked = console.picked orelse 0;
+    if (picked < pane.first) pane.first = picked;
+    if (picked >= pane.first + shown) pane.first = picked + 1 - shown;
     pane.first = @min(pane.first, items.len - shown);
     const start = @max(inner.x, @min(x, inner.right() - width));
     const whole: Box = .{ .x = start, .y = y, .width = width, .height = @as(i32, @intCast(shown + hint_rows)) * font.height };
     canvas.fill(whole, theme.panel);
     for (items[pane.first..][0..shown], pane.first..) |item, index| {
         const row: Box = .{ .x = start, .y = y + @as(i32, @intCast(index - pane.first)) * font.height, .width = width, .height = font.height };
-        const selected = index == console.selected;
+        const selected = index == console.picked;
         if (selected) canvas.fill(row, theme.selection);
         const kind = @tagName(item.kind);
         const kind_x = row.right() - @as(i32, @intCast(kind.len + 1)) * font.width;
@@ -123,7 +142,10 @@ fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32
     pane.list = .{ .x = start, .y = y, .width = width, .height = @as(i32, @intCast(shown)) * font.height };
     if (hint_rows > 0) {
         var buffer: [32]u8 = undefined;
-        const words = if (hint.len > 0) hint else std.mem.print(&buffer, "{d} of {d}", .{ console.selected + 1, items.len }) catch "";
+        const words = if (hint.len > 0) hint else if (console.picked == null)
+            std.mem.print(&buffer, "{d} in all", .{items.len}) catch ""
+        else
+            std.mem.print(&buffer, "{d} of {d}", .{ picked + 1, items.len }) catch "";
         canvas.text(font, start + font.width, pane.list.bottom(), whole, theme.faint, words);
     }
     canvas.outline(whole, theme.edge);

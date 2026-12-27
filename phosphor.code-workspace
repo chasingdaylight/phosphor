@@ -77,6 +77,9 @@
     "ltex.additionalRules.motherTongue": "en-US",
     "debug.onTaskErrors": "abort",  // will switch to problems pane otherwise
 
+    // the environment that `pixi install` makes, for tools/
+    "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/default/python.exe",
+
     // LLVM is a repository of its own inside devkits; the Git extension
     // need not open it
     "git.repositoryScanIgnoredFolders": [

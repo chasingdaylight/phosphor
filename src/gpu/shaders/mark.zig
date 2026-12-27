@@ -1,10 +1,12 @@
 //! A spot of the beam: the GPU's `dotPart` and `linePart` (beam.zig),
 //! added to what is there by blending.
 const std = @import("std");
+const display = @import("display");
+const erf = @import("erf");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");
 
-const reach = 4.0;
+const reach = display.reach;
 
 const push = io.constants(shared.MarkPush);
 const ends = io.in(io.Vec4, "ends", 0);
@@ -36,11 +38,12 @@ fn bell(x: f32) f32 {
     return @exp(-0.5 * x * x);
 }
 
-/// Integral of the bell, 0 to 1; Abramowitz and Stegun 7.1.26.
+/// Integral of the bell, 0 to 1.
 fn swept(x: f32) f32 {
     const z = @abs(x) * 0.70710678;
-    const t = 1 / (1 + 0.3275911 * z);
-    const tail = 0.5 * t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * @exp(-z * z);
+    const t = 1 / (1 + erf.inner * z);
+    const f = erf.factors;
+    const tail = 0.5 * t * (f[0] + t * (f[1] + t * (f[2] + t * (f[3] + t * f[4])))) * @exp(-z * z);
     return if (x < 0) tail else 1 - tail;
 }
 

@@ -16,7 +16,7 @@ const Fixture = struct {
         var given = Site.nothing;
         given.set(.dsuser, root);
         const settings: Settings = try .usual(arena);
-        fixture.server = try .init(testing.allocator, testing.io, try .of(arena, &settings, &environ, given), false);
+        fixture.server = .init(testing.allocator, testing.io, try .of(arena, &settings, &environ, given), false);
     }
 
     fn deinit(fixture: *Fixture) void {
@@ -67,7 +67,7 @@ test "serve: a model, and a show forward and back" {
         \\set filecontent DOTS
         \\set libtype LINE
         \\set filetype NEW
-        \\D 0 0 1 1
+        \\D 0 1 0 1
         \\
     });
     try tmp.dir.writeFile(testing.io, .{

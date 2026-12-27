@@ -1,5 +1,5 @@
 //! Where the panes are: the dome at the top left with the messages
-//! below it; at the top right the audience's view, the button box and
+//! below it; at the top right the audience's view, the buttons and
 //! the room's settings; the command window below those.
 const std = @import("std");
 const Box = @import("Box.zig");
@@ -12,8 +12,8 @@ const dome_share = 0.75;
 const dome_most = 0.6;
 /// The button box, before scaling, and the most of the right side it
 /// may take.
-const buttons_width = 344;
-const buttons_height = 330;
+const buttons_width = 328;
+const buttons_height = 276;
 const buttons_least = 200;
 /// Wanted for the settings below it.
 const room_height = 200;

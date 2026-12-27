@@ -1,4 +1,6 @@
 //! What one show-file command does, in the interpreter's terms.
+const DiscProjector = @import("DiscProjector.zig");
+const TimeCode = @import("TimeCode.zig");
 
 /// A value of an object, or of the observer, that commands set and
 /// `/until` changes gradually. Each is up to three numbers.
@@ -22,7 +24,9 @@ pub const Prop = enum {
     turn_rate,
     /// Yaw, pitch and roll of a gradual relative turn so far.
     turn,
-    /// Observer only from here on. Yaw, pitch, roll in degrees.
+    /// Observer only from here on. The brightness of trails, in percent.
+    trails,
+    /// Yaw, pitch, roll in degrees.
     zenith,
     zenith_rate,
     backaway,
@@ -30,6 +34,8 @@ pub const Prop = enum {
     date,
     /// Days per second.
     date_rate,
+    /// How many times as fast as usual the Earth turns.
+    diurnal,
 };
 
 pub const Frame = enum { stellar, obstinate, galactic, precess };
@@ -46,10 +52,18 @@ pub const Set = struct {
     relative: bool = false,
 };
 
+/// A star by two words, `bs 4295` or `tau cet`; the second may be empty.
+pub const Star = [2][]const u8;
+
+/// The heading while something is faced, or how fast it changes, in
+/// degrees per second.
+pub const Roll = struct { angle: f64, rate: bool = false };
+
 /// What `face` points the forward axis at.
 pub const Goal = union(enum) {
     observer,
     object: []const u8,
+    star: Star,
     point: [3]f64,
     attitude: [3]f64,
 };
@@ -60,13 +74,79 @@ pub const Job = union(enum) {
     play: []const u8,
     /// Draws the object, or erases it if it is drawn.
     object: Drawn,
-    body: struct { name: []const u8, trail: bool },
+    body: struct { name: []const u8, show: enum { dot, orrery, trail } },
     level: u8,
     pause,
 };
 
-/// What `show` tells about; `other` is not told yet.
-pub const Report = enum { showtime, date, jed, zenith, backaway, cartesian, inertial, brightness, scale, globals, stellar, obstinate, galactic, precess, other };
+/// What `show` tells about.
+pub const Report = enum {
+    all,
+    backaway,
+    blink,
+    bodies,
+    brightness,
+    cartesian,
+    celestial,
+    date,
+    date_rate,
+    definition,
+    directory,
+    draw,
+    galactic,
+    globals,
+    inertial,
+    info,
+    jed,
+    locals,
+    memberships,
+    obstinate,
+    parent,
+    precess,
+    resultant,
+    scale,
+    showtime,
+    spherical,
+    stellar,
+    synchronize,
+    trails,
+    update,
+    zenith,
+};
+
+pub const StarReport = enum {
+    bayer,
+    bs,
+    declination,
+    distance,
+    dm,
+    english,
+    flamsteed,
+    gc,
+    hd,
+    parallax,
+    ra,
+    sao,
+    spectral,
+    starnumber,
+    vmag,
+};
+
+pub const Synchronize = union(enum) {
+    mode: TimeCode.Mode,
+    /// Seconds.
+    at: struct { code: f64, wait: bool },
+};
+
+/// To run the show fast up to a time; `hold` is to stop there.
+pub const Forward = struct { seconds: f64, hold: bool };
+
+/// What the operator's dials turn; the words are kept as they are.
+pub const Dials = union(enum) {
+    on,
+    off,
+    column: struct { number: u8, command: []const []const u8, object: ?[]const u8 },
+};
 
 pub const Buttons = union(enum) {
     on,
@@ -92,14 +172,18 @@ pub const Action = union(enum) {
     undefine: []const u8,
     set: Set,
     terrestrial: struct { latitude: f64 = 0, longitude: f64 = 0, heading: f64 = 0, here: bool = false },
+    /// Right ascension, declination and heading on the equator of the
+    /// date.
+    celestial: Set,
     goto_object: struct { target: ?[]const u8, name: []const u8 },
+    goto_star: struct { target: ?[]const u8, star: Star },
     /// Yaw, pitch and roll from the current attitude.
     turn: Move,
     /// Forward, left and up from the current position.
     slide: Move,
     goto_stop: ?[]const u8,
     attitude_stop: ?[]const u8,
-    face: struct { target: ?[]const u8, goal: Goal, roll: ?f64 },
+    face: struct { target: ?[]const u8, goal: Goal, roll: ?Roll },
     face_stop: ?[]const u8,
     /// Text without its quotes.
     characters: struct { name: []const u8, text: []const u8 },
@@ -121,15 +205,46 @@ pub const Action = union(enum) {
     focus: struct { name: []const u8, level: u8 },
     sharp: struct { name: []const u8, on: bool },
     passes: struct { name: []const u8, count: u8 },
+    /// Has no effect.
+    depth: []const u8,
+    /// Null saves the observer.
+    save: ?[]const u8,
     /// Null resets everything.
     reset: ?[]const u8,
     directory: []const u8,
     play: struct { path: []const u8, clock: f64 },
     include: []const u8,
-    message: []const u8,
-    report: struct { what: Report, target: ?[]const u8 },
+    /// With a slot, for the audience.
+    message: struct { text: []const u8, dome: ?u8 },
+    /// `unit` is what lengths are told in.
+    report: struct { what: Report, target: ?[]const u8, unit: ?[]const u8, dome: ?u8 },
+    star_report: struct { what: StarReport, star: Star, dome: ?u8 },
+    /// A slot of the dome; null for the operator's.
+    clear: ?u8,
     buttons: Buttons,
-    pause,
+    dials: Dials,
+    beam: bool,
+    lens_cover: bool,
+    disc: struct { which: DiscProjector.Which, change: DiscProjector.Change },
+    output: union(enum) { stop, run: struct { seconds: ?f64, continuous: bool } },
+    /// The present moment.
+    date_now,
+    /// Hours of local time on the present day.
+    date_today: f64,
+    /// `every` is in seconds; null is once.
+    date_step: struct { days: f64, every: ?f64 },
+    synchronize: Synchronize,
+    advance: Forward,
+    showtime: Forward,
+    /// The longest time of the show that one picture may pass over.
+    most_advance: f64,
+    /// Milliseconds between pictures.
+    update: f64,
+    /// What this was for is not known.
+    target: []const u8,
+    main,
+    /// Seconds, or null until the operator goes on.
+    pause: ?f64,
     @"continue",
     stop,
     tour_begin,
@@ -137,6 +252,4 @@ pub const Action = union(enum) {
     end,
     /// Understood; without effect on the picture.
     ignored,
-    /// Affects the picture; not interpreted yet.
-    unsupported,
 };

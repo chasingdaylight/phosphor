@@ -1,12 +1,14 @@
 //! What holds for this run: the command line first, then the
 //! environment, then the saved settings, then the usual values.
 const std = @import("std");
+const display = @import("../constants/display.zig");
+const lines_kept = @import("../constants/scrollback.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 const Settings = @import("Settings.zig");
-const Sky = @import("../sky/Sky.zig");
-const Kernels = Sky.Kernels;
+const Defocus = @import("../render/beam.zig").Defocus;
 const angle = @import("../show/value.zig").angle;
+const Source = @import("../sky/catalogs/source.zig").Source;
 
 const Site = @This();
 
@@ -22,13 +24,15 @@ values: std.EnumArray(Field, []const u8),
 fixed: std.EnumSet(Field),
 /// The real folder of the user files.
 dsuser: []const u8,
+/// Empty for the built-in objects alone.
 ad: []const u8,
 position: Player.Site,
 aliases: []const Library.Alias,
-/// Where the places of the planets come from.
-source: Sky.Source,
-/// SPICE kernels by their real paths, in the order to furnish them.
-kernels: []const []const u8,
+/// The beam of an object as far out of focus as it goes.
+defocus: Defocus = .{},
+/// Lines of text that the window keeps.
+scrollback: usize = lines_kept.usual,
+stars: Library.StarChoice = .{},
 /// What cannot be read; the usual value is used.
 unreadable: ?Field = null,
 
@@ -48,11 +52,22 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
         .ad = try real(arena, orUsual(&values, .ad), dsuser),
         .position = .{ .latitude = usualPlace(.latitude), .longitude = usualPlace(.longitude) },
         .aliases = try settings.aliases(arena),
-        .source = comptime std.meta.stringToEnum(Sky.Source, Field.usual(.ephemeris)).?,
-        .kernels = try realList(arena, values.get(.kernels), dsuser),
     };
-    const source = orUsual(&values, .ephemeris);
-    if (std.meta.stringToEnum(Sky.Source, source)) |known| site.source = known else site.unreadable = .ephemeris;
+    if (std.meta.stringToEnum(Source, orUsual(&values, .stars))) |source| {
+        site.stars = .{ .source = source, .file = if (Settings.starFile(source)) |field| values.get(field) else "" };
+    } else site.unreadable = .stars;
+    for ([_]Field{ .defocus_core, .defocus_penumbra, .defocus_share }) |field| {
+        const number = readDefocus(field, orUsual(&values, field)) orelse {
+            site.unreadable = field;
+            continue;
+        };
+        switch (field) {
+            .defocus_core => site.defocus.core = number,
+            .defocus_penumbra => site.defocus.penumbra = number,
+            else => site.defocus.share = number / 100,
+        }
+    }
+    if (readScrollback(orUsual(&values, .scrollback))) |lines| site.scrollback = lines else site.unreadable = .scrollback;
     for ([_]Field{ .latitude, .longitude }) |field| {
         const text = values.get(field);
         if (text.len == 0) continue;
@@ -78,31 +93,9 @@ pub fn real(arena: std.mem.Allocator, path: []const u8, dsuser: []const u8) erro
     return std.Io.Dir.path.join(arena, &.{ dsuser, path[root.len..] });
 }
 
-/// The files of a list written as one text.
-pub fn realList(arena: std.mem.Allocator, text: []const u8, dsuser: []const u8) error{OutOfMemory}![]const []const u8 {
-    var list: std.ArrayList([]const u8) = .empty;
-    var each = std.mem.tokenizeScalar(u8, text, Kernels.separator);
-    while (each.next()) |raw| {
-        const file = std.mem.trim(u8, raw, " \t");
-        if (file.len > 0) try list.append(arena, try real(arena, file, dsuser));
-    }
-    return list.items;
-}
-
-/// The kernels to take the planets from; null for the built-in
-/// theories. What is wrong with them is in their `problems`.
-pub fn furnish(site: *const Site, gpa: std.mem.Allocator, io: std.Io) error{OutOfMemory}!?Kernels {
-    if (site.source != .spice) return null;
-    var kernels: Kernels = .init(gpa, io);
-    errdefer kernels.deinit();
-    for (site.kernels) |file| try kernels.furnish(file);
-    return kernels;
-}
-
 /// What is wrong with the values, in words; null if nothing is.
 pub fn complaint(site: *const Site, arena: std.mem.Allocator) error{OutOfMemory}!?[]const u8 {
     if (site.unreadable) |field| return try arena.print("{s} cannot be \"{s}\"; the usual value is used.", .{ field.variable(), site.values.get(field) });
-    if (site.source == .spice and site.kernels.len == 0) return "No SPICE kernels are listed; the planets go by the built-in theories.";
     return null;
 }
 
@@ -111,9 +104,10 @@ pub fn option(arg: []const u8) ?Field {
     if (!std.mem.startsWith(u8, arg, "--")) return null;
     const field = std.meta.stringToEnum(Field, arg[2..]) orelse return null;
     return switch (field) {
-        .dsuser, .ad, .ephemeris, .kernels => field,
+        .dsuser, .ad => field,
         // `--site` is the place, two numbers.
-        .site, .latitude, .longitude => null,
+        .site, .latitude, .longitude, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
+        .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
     };
 }
 
@@ -131,4 +125,22 @@ pub fn readPlace(field: Field, text: []const u8) ?f64 {
     const degrees = angle(text) orelse return null;
     const most: f64 = if (field == .latitude) 90 else 180;
     return if (@abs(degrees) <= most) degrees else null;
+}
+
+/// Null if it is no whole number or too small or large.
+pub fn readScrollback(text: []const u8) ?usize {
+    const lines = std.fmt.parseInt(usize, text, 10) catch return null;
+    return if (lines >= lines_kept.range[0] and lines <= lines_kept.range[1]) lines else null;
+}
+
+/// As written: the share is in percent. Null if it is no number or too
+/// small or large.
+pub fn readDefocus(field: Field, text: []const u8) ?f32 {
+    const number = std.fmt.parseFloat(f32, text) catch return null;
+    const least: f32, const most: f32 = switch (field) {
+        .defocus_core => display.defocus.core_range,
+        .defocus_penumbra => display.defocus.penumbra_range,
+        else => .{ 100 * display.defocus.share_range[0], 100 * display.defocus.share_range[1] },
+    };
+    return if (number >= least and number <= most) number else null;
 }

@@ -7,7 +7,8 @@
     ".gitignore",
     "zig-pkg/**",
     ".zig-cache*/**",
-    "zig-out/**"
+    "zig-out/**",
+    "*.lock",
   ],
   "dictionaryDefinitions": [
     {

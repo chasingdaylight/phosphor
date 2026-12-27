@@ -1,5 +1,6 @@
 //! The theater without its seats: dome, wall and floor, by casting a
 //! ray for every pixel.
+const lit = @import("theater_light");
 const io = @import("io.zig");
 const hall = @import("hall.zig");
 
@@ -7,14 +8,6 @@ const Vec3 = io.Vec3;
 const push = hall.push;
 const at = io.in(io.Vec2, "at", 0);
 const color = io.out(io.Vec4, "color", 0);
-
-/// Of the light that falls on them.
-const floor_shade = 0.16;
-const wall_shade = 0.16;
-/// The screen lights itself.
-const screen_shade = 0.10;
-/// So that the room is not lost in the dark.
-const room_light = 0.003;
 
 fn axis(v: [4]f32) Vec3 {
     return .{ v[0], v[1], v[2] };
@@ -44,14 +37,14 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     if (down < far) {
         const here = eye + io.scale(ray, down);
         const off = @sqrt(here[0] * here[0] + here[1] * here[1]) / radius;
-        light = io.scale(hall.fallsOn(.{ 0, 0, 1 }), floor_shade * (1 - 0.5 * off * off)) + @as(Vec3, @splat(room_light));
+        light = io.scale(hall.fallsOn(.{ 0, 0, 1 }), lit.floor_shade * (1 - lit.floor_fall * off * off)) + @as(Vec3, @splat(lit.room_light));
     } else if (spot.angle <= push.more[0]) {
-        light = io.scale(picture, push.more[1]) + io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), screen_shade) + @as(Vec3, @splat(room_light * 0.6));
+        light = io.scale(picture, push.more[1] * hall.past(spot)) + io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.screen_shade) + @as(Vec3, @splat(lit.room_light * lit.screen_room));
     } else {
         // Below the rim, darker toward the floor; a bright edge on top.
         const below = spot.angle - push.more[0];
-        const rim: f32 = if (below < 0.008) 3 else 1;
-        light = io.scale(io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), wall_shade) + @as(Vec3, @splat(room_light)), rim / (1 + 3 * below));
+        const rim: f32 = if (below < lit.rim_width) lit.rim_light else 1;
+        light = io.scale(io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.wall_shade) + @as(Vec3, @splat(lit.room_light)), rim / (1 + lit.wall_fall * below));
     }
     color.* = hall.shown(light);
 }

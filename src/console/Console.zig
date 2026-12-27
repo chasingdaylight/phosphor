@@ -2,13 +2,40 @@
 //! the history and what was answered. Knows nothing of windows.
 const std = @import("std");
 const complete = @import("complete.zig");
-const grammar = @import("grammar.zig");
 const History = @import("History.zig");
+const fade = @import("fade.zig");
+const explain = @import("../show/explain.zig");
+const lex = @import("../show/lex.zig");
+const parser = @import("../show/parse.zig");
+const ls = @import("ls.zig");
+const shell = @import("shell.zig");
 const Player = @import("../show/Player.zig");
 
 const Console = @This();
 
-pub const Key = enum { left, right, home, end, up, down, page_up, page_down, backspace, delete, tab, enter, escape };
+pub const Key = enum {
+    left,
+    right,
+    home,
+    end,
+    up,
+    down,
+    page_up,
+    page_down,
+    backspace,
+    delete,
+    tab,
+    enter,
+    escape,
+
+    /// Along the line.
+    pub fn moves(key: Key) bool {
+        return switch (key) {
+            .left, .right, .home, .end => true,
+            else => false,
+        };
+    }
+};
 
 pub const Line = struct { kind: enum { command, answer, problem }, text: []const u8 };
 
@@ -22,6 +49,11 @@ arena: std.heap.ArenaAllocator,
 scratch: std.heap.ArenaAllocator,
 line: std.ArrayList(u8) = .empty,
 cursor: usize = 0,
+/// The other end of what is selected in the line.
+mark: ?usize = null,
+/// Lines that were pasted and come after the present one, each when the one
+/// before has run.
+pasted: std.ArrayList([]const u8) = .empty,
 output: std.ArrayList(Line) = .empty,
 history: std.ArrayList([]const u8) = .empty,
 /// Keeps the history for the next run.
@@ -29,12 +61,13 @@ store: History,
 /// Place in the history while going through it.
 recalled: ?usize = null,
 found: complete.Result = .{ .start = 0 },
-selected: usize = 0,
-/// The arrow keys were used on the list.
-chosen: bool = false,
+/// The item of the list picked with the arrow keys.
+picked: ?usize = null,
 closed: bool = false,
 /// `end`, `exit` or `quit` was typed.
 ended: bool = false,
+/// The file that `edit` named, until the window opens it.
+wanted: ?[]const u8 = null,
 
 pub fn init(gpa: std.mem.Allocator, player: *Player, store: History) error{OutOfMemory}!Console {
     var console: Console = .{ .gpa = gpa, .player = player, .store = store, .arena = .init(gpa), .scratch = .init(gpa) };
@@ -60,8 +93,7 @@ pub fn hint(console: *const Console) []const u8 {
 
 fn update(console: *Console) error{OutOfMemory}!void {
     _ = console.scratch.reset(.retain_capacity);
-    console.selected = 0;
-    console.chosen = false;
+    console.picked = null;
     console.closed = false;
     console.found = .{ .start = 0 };
     // An empty line lists nothing until Tab asks.
@@ -74,18 +106,78 @@ pub fn say(console: *Console, kind: @FieldType(Line, "kind"), text: []const u8) 
     try console.output.append(arena, .{ .kind = kind, .text = try arena.dupe(u8, text) });
 }
 
-pub fn insert(console: *Console, char: u8) error{OutOfMemory}!void {
-    if (char < 32 or char > 126 or console.line.items.len >= max_line) return;
-    try console.line.insert(console.gpa, console.cursor, char);
-    console.cursor += 1;
+/// Where the selected part of the line begins and ends.
+pub fn selected(console: *const Console) ?[2]usize {
+    const mark = console.mark orelse return null;
+    return if (mark == console.cursor) null else .{ @min(mark, console.cursor), @max(mark, console.cursor) };
+}
+
+/// Types text in place of what is selected.
+fn put(console: *Console, text: []const u8) error{OutOfMemory}!void {
+    const from, const to = console.selected() orelse .{ console.cursor, console.cursor };
+    const room = max_line -| (console.line.items.len - (to - from));
+    const taken = text[0..@min(text.len, room)];
+    try console.line.replaceRange(console.gpa, from, to - from, taken);
+    console.cursor = from + taken.len;
+    console.mark = null;
     console.recalled = null;
     try console.update();
+}
+
+pub fn insert(console: *Console, char: u8) error{OutOfMemory}!void {
+    if (char < 32 or char > 126) return;
+    try console.put(&.{char});
+}
+
+pub fn removeSelected(console: *Console) error{OutOfMemory}!void {
+    if (console.selected() != null) try console.put("");
+}
+
+/// The first line goes to the cursor; nothing runs by itself.
+pub fn paste(console: *Console, text: []const u8) error{OutOfMemory}!void {
+    const arena = console.arena.allocator();
+    console.pasted.clearRetainingCapacity();
+    var first: ?[]const u8 = null;
+    var lines = std.mem.tokenizeAny(u8, text, "\r\n");
+    while (lines.next()) |line| {
+        const clean = try arena.dupe(u8, line);
+        std.mem.replaceScalar(u8, clean, '\t', ' ');
+        for (clean) |*char| if (char.* < 32 or char.* > 126) {
+            char.* = '?';
+        };
+        if (first == null) first = clean else try console.pasted.append(arena, clean);
+    }
+    try console.put(first orelse return);
+}
+
+/// Moves the cursor and selects what it passes.
+pub fn extend(console: *Console, key: Key) error{OutOfMemory}!void {
+    const mark = console.mark orelse console.cursor;
+    try console.press(key);
+    console.mark = mark;
+}
+
+/// The mouse at a character of the line; `held` selects from where it was.
+pub fn point(console: *Console, place: usize, held: bool) error{OutOfMemory}!void {
+    const to = @min(place, console.line.items.len);
+    if (held and to == console.cursor) return;
+    const mark = if (held) console.mark orelse console.cursor else null;
+    console.cursor = to;
+    try console.update();
+    console.closed = true;
+    console.mark = mark;
+}
+
+pub fn selectAll(console: *Console) void {
+    console.mark = 0;
+    console.cursor = console.line.items.len;
 }
 
 fn setLine(console: *Console, text: []const u8) error{OutOfMemory}!void {
     console.line.clearRetainingCapacity();
     try console.line.appendSlice(console.gpa, text);
     console.cursor = text.len;
+    console.mark = null;
 }
 
 /// Puts an item of the list in place of the word at the cursor.
@@ -94,6 +186,7 @@ pub fn accept(console: *Console, index: usize) error{OutOfMemory}!void {
     if (index >= list.len) return;
     const item = list[index];
     const start = console.found.start;
+    console.mark = null;
     try console.line.replaceRange(console.gpa, start, console.cursor - start, item.text);
     console.cursor = start + item.text.len;
     // A folder goes on to its contents.
@@ -104,12 +197,13 @@ pub fn accept(console: *Console, index: usize) error{OutOfMemory}!void {
     try console.update();
 }
 
+/// Going up from the first item picks nothing again.
 pub fn select(console: *Console, step: isize) void {
-    const count = console.items().len;
+    const count: isize = @intCast(console.items().len);
     if (count == 0) return;
-    const at = @as(isize, @intCast(console.selected)) + step;
-    console.selected = @intCast(std.math.clamp(at, 0, @as(isize, @intCast(count - 1))));
-    console.chosen = true;
+    const now: isize = if (console.picked) |index| @intCast(index) else -1;
+    const next = @min(now + step, count - 1);
+    console.picked = if (next < 0) null else @intCast(next);
 }
 
 fn recall(console: *Console, back: bool) error{OutOfMemory}!void {
@@ -120,20 +214,6 @@ fn recall(console: *Console, back: bool) error{OutOfMemory}!void {
     console.recalled = if (next >= count) null else next;
     try console.setLine(if (next >= count) "" else console.history.items[next]);
     console.closed = true;
-}
-
-/// True if Enter should take the list's item, not run the line: it
-/// was picked, or a file name is not finished.
-fn entersItem(console: *const Console) bool {
-    const list = console.items();
-    if (list.len == 0) return false;
-    if (console.chosen) return true;
-    const item = list[console.selected];
-    const typed = console.line.items[console.found.start..console.cursor];
-    return switch (item.kind) {
-        .show, .picture, .folder => typed.len > 0 and !std.ascii.eqlIgnoreCase(item.text, typed),
-        .keyword, .qualifier, .object => false,
-    };
 }
 
 pub fn press(console: *Console, key: Key) error{OutOfMemory}!void {
@@ -148,26 +228,37 @@ pub fn press(console: *Console, key: Key) error{OutOfMemory}!void {
         .page_up => return console.select(-8),
         .page_down => return console.select(8),
         .backspace => {
+            if (console.selected() != null) return console.put("");
             if (console.cursor == 0) return;
             console.cursor -= 1;
             _ = console.line.orderedRemove(console.cursor);
         },
         .delete => {
+            if (console.selected() != null) return console.put("");
             if (console.cursor == console.line.items.len) return;
             _ = console.line.orderedRemove(console.cursor);
         },
         .tab => {
-            if (listing) return console.accept(console.selected);
+            if (listing) return console.accept(console.picked orelse 0);
             console.closed = false;
+            console.picked = null;
             console.found = try complete.complete(console.scratch.allocator(), console.player, console.line.items[0..console.cursor]);
             return;
         },
-        .enter => return if (console.entersItem()) console.accept(console.selected) else console.run(),
+        .enter => {
+            if (listing) if (console.picked) |index| return console.accept(index);
+            return console.run();
+        },
         .escape => {
-            if (listing) console.closed = true else try console.setLine("");
-            return;
+            if (listing) {
+                console.closed = true;
+                return;
+            }
+            console.pasted.clearRetainingCapacity();
+            return console.setLine("");
         },
     }
+    console.mark = null;
     console.recalled = null;
     try console.update();
 }
@@ -180,17 +271,47 @@ fn remember(console: *Console, text: []const u8) error{OutOfMemory}!void {
     console.store.add(text);
 }
 
-fn explain(err: anyerror) []const u8 {
-    return switch (err) {
-        error.UnknownWord => "a word is not known here",
-        error.AmbiguousWord => "an abbreviation fits more than one word",
-        error.MissingWord => "something is missing at the end",
-        error.BadValue => "a value cannot be read",
-        else => @errorName(err),
-    };
+/// Why the player refused the line.
+fn reasonFor(console: *Console, text: []const u8, err: anyerror) error{OutOfMemory}![]const u8 {
+    const arena = console.arena.allocator();
+    if (parser.faultOf(try lex.split(arena, text))) |fault| return explain.fault(arena, fault);
+    // Only the time after `/until` is read outside the parser.
+    return if (err == error.BadValue) "the time after /until cannot be read" else @errorName(err);
+}
+
+fn runOwn(console: *Console, own: shell.Command) error{OutOfMemory}!void {
+    const arena = console.arena.allocator();
+    const player = console.player;
+    switch (own) {
+        .leave => console.ended = true,
+        .fade => try player.playText("fade", fade.show),
+        .directory => |name| {
+            if (try player.enter(name)) return console.say(.answer, player.whereLive().directory);
+            try console.say(.problem, if (std.mem.startsWith(u8, name, "..")) try arena.print("{s} is not in a folder that shows can use; the top is /dsuser or an alias", .{name}) else try arena.print("there is no folder {s}", .{name}));
+        },
+        .list => |name| {
+            const lines = try ls.of(arena, player.library, name, player.whereLive()) orelse
+                return console.say(.problem, try arena.print("there is no folder {s}", .{if (name.len > 0) name else player.whereLive().directory}));
+            if (lines.len == 0) return console.say(.answer, "the folder is empty");
+            for (lines) |line| try console.say(.answer, line);
+        },
+        .edit => |name| {
+            if (name.len == 0) return console.say(.problem, "edit needs the name of a file, such as main.sfa");
+            console.wanted = try player.library.textFile(name, player.whereLive());
+            if (console.wanted == null) try console.say(.problem, try arena.print("no .sfa, .inc, .vla or .afa file {s}; to begin one, write its extension too", .{name}));
+        },
+    }
 }
 
 fn run(console: *Console) error{OutOfMemory}!void {
+    try console.runLine();
+    if (console.pasted.items.len > 0) {
+        try console.setLine(console.pasted.orderedRemove(0));
+        console.closed = true;
+    }
+}
+
+fn runLine(console: *Console) error{OutOfMemory}!void {
     const arena = console.arena.allocator();
     const text = try arena.dupe(u8, std.mem.trim(u8, console.line.items, " \t"));
     try console.setLine("");
@@ -199,14 +320,11 @@ fn run(console: *Console) error{OutOfMemory}!void {
     if (text.len == 0) return;
     try console.remember(text);
     try console.output.append(arena, .{ .kind = .command, .text = text });
-    if (grammar.leaves(text)) {
-        console.ended = true;
-        return;
-    }
+    if (shell.parse(text)) |own| return console.runOwn(own);
     const before = console.player.messages.items.len;
     console.player.command(text) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        else => return console.say(.problem, explain(err)),
+        else => return console.say(.problem, try console.reasonFor(text, err)),
     };
     // What the command itself made known; the shows' go elsewhere.
     for (console.player.messages.items[before..]) |message| {

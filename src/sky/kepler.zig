@@ -1,4 +1,5 @@
-//! A place on an ellipse.
+//! A place on an ellipse, by Kepler's equation as in any textbook, such as
+//! Meeus, "Astronomical Algorithms", chapter 30.
 const std = @import("std");
 const vec = @import("../render/vec.zig");
 

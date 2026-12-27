@@ -1,5 +1,6 @@
 //! Seats and the projector: boxes, lit by the dome.
 const std = @import("std");
+const lit = @import("theater_light");
 const io = @import("io.zig");
 const hall = @import("hall.zig");
 
@@ -53,5 +54,5 @@ export fn block_vertex() callconv(.spirv_vertex) void {
 export fn block_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const n = normal_in.*;
     const light = hall.fallsOn(.{ n[0], n[1], n[2] });
-    color.* = hall.shown(io.scale(io.scale(light, 2.2) + @as(Vec3, @splat(0.02 + 0.02 * @max(n[2], 0))), n[3]));
+    color.* = hall.shown(io.scale(io.scale(light, lit.box_light) + @as(Vec3, @splat(lit.box_room + lit.box_top * @max(n[2], 0))), n[3]));
 }

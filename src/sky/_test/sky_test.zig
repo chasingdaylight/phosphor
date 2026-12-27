@@ -1,9 +1,11 @@
 const std = @import("std");
-const Kernels = @import("../Kernels.zig");
-const Name = @import("../Name.zig").Name;
-const theory = @import("../theory.zig");
+const physical = @import("../../constants/physical.zig");
 const vec = @import("../../render/vec.zig");
-const horizons = @import("horizons.zig");
+const Name = @import("../Name.zig").Name;
+const Sky = @import("../Sky.zig");
+const Slots = @import("../Slots.zig");
+const clock = @import("../clock.zig");
+const reference = @import("reference.zig");
 
 const testing = std.testing;
 
@@ -13,123 +15,140 @@ fn apart(a: vec.Vec, b: vec.Vec) f64 {
     return std.math.radiansToDegrees(std.math.acos(std.math.clamp(cosine, -1, 1)));
 }
 
-fn center(name: Name) Name {
-    return switch (@backingInt(name)) {
-        301 => .earth,
-        400...498 => .mars,
-        500...598 => .jupiter,
-        600...698 => .saturn,
-        700...798 => .uranus,
-        800...898 => .neptune,
-        900...998 => .pluto,
-        else => .sun,
+test "sky: the clock" {
+    try testing.expectEqual(@as(f64, 0), clock.fromJed(2451544.5));
+    try testing.expectEqual(@as(f64, 0), clock.centuries(clock.fromJed(2451545)));
+    try testing.expectEqual(@as(f64, 1), clock.centuriesAt(2451545 + 36525));
+    try testing.expectEqual(@as(f64, 2451600.25), clock.toJed(clock.fromJed(2451600.25)));
+}
+
+/// How far a body may be from its true direction, in degrees.
+fn tolerance(name: Name) f64 {
+    return switch (name) {
+        .moon => 0.006,
+        .mercury, .venus, .earth => 0.02,
+        .mars => 0.05,
+        .jupiter, .saturn => 0.25,
+        .uranus, .neptune, .pluto => 0.05,
+        // Its orbit is that of its return in 1986.
+        .halley => 0.5,
+        .phobos => 3,
+        else => 0.6,
     };
 }
 
-test "sky: the theories agree with JPL Horizons" {
-    for (horizons.places) |place| {
+test "sky: near the true places" {
+    const sky: Sky = .{};
+    for (reference.places) |place| {
         const name, const jed, const wanted = place;
-        const got = vec.scale(vec.sub(theory.position(name, jed), theory.position(center(name), jed)), theory.au_km);
-        const most: f64 = switch (name) {
-            .pluto => 0.05,
-            .halley => 0.1,
-            .moon => 0.003,
-            .titan, .phobos, .enceladus => 4,
-            .io, .ganymede, .triton, .charon => 1,
-            else => 0.002,
-        };
-        errdefer std.debug.print("{t} at {d}: {d:.5} degrees\n", .{ name, jed, apart(got, wanted) });
-        try testing.expect(apart(got, wanted) < most);
-        const far: f64 = if (most > 0.01) 0.05 else 0.0001;
-        try testing.expectApproxEqRel(vec.length(wanted), vec.length(got), far);
+        const got = vec.sub(sky.position(name, jed), sky.position(sky.parentOf(name), jed));
+        errdefer std.debug.print("{t} at {d}: {d:.4} degrees, {d:.4} of the distance\n", .{ name, jed, apart(got, wanted), vec.length(got) * physical.light_year / 1000 / vec.length(wanted) });
+        try testing.expect(apart(got, wanted) < tolerance(name));
+        try testing.expectApproxEqRel(vec.length(wanted), vec.length(got) * physical.light_year / 1000, 0.03);
     }
 }
 
-test "sky: far dates stay on the orbits" {
-    for (std.enums.values(Name)) |name| for ([_]f64{ -1e6, 1e6 }) |years| {
-        const far = vec.length(theory.position(name, theory.j2000 + years * 365.25));
-        try testing.expect(far < 60);
+test "sky: near the true places in other ages" {
+    const sky: Sky = .{};
+    for (reference.far_places) |place| {
+        const name, const jed, const wanted = place;
+        const got = vec.sub(sky.position(name, jed), sky.position(sky.parentOf(name), jed));
+        const most: f64 = switch (name) {
+            .moon => 0.1,
+            .jupiter, .saturn, .uranus => 0.4,
+            else => 0.25,
+        };
+        errdefer std.debug.print("{t} at {d}: {d:.4} degrees\n", .{ name, jed, apart(got, wanted) });
+        try testing.expect(apart(got, wanted) < most);
+    }
+}
+
+test "sky: no body jumps where the planets change tables" {
+    const sky: Sky = .{};
+    for ([_]Name{ .mercury, .earth, .jupiter, .saturn, .uranus, .neptune, .pluto }) |name| {
+        for ([_]f64{ -2.5, -2, 0.5, 1 }) |time| {
+            const jed = 2451545 + 36525 * time;
+            try testing.expect(apart(sky.position(name, jed - 0.0001), sky.position(name, jed + 0.0001)) < 0.002);
+        }
+    }
+}
+
+test "sky: the equator of a date, by another program's figures" {
+    const mat = @import("../../render/mat.zig");
+    const precession = @import("../precession.zig");
+    // 2010-01-04 02:00, from J2000, as a Digistar II worked it out.
+    const turn = mat.transpose(precession.toJ2000(clock.centuriesAt(2455200.5 + 2.0 / 24.0)));
+    const wanted = mat.Mat{
+        .{ 9.99997022e-01, -2.23812548e-03, -9.72515956e-04 },
+        .{ 2.23812548e-03, 9.99997495e-01, -1.08832671e-06 },
+        .{ 9.72515956e-04, -1.08828927e-06, 9.99999527e-01 },
+    };
+    for (turn, wanted) |row, wanted_row| for (row, wanted_row) |value, right| try testing.expectApproxEqAbs(right, value, 3e-7);
+}
+
+// By its orbit in JPL's Small-Body Database.
+test "sky: Hyakutake is nearest to the Sun on 1996-05-01, 9:31 PM" {
+    const sky: Sky = .{};
+    const at = 2450204.8964713;
+    const near = vec.length(sky.position(.comet2, at)) * physical.light_year / 149597870700.0;
+    try testing.expectApproxEqAbs(@as(f64, 0.2301), near, 0.0002);
+    for ([_]f64{ -0.1, 0.1 }) |days| try testing.expect(vec.length(sky.position(.comet2, at + days)) > vec.length(sky.position(.comet2, at)));
+}
+
+test "sky: the usual asteroids are near their true places" {
+    const sky: Sky = .{};
+    // Astronomical units, on the ecliptic of J2000.
+    for (reference.minor_places) |place| {
+        const name, const jed, const wanted = place;
+        const got = sky.position(name, jed);
+        const right = @import("../ecliptic.zig").toEquator(wanted);
+        errdefer std.debug.print("{t} at {d}: {d:.4} degrees\n", .{ name, jed, apart(got, right) });
+        try testing.expect(apart(got, right) < 0.06);
+    }
+}
+
+test "sky: every body has a place, at far dates too" {
+    const sky: Sky = .{};
+    for (std.enums.values(Name)) |name| for ([_]f64{ 0, 2451545, 4e6 }) |jed| {
+        for (sky.position(name, jed)) |part| try testing.expect(std.math.isFinite(part));
     };
 }
 
-/// A small SPK: `target` from `center`, still at `place` for ten days.
-fn kernel(buffer: *[3 * 1024 + 256]u8, endian: std.lang.Endian, target: i32, from: i32, place: [3]f64) []const u8 {
-    @memset(buffer, 0);
-    const put = struct {
-        fn int(bytes: *[4]u8, value: i32, order: std.lang.Endian) void {
-            std.mem.writeInt(i32, bytes, value, order);
-        }
-        fn double(bytes: *[8]u8, value: f64, order: std.lang.Endian) void {
-            std.mem.writeInt(u64, bytes, @bitCast(value), order);
-        }
-    };
-    @memcpy(buffer[0..8], "DAF/SPK ");
-    for ([_]struct { usize, i32 }{ .{ 8, 2 }, .{ 12, 6 }, .{ 76, 2 }, .{ 80, 2 } }) |it| put.int(buffer[it[0]..][0..4], it[1], endian);
-    @memcpy(buffer[88..96], if (endian == .big) "BIG-IEEE" else "LTL-IEEE");
-    const days = 86400.0;
-    const page = buffer[1024..2048];
-    for ([_]f64{ 0, 0, 1, -5 * days, 5 * days }, 0..) |value, i| put.double(page[8 * i ..][0..8], value, endian);
-    for ([_]i32{ target, from, 1, 2, 385, 396 }, 0..) |value, i| put.int(page[40 + 4 * i ..][0..4], value, endian);
-    // One record of two factors for each axis, then the directory.
-    const words = [_]f64{ 0, 5 * days, place[0], 0, place[1], 0, place[2], 0 } ++ [_]f64{ -5 * days, 10 * days, 8, 1 };
-    for (words, 0..) |value, i| put.double(buffer[3072 + 8 * i ..][0..8], value, endian);
-    return buffer[0 .. 3072 + 8 * words.len];
-}
-
-test "sky: kernels, the later one first, and a list of them" {
+test "slots: written and read again" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var slots: Slots = .{};
+    slots.list[2] = .{ .orbit = .{ .epoch = 2451545.25, .inclination = -3, .node = 1e-7, .perihelion = 0, .axis = 0.01, .year = 0.1, .eccentricity = 0, .longitude = 12.5, .parent = .jupiter }, .radius = 3, .notes = "a \"new\" moon, mine" };
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
-    const au = theory.au_km;
-    var buffer: [3 * 1024 + 256]u8 = undefined;
-    const files = [_]struct { []const u8, std.lang.Endian, i32, i32, [3]f64 }{
-        .{ "sun.bsp", .little, 10, 0, .{ au, 0, 0 } },
-        .{ "mars.bsp", .big, 4, 0, .{ 3 * au, 0, 0 } },
-        .{ "late.bsp", .little, 4, 0, .{ au, 0, 5 * au } },
-    };
-    for (files) |it| try tmp.dir.writeFile(testing.io, .{ .sub_path = it[0], .data = kernel(&buffer, it[1], it[2], it[3], it[4]) });
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "all.tm", .data =
-        \\KPL/MK
-        \\ KERNELS_TO_LOAD = ( 'not this' )
-        \\\begindata
-        \\ PATH_VALUES = ( 'la' )
-        \\ PATH_SYMBOLS = ( 'A' )
-        \\ KERNELS_TO_LOAD = ( 'leap.tls', 'mars.+'
-        \\   'bsp', '$Ate.bsp' )
-        \\\begintext
-        \\
-    });
-    try tmp.dir.writeFile(testing.io, .{ .sub_path = "leap.tls", .data = "KPL/LSK\n" });
-    var names: [512]u8 = undefined;
-    const at = ".zig-cache/tmp/";
-    var kernels: Kernels = .init(testing.allocator, testing.io);
-    defer kernels.deinit();
-    try kernels.furnish(try std.mem.print(&names, at ++ "{s}/sun.bsp", .{tmp.sub_path}));
-    try kernels.furnish(try std.mem.print(&names, at ++ "{s}/mars.bsp", .{tmp.sub_path}));
-    for ([_]f64{ 2, 0, 0 }, kernels.position(.mars, theory.j2000 + 1).?) |a, b| try testing.expectApproxEqAbs(a, b, 1e-12);
-    try testing.expect(kernels.position(.mars, theory.j2000 + 6) == null);
-    try testing.expect(kernels.position(.venus, theory.j2000) == null);
-    try kernels.furnish(try std.mem.print(&names, at ++ "{s}/all.tm", .{tmp.sub_path}));
-    try kernels.furnish("no/such.bsp");
-    for ([_]f64{ 0, 0, 5 }, kernels.position(.mars, theory.j2000 + 1).?) |a, b| try testing.expectApproxEqAbs(a, b, 1e-12);
-    try testing.expectEqual(@as(usize, 1), kernels.problems.items.len);
-    try testing.expectEqual(error.KernelNotRead, kernels.problems.items[0].err);
+    const file = try arena.allocator().print(".zig-cache/tmp/{s}/planets.csv", .{tmp.sub_path});
+    try slots.save(testing.io, file);
+    const again: Slots = try .load(arena.allocator(), testing.io, file);
+    try testing.expectEqual(null, again.problem);
+    for (slots.list, again.list, 0..) |a, b, i| {
+        try testing.expectEqual(a.orbit, b.orbit);
+        try testing.expectEqual(a.radius, b.radius);
+        if (i != 2) try testing.expectEqualStrings(a.notes, b.notes);
+    }
+    try testing.expectEqualStrings("a 'new' moon, mine", again.list[2].notes);
+    // It goes around its planet.
+    const sky: Sky = .{ .slots = again };
+    const off = vec.length(vec.sub(sky.position(.asteroid3, 2455000), sky.position(.jupiter, 2455000))) * physical.light_year;
+    try testing.expectApproxEqRel(@as(f64, 1495978700), off, 1e-4);
+    const none: Slots = try .load(arena.allocator(), testing.io, "no/such.csv");
+    try testing.expectEqual(null, none.problem);
 }
 
-test "sky: DE405, where someone has put it" {
-    std.Io.Dir.cwd().access(testing.io, "kernels/de405.bsp", .{}) catch return error.SkipZigTest;
-    var kernels: Kernels = .init(testing.allocator, testing.io);
-    defer kernels.deinit();
-    try kernels.furnish("kernels/de405.bsp");
-    try testing.expectEqual(@as(usize, 0), kernels.problems.items.len);
-    var seen: usize = 0;
-    for (horizons.places) |place| {
-        const name, const jed, const wanted = place;
-        if (center(name) != .sun and name != .moon) continue;
-        const from = kernels.position(center(name), jed) orelse vec.Vec{ 0, 0, 0 };
-        const got = vec.scale(vec.sub(kernels.position(name, jed) orelse continue, from), theory.au_km);
-        errdefer std.debug.print("{t} at {d}: {d:.6} degrees\n", .{ name, jed, apart(got, wanted) });
-        try testing.expect(apart(got, wanted) < 0.0002);
-        seen += 1;
-    }
-    try testing.expect(seen > 12);
+test "slots: lines that cannot be used" {
+    const head = "name,parent,epoch_jd,inclination_deg,node_deg,perihelion_longitude_deg,axis_au,period_years,eccentricity,mean_longitude_deg,radius_m\n";
+    const slots: Slots = .parse(head ++
+        "comet1,sun,2451545,1,2,3,4,5,0.5,6,7\n" ++ // This one can.
+        "comet2,comet1,2451545,1,2,3,4,5,0.5,6,7\n" ++
+        "comet3,sun,2451545,1,2,3,4,5,1.5,6,7\n" ++
+        "comet4,sun,2451545,1,2,3,,5,0.5,6,7\n" ++
+        "earth,sun,2451545,1,2,3,4,5,0.5,6,7\n", "some.csv");
+    try testing.expectEqual(@as(f64, 4), slots.list[Slots.indexOf(.comet1).?].orbit.axis);
+    try testing.expectEqual(Slots.usual[Slots.indexOf(.comet2).?].orbit, slots.list[Slots.indexOf(.comet2).?].orbit);
+    try testing.expectEqual(@as(u32, 4), slots.problem.?.lines.count);
+    try testing.expectEqual(@as(u32, 3), slots.problem.?.lines.first);
 }

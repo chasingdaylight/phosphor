@@ -1,12 +1,11 @@
 //! The commands typed before, kept in a file across runs.
 const std = @import("std");
+const limits = @import("../constants/limits.zig");
 
 const History = @This();
 
-/// Lines kept when the file is tidied, and the length that asks for it.
-const kept = 1000;
-const tidy_at = 2 * kept;
-const max_bytes = 1 << 22;
+/// The lines that ask for the file to be tidied.
+const tidy_at = 2 * limits.history_lines;
 
 io: std.Io,
 /// Null keeps nothing.
@@ -16,14 +15,14 @@ path: ?[]const u8 = null,
 /// cannot be read counts as empty.
 pub fn load(history: History, arena: std.mem.Allocator, lines: *std.ArrayList([]const u8)) error{OutOfMemory}!void {
     const path = history.path orelse return;
-    const bytes = std.Io.Dir.cwd().readFileAlloc(history.io, path, arena, .limited(max_bytes)) catch |err| switch (err) {
+    const bytes = std.Io.Dir.cwd().readFileAlloc(history.io, path, arena, .limited(limits.history_bytes)) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return,
     };
     var all: std.ArrayList([]const u8) = .empty;
     var each = std.mem.tokenizeAny(u8, bytes, "\r\n");
     while (each.next()) |line| try all.append(arena, line);
-    const recent = all.items[all.items.len -| kept..];
+    const recent = all.items[all.items.len -| limits.history_lines..];
     try lines.appendSlice(arena, recent);
     if (all.items.len > tidy_at) history.rewrite(path, recent) catch {};
 }

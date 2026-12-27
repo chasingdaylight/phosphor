@@ -7,6 +7,7 @@ const Texture = @import("Texture.zig");
 const Pipelines = @import("Pipelines.zig");
 const pass = @import("pass.zig");
 const shared = @import("shared.zig");
+const Lids = @import("cover.zig").Lids;
 const Theater = @import("../theater/Theater.zig");
 
 const Scene = @This();
@@ -42,7 +43,7 @@ fn four(v: Theater.Vec, w: f64) [4]f32 {
 
 /// Records the drawing; `dome` must be readable with its reduced
 /// copies, and the GPU must be done with the last frame.
-pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture) Gpu.Error!void {
+pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, lids: Lids) Gpu.Error!void {
     if (theater.rebuilt or scene.blocks.handle == .none) {
         const blocks = theater.blocks.items;
         try scene.blocks.reserve(gpu, blocks.len * @sizeOf(shared.Block));
@@ -61,6 +62,7 @@ pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *The
         .ahead = four(axes.ahead, 0),
         .dome = four(.{ settings.radius(), settings.rim, @sin(tilt) }, @cos(tilt)),
         .more = four(.{ std.math.degreesToRadians(settings.field / 2), settings.light / 100, settings.slope() }, @floatFromInt(dome.levels - 1)),
+        .lids = lids,
     };
     scene.picture.drawable(gpu);
     scene.depth.drawable(gpu);

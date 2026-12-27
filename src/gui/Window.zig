@@ -1,8 +1,11 @@
 //! One maximized window: shows a canvas and collects input.
 const std = @import("std");
-const w = @import("win32.zig");
+const w = @import("win32/constants.zig");
 const Canvas = @import("Canvas.zig");
+const dark = @import("win32/dark.zig");
+const Form = @import("Form.zig");
 const menu = @import("menu.zig");
+const Full = @import("../cli/gui.zig").Full;
 const Key = @import("../console/Console.zig").Key;
 
 const Window = @This();
@@ -10,9 +13,16 @@ const Window = @This();
 pub const Event = union(enum) {
     char: u8,
     key: Key,
+    /// With Shift: selects.
+    mark: Key,
+    cut,
+    copy,
     paste,
-    /// F11.
-    full,
+    select_all,
+    /// The right mouse button.
+    context: At,
+    /// F11, with Shift for the audience's view.
+    full: Full,
     menu: menu.Command,
     move: At,
     /// Something held must be let go: the mouse button is up.
@@ -30,8 +40,6 @@ handle: w.Handle = null,
 events: [max_events]Event = undefined,
 count: usize = 0,
 bar: w.Handle = null,
-/// An open dialog, whose keys go to it.
-dialog: w.Handle = null,
 closed: bool = false,
 /// What was last shown, for when the system wants it again.
 shown: ?*Canvas = null,
@@ -46,6 +54,7 @@ const Before = struct { style: isize, placement: w.Placement };
 /// `window` must not move afterward.
 pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     _ = w.SetProcessDpiAwarenessContext(w.dpi_per_monitor);
+    dark.begin();
     const instance = w.GetModuleHandleA(null);
     const class: w.Class = .{
         .procedure = procedure,
@@ -57,6 +66,7 @@ pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     const at = w.use_default;
     window.bar = menu.make();
     window.handle = w.CreateWindowExA(0, class.name, title, w.overlapped_window, at, at, at, at, null, window.bar, instance, null) orelse return error.WindowSystem;
+    dark.window(window.handle);
     _ = w.SetWindowLongPtrA(window.handle, w.user_data, @bitCast(@intFromPtr(window)));
     _ = w.ShowWindow(window.handle, w.show_maximized);
 }
@@ -83,7 +93,7 @@ pub fn toggleFull(window: *Window) void {
         _ = w.SetMenu(window.handle, window.bar);
         _ = w.SetWindowLongPtrA(window.handle, w.style_data, before.style);
         _ = w.SetWindowPlacement(window.handle, &before.placement);
-        _ = w.SetWindowPos(window.handle, null, 0, 0, 0, 0, w.apply_style | 0x0001 | 0x0002);
+        _ = w.SetWindowPos(window.handle, null, 0, 0, 0, 0, w.apply_style | w.keep_size | w.keep_place);
         window.before = null;
         return;
     }
@@ -100,12 +110,12 @@ pub fn toggleFull(window: *Window) void {
 
 pub fn setTitle(window: *Window, title: [*:0]const u16) void {
     // The window's own procedure is not a wide one.
-    _ = w.DefWindowProcW(window.handle, 0x000c, 0, @bitCast(@intFromPtr(title)));
+    _ = w.DefWindowProcW(window.handle, w.wm.set_text, 0, @bitCast(@intFromPtr(title)));
 }
 
 /// 1 at the system's 100 percent.
 pub fn scale(window: *const Window) f64 {
-    return @as(f64, @floatFromInt(@max(w.GetDpiForWindow(window.handle), 48))) / 96;
+    return @as(f64, @floatFromInt(@max(w.GetDpiForWindow(window.handle), w.usual_dpi / 2))) / w.usual_dpi;
 }
 
 /// What happened since the last call; valid until the next.
@@ -113,7 +123,8 @@ pub fn poll(window: *Window) []const Event {
     window.count = 0;
     var message: w.Message = .{};
     while (window.count < max_events - 1 and w.PeekMessageW(&message, null, 0, 0, w.peek_remove) != 0) {
-        if (window.dialog != null and w.IsDialogMessageW(window.dialog, &message) != 0) continue;
+        const root = w.GetAncestor(message.window, w.root_window);
+        if (Form.isOne(root) and w.IsDialogMessageW(root, &message) != 0) continue;
         _ = w.TranslateMessage(&message);
         _ = w.DispatchMessageW(&message);
     }
@@ -144,6 +155,32 @@ pub fn clipboard(window: *Window, gpa: std.mem.Allocator) error{OutOfMemory}!?[]
     return try gpa.dupe(u8, std.mem.span(words));
 }
 
+/// Puts text on the clipboard; if the system refuses, nothing changes.
+pub fn setClipboard(window: *Window, words: []const u8) void {
+    const memory = w.GlobalAlloc(w.movable, words.len + 1) orelse return;
+    const room = w.GlobalLock(memory) orelse {
+        _ = w.GlobalFree(memory);
+        return;
+    };
+    @memcpy(room[0..words.len], words);
+    room[words.len] = 0;
+    _ = w.GlobalUnlock(memory);
+    if (w.OpenClipboard(window.handle) != 0) {
+        defer _ = w.CloseClipboard();
+        _ = w.EmptyClipboard();
+        // From here on it is the system's.
+        if (w.SetClipboardData(w.clipboard_text, memory) != null) return;
+    }
+    _ = w.GlobalFree(memory);
+}
+
+/// Shows the Edit menu at a point; what is chosen comes as an event.
+pub fn showEditMenu(window: *Window, at: Event.At) void {
+    var point: w.Point = .{ .x = at.x, .y = at.y };
+    _ = w.ClientToScreen(window.handle, &point);
+    _ = w.TrackPopupMenu(w.GetSubMenu(window.bar, menu.edit_place), 0, point.x, point.y, 0, window.handle, null);
+}
+
 fn push(window: *Window, event: Event) void {
     // Only the last of several moves matters.
     if (event == .move and window.count > 0 and window.events[window.count - 1] == .move) window.count -= 1;
@@ -154,19 +191,19 @@ fn push(window: *Window, event: Event) void {
 
 fn keyOf(code: usize) ?Key {
     return switch (code) {
-        0x08 => .backspace,
-        0x09 => .tab,
-        0x0d => .enter,
-        0x1b => .escape,
-        0x21 => .page_up,
-        0x22 => .page_down,
-        0x23 => .end,
-        0x24 => .home,
-        0x25 => .left,
-        0x26 => .up,
-        0x27 => .right,
-        0x28 => .down,
-        0x2e => .delete,
+        w.key.backspace => .backspace,
+        w.key.tab => .tab,
+        w.key.enter => .enter,
+        w.key.escape => .escape,
+        w.key.page_up => .page_up,
+        w.key.page_down => .page_down,
+        w.key.end => .end,
+        w.key.home => .home,
+        w.key.left => .left,
+        w.key.up => .up,
+        w.key.right => .right,
+        w.key.down => .down,
+        w.key.delete => .delete,
         else => null,
     };
 }
@@ -176,15 +213,13 @@ fn place(lparam: isize) Event.At {
     return .{ .x = @as(i16, @bitCast(@as(u16, @truncate(bits)))), .y = @as(i16, @bitCast(@as(u16, @truncate(bits >> 16)))) };
 }
 
-const f11 = 0x7a;
-const ctrl_v = 0x16;
-const wheel_notch = 120;
 const lines_per_notch = 3;
 
 fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const address: usize = @bitCast(w.GetWindowLongPtrA(handle, w.user_data));
     if (address == 0) return w.DefWindowProcA(handle, id, wparam, lparam);
     const window: *Window = @ptrFromInt(address);
+    if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.wm.close => window.closed = true,
         w.wm.command => window.push(.{ .menu = @fromBackingInt(@as(u16, @truncate(wparam))) }),
@@ -197,12 +232,20 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
         },
         w.wm.key_down => {
             window.held[wparam & 0xff] = true;
-            if (wparam == f11) window.push(.full) else if (keyOf(wparam)) |key| window.push(.{ .key = key });
+            if (wparam == w.key.f11) window.push(.{ .full = if (w.GetKeyState(w.key.shift) < 0) .audience else .dome }) else if (keyOf(wparam)) |key| window.push(if (w.GetKeyState(w.key.shift) < 0 and key.moves()) .{ .mark = key } else .{ .key = key });
         },
         w.wm.key_up => window.held[wparam & 0xff] = false,
         w.wm.kill_focus => window.held = @splat(false),
         w.wm.mouse_move => window.push(.{ .move = place(lparam) }),
-        w.wm.char => if (wparam == ctrl_v) window.push(.paste) else if (wparam >= 32 and wparam < 127) window.push(.{ .char = @intCast(wparam) }),
+        w.wm.char => switch (wparam) {
+            w.char_cut => window.push(.cut),
+            w.char_copy => window.push(.copy),
+            w.char_paste => window.push(.paste),
+            w.char_select_all => window.push(.select_all),
+            32...126 => window.push(.{ .char = @intCast(wparam) }),
+            else => {},
+        },
+        w.wm.right_up => window.push(.{ .context = place(lparam) }),
         w.wm.left_down => {
             _ = w.SetCapture(handle);
             window.push(.{ .down = place(lparam) });
@@ -216,8 +259,8 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
             var point: w.Point = .{ .x = at.x, .y = at.y };
             _ = w.ScreenToClient(handle, &point);
             window.wheel += @as(i16, @bitCast(@as(u16, @truncate(wparam >> 16))));
-            const notches = @divTrunc(window.wheel, wheel_notch);
-            window.wheel -= notches * wheel_notch;
+            const notches = @divTrunc(window.wheel, w.wheel_notch);
+            window.wheel -= notches * w.wheel_notch;
             if (notches != 0) window.push(.{ .wheel = .{ .at = .{ .x = point.x, .y = point.y }, .lines = notches * lines_per_notch } });
         },
         else => return w.DefWindowProcA(handle, id, wparam, lparam),

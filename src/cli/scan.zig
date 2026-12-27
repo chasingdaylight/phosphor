@@ -1,13 +1,19 @@
 //! `phosphor scan DIR`: read every model, animation and show under a
 //! folder and count the outcomes.
 const std = @import("std");
+const limits = @import("../constants/limits.zig");
 const vla = @import("../model/vla.zig");
 const vl = @import("../model/vl.zig");
 const afa = @import("../anim/afa.zig");
 const af = @import("../anim/af.zig");
 const Script = @import("../show/Script.zig");
+const Compiled = @import("../show/compiled/Compiled.zig");
+const twins = @import("scan_twins.zig");
+const Settings = @import("../site/Settings.zig");
+const Site = @import("../site/Site.zig");
+const places = @import("../site/places.zig");
 
-const Format = enum { vla, vl, afa, af, sfa, inc };
+const Format = enum { vla, vl, afa, af, sfa, inc, sf };
 
 const Tally = struct {
     files: usize = 0,
@@ -27,9 +33,14 @@ fn formatOf(name: []const u8) ?Format {
     return null;
 }
 
-pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []const u8) !void {
+pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void {
+    const gpa = init.gpa;
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const site: Site = try .fromFile(arena, io, init.environ_map, Site.nothing, try places.besideProgram(arena, io, Settings.file_name));
     var dir = try std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true });
     defer dir.close(io);
+    var pairs: twins.Tally = .{ .gpa = gpa, .io = io, .out = out, .site = site };
     var walker = try dir.walk(gpa);
     defer walker.deinit();
     var tallies: std.EnumArray(Format, Tally) = .initFill(.{});
@@ -37,8 +48,9 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []cons
     while (try walker.next(io)) |entry| {
         if (entry.kind != .file) continue;
         const format = formatOf(entry.basename) orelse continue;
-        const bytes = try entry.dir.readFileAlloc(io, entry.basename, gpa, .limited(1 << 30));
+        const bytes = try entry.dir.readFileAlloc(io, entry.basename, gpa, .limited(limits.file_bytes));
         defer gpa.free(bytes);
+        if (twins.isCompiled(entry.basename)) try pairs.add(path, entry.path);
         const tally = tallies.getPtr(format);
         tally.files += 1;
         const items = read(gpa, format, bytes, tally) catch |err| {
@@ -59,6 +71,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, out: *std.Io.Writer, path: []cons
             try out.print("  {s}: {d}\n", .{ failure.key_ptr.*, failure.value_ptr.* });
         }
     }
+    try pairs.finish();
 }
 
 fn bump(gpa: std.mem.Allocator, tally: *Tally, key: []const u8) error{OutOfMemory}!void {
@@ -79,14 +92,18 @@ fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally
             defer animation.deinit();
             return animation.frameCount();
         },
+        .sf => {
+            var arena: std.heap.ArenaAllocator = .init(gpa);
+            defer arena.deinit();
+            const compiled: Compiled = try .parse(arena.allocator(), bytes);
+            if (!compiled.whole) try bump(gpa, tally, "damaged");
+            return compiled.cues.len;
+        },
         .sfa, .inc => {
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const script = try Script.parse(arena.allocator(), bytes, null);
             for (script.problems) |problem| try bump(gpa, tally, @errorName(problem.err));
-            for (script.cues) |cue| {
-                if (cue.action == .unsupported) try bump(gpa, tally, "not interpreted yet");
-            }
             return script.cues.len;
         },
     }

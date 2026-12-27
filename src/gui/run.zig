@@ -1,7 +1,9 @@
 //! Opens the window and runs it until it is closed.
 const std = @import("std");
-const w = @import("win32.zig");
+const w = @import("win32/constants.zig");
+const AboutDialog = @import("AboutDialog.zig");
 const App = @import("App.zig");
+const OpenEditors = @import("OpenEditors.zig");
 const Renderer = @import("Renderer.zig");
 const Window = @import("Window.zig");
 const cli = @import("../cli/gui.zig");
@@ -12,7 +14,7 @@ const Swapchain = @import("../gpu/Swapchain.zig");
 const png = @import("../render/png.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
-const Office = @import("Office.zig");
+const Preferences = @import("Preferences.zig");
 
 const path = std.Io.Dir.path;
 
@@ -29,33 +31,39 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var office: Office = try .init(arena, io, init.environ_map, options.given, files.settings);
-    defer office.deinit();
-    var library: Library = .init(gpa, io, office.site.dsuser, office.site.ad);
+    var preferences: Preferences = try .init(gpa, arena, io, init.environ_map, options.given, files);
+    var library: Library = .init(gpa, io, preferences.site.dsuser, preferences.site.ad);
     defer library.deinit();
-    library.aliases = office.site.aliases;
-    var player: Player = try .init(arena, &library, office.site.position);
-    try office.furnish(&player);
+    library.aliases = preferences.site.aliases;
+    library.star_choice = preferences.site.stars;
+    var player: Player = try .init(arena, &library, preferences.site.position);
+    player.stage.setSky(.{ .slots = preferences.slots });
     // A shot must not depend on what was typed before, nor add to it.
     const store: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
     var app: App = try .init(gpa, io, &player, options.look, options.room, store);
     defer app.deinit();
     try app.console.say(.answer, "Type a command. Tab completes, Up and Down choose or go through earlier commands, exit quits.");
-    try app.console.say(.answer, "F11 fills the screen with the dome; there, Tab changes to the audience's view.");
-    try office.complain(&app);
+    try app.console.say(.answer, "F11 fills the screen with the dome, Shift+F11 with the audience's view; Tab changes between them, Esc goes back.");
+    app.defocus = preferences.site.defocus;
+    app.scrollback = preferences.site.scrollback;
+    try preferences.complain(&app);
     if (options.show) |show| {
         if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
             return out.print("cannot read {s}\n", .{show});
         }
     }
     if (options.shot) |shot| return shoot(gpa, io, &app, shot, options);
-    office.begin();
+    preferences.begin();
     leaveConsole();
     var window: Window = .{};
     try window.open("Phosphor");
     defer window.close();
-    defer office.dialog.close();
-    try office.title(&window);
+    defer preferences.close();
+    var about: AboutDialog = .{};
+    defer about.close();
+    var editors: OpenEditors = .{ .gpa = gpa, .io = io };
+    defer editors.deinit();
+    try preferences.title(&window);
     var renderer: ?Renderer = if (options.gpu) startRenderer(gpa, io, &app, options.dome, true) else null;
     defer if (renderer) |*it| it.deinit();
     var chain: ?Swapchain = null;
@@ -72,24 +80,40 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     }
     if (renderer == null) app.fallback = .{ .table = .init(options.look) };
     var last = std.Io.Clock.awake.now(io);
-    while (!window.closed and !app.console.ended) {
+    while (true) {
+        if (window.closed or app.console.ended) {
+            if (try editors.leave()) break;
+            window.closed = false;
+            app.console.ended = false;
+            try app.console.say(.problem, "A file being edited is not saved.");
+        }
         for (window.poll()) |event| {
             switch (event) {
+                .cut, .copy => try copy(gpa, &window, &app, event == .cut),
                 .paste => try paste(gpa, &window, &app),
+                .context => |at| if (app.overText(at)) window.showEditMenu(at),
                 .menu => |command| switch (command) {
-                    .settings => try office.open(&window),
+                    .settings => try preferences.openSettings(&window),
+                    .planets => try preferences.openPlanets(&window),
                     .exit => window.closed = true,
-                    .full => app.toggleFull(),
+                    .cut, .copy => try copy(gpa, &window, &app, command == .cut),
+                    .paste => try paste(gpa, &window, &app),
+                    .select_all => try app.handle(.select_all),
+                    .full_dome => app.toggleFull(.dome),
+                    .full_audience => app.toggleFull(.audience),
+                    .about => try about.open(arena, window.handle, window.scale()),
                     _ => {},
                 },
                 else => try app.handle(event),
             }
         }
-        try office.attend(&window, &app);
+        try preferences.update(&window, &app);
+        try about.update(arena);
         if ((app.full != .none) != (window.before != null)) window.toggleFull();
         const now = std.Io.Clock.awake.now(io);
         const passed = @as(f64, @floatFromInt(last.durationTo(now).toNanoseconds())) / std.time.ns_per_s;
         last = now;
+        try editors.update(&window, &app, passed);
         if (passed > 0) app.rate += (1 / passed - app.rate) * 0.05;
         const step = @min(passed, longest_step);
         if (app.walking) walk(&app, &window, step);
@@ -131,8 +155,14 @@ fn walk(app: *App, window: *const Window, seconds: f64) void {
 fn paste(gpa: std.mem.Allocator, window: *Window, app: *App) error{OutOfMemory}!void {
     const words = try window.clipboard(gpa) orelse return;
     defer gpa.free(words);
-    // One line: a pasted text must not run by itself.
-    for (std.mem.sliceTo(words, '\n')) |char| if (char >= 32) try app.handle(.{ .char = char });
+    try app.paste(words);
+}
+
+fn copy(gpa: std.mem.Allocator, window: *Window, app: *App, cut: bool) error{OutOfMemory}!void {
+    const words = try app.copy(gpa) orelse return;
+    defer gpa.free(words);
+    window.setClipboard(words);
+    if (cut) try app.cut();
 }
 
 /// A console window opened only for this program is of no use.

@@ -8,6 +8,8 @@ const Raster = @import("../../render/Raster.zig");
 const Image = @import("../../render/Image.zig");
 const beam_mod = @import("../../render/beam.zig");
 const tone = @import("../../render/tone.zig");
+const cover = @import("../cover.zig");
+const Lids = cover.Lids;
 
 const testing = std.testing;
 
@@ -22,6 +24,25 @@ fn addMarks(raster: *Raster) !void {
 }
 
 test "gpu: draws the dome as the processor does" {
+    for ([_]f64{ 1, 0.4 }) |opening| try compare(.at(opening));
+}
+
+test "cover: the lids open from the line between east and west" {
+    const closed: Lids = .at(0);
+    const half: Lids = .at(0.5);
+    for ([_][2]f32{ .{ 0, 0 }, .{ 0.9, 0 }, .{ 0, 0.9 }, .{ 0.5, -0.5 } }) |place| {
+        try testing.expectEqual(0, cover.past(closed, place[0], place[1]));
+        try testing.expectEqual(1, cover.past(.at(1), place[0], place[1]));
+    }
+    // Halfway: open at the zenith and toward the east, dark at the front.
+    try testing.expectEqual(1, cover.past(half, 0, 0));
+    try testing.expectEqual(1, cover.past(half, 0.9, 0));
+    try testing.expectEqual(1, cover.past(half, 0, 0.4));
+    try testing.expectEqual(0, cover.past(half, 0, 0.6));
+    try testing.expectEqual(0, cover.past(half, 0, -0.6));
+}
+
+fn compare(lids: Lids) !void {
     const size = 255;
     var gpu = Gpu.init(false) catch |err| switch (err) {
         error.NoVulkan => return error.SkipZigTest,
@@ -40,7 +61,7 @@ test "gpu: draws the dome as the processor does" {
 
     try addMarks(&raster);
     _ = try gpu.begin();
-    try dome.draw(&gpu, &pipelines, &raster, .{}, .round);
+    try dome.draw(&gpu, &pipelines, &raster, .{}, .round, lids);
     dome.picture.copyTo(&gpu, &back);
     try gpu.submit(.none, .none);
     try gpu.wait();
@@ -49,6 +70,7 @@ test "gpu: draws the dome as the processor does" {
     defer image.deinit(testing.allocator);
     try addMarks(&raster);
     raster.finish(&image, .round);
+    image.shade(lids);
     const table: tone.Table = .init(.{});
     var worst: u32 = 0;
     var lit: usize = 0;

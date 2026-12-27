@@ -62,7 +62,8 @@ test "console: play lists shows and folders, filters, and goes into folders" {
     try setup.expectItems(&.{ "main", "map", "rides/" });
     try setup.enter("mai");
     try setup.expectItems(&.{"main"});
-    // Enter first finishes the name, then runs the line.
+    // Enter takes a picked item, then runs the line.
+    try setup.console.press(.down);
     try setup.console.press(.enter);
     try testing.expectEqualStrings("play park/main ", setup.console.line.items);
     try setup.console.press(.enter);
@@ -70,7 +71,36 @@ test "console: play lists shows and folders, filters, and goes into folders" {
     try setup.player.advance(2);
     try testing.expectEqualStrings("hello", setup.player.messages.items[0].text);
     try setup.enter("adjust cu");
-    try setup.expectItems(&.{"cup"});
+    try setup.expectItems(&.{ "cup", "cube" });
+}
+
+test "console: nothing is picked until an arrow key is used" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const console = &setup.console;
+    for ([_][]const u8{ "cd park", "cd park/" }) |line| {
+        try setup.enter(line);
+        try testing.expect(console.items().len > 0);
+        try testing.expectEqual(null, console.picked);
+        try console.press(.enter);
+        try testing.expectEqualStrings("", console.line.items);
+        try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
+        try setup.enter("cd");
+        try console.press(.enter);
+    }
+    // Tab takes the first item, and the folder's contents are not picked.
+    try setup.enter("cd pa");
+    try console.press(.tab);
+    try testing.expectEqualStrings("cd park/", console.line.items);
+    try testing.expectEqual(null, console.picked);
+    try console.press(.down);
+    try testing.expectEqual(0, console.picked);
+    try console.press(.up);
+    try testing.expectEqual(null, console.picked);
+    try console.press(.down);
+    try console.press(.enter);
+    try testing.expectEqualStrings("cd park/rides/", console.line.items);
 }
 
 test "console: keywords, qualifiers and hints" {
@@ -87,7 +117,8 @@ test "console: keywords, qualifiers and hints" {
     try setup.expectItems(&.{"object"});
     try setup.console.press(.tab);
     try testing.expectEqualStrings("goto cart 1 2 3 /object ", setup.console.line.items);
-    try setup.expectItems(&.{"stars"});
+    try setup.enter("stars6");
+    try setup.expectItems(&.{"stars625"});
 }
 
 test "console: a bad command is explained, history comes back" {
@@ -97,7 +128,7 @@ test "console: a bad command is explained, history comes back" {
     try setup.enter("adj stars bri loud");
     try setup.console.press(.enter);
     const output = setup.console.output.items;
-    try testing.expectEqualStrings("a value cannot be read", output[output.len - 1].text);
+    try testing.expectEqualStrings("'loud' cannot be read as a value", output[output.len - 1].text);
     try setup.console.press(.up);
     try testing.expectEqualStrings("adj stars bri loud", setup.console.line.items);
 }
@@ -169,4 +200,129 @@ test "player: declaring a standard object keeps it" {
     for ([_][]const u8{ "declare global stars", "declare global cup" }) |line| try setup.player.command(line);
     try testing.expect(stage.bodies.items[stage.find("stars").?].shape != null);
     try testing.expect(stage.bodies.items[stage.find("cup").?].shape == null);
+}
+
+test "console: cd changes where names start, edit names a file" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const console = &setup.console;
+    const say = struct {
+        fn say(it: *Setup, line: []const u8) !void {
+            try it.enter(line);
+            if (it.console.items().len > 0) try it.console.press(.escape);
+            try it.console.press(.enter);
+        }
+    }.say;
+    try say(&setup, "cd park/rides");
+    try testing.expectEqualStrings("/dsuser/park/rides", setup.player.whereLive().directory);
+    try say(&setup, "edit wheel");
+    try testing.expect(std.mem.endsWith(u8, console.wanted.?, "wheel.sfa"));
+    try say(&setup, "cd ..");
+    try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
+    try say(&setup, "cd nowhere");
+    try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
+    // A new file needs an extension.
+    try say(&setup, "edit fresh");
+    try testing.expectEqual(null, console.wanted);
+    try say(&setup, "edit fresh.sfa");
+    try testing.expect(std.mem.endsWith(u8, console.wanted.?, "fresh.sfa"));
+    try setup.enter("edit ma");
+    try setup.expectItems(&.{ "main.sfa", "map.sfa" });
+    try console.press(.escape);
+    try console.press(.escape);
+    try say(&setup, "play main");
+    try testing.expectEqual(@as(usize, 1), setup.player.playing());
+    try say(&setup, "cd");
+    try testing.expectEqualStrings("/dsuser", setup.player.whereLive().directory);
+    // There is nothing above the user files, nor above the library.
+    try say(&setup, "cd ..");
+    try testing.expectEqualStrings("/dsuser", setup.player.whereLive().directory);
+    try say(&setup, "cd ad:");
+    const library = setup.player.whereLive().directory;
+    try testing.expect(!std.mem.eql(u8, library, "/dsuser"));
+    try say(&setup, "cd ..");
+    try testing.expectEqualStrings(library, setup.player.whereLive().directory);
+}
+
+test "console: ls lists a folder, and the built-in objects" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const console = &setup.console;
+    const answer = struct {
+        fn answer(it: *Setup, line: []const u8) ![]const u8 {
+            try it.enter(line);
+            if (it.console.items().len > 0) try it.console.press(.escape);
+            try it.console.press(.enter);
+            return it.console.output.items[it.console.output.items.len - 1].text;
+        }
+    }.answer;
+    try testing.expectEqualStrings("ad/    park/", try answer(&setup, "ls"));
+    try testing.expectEqualStrings("rides/    main.sfa  map.sfa", try answer(&setup, "ls park"));
+    try testing.expectEqualStrings("", setup.player.whereLive().directory);
+    _ = try answer(&setup, "cd park/rides");
+    try testing.expectEqualStrings("wheel.sfa", try answer(&setup, "ls"));
+    try testing.expectEqualStrings("there is no folder nowhere", try answer(&setup, "ls nowhere"));
+    setup.library.move(setup.library.root, "", &.{});
+    const before = console.output.items.len;
+    _ = try answer(&setup, "ls ad:");
+    try testing.expect(console.output.items.len > before + 20);
+}
+
+test "console: fade darkens in a second, then stops and resets" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const player = &setup.player;
+    const stage = &player.stage;
+    try setup.tmp.dir.writeFile(testing.io, .{ .sub_path = "park/long.sfa", .data = "\tdec g ship\n\tdr st ship\n0:05\tadj ship bri 7\n\tend\n" });
+    try player.command("play park/long");
+    try player.advance(0.5);
+    const ship = stage.find("ship").?;
+    try setup.enter("fade");
+    try setup.console.press(.enter);
+    try player.advance(1);
+    const observer = &stage.bodies.items[0];
+    try testing.expectApproxEqAbs(@as(f64, 50), observer.values.get(.brightness)[0], 1e-9);
+    try player.advance(1.499);
+    try testing.expect(observer.values.get(.brightness)[0] < 1);
+    try testing.expect(stage.bodies.items[ship].drawn != null);
+    try testing.expectEqual(@as(usize, 2), player.playing());
+    try player.advance(1.6);
+    try testing.expectEqual(@as(f64, 100), observer.values.get(.brightness)[0]);
+    try testing.expectEqual(null, stage.bodies.items[ship].drawn);
+    try testing.expectEqual(@as(usize, 0), player.playing());
+    try player.advance(6);
+    try testing.expectEqual(@as(f64, 100), stage.bodies.items[ship].values.get(.brightness)[0]);
+    const messages = player.messages.items;
+    try testing.expectEqualStrings("fade, stop, & reset completed", messages[messages.len - 1].text);
+    try testing.expectEqual(@as(usize, 0), player.notes.count());
+}
+
+test "console: selecting in the line, and pasting" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const console = &setup.console;
+    try setup.enter("play map");
+    try console.extend(.left);
+    try console.extend(.left);
+    try testing.expectEqual([2]usize{ 6, 8 }, console.selected().?);
+    try setup.enter("ain");
+    try testing.expectEqualStrings("play main", console.line.items);
+    try testing.expectEqual(null, console.selected());
+
+    // One line after the other, each only run by Enter.
+    console.selectAll();
+    try console.paste("declare\tglobal one\r\n\r\ndeclare global two\n");
+    try testing.expectEqualStrings("declare global one", console.line.items);
+    try testing.expect(setup.player.stage.find("one") == null);
+    try console.press(.enter);
+    try testing.expect(setup.player.stage.find("one") != null);
+    try testing.expectEqualStrings("declare global two", console.line.items);
+    try testing.expect(setup.player.stage.find("two") == null);
+    try console.press(.enter);
+    try testing.expect(setup.player.stage.find("two") != null);
+    try testing.expectEqual(0, console.line.items.len);
 }

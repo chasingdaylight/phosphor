@@ -1,29 +1,89 @@
 //! Reader for the ASCII model format (`.vla`).
 const std = @import("std");
+const words = @import("../constants/vla.zig");
 const Model = @import("Model.zig");
+const Scanner = @import("numbers.zig").Scanner;
 
-const Key = enum { intensity, parametric, content, filetype, depth_cue, default_draw, coordsys, author, site, library_id, comment };
+const Key = words.Key;
 
-/// Keyword fragments in the order in which they are tested.
-const keys = [_]struct { []const u8, Key }{
-    .{ "int", .intensity }, .{ "para", .parametric }, .{ "cont", .content },
-    .{ "type", .filetype }, .{ "depth", .depth_cue }, .{ "default", .default_draw },
-    .{ "coo", .coordsys },  .{ "aut", .author },      .{ "site", .site },
-    .{ "id", .library_id }, .{ "com", .comment },
-};
-
+/// The code is 0 if the line has none.
 const Raw = struct { code: u8, values: [4]f64, count: u8 };
 
 const Header = struct {
     full_intensity: bool = false,
     paired: bool = false,
     trails: bool = false,
-    left: bool = false,
+    /// The file is of lines.
+    lines: bool = false,
+    /// Null if the text does not say.
+    left: ?bool = null,
+    /// Made from a Digistar I file: the second line of a pair has the kind
+    /// and the brightness of both.
+    old: bool = false,
 };
+
+pub const Options = struct {
+    /// For a text without a `coordsys`: left-handed meters, as the
+    /// compiler took it.
+    left: bool = true,
+};
+
+/// What there is to know of the text besides its model.
+pub const Report = struct {
+    /// Data lines, readable or not.
+    lines: usize = 0,
+    /// Which of them cannot be read.
+    unreadable: std.ArrayList(usize) = .empty,
+    /// The text says what coordinates it has.
+    says_coordinates: bool = false,
+};
+
+pub const Line = union(enum) { set: []const u8, data: []const u8 };
+
+/// The lines of a text that say something.
+pub const Lines = struct {
+    split: std.mem.SplitIterator(u8, .scalar),
+    in_header: bool = true,
+
+    pub fn init(text: []const u8) Lines {
+        return .{ .split = std.mem.splitScalar(u8, text, '\n') };
+    }
+
+    pub fn next(lines: *Lines) ?Line {
+        while (lines.split.next()) |full_line| {
+            const line = std.mem.trim(u8, full_line, " \t\r");
+            if (line.len == 0 or line[0] == ';') continue;
+            if (lines.in_header) {
+                if (std.ascii.startsWithIgnoreCase(line, "set")) return .{ .set = line };
+                // What was meant for a setting; the compiler passes over it.
+                if (!startsData(line)) continue;
+            }
+            lines.in_header = false;
+            return .{ .data = line };
+        }
+        return null;
+    }
+};
+
+fn startsData(line: []const u8) bool {
+    if (std.ascii.isDigit(line[0]) or std.mem.findScalar(u8, "+-.", line[0]) != null) return true;
+    return designator(line) != null;
+}
+
+fn designator(line: []const u8) ?u8 {
+    const code = std.ascii.toUpper(line[0]);
+    if (std.mem.findScalar(u8, "PLDV", code) == null) return null;
+    return if (line.len == 1 or std.mem.findScalar(u8, " \t+-.0123456789", line[1]) != null) code else null;
+}
 
 /// Parses the text of a `.vla` file. Lines that cannot be read are
 /// counted in `skipped_lines`, not reported as errors.
 pub fn parse(gpa: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Model {
+    return parseWith(gpa, text, .{}, null);
+}
+
+/// The lists of `report` are of `gpa`.
+pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, report: ?*Report) error{OutOfMemory}!Model {
     var model: Model = .init(gpa);
     errdefer model.deinit();
     const arena = model.arena.allocator();
@@ -31,25 +91,32 @@ pub fn parse(gpa: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Model 
     var comments: std.ArrayList([]const u8) = .empty;
     var raw: std.ArrayList(Raw) = .empty;
     defer raw.deinit(gpa);
-    var in_header = true;
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |full_line| {
-        const line = std.mem.trim(u8, full_line, " \t\r");
-        if (line.len == 0 or line[0] == ';') continue;
-        if (in_header and std.ascii.startsWithIgnoreCase(line, "set")) {
-            try setDirective(&model, &header, &comments, arena, line[3..]);
-            continue;
-        }
-        in_header = false;
-        if (dataLine(line)) |record| {
-            try raw.append(gpa, record);
-        } else {
-            model.skipped_lines += 1;
-        }
+    var lines: Lines = .init(text);
+    var count: usize = 0;
+    while (lines.next()) |each| switch (each) {
+        .set => |line| try setDirective(&model, &header, &comments, arena, line[3..]),
+        .data => |line| {
+            if (dataLine(line)) |record| {
+                try raw.append(gpa, record);
+            } else {
+                model.skipped_lines += 1;
+                if (report) |to| try to.unreadable.append(gpa, count);
+            }
+            count += 1;
+        },
+    };
+    if (report) |to| {
+        to.lines = count;
+        to.says_coordinates = header.left != null;
     }
+    if (header.left == null) header.left = options.left;
     model.comments = try comments.toOwnedSlice(arena);
+    // The letter alone says that every second line is a change.
+    for (raw.items) |record| header.paired = header.paired or record.code == 'V';
     model.parametric = header.paired;
     model.records = try assemble(arena, &model, header, raw.items);
+    // There is no line to the first point.
+    if (model.records.len > 0 and model.records[0].kind == .draw) model.records[0].kind = .move;
     return model;
 }
 
@@ -64,7 +131,7 @@ fn setDirective(
     const split = std.mem.findAny(u8, body, " \t") orelse body.len;
     const word = body[0..split];
     const value = std.mem.trim(u8, body[split..], " \t");
-    const key = for (keys) |entry| {
+    const key = for (words.keys) |entry| {
         if (std.ascii.findIgnoreCase(word, entry[0]) != null) break entry[1];
     } else return;
     switch (key) {
@@ -91,7 +158,8 @@ fn setDirective(
         .site => model.site = try arena.dupe(u8, value),
         .library_id => model.library_id = try arena.dupe(u8, value),
         .comment => try comments.append(arena, try arena.dupe(u8, value)),
-        .content, .filetype => {},
+        .filetype => header.old = has(value, "old"),
+        .content => header.lines = has(value, "line"),
     }
 }
 
@@ -101,17 +169,11 @@ fn has(haystack: []const u8, needle: []const u8) bool {
 
 /// One data line: an optional designator and three or four numbers.
 fn dataLine(line: []const u8) ?Raw {
-    var tokens = std.mem.tokenizeAny(u8, line, " \t");
-    var token = tokens.next() orelse return null;
-    var record: Raw = .{ .code = 'D', .values = @splat(0), .count = 0 };
-    if (token.len == 1 and std.mem.findScalar(u8, "PLDV", std.ascii.toUpper(token[0])) != null) {
-        record.code = std.ascii.toUpper(token[0]);
-        token = tokens.next() orelse return null;
-    }
-    while (record.count < 4) {
-        record.values[record.count] = std.fmt.parseFloat(f64, token) catch return null;
-        record.count += 1;
-        token = tokens.next() orelse break;
+    const code = designator(line);
+    var numbers: Scanner = .{ .text = line, .at = if (code == null) 0 else 1 };
+    var record: Raw = .{ .code = code orelse 0, .values = @splat(0), .count = 0 };
+    while (record.count < 4) : (record.count += 1) {
+        record.values[record.count] = numbers.next() orelse break;
     }
     return if (record.count < 3) null else record;
 }
@@ -119,7 +181,7 @@ fn dataLine(line: []const u8) ?Raw {
 fn point(header: Header, raw: Raw) Model.Point {
     const brightness: f32 = if (header.full_intensity or raw.count < 4) 1 else @floatCast(raw.values[3]);
     const xyz: [3]f64 = raw.values[0..3].*;
-    return .{ .pos = if (header.left) Model.fromLeftMeters(xyz) else xyz, .brightness = brightness };
+    return .{ .pos = if (header.left orelse false) Model.fromLeftMeters(xyz) else xyz, .brightness = brightness };
 }
 
 fn assemble(
@@ -135,20 +197,30 @@ fn assemble(
     for (records, 0..) |*record, i| {
         const base = raw[i * step];
         record.* = .{
-            .kind = switch (base.code) {
-                'P' => .move,
-                'L' => .draw,
-                else => .dot,
-            },
+            // Lines without letters come in twos.
+            .kind = if (base.code == 0 and header.lines) (if (i % 2 == 0) .move else .draw) else kindOf(base.code),
             .point = point(header, base),
         };
         if (header.paired) {
-            var delta = point(header, raw[i * step + 1]);
-            if (raw[i * step + 1].count < 4) delta.brightness = 0;
+            const second = raw[i * step + 1];
+            var delta = point(header, second);
+            if (header.old) {
+                if (second.code != 'V' and second.code != 0) record.kind = kindOf(second.code);
+                record.point.brightness = delta.brightness;
+            }
+            if (header.old or (second.count < 4 and !header.full_intensity)) delta.brightness = 0;
             record.delta = delta;
         }
     }
     return records;
+}
+
+fn kindOf(code: u8) Model.Kind {
+    return switch (code) {
+        'P' => .move,
+        'L' => .draw,
+        else => .dot,
+    };
 }
 
 /// Each pair is a line that grows from its point with the parameter,
@@ -158,9 +230,12 @@ fn trails(arena: std.mem.Allocator, header: Header, raw: []const Raw) error{OutO
     for (0..records.len / 2) |i| {
         const from = point(header, raw[2 * i]);
         var delta = point(header, raw[2 * i + 1]);
+        // The point is a move, often dark; the line's light is on its own.
+        const start: Model.Point = .{ .pos = from.pos, .brightness = delta.brightness };
         delta.brightness = 0;
         records[2 * i] = .{ .kind = .move, .point = from, .delta = .{ .pos = .{ 0, 0, 0 }, .brightness = 0 } };
-        records[2 * i + 1] = .{ .kind = .draw, .point = from, .delta = delta };
+        // Two moves draw nothing.
+        records[2 * i + 1] = .{ .kind = if (raw[2 * i + 1].code == 'P') .move else .draw, .point = start, .delta = delta };
     }
     return records;
 }

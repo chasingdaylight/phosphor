@@ -1,28 +1,49 @@
-//! Where the bodies of the solar system are: by the SPICE kernels, if
-//! some are in use, or by the built-in theories.
-const std = @import("std");
-const Model = @import("../model/Model.zig");
+//! Where the bodies of the solar system are. The files of
+//! `../constants/` name the source of their numbers; `../data/sources.md` has
+//! them all.
+const physical = @import("../constants/physical.zig");
 const vec = @import("../render/vec.zig");
-const theory = @import("theory.zig");
-pub const Kernels = @import("Kernels.zig");
+const clock = @import("clock.zig");
+const halley = @import("../constants/halley.zig").orbit;
+const lunar = @import("lunar.zig");
+const moons = @import("moons.zig");
+const planets = @import("planets.zig");
 pub const Name = @import("Name.zig").Name;
+pub const Slots = @import("Slots.zig");
 
 const Sky = @This();
 
-pub const Source = enum { vsop87, spice };
+/// How much of the way to the Moon the Earth is from the middle of the two.
+const moon_share = 1.0 / (1.0 + physical.earth_per_moon);
 
-const light_years = theory.au_km * 1000 / Model.light_year;
+/// The operator's own bodies.
+slots: Slots = .{},
 
-kernels: ?*Kernels = null,
-
-/// True if there are kernels but they do not have the body then.
-pub fn lacks(sky: *const Sky, name: Name, jed: f64) bool {
-    const kernels = sky.kernels orelse return false;
-    return kernels.files.items.len > 0 and kernels.position(name, jed) == null;
+/// From the Sun in light years, on the equator of J2000, at a Julian date.
+pub fn position(sky: *const Sky, name: Name, jed: f64) vec.Vec {
+    return vec.scale(sky.place(name, clock.fromJed(jed)), 1.0 / physical.light_year);
 }
 
-/// From the Sun, in light years.
-pub fn position(sky: *const Sky, name: Name, jed: f64) vec.Vec {
-    const place = (if (sky.kernels) |kernels| kernels.position(name, jed) else null) orelse theory.position(name, jed);
-    return vec.scale(place, light_years);
+/// The body that this one goes around.
+pub fn parentOf(sky: *const Sky, name: Name) Name {
+    if (name == .moon) return .earth;
+    if (Slots.indexOf(name)) |index| return sky.slots.list[index].orbit.parent;
+    return moons.parentOf(name) orelse .sun;
+}
+
+/// From the Sun in meters.
+fn place(sky: *const Sky, name: Name, ticks: f64) vec.Vec {
+    if (name == .sun) return .{ 0, 0, 0 };
+    if (name == .halley) return halley.place(ticks);
+    if (planets.fromSun(name, ticks)) |found| {
+        return if (name == .earth) vec.sub(found, vec.scale(lunar.fromEarth(ticks), moon_share)) else found;
+    }
+    const from_parent = if (name == .moon)
+        lunar.fromEarth(ticks)
+    else if (Slots.indexOf(name)) |index|
+        sky.slots.list[index].orbit.place(ticks)
+    else
+        moons.fromParent(name, ticks).?;
+    // No orbit goes around a slot's body, so that this ends.
+    return vec.add(sky.place(sky.parentOf(name), ticks), from_parent);
 }

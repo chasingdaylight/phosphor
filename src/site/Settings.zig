@@ -2,9 +2,14 @@
 //! Digistar kept its own in, `site_info`: `setenv NAME value` lines.
 //! What Phosphor does not know there stays as it is.
 const std = @import("std");
+const display = @import("../constants/display.zig");
+const limits = @import("../constants/limits.zig");
+const scrollback = @import("../constants/scrollback.zig");
+const usual_site = @import("../constants/site.zig");
+const variables = @import("../constants/variables.zig");
 const Library = @import("../show/Library.zig");
-const Sky = @import("../sky/Sky.zig");
 const Alias = Library.Alias;
+const Source = @import("../sky/catalogs/source.zig").Source;
 
 const Settings = @This();
 
@@ -15,37 +20,65 @@ pub const Field = enum {
     longitude,
     dsuser,
     ad,
-    ephemeris,
-    kernels,
+    defocus_core,
+    defocus_penumbra,
+    defocus_share,
+    /// Lines of text that the window keeps.
+    scrollback,
+    /// Which star catalog, by its name in `Source`.
+    stars,
+    stars_hyg,
+    stars_gaia,
+    stars_hipparcos,
+    stars_yale,
 
     pub fn variable(field: Field) []const u8 {
         return switch (field) {
-            .site => "DS_SITE",
-            .latitude => "DS_SITE_LATITUDE",
-            .longitude => "DS_SITE_LONGITUDE",
-            .dsuser => "PHOSPHOR_DSUSER",
-            .ad => "PHOSPHOR_AD",
-            .ephemeris => "PHOSPHOR_EPHEMERIS",
-            .kernels => "PHOSPHOR_KERNELS",
+            .site => variables.site,
+            .latitude => variables.latitude,
+            .longitude => variables.longitude,
+            .dsuser => variables.dsuser,
+            .ad => variables.ad,
+            .defocus_core => variables.defocus_core,
+            .defocus_penumbra => variables.defocus_penumbra,
+            .defocus_share => variables.defocus_share,
+            .scrollback => variables.scrollback,
+            .stars => variables.stars,
+            .stars_hyg => variables.stars_hyg,
+            .stars_gaia => variables.stars_gaia,
+            .stars_hipparcos => variables.stars_hipparcos,
+            .stars_yale => variables.stars_yale,
         };
     }
 
-    /// What a new file says: the Boonshoft Museum of Discovery in
-    /// Dayton, Ohio, whose user files Phosphor was made with.
+    /// What a new file says.
     pub fn usual(field: Field) []const u8 {
         return switch (field) {
-            .site => "Boonshoft Museum of Discovery",
-            .latitude => "39:46",
-            .longitude => "-84:12",
-            // Beside the current folder.
-            .dsuser => "../dsuser",
-            // The standard object library's copy in the user files.
-            .ad => Library.system_root ++ "dug/1996/ad",
-            .ephemeris => @tagName(Sky.Source.vsop87),
-            .kernels => "",
+            .site => usual_site.name,
+            .latitude => usual_site.latitude,
+            .longitude => usual_site.longitude,
+            .dsuser => usual_site.dsuser,
+            .defocus_core => std.fmt.comptimePrint("{d}", .{display.defocus.core}),
+            .defocus_penumbra => std.fmt.comptimePrint("{d}", .{display.defocus.penumbra}),
+            .defocus_share => std.fmt.comptimePrint("{d}", .{100 * display.defocus.share}),
+            .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
+            .stars => @tagName(usual_site.stars),
+            // Without a folder there are the built-in objects.
+            .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
         };
     }
 };
+
+/// The setting with the file of a star catalog; null for the built-in one.
+pub fn starFile(source: Source) ?Field {
+    return switch (source) {
+        .sao => null,
+        .hyg => .stars_hyg,
+        .gaia => .stars_gaia,
+        .hipparcos => .stars_hipparcos,
+        .yale => .stars_yale,
+    };
+}
 
 const Line = union(enum) {
     variable: struct { name: []const u8, value: []const u8 },
@@ -53,7 +86,6 @@ const Line = union(enum) {
 };
 
 pub const file_name = "site_info";
-const max_bytes = 1 << 20;
 
 arena: std.mem.Allocator,
 lines: std.ArrayList(Line) = .empty,
@@ -67,7 +99,7 @@ pub fn usual(arena: std.mem.Allocator) error{OutOfMemory}!Settings {
 
 /// Null if the file is not there.
 pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) !?Settings {
-    const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(max_bytes)) catch |err| switch (err) {
+    const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(limits.settings_bytes)) catch |err| switch (err) {
         error.FileNotFound => return null,
         else => return err,
     };
@@ -141,6 +173,18 @@ pub fn get(settings: *const Settings, name: []const u8) ?[]const u8 {
     return if (found) |value| (if (value.len > 0) value else null) else null;
 }
 
+/// Where a star catalog is downloaded, in this order. The file may say
+/// other places than the usual ones, with blanks between them:
+/// `setenv PHOSPHOR_STARS_HYG_MIRRORS 'https://... https://...'`.
+pub fn mirrors(settings: *const Settings, arena: std.mem.Allocator, source: Source) error{OutOfMemory}![]const []const u8 {
+    const field = starFile(source) orelse return source.mirrors();
+    const own = settings.get(try arena.print("{s}{s}", .{ field.variable(), variables.mirrors_suffix })) orelse return source.mirrors();
+    var list: std.ArrayList([]const u8) = .empty;
+    var each = std.mem.tokenizeAny(u8, own, " \t");
+    while (each.next()) |address| try list.append(arena, address);
+    return if (list.items.len > 0) list.items else source.mirrors();
+}
+
 /// An empty value removes the variable.
 pub fn set(settings: *Settings, name: []const u8, value: []const u8) error{OutOfMemory}!void {
     const line: Line = .{ .variable = .{ .name = try settings.arena.dupe(u8, name), .value = try settings.arena.dupe(u8, value) } };
@@ -164,7 +208,7 @@ pub fn set(settings: *Settings, name: []const u8, value: []const u8) error{OutOf
 /// True for a variable that stands for a folder in the names shows
 /// use, `obj:` for `obj`.
 pub fn isAlias(name: []const u8, value: []const u8) bool {
-    for ([_][]const u8{ "DS_", "PHOSPHOR_" }) |prefix| if (std.mem.startsWith(u8, name, prefix)) return false;
+    for (variables.prefixes) |prefix| if (std.mem.startsWith(u8, name, prefix)) return false;
     return value.len > 0 and (value[0] == '/' or (value.len > 2 and value[1] == ':'));
 }
 

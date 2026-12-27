@@ -1,4 +1,6 @@
 const std = @import("std");
+const codes = @import("../../constants/compiled_model.zig");
+const physical = @import("../../constants/physical.zig");
 const Model = @import("../Model.zig");
 const vl = @import("../vl.zig");
 
@@ -17,7 +19,7 @@ fn sample() [208]u8 {
     var bytes: [208]u8 = @splat(0);
     put(&bytes, 0, 1);
     put(&bytes, 3, 3);
-    put(&bytes, 4, vl.magic);
+    put(&bytes, 4, codes.magic.model);
     put(&bytes, 5, 52);
     put(&bytes, 9, 2);
     put(&bytes, 32, 160);
@@ -27,10 +29,10 @@ fn sample() [208]u8 {
     put(&bytes, 36, 168);
     @memcpy(bytes[160..165], "me \x00s");
     put(&bytes, 42, 3);
-    putFloat(&bytes, 172, @floatCast(Model.light_year));
+    putFloat(&bytes, 172, @floatCast(physical.light_year));
     putFloat(&bytes, 184, 0.5);
     put(&bytes, 47, 2);
-    putFloat(&bytes, 196, @floatCast(2 * Model.light_year));
+    putFloat(&bytes, 196, @floatCast(2 * physical.light_year));
     putFloat(&bytes, 204, 1);
     return bytes;
 }

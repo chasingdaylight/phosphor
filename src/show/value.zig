@@ -1,8 +1,6 @@
 //! Numbers, angles and distances as show files write them.
 const std = @import("std");
-const Model = @import("../model/Model.zig");
-
-pub const astronomical_unit = 1.495978707e11;
+const physical = @import("../constants/physical.zig");
 
 pub fn number(text: []const u8) ?f64 {
     const value = std.fmt.parseFloat(f64, text) catch return null;
@@ -30,18 +28,25 @@ pub fn angle(text: []const u8) ?f64 {
     return if (negative) -total else total;
 }
 
-/// Light years per unit; null for an unknown unit.
-fn unitSize(unit: []const u8) ?f64 {
-    const Unit = enum { ly, km, m, au, a };
-    inline for (comptime std.enums.values(Unit)) |tag| {
-        if (std.ascii.eqlIgnoreCase(unit, @tagName(tag))) return switch (tag) {
-            .ly => 1,
-            .km => 1000.0 / Model.light_year,
-            .m => 1.0 / Model.light_year,
-            .au, .a => astronomical_unit / Model.light_year,
-        };
-    }
+const Unit = enum { ly, km, au, miles };
+
+/// Light years per unit, which may be shortened, so that `m` is a mile.
+/// Null for an unknown one.
+pub fn unitSize(unit: []const u8) ?f64 {
+    if (unit.len == 0) return null;
+    for (std.enums.values(Unit)) |tag| if (std.ascii.startsWithIgnoreCase(@tagName(tag), unit)) return switch (tag) {
+        .ly => 1,
+        .km => 1000.0 / physical.light_year,
+        .au => physical.astronomical_unit / physical.light_year,
+        .miles => physical.mile / physical.light_year,
+    };
     return null;
+}
+
+/// Degrees within half a turn, as every angle is kept that is no rate.
+pub fn wrapped(degrees: f64) f64 {
+    const left = @rem(degrees, 360);
+    return if (@abs(left) > 180) left - std.math.copysign(@as(f64, 360), left) else left;
 }
 
 /// A distance in light years at `words[at.*]`, with its unit glued

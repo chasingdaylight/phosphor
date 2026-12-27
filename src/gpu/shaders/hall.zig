@@ -1,6 +1,8 @@
 //! Light in the theater. The only lamp is the picture on the dome.
+const lit = @import("theater_light");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");
+const cover = @import("../cover.zig");
 
 const Vec3 = io.Vec3;
 
@@ -24,6 +26,11 @@ pub fn project(direction: Vec3) Spot {
     return .{ .at = .{ 0.5 - radius * direction[0], 0.5 - radius * y }, .angle = angle };
 }
 
+/// What the lens cover lets through to a spot.
+pub fn past(spot: Spot) f32 {
+    return cover.past(push.lids, 2 * spot.at[0] - 1, 2 * spot.at[1] - 1);
+}
+
 /// The dome's picture is read as light already.
 pub fn seen(found: io.Vec4) Vec3 {
     return .{ found[0], found[1], found[2] };
@@ -35,9 +42,11 @@ pub fn shown(light: Vec3) io.Vec4 {
 
 /// Light that falls from the dome on a surface facing `normal`.
 pub fn fallsOn(normal: Vec3) Vec3 {
-    const lifted = io.normalize(.{ normal[0], normal[1], @max(normal[2], 0) + 0.6 });
+    const lifted = io.normalize(.{ normal[0], normal[1], @max(normal[2], 0) + lit.lifted });
     const spot = project(lifted);
     const near = seen(io.sampleLevel(spot.at, @max(push.more[3] - 2, 0)));
-    const all = seen(io.sampleLevel(.{ 0.5, 0.5 }, push.more[3]));
-    return io.scale(near + all, 0.5 * push.more[1] * (0.6 + 0.4 * normal[2]));
+    // The open part of the whole dome is about the sine of the lids' angle.
+    const open = @min(push.lids.sine, 1);
+    const all = io.scale(seen(io.sampleLevel(.{ 0.5, 0.5 }, push.more[3])), open);
+    return io.scale(io.scale(near, past(spot)) + all, lit.falling * push.more[1] * (lit.sideways + lit.upward * normal[2]));
 }

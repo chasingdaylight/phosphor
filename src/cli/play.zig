@@ -1,15 +1,18 @@
 //! `phosphor play SHOW OUTDIR [options]`: runs a show file and writes
 //! dome master frames.
 const std = @import("std");
+const display = @import("../constants/display.zig");
+const limits = @import("../constants/limits.zig");
 const tone = @import("../render/tone.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
-const beam = @import("../render/beam.zig");
 const paint = @import("../show/paint.zig");
 const frames = @import("frames.zig");
 const Site = @import("../site/Site.zig");
+const Slots = @import("../sky/Slots.zig");
 const Settings = @import("../site/Settings.zig");
 const places = @import("../site/places.zig");
+const Theater = @import("../theater/Theater.zig");
 
 const path = std.Io.Dir.path;
 
@@ -17,14 +20,17 @@ pub const usage =
     \\usage: phosphor play SHOW.sfa OUTDIR [--dsuser DIR] [--ad DIR] [--size N]
     \\           [--fps F] [--from S] [--to S] [--exposure E] [--white]
     \\           [--site LAT LON] [--beam PERCENT] [--cpu]
-    \\           [--ephemeris vsop87|spice] [--kernels "A.bsp;B.tm"]
     \\  Writes OUTDIR/frame-NNNNNN.png. --dsuser is the user files' folder,
     \\  --ad the standard object library. Both, and the site, are looked
     \\  for as by the window. Without --to the show runs to its end, at
     \\  most two hours. --beam is the thickness of the lines
-    \\  (default 100). --cpu draws without the GPU.
+    \\  (default 60), --exposure their brightness (default 0.75). --cpu
+    \\  draws without the GPU.
     \\
 ;
+
+/// The window's usual beam.
+const room: Theater.Settings = .{};
 
 const Options = struct {
     given: Site.Given = Site.nothing,
@@ -32,14 +38,11 @@ const Options = struct {
     fps: f64 = 30,
     from: f64 = 0,
     to: ?f64 = null,
-    look: tone.Look = .{},
-    /// The beam's thickness, 1 being usual.
-    width: f32 = 1,
+    look: tone.Look = .{ .exposure = room.beamBrightness() },
+    /// The beam's thickness, 1 being `display.sharp_sigma`.
+    width: f32 = room.beamWidth(),
     gpu: bool = true,
 };
-
-const max_seconds = 7200;
-const waiting_pixels = 1 << 28;
 
 const ArgError = error{ MissingValue, BadNumber };
 
@@ -65,7 +68,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         if (Site.option(arg)) |field| {
             options.given.set(field, try next(args, &at));
         } else if (std.mem.eql(u8, arg, "--size")) {
-            options.size = @intFromFloat(std.math.clamp(try number(args, &at), 16, 16384));
+            options.size = @intFromFloat(std.math.clamp(try number(args, &at), 16, limits.picture));
         } else if (std.mem.eql(u8, arg, "--fps")) {
             options.fps = try number(args, &at);
         } else if (std.mem.eql(u8, arg, "--from")) {
@@ -83,7 +86,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
                 options.given.set(field, text);
             }
         } else if (std.mem.eql(u8, arg, "--beam")) {
-            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, beam.least_width, beam.most_width));
+            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, display.least_width, display.most_width));
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
         } else return out.writeAll(usage);
@@ -98,12 +101,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     var library: Library = .init(gpa, io, site.dsuser, site.ad);
     defer library.deinit();
     library.aliases = site.aliases;
+    library.star_choice = site.stars;
     if (try site.complaint(arena)) |words| try out.print("{s}\n", .{words});
-    var kernels = try site.furnish(gpa, io);
-    defer if (kernels) |*it| it.deinit();
-    if (kernels) |*it| for (it.problems.items) |problem| try out.print("{f}\n", .{problem});
+    const slots = try Slots.beside(arena, io);
+    if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
-    player.stage.setKernels(if (kernels) |*it| it else null);
+    player.stage.setSky(.{ .slots = slots });
+    player.wall = .{ .show = .now(io) };
     const show = args[0];
     if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
         return out.print("cannot read {s}\n", .{show});
@@ -116,12 +120,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     if (studio.refused) |err| try out.print("drawing without the GPU: {t}\n", .{err});
     // Memory for the frames that wait to be written.
     const pixels: usize = @as(usize, options.size) * options.size;
-    const waiting = std.math.clamp(waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
+    const waiting = std.math.clamp(limits.waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
     var writer: frames.Writer = try .init(gpa, io, options.size, waiting);
     defer writer.deinit();
     var painter: paint.Painter = .init(options.size);
-    painter.setWidth(options.width);
-    const end = options.to orelse max_seconds;
+    painter.setBeam(options.width, site.defocus);
+    const end = options.to orelse limits.show_seconds;
     var frame: usize = 0;
     var written: usize = 0;
     while (true) : (frame += 1) {
@@ -131,7 +135,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         if (time >= options.from) {
             try painter.paint(&studio.raster, &player.stage);
             const name = try arena.print("{s}/frame-{d:0>6}.png", .{ args[1], frame });
-            try studio.make(options.look, try writer.room());
+            try studio.make(options.look, .at(player.stage.cover.opening), try writer.room());
             writer.send(name);
             written += 1;
         }

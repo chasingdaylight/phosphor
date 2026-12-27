@@ -10,8 +10,9 @@ zig-pkg/
 # Python (the Blender side)
 __pycache__/
 *.pyc
+.pixi/
 
-# Rendered frames and local data: never commit archive files
+# Rendered frames and local data: never commit archive files.
 /out/
 /frames/
 /data/
@@ -21,5 +22,9 @@ __pycache__/
 *.log
 .direnv/
 
-# SPICE kernels, for the planets
+# More figures for tools/figure_editor.py
+/figure-sets/
+/figure-editor.html
+
+# Large local files, no longer used
 /kernels/

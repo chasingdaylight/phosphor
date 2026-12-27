@@ -13,6 +13,7 @@ const Swapchain = @import("../gpu/Swapchain.zig");
 const Texture = @import("../gpu/Texture.zig");
 const pass = @import("../gpu/pass.zig");
 const shared = @import("../gpu/shared.zig");
+const Lids = @import("../gpu/cover.zig").Lids;
 const vk = @import("../gpu/vk.zig");
 const Raster = @import("../render/Raster.zig");
 const Painter = @import("../show/paint.zig").Painter;
@@ -54,7 +55,7 @@ pub fn deinit(renderer: *Renderer) void {
 /// frame: the changed panes, if any, and the marks on the dome.
 fn prepare(renderer: *Renderer, app: *App) error{OutOfMemory}!?*Canvas {
     if (app.stale) {
-        renderer.painter.setWidth(app.theater.settings.beamWidth());
+        renderer.painter.setBeam(app.theater.settings.beamWidth(), app.defocus);
         try renderer.painter.paint(&renderer.raster, &app.player.stage);
     }
     return app.draw();
@@ -102,7 +103,7 @@ pub fn shoot(renderer: *Renderer, app: *App, back: *Buffer, width: u32, height: 
 /// Everything that is drawn before the window's own picture.
 fn record(renderer: *Renderer, app: *App, changed: ?*Canvas) Gpu.Error!void {
     const gpu = &renderer.gpu;
-    if (app.stale) try renderer.dome.draw(gpu, &renderer.pipelines, &renderer.raster, app.lookNow(), .round);
+    if (app.stale) try renderer.dome.draw(gpu, &renderer.pipelines, &renderer.raster, app.lookNow(), .round, app.lidsOnPicture());
     app.stale = false;
     if (changed) |canvas| {
         if (renderer.panes.width != canvas.width or renderer.panes.height != canvas.height) {
@@ -116,25 +117,26 @@ fn record(renderer: *Renderer, app: *App, changed: ?*Canvas) Gpu.Error!void {
     }
     if (app.audienceBox()) |box| {
         try renderer.scene.resize(gpu, @intCast(box.width), @intCast(box.height));
-        try renderer.scene.draw(gpu, &renderer.pipelines, &app.theater, &renderer.dome.picture);
+        try renderer.scene.draw(gpu, &renderer.pipelines, &app.theater, &renderer.dome.picture, app.lids());
     }
 }
 
 fn compose(renderer: *Renderer, app: *App, view: vk.ImageView, width: u32, height: u32) void {
     const gpu = &renderer.gpu;
     pass.begin(gpu, .{ .view = view, .width = width, .height = height, .clear = true });
-    renderer.put(&renderer.panes, .{ .width = @intCast(width), .height = @intCast(height) }, null);
-    if (app.domeBox()) |box| renderer.put(&renderer.dome.picture, box, app.bezel());
-    if (app.audienceBox()) |box| renderer.put(&renderer.scene.picture, box, null);
+    renderer.put(&renderer.panes, .{ .width = @intCast(width), .height = @intCast(height) }, null, .open);
+    if (app.domeBox()) |box| renderer.put(&renderer.dome.picture, box, app.bezel(), if (app.full == .none) app.lids() else .open);
+    if (app.audienceBox()) |box| renderer.put(&renderer.scene.picture, box, null, .open);
     pass.end(gpu);
 }
 
-/// `bezel` colors what is outside the circle of a round picture.
-fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32) void {
+/// `bezel` colors what is outside the circle of a round picture; `lids`
+/// are shown as glass over it.
+fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids: Lids) void {
     const gpu = &renderer.gpu;
     if (picture.set == .none) return;
     pass.within(gpu, .{ .x = box.x, .y = box.y, .width = @intCast(box.width), .height = @intCast(box.height) });
-    var push: shared.PicturePush = .{ .light = if (picture.levels > 1) 1 else 0 };
+    var push: shared.PicturePush = .{ .light = if (picture.levels > 1) 1 else 0, .lids = lids };
     if (bezel) |color| {
         for (push.frame[0..3], [_]u5{ 16, 8, 0 }) |*part, shift| part.* = @as(f32, @floatFromInt((color >> shift) & 0xff)) / 255;
         push.pixel = 1 / @as(f32, @floatFromInt(box.width));

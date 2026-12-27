@@ -1,23 +1,24 @@
 //! `phosphor [SHOW] [options]`: the operator's window.
 const std = @import("std");
+const limits = @import("../constants/limits.zig");
 const sysinfo = @import("builtin");
 const run_window = if (sysinfo.target.os.tag == .windows) @import("../gui/run.zig").run else unavailable;
 const tone = @import("../render/tone.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
+const Slots = @import("../sky/Slots.zig");
 const places = @import("../site/places.zig");
 const Theater = @import("../theater/Theater.zig");
 const seating = @import("../theater/seating.zig");
 
 /// Where they are kept across runs; null for nowhere.
-pub const Files = struct { history: ?[]const u8, settings: ?[]const u8 };
+pub const Files = struct { history: ?[]const u8, settings: ?[]const u8, planets: ?[]const u8 };
 
 /// What fills the window.
 pub const Full = enum { none, dome, audience };
 
 pub const usage =
     \\usage: phosphor [SHOW.sfa] [--dsuser DIR] [--ad DIR] [--site LAT LON]
-    \\           [--ephemeris vsop87|spice] [--kernels "A.bsp;B.tm"]
     \\           [--exposure E] [--white] [--dome N] [--cpu]
     \\           [--theater DIAMETER TILT RIM] [--seats rows|rings|none]
     \\           [--beam PERCENT]
@@ -25,11 +26,10 @@ pub const usage =
     \\           [--full dome|audience] [--look HEADING PITCH]]
     \\  Opens the operator's window. --dsuser is the folder of the user
     \\  files; without it PHOSPHOR_DSUSER, the saved settings (File,
-    \\  Settings), or ../dsuser. --kernels are SPICE kernels for the planets,
-    \\  in the order to furnish them. --dome is the size the dome master is drawn at (default
-    \\  2048), --theater the audience's dome in meters and degrees, --beam
-    \\  the thickness of the lines (default 100), --exposure their
-    \\  brightness (default 1). --shot draws the window
+    \\  Settings), or ../dsuser. --dome is the size the dome master is
+    \\  drawn at (default 2048), --theater the audience's dome in meters and degrees, --beam
+    \\  the thickness of the lines (default 60), --exposure their
+    \\  brightness (default 0.75). --shot draws the window
     \\  at --at seconds, after typing TEXT, into a file instead of opening
     \\  it.
     \\
@@ -70,7 +70,7 @@ const Reader = struct {
     }
 
     fn pixels(reader: *Reader) ParseError!u32 {
-        return @intFromFloat(std.math.clamp(try reader.number(), 64, 16384));
+        return @intFromFloat(std.math.clamp(try reader.number(), 64, limits.picture));
     }
 };
 
@@ -128,7 +128,7 @@ fn parse(args: []const []const u8) ParseError!Options {
 pub fn wanted(args: []const []const u8) bool {
     if (args.len == 0) return true;
     if (std.mem.eql(u8, args[0], "--help")) return false;
-    return std.mem.startsWith(u8, args[0], "--") or std.ascii.endsWithIgnoreCase(args[0], ".sfa");
+    return std.mem.startsWith(u8, args[0], "--") or std.ascii.endsWithIgnoreCase(args[0], ".sfa") or std.ascii.endsWithIgnoreCase(args[0], ".sf");
 }
 
 pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
@@ -140,6 +140,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     return run_window(init, out, options, .{
         .history = try places.state(arena, init.environ_map, "history.txt"),
         .settings = try places.besideProgram(arena, init.io, Settings.file_name),
+        .planets = try places.besideProgram(arena, init.io, Slots.file_name),
     });
 }
 

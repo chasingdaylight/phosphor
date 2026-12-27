@@ -66,7 +66,7 @@ pub fn apply(settings: Settings, change: Change) Settings {
         .field => made.field += change.by * 5,
         .light => made.light += change.by * 10,
         .beam => made.beam += change.by * 10,
-        .brightness => made.brightness += change.by * 10,
+        .brightness => made.brightness += change.by * 5,
         .seats => {
             const plans = std.enums.values(seating.Plan);
             const from: i32 = @backingInt(settings.seats);

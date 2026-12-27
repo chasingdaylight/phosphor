@@ -28,7 +28,7 @@ const Key = struct { level: u8, number: u8 };
 
 /// Counted from 1.
 level: u8 = 1,
-/// The backlight. The archive's button files count on it being lit.
+/// The backlight. Shows count on it being lit.
 on: bool = true,
 buttons: std.AutoHashMapUnmanaged(Key, Button) = .empty,
 
@@ -57,4 +57,8 @@ pub fn levels(box: *const ButtonBox) u8 {
 
 pub fn nextLevel(box: *ButtonBox) void {
     box.level = if (box.level >= box.levels()) 1 else box.level + 1;
+}
+
+pub fn previousLevel(box: *ButtonBox) void {
+    box.level = if (box.level <= 1) box.levels() else box.level - 1;
 }

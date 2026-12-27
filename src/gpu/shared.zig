@@ -1,4 +1,6 @@
 //! What the renderer and the shaders must agree on.
+const cover = @import("cover.zig");
+
 pub const Vec2 = @Vector(2, f32);
 pub const Vec4 = @Vector(4, f32);
 
@@ -32,6 +34,7 @@ pub const TonePush = extern struct {
     gamma: f32,
     /// 1 to black out what is outside the dome's circle.
     round: f32,
+    lids: cover.Lids = .open,
 };
 
 pub const PicturePush = extern struct {
@@ -41,6 +44,8 @@ pub const PicturePush = extern struct {
     pixel: f32 = 0,
     /// 1 if the picture is read as light and must be coded again.
     light: f32,
+    /// Seen as gray glass over the picture.
+    lids: cover.Lids = .open,
 };
 
 pub const TheaterPush = extern struct {
@@ -56,4 +61,6 @@ pub const TheaterPush = extern struct {
     /// Half of the dome's field in radians, brightness of the picture,
     /// slope of the floor, and the coarsest level of the picture.
     more: [4]f32,
+    lids: cover.Lids = .open,
+    unused: f32 = 0,
 };

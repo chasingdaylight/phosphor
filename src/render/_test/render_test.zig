@@ -1,4 +1,5 @@
 const std = @import("std");
+const display = @import("../../constants/display.zig");
 const Image = @import("../Image.zig");
 const View = @import("../View.zig");
 const Raster = @import("../Raster.zig");
@@ -72,10 +73,10 @@ test "beam: defocus spreads a dot without changing its energy" {
 
 test "beam: width thickens a line just as bright; the thinnest dims" {
     const usual: beam_mod.Beam = .init(4096, 1);
-    const thick: beam_mod.Beam = .ofWidth(4096, 1, 2);
+    const thick: beam_mod.Beam = .ofWidth(4096, 1, 2, .{});
     try testing.expectApproxEqRel(2 * usual.core.sigma, thick.core.sigma, 1e-6);
     try testing.expectApproxEqRel(usual.linePeak(usual.core, 1), thick.linePeak(thick.core, 1), 1e-6);
-    const thin: beam_mod.Beam = .ofWidth(512, 1, 0.5);
+    const thin: beam_mod.Beam = .ofWidth(512, 1, 0.5, .{});
     const coarse: beam_mod.Beam = .init(512, 1);
     try testing.expectEqual(coarse.core.sigma, thin.core.sigma);
     try testing.expectApproxEqRel(0.5 * coarse.linePeak(coarse.core, 1), thin.linePeak(thin.core, 1), 1e-6);
@@ -92,6 +93,18 @@ test "beam: a defocused spot has a penumbra beyond its core" {
     const far: usize = @intFromFloat(128 + 4 * beam.core.sigma);
     try testing.expect(image.row(128)[far] > 0);
     try testing.expect(image.row(128)[far] < 0.2 * image.row(128)[128]);
+}
+
+test "beam: the most defocus is what was asked for" {
+    const most: beam_mod.Defocus = .{ .core = 5, .penumbra = 3, .share = 0.5 };
+    const sharp: beam_mod.Beam = .ofWidth(4096, 1, 1, most);
+    const soft: beam_mod.Beam = .ofWidth(4096, display.most_focus, 1, most);
+    try testing.expectEqual(@as(f32, 0), sharp.penumbra.share);
+    try testing.expectApproxEqRel(5 * sharp.core.sigma, soft.core.sigma, 1e-6);
+    try testing.expectApproxEqRel(3 * soft.core.sigma, soft.penumbra.sigma, 1e-6);
+    try testing.expectApproxEqAbs(@as(f32, 0.5), soft.penumbra.share, 1e-6);
+    const none: beam_mod.Beam = .ofWidth(4096, 3, 1, .{ .share = 0 });
+    try testing.expectEqual(@as(f32, 1), none.core.share);
 }
 
 test "raster: a wide line at reduced size matches one at full size" {

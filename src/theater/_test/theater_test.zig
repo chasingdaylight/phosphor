@@ -27,6 +27,20 @@ test "theater: dragging, walking and the walls" {
     try testing.expect(theater.eye[0] > -7.5);
 }
 
+test "theater: back to the first view" {
+    var theater: Theater = try .init(testing.allocator, .{});
+    defer theater.deinit(testing.allocator);
+    const first = theater;
+    theater.look(-0.3, 0.2);
+    theater.zoom(5);
+    theater.walk(1, 1, 1, 0);
+    try testing.expect(theater.seat == null and theater.view != first.view);
+    theater.reset();
+    try testing.expectEqual(first.seat, theater.seat);
+    try testing.expectEqual(first.eye, theater.eye);
+    try testing.expectEqual([3]f64{ first.heading, first.pitch, first.view }, [3]f64{ theater.heading, theater.pitch, theater.view });
+}
+
 test "theater: a click takes a seat or walks" {
     var theater: Theater = try .init(testing.allocator, .{ .seats = .rings, .tilt = 10 });
     defer theater.deinit(testing.allocator);

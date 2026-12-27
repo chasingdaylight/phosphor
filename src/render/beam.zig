@@ -4,17 +4,20 @@
 //! moves energy from the core to the penumbra, as around the center
 //! of a flashlight beam. The total energy does not change.
 const std = @import("std");
+const display = @import("../constants/display.zig");
+const by = @import("../constants/erf.zig");
 const Image = @import("Image.zig");
 
-/// Core radius (sigma) of the sharp spot, as a fraction of the image
-/// size.
-pub const sharp_sigma = 0.00042;
-/// Narrowest core the pixels can carry; a thinner beam dims instead.
-const least_sigma = 0.6;
-
-/// Range of the width a user may set, 1 being `sharp_sigma`.
-pub const least_width = 0.2;
-pub const most_width = 3.0;
+/// The spot of an object as far out of focus as it goes, at focus
+/// `display.most_focus`. In between, it changes evenly.
+pub const Defocus = struct {
+    /// Core sigma, in sharp sigmas.
+    core: f32 = display.defocus.core,
+    /// Penumbra sigma as a multiple of the core's, at any focus.
+    penumbra: f32 = display.defocus.penumbra,
+    /// Part of the energy that is in the penumbra.
+    share: f32 = display.defocus.share,
+};
 
 /// One Gaussian of the spot.
 pub const Part = struct {
@@ -29,34 +32,31 @@ pub const Beam = struct {
     penumbra: Part,
     /// Peak energy of a dot of brightness 1 with all energy in a
     /// sharp core.
-    dot_peak: f32 = 14,
+    dot_peak: f32 = display.dot_peak,
     /// The same for a line.
-    line_peak: f32 = 0.9,
+    line_peak: f32 = display.line_peak,
+    /// Light goes as the brightness asked for to this power, as on the
+    /// face of a tube: what keeps faint stars faint.
+    response: f32 = display.response,
     /// The sharp sigma in pixels, however thin.
     reference: f32,
 
-    /// Core sigma added per unit of defocus, in sharp sigmas.
-    pub const core_spread = 2.5;
-    /// Penumbra sigma as a multiple of the core's.
-    pub const penumbra_ratio = 2.5;
-    /// Defocus at which half the energy is in the penumbra.
-    pub const half_defocus = 1.0;
-
-    /// `focus` 1 is sharp; larger is softer. All guesses, to be set
-    /// against a recollection of the dome.
+    /// `focus` 1 is sharp; larger is softer.
     pub fn init(size: u32, focus: f32) Beam {
-        return .ofWidth(size, focus, 1);
+        return .ofWidth(size, focus, 1, .{});
     }
 
     /// `width` makes the spot thicker or thinner, just as bright.
-    pub fn ofWidth(size: u32, focus: f32, width: f32) Beam {
-        const reference = width * @max(least_sigma, sharp_sigma * @as(f32, @floatFromInt(size)));
-        const defocus = @max(0, focus - 1);
-        const share = defocus / (defocus + half_defocus);
-        const core = @max(least_sigma, reference * (1 + core_spread * defocus));
+    pub fn ofWidth(size: u32, focus: f32, width: f32, most: Defocus) Beam {
+        const reference = width * @max(display.least_sigma, display.sharp_sigma * @as(f32, @floatFromInt(size)));
+        // 0 is sharp, 1 as far out as it goes.
+        const defocus = @max(0, focus - 1) / (display.most_focus - 1);
+        // Half the energy has moved where the two terms are equal.
+        const share = if (most.share > 0) defocus / (defocus + (1 - most.share) / most.share) else 0;
+        const core = @max(display.least_sigma, reference * (1 + (most.core - 1) * defocus));
         return .{
             .core = .{ .sigma = core, .share = 1 - share },
-            .penumbra = .{ .sigma = core * penumbra_ratio, .share = share },
+            .penumbra = .{ .sigma = core * most.penumbra, .share = share },
             .reference = reference,
         };
     }
@@ -65,22 +65,29 @@ pub const Beam = struct {
         return .{ beam.core, beam.penumbra };
     }
 
+    fn light(beam: Beam, brightness: f32) f32 {
+        return std.math.pow(f32, @max(brightness, 0), beam.response);
+    }
+
     /// Peak energy of one part of the spot at rest.
     pub fn dotPeak(beam: Beam, part: Part, brightness: f32) f32 {
         const ratio = beam.reference / part.sigma;
-        return brightness * part.share * beam.dot_peak * ratio * ratio;
+        return beam.light(brightness) * part.share * beam.dot_peak * ratio * ratio;
     }
 
     /// The same for a sweep.
     pub fn linePeak(beam: Beam, part: Part, brightness: f32) f32 {
-        return brightness * part.share * beam.line_peak * beam.reference / part.sigma;
+        return beam.light(brightness) * part.share * beam.line_peak * beam.reference / part.sigma;
     }
 };
 
-/// Sigmas from its center at which a spot ends.
-pub const reach = 4.0;
+const reach = display.reach;
+/// In pixels: a line that short has no direction.
+const no_length = 1e-6;
+/// The slope below which a line runs along the row.
+const level = 1e-3;
 
-const table_steps = 512;
+const table_steps = display.spot_steps;
 
 /// exp(-x^2 / 2) and its running integral (0 to 1), by x in sigmas
 /// from -`reach` to `reach`.
@@ -100,10 +107,10 @@ const tables: Tables = blk: {
     break :blk made;
 };
 
-/// Abramowitz and Stegun 7.1.26; absolute error under 1.5e-7.
 fn erf(x: f64) f64 {
-    const t = 1 / (1 + 0.3275911 * @abs(x));
-    const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    const t = 1 / (1 + by.inner * @abs(x));
+    const f = by.factors;
+    const poly = t * (f[0] + t * (f[1] + t * (f[2] + t * (f[3] + t * f[4]))));
     const value = 1 - poly * @exp(-x * x);
     return if (x < 0) -value else value;
 }
@@ -136,7 +143,7 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = @sqrt(dx * dx + dy * dy);
-    if (len < 1e-6) return;
+    if (len < no_length) return;
     const ux = dx / len;
     const uy = dy / len;
     const wide = reach * sigma;
@@ -147,7 +154,7 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
         // The part of the row within reach of the line and its ends.
         var low = @min(0, dx) - wide;
         var high = @max(0, dx) + wide;
-        if (@abs(uy) > 1e-3) {
+        if (@abs(uy) > level) {
             const middle = py * ux / uy;
             const half = wide / @abs(uy);
             low = @max(low, middle - half);

@@ -8,6 +8,7 @@ const Texture = @import("Texture.zig");
 const Pipelines = @import("Pipelines.zig");
 const pass = @import("pass.zig");
 const shared = @import("shared.zig");
+const Lids = @import("cover.zig").Lids;
 const Raster = @import("../render/Raster.zig");
 const tone = @import("../render/tone.zig");
 
@@ -39,7 +40,7 @@ pub fn deinit(dome: *Dome, gpu: *Gpu) void {
 
 /// Records the drawing between `Gpu.begin` and `submit`, forgets the
 /// marks and leaves the picture readable by shaders.
-pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster, look: tone.Look, shape: Raster.Shape) Gpu.Error!void {
+pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster, look: tone.Look, shape: Raster.Shape, lids: Lids) Gpu.Error!void {
     var total: usize = 0;
     for (raster.levels) |level| total += level.marks.items.len;
     try dome.marks.reserve(gpu, total * @sizeOf(shared.Mark));
@@ -78,6 +79,7 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
         .side = @floatFromInt(raster.size),
         .gamma = look.gamma,
         .round = if (shape == .round) 1 else 0,
+        .lids = lids,
     }, &dome.energy[0]);
     gpu.d.vkCmdDraw(gpu.commands, 3, 1, 0, 0);
     pass.end(gpu);

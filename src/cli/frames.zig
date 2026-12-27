@@ -7,6 +7,7 @@ const Dome = @import("../gpu/Dome.zig");
 const Pipelines = @import("../gpu/Pipelines.zig");
 const Image = @import("../render/Image.zig");
 const Raster = @import("../render/Raster.zig");
+const Lids = @import("../gpu/cover.zig").Lids;
 const png = @import("../render/png.zig");
 const tone = @import("../render/tone.zig");
 
@@ -65,11 +66,11 @@ pub const Maker = union(enum) {
     }
 
     /// Fills `pixels` as `Rows` has them.
-    pub fn make(maker: *Maker, raster: *Raster, look: tone.Look, pixels: []u8) Gpu.Error!void {
+    pub fn make(maker: *Maker, raster: *Raster, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
         switch (maker.*) {
             .gpu => |*it| {
                 _ = try it.gpu.begin();
-                try it.dome.draw(&it.gpu, &it.pipelines, raster, look, .round);
+                try it.dome.draw(&it.gpu, &it.pipelines, raster, look, .round, lids);
                 it.dome.picture.copyTo(&it.gpu, &it.back);
                 try it.gpu.submit(.none, .none);
                 try it.gpu.wait();
@@ -77,6 +78,7 @@ pub const Maker = union(enum) {
             },
             .processor => |*it| {
                 raster.finish(&it.image, .round);
+                it.image.shade(lids);
                 if (!std.meta.eql(it.look, look)) {
                     it.look = look;
                     it.table = .init(look);
@@ -115,8 +117,8 @@ pub const Studio = struct {
         studio.raster.deinit();
     }
 
-    pub fn make(studio: *Studio, look: tone.Look, pixels: []u8) Gpu.Error!void {
-        return studio.maker.make(&studio.raster, look, pixels);
+    pub fn make(studio: *Studio, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
+        return studio.maker.make(&studio.raster, look, lids, pixels);
     }
 };
 

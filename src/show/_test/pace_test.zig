@@ -1,0 +1,172 @@
+const std = @import("std");
+const travel_seconds = @import("lens_cover").travel_seconds;
+const Bench = @import("Bench.zig");
+const Player = @import("../Player.zig");
+
+const testing = std.testing;
+
+test "advance: the show runs fast up to a time" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.enter("set update 100");
+    try bench.enter("set advance 1");
+    // Ten times as fast, and to stop there.
+    try bench.enter("advance 1:00 /pause");
+    try bench.player.advance(3);
+    try testing.expectApproxEqAbs(30, bench.player.stage.now, 1e-9);
+    try bench.player.advance(7);
+    try testing.expectApproxEqAbs(60, bench.player.stage.now, 1e-9);
+    try testing.expect(bench.player.paused);
+    try bench.enter("continue");
+    try bench.player.advance(8);
+    try testing.expectApproxEqAbs(61, bench.player.stage.now, 1e-9);
+    try testing.expectEqual(8, bench.player.time);
+}
+
+test "set showtime: by the clock of the file" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.player.advance(10);
+    try bench.show("fast",
+        \\0:00 declare global a
+        \\ set showtime 1:40
+        \\1:40 adjust a brightness 30
+        \\1:41 set showtime 1:00
+        \\1:42 end
+    );
+    // 25 times as fast.
+    try bench.player.advance(14.5);
+    try testing.expectEqual(30, bench.get("a", .brightness)[0]);
+    try testing.expectApproxEqAbs(110.5, bench.player.stage.now, 1e-6);
+    try bench.player.advance(15.5);
+    try testing.expectEqualStrings("the show time is past 1:00.00 already", bench.player.messages.items[0].text);
+    try testing.expectApproxEqAbs(111.5, bench.player.stage.now, 1e-6);
+}
+
+test "pause: until the operator goes on, or for a time" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.enter("pause 2");
+    try bench.player.advance(1.5);
+    try testing.expectEqual(0, bench.player.stage.now);
+    try bench.player.advance(3);
+    try testing.expectApproxEqAbs(1, bench.player.stage.now, 1e-9);
+    try bench.enter("pause");
+    try bench.player.advance(100);
+    try testing.expectApproxEqAbs(1, bench.player.stage.now, 1e-9);
+    try bench.enter("continue");
+    try bench.player.advance(101);
+    try testing.expectApproxEqAbs(2, bench.player.stage.now, 1e-9);
+    // Without an operator nobody could go on.
+    bench.player.holds = false;
+    try bench.enter("pause");
+    try testing.expect(!bench.player.paused);
+}
+
+test "synchronize: a file waits for its time code" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.expectSaid("show synchronize", "no time code yet, follow");
+    try bench.show("sync",
+        \\0:00 declare global a
+        \\ synchronize 10:00 /wait
+        \\0:01 synchronize 10:05 /wait
+        \\ adjust a brightness 10
+        \\0:02 synchronize 10:03 /wait
+        \\ adjust a brightness 20
+        \\0:03 synchronize 1:00:00 /wait
+        \\ adjust a brightness 30
+        \\0:04 end
+    );
+    try bench.show("other", "0:02 declare global b\n0:09 end");
+    try bench.player.advance(4.9);
+    try testing.expectEqual(100, bench.get("a", .brightness)[0]);
+    // The others go on.
+    _ = bench.get("b", .brightness);
+    try testing.expectEqualStrings("sync waits 4.0 s for time code 10:05.00", bench.player.messages.items[1].text);
+    try bench.expectSaid("show synchronize", "time code 10:04.90, follow");
+    try bench.player.advance(5.1);
+    try testing.expectEqual(10, bench.get("a", .brightness)[0]);
+    // That code is past.
+    try bench.player.advance(6.1);
+    try testing.expectEqual(20, bench.get("a", .brightness)[0]);
+    try bench.player.advance(100);
+    try testing.expectEqual(20, bench.get("a", .brightness)[0]);
+    try bench.enter("continue");
+    try bench.player.advance(100.1);
+    try testing.expectEqual(30, bench.get("a", .brightness)[0]);
+    // The file goes on from there by its own clock.
+    try testing.expectEqual(1, bench.player.playing());
+    try bench.player.advance(101.1);
+    try testing.expectEqual(0, bench.player.playing());
+    try bench.enter("synchronize ignore");
+    try bench.show("free", "0:00 synchronize 30:00 /wait\n0:01 adjust a brightness 40\n");
+    try bench.player.advance(103);
+    try testing.expectEqual(40, bench.get("a", .brightness)[0]);
+}
+
+test "main: another main file ends the first" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.show("one", "0:00 main\n9:00 end\n");
+    try bench.player.advance(1);
+    try bench.show("two", "0:00 main\n9:00 end\n");
+    try bench.player.advance(2);
+    try testing.expectEqual(1, bench.player.playing());
+    try testing.expectEqualStrings("one ended: another main file has begun", bench.player.messages.items[0].text);
+}
+
+test "projector: the cover travels on while the show is paused or runs fast" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const stage = &bench.player.stage;
+    try bench.enter("projector lenscover close");
+    try bench.player.advance(1);
+    bench.player.pauseFor(null);
+    const now = stage.now;
+    try bench.player.advance(3);
+    try testing.expectApproxEqAbs(1 - 3.0 / travel_seconds, stage.cover.opening, 1e-9);
+    try testing.expectEqual(now, stage.now);
+    // A command given during the pause turns it back.
+    try bench.enter("projector lenscover open");
+    try bench.player.advance(4);
+    try testing.expect(bench.player.paused);
+    try testing.expectApproxEqAbs(1 - 2.0 / travel_seconds, stage.cover.opening, 1e-9);
+    bench.player.goOn();
+    try bench.enter("projector lenscover close");
+    bench.player.runFast(stage.now + 1000, true);
+    try bench.player.advance(5);
+    try testing.expect(stage.now > now + 10);
+    try testing.expectApproxEqAbs(1 - 3.0 / travel_seconds, stage.cover.opening, 1e-6);
+}
+
+test "projector: the cover travels, and only the beam is the light" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const stage = &bench.player.stage;
+    try testing.expectEqual(1, stage.cover.opening);
+    try bench.enter("projector lenscover close");
+    try bench.player.advance(travel_seconds / 2.0);
+    try testing.expectApproxEqAbs(0.5, stage.cover.opening, 1e-9);
+    try bench.enter("proj lens open");
+    try bench.player.advance(travel_seconds);
+    try testing.expectApproxEqAbs(1, stage.cover.opening, 1e-9);
+    try testing.expectEqual(1, stage.light());
+    try bench.enter("projector beam off");
+    try testing.expectEqual(0, stage.light());
+    // A reset moves neither.
+    try bench.enter("proj lens close");
+    try bench.enter("reset");
+    try bench.player.advance(20);
+    try testing.expectEqual(0, stage.cover.opening);
+    try testing.expectEqual(0, stage.light());
+    try bench.enter("projector beam on");
+    try testing.expectEqual(1, stage.light());
+}

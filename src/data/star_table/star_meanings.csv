@@ -1,0 +1,516 @@
+# What the names of stars mean, in a few words: shortened from the origins in the IAU Catalog of
+# Star Names, https://exopla.net/star-names/modern-iau-star-names/ (CC BY), read in December 2026.
+# Nine are from Allen, Star-Names and Their Meanings (1899): Almach (page 36),
+# Sheratan (81), Menkar (162), Antares (365), Brachium (368), Lesath (371), Merak (438),
+# Zavijava (469) and Zaniah (471).
+# A name of unknown meaning is not here. `possibly` is where the catalog is not sure. Many names
+# came to their star from another one, so a meaning need not fit where the star is.
+# The languages are the catalog's too, named as in languages.csv, with `; ` between two. Latin is
+# added where a part of an Arabic name is Latin, as in Tania Borealis.
+name,language,meaning
+Alpheratz,Arabic,the horse's shoulder or the horse
+Caph,Arabic,the stained hand
+Algenib,Arabic,the side
+Ankaa,Arabic,"the anqa, a fabulous bird"
+Fulu,Chinese,the auxiliary road
+Schedar,Arabic,the breast
+Diphda,Arabic,the second frog
+Castula,Latin,a woman's tunic
+Mirach,Arabic,the girdle or loincloth
+Wurren,Wardaman,child
+Revati,Sanskrit,"Revati, a Hindu mother goddess"
+Adhil,Arabic,the hem of a robe or dress
+Ruchbah,Arabic,the knee of the lady of the chair
+Polaris,Latin,of the pole
+Titawin,Amazigh,"Tetouan, a city in Morocco"
+Achernar,Arabic,the end of the river
+Torcular,Latin,wine press
+Baten Kaitos,Arabic,the sea monster's belly
+Mothallah,Arabic,the triangle
+Mesarthim,Arabic,"servants, by a mistaken derivation"
+Sheratan,Arabic,the two signs
+Alrescha,Arabic,the cord
+Almach,Arabic,"a small predatory animal of Arabia, similar to a badger"
+Hamal,Arabic,the lamb
+Mira,Latin,the amazing one
+Kaffaljidhma,Arabic,the cut-short hand
+Lilii Borea,Latin,the northern one of the lily
+Miram,Arabic,possibly the wrist
+Bharani,Sanskrit,the bearer
+Angetenar,Arabic,the bend in the river
+Azha,Arabic,the ostrich's nest
+Acamar,Arabic,the river's end
+Menkar,Arabic,the nose
+Algol,Arabic,the demon's head
+Misam,Arabic,the wrist
+Botein,Arabic,the little belly
+Dalim,Arabic,the ostrich
+Zibal,Arabic,the young of the ostriches
+Mirfak,Arabic,the elbow of the Pleiades
+Ran,Old Norse,"Ran, the Norse goddess of the sea"
+Atik,Arabic,the collarbone of the Pleiades
+Rana,Latin,the frog
+Celaeno,Greek,"Celaeno, a daughter of Atlas, one of the Pleiades"
+Electra,Greek,"Electra, a daughter of Atlas, one of the Pleiades"
+Taygeta,Greek,"Taygeta, a daughter of Atlas, one of the Pleiades"
+Maia,Greek,"Maia, a daughter of Atlas, one of the Pleiades"
+Asterope,Greek,"Asterope, a daughter of Atlas, one of the Pleiades"
+Merope,Greek,"Merope, a daughter of Atlas, one of the Pleiades"
+Alcyone,Greek,"Alcyone, a daughter of Atlas, one of the Pleiades"
+Atlas,Greek,"Atlas, the father of the Pleiades"
+Pleione,Greek,"Pleione, the mother of the Pleiades"
+Menkib,Arabic,the shoulder of the Pleiades
+Zaurak,Arabic,the boat
+Beid,Arabic,the eggs
+Keid,Arabic,the egg shells
+Prima Hyadum,Latin,the first of the Hyades
+Secunda Hyadum,Latin,the second of the Hyades
+Ain,Arabic,the bull's eye
+Chamukuy,Yucatec,a small bird
+Aldebaran,Arabic,possibly the follower
+Theemin,Arabic,"twins, by a mistaken derivation"
+Sceptrum,Latin,"the scepter of Brandenburg, a former constellation"
+Tabit,Arabic,the endurer
+Hassaleh,Arabic,possibly the benefactor
+Almaaz,Arabic,the goats or the he-goat
+Saclateni,Latin,possibly the second kid
+Mago,Ethiopian,"Mago, a national park in Ethiopia"
+Haedus,Latin,the young goat
+Cursa,Arabic,the foremost footstool of al-Jauza
+Capella,Latin,the she-goat
+Rigel,Arabic,the foot of al-Jauza
+Bellatrix,Latin,the female warrior
+Elnath,Arabic,the butting with the horns
+Nihal,Arabic,the camels beginning to quench their thirst
+Mintaka,Arabic,the belt or girdle of al-Jauza
+Arneb,Arabic,the hare
+Meissa,Arabic,possibly the sparkling one or the proudly marching one
+Alnilam,Arabic,the string of pearls
+Tianguan,Chinese,the celestial pass
+Alnitak,Arabic,the belt or girdle of al-Jauza
+Phact,Arabic,the ring dove
+Saiph,Arabic,the giant's sword
+Betelgeuse,Arabic,the hand of al-Jauza
+Menkalinan,Arabic,the shoulder of the rein-holder
+Mahasim,Arabic,the wrist
+Elkurud,Arabic,"possibly the apes, or the solitary ones"
+Propus,Greek,the forward foot
+Furud,Arabic,the solitary ones
+Alhena,Arabic,possibly the mark on the neck of a camel
+Mebsuta,Arabic,the lion's outstretched paw
+Alzirr,Arabic,the button
+Sirius,Greek,the scorching or brilliant one
+Adhara,Arabic,the virgins
+Nganurganity,Boorong,the Jacky lizard
+Mekbuda,Arabic,the lion's folded paw
+Muliphein,Arabic,two things causing dispute and the swearing of an oath
+Wezen,Arabic,the weight
+Wasat,Arabic,the middle
+Aludra,Arabic,the virginity
+Gomeisa,Arabic,the little bleary-eyed one
+Castor,Greek,"Castor, the twin of Pollux"
+Jishui,Chinese,"accumulated water, bilgewater or a store of water to make wine"
+Procyon,Greek,the one preceding the dog
+Pollux,Greek,"Pollux, the twin of Castor"
+Azmidi,Greek,the little shield
+Naos,Greek,the ship
+Tureis,Arabic,the little shield
+Tegmine,Latin,the covering or shell
+Tarf,Arabic,the eyes of the lion
+Piautos,Coptic,the same one
+Alsciaukat,Arabic,the thorn
+Minchir,Arabic,the nostril
+Meleph,Arabic,the stall
+Asellus Borealis,Latin,the northern donkey
+Asellus Australis,Latin,the southern donkey
+Alsephina,Arabic,the ship
+Copernicus,Latin,"Nicolaus Copernicus, the astronomer"
+Talitha,Arabic,the third leap
+Acubens,Arabic,the claw
+Alkaphrah,Arabic,the leap
+Nahn,Persian,the nose
+Miaplacidus,Latin,"in part calm or gentle, the rest is unexplained"
+Aspidiske,Greek,the little shield
+Markeb,Arabic,possibly a ship or any vehicle
+Intercrus,Latin,between the legs
+Alphard,Arabic,the solitary one
+Alterf,Arabic,the glance
+Ukdah,Arabic,the knot
+Subra,Arabic,the mane or shoulder
+Zhang,Chinese,"possibly the stomach, a bow or an extended net"
+Rasalas,Arabic,the northern part of the lion's head
+Ras Elased Australis,Arabic; Latin,the southern part of the lion's head
+Felis,Latin,the cat
+Regulus,Latin,the little king or the kingly one
+Adhafera,Arabic,the lock of hair
+Tania Borealis,Arabic; Latin,the northern one of the second leap
+Algieba,Arabic,the forehead
+Tania Australis,Arabic; Latin,the southern one of the second leap
+Praecipua,Latin,the chief
+Chalawan,Thai,"Chalawan, a crocodile king of a Thai folktale"
+Alkes,Arabic,the wine cup
+Merak,Arabic,the loin of the bear
+Dubhe,Arabic,the bear
+Zosma,Greek,the girdle or loincloth
+Chertan,Arabic,the two small ribs
+Alula Australis,Arabic; Latin,the southern one of the first leap
+Alula Borealis,Arabic; Latin,the northern one of the first leap
+Giausar,Persian,the nodes of an orbit
+Formosa,Portuguese,"beautiful, a former name of Taiwan"
+Taiyangshou,Chinese,the guardian of the great yang
+Denebola,Arabic,the lion's tail
+Zavijava,Arabic,"the angle or corner, the kennel of the Arab dogs"
+Phecda,Arabic,the thigh of the greater bear
+Tonatiuh,Nahuatl,"Tonatiuh, the Aztec god of the Sun"
+Alchiba,Arabic,the tent
+Imai,Mursi,a grass that grows along a river
+Megrez,Arabic,the root of the tail of the greater bear
+Gienah,Arabic,the wing
+Zaniah,Arabic,"the angle or corner, the kennel of the Arab dogs"
+Acrux,Modern coinage,the A of alpha and Crux
+Algorab,Arabic,the raven's wing
+Gacrux,Modern coinage,gamma and Crux
+Chara,Greek,joy
+Porrima,Latin,"Porrima, a Roman goddess"
+La Superba,Latin,the superb one
+Mimosa,Latin,"an actor, or the plant"
+Tianyi,Chinese,the heavenly unity
+Alioth,Arabic,the black horse or bull
+Minelauva,Arabic,the bend
+Cor Caroli,Latin,the heart of King Charles I
+Taiyi,Chinese,the supreme one or august unity
+Vindemiatrix,Latin,the grape gatherer
+Diadem,Modern coinage,possibly an ornamental headband
+Mizar,Arabic,"the groin, mistaken for the girdle or loincloth"
+Spica,Latin,the ear of grain
+Alcor,Arabic,the black horse or bull
+Alkaid,Arabic,the leader
+Muphrid,Arabic,the isolated single one of the lance-bearer
+Menkent,Arabic,possibly the shoulder of the centaur
+Thuban,Arabic,the serpent
+Kang,Chinese,the neck
+Syrma,Greek,the train of a dress
+Arcturus,Greek,the guardian of the bear or of the north
+Xuange,Chinese,the halberd or celestial lance
+Khambalia,Coptic,crooked-clawed
+Elgafar,Arabic,the cover
+Seginus,Latin,"the herdsman, Boötes, much corrupted"
+Rigil Kentaurus,Arabic,the centaur's foot
+Toliman,Arabic,the ostriches
+Izar,Arabic,the girdle or loincloth
+Zubenelgenubi,Arabic,the southern claw of the scorpion
+Merga,Latin,the reaping hook
+Kochab,Arabic,possibly the star
+Nekkar,Arabic,the ox-driver
+Brachium,Greek; Latin,the arm
+Zubeneschamali,Arabic,the northern claw of the scorpion
+Pherkad Minor,Arabic; Latin,the lesser of the two calves
+Alkalurops,Latin,the club or shepherd's staff
+Pherkad,Arabic,one of the two calves
+Edasich,Arabic,the male hyena
+Nusakan,Arabic,the two lines of stars
+Zubenelhakrabi,Arabic,the scorpion's claw
+Alphecca,Arabic,the broken one
+Unukalhai,Arabic,the serpent's neck
+Gudja,Wardaman,the water goanna
+Iklil,Arabic,the ornamented headband or diadem
+Fang,Chinese,the room
+Dschubba,Arabic,the scorpion's forehead
+Acrab,Arabic,the scorpion
+Marsic,Arabic,the elbow
+Yed Prior,Arabic; Latin,the foremost one of the hand
+Yed Posterior,Arabic; Latin,the hindmost one of the hand
+Alniyat,Arabic,the arteries
+Cujam,Latin,the club
+Athebyne,Arabic,the two wolves
+Antares,Greek,"anti-Ares, the rival of Ares"
+Kornephoros,Greek,the club-bearer
+Marfik,Arabic,the elbow
+Atria,Latin,the A of alpha and Triangulum Australe
+Larawag,Wardaman,"Larawag, the signal watcher of a Wardaman ceremony"
+Xamidimura,Khoekhoe,the eyes of the beast
+Pipirima,Tahitian,Pipiri and the other one
+Alrakis,Arabic,the trotting camel
+Sabik,Arabic,possibly the preceding one or the winner of a race
+Aldhibah,Arabic,the hyenas or wolves
+Guniibuu,Kamilaroi,the robin red-breast
+Rasalgethi,Arabic,the kneeler's head
+Lesath,Arabic,the sting
+Maasym,Arabic,the wrist
+Shaula,Sumerian,the sting
+Rastaban,Arabic,the serpent's head
+Sargas,Sumerian,"Shargaz, a weapon of the god Marduk"
+Rasalhague,Arabic,the head of the serpent collector
+Cervantes,Spanish,"Miguel de Cervantes, the writer"
+Cebalrai,Arabic,the shepherd's dog
+Alruba,Arabic,the foal
+Fuyue,Chinese,"Fu Yue, a wise minister of ancient China"
+Dziban,Arabic,the two wolves
+Grumium,Latin,the snout or muzzle
+Eltanin,Arabic,the serpent
+Alnasl,Arabic,the point of the arrow
+Yildun,Arabic,the star
+Polis,Coptic,the foal
+Kaus Media,Arabic; Latin,the middle of the bow
+Kaus Australis,Arabic; Latin,the south of the bow
+Kaus Borealis,Arabic; Latin,the north of the bow
+Fafnir,Old Norse,"Fafnir, a dwarf who turned into a dragon"
+Vega,Arabic,the swooping eagle or vulture
+Xihe,Chinese,"Xihe, a Chinese goddess of the Sun"
+Sheliak,Arabic,the harp
+Ainalrami,Arabic,the eye of the archer
+Nunki,Sumerian,the city of Eridu
+Alya,Arabic,the fatty tail of a sheep
+Sulafat,Arabic,the tortoise
+Ascella,Latin,the armpit
+Polaris Australis,Latin,the south pole star
+Okab,Arabic,the eagle
+Meridiana,Latin,the southern one
+Albaldah,Arabic,the empty area
+Gumala,Malay,a magic stone found in snakes and dragons
+Aladfar,Arabic,the talons of the swooping eagle
+Altais,Arabic,"the serpent, misread"
+Arkab Prior,Arabic; Latin,the archer's Achilles tendon
+Arkab Posterior,Arabic; Latin,the archer's Achilles tendon
+Rukbat,Arabic,the archer's knee
+Anser,Latin,the goose
+Albireo,Arabic,"from ireus, an herb, by a mistake of copying"
+Alsafi,Arabic,the tripods of open-air kitchens
+Sham,Arabic,the arrow
+Tarazed,Persian,the scale beam
+Fawaris,Arabic,the riders
+Altair,Arabic,the flying eagle or vulture
+Libertas,Latin,liberty
+Terebellum,Latin,the auger
+Alshain,Persian,the scale beam
+Algedi,Arabic,the kid
+Alshat,Arabic,the lucky stars of the slaughterer
+Dabih,Arabic,"possibly the lucky stars of the slaughterer or Sa'd, the slaughtering one"
+Peacock,English,the peacock
+Sadr,Arabic,the breast
+Aldulfin,Arabic,the dolphin
+Rotanev,Latin,"Venator reversed, for the astronomer Niccolò Cacciatore"
+Sualocin,Latin,"Nicolaus reversed, for the astronomer Niccolò Cacciatore"
+Deneb,Arabic,the tail
+Aljanah,Arabic,the wing
+Albali,Arabic,the swallower
+Musica,Latin,music
+Kitalpha,Arabic,the section of the horse
+Sadalsuud,Arabic,possibly the luckiest of the lucky stars
+Alfirk,Arabic,possibly the flock
+Bunda,Persian,a Persian lunar mansion
+Azelfafage,Arabic,the tortoise
+Enif,Arabic,possibly the nose
+Deneb Algedi,Arabic,the tail of the goat
+Aldhanab,Arabic,the tail
+Sadalmelik,Arabic,possibly the lucky stars of the king
+Kurhah,Arabic,possibly the white spot on the forehead of a horse
+Alnair,Arabic,the bright one
+Biham,Arabic,possibly the lucky stars of the young beasts
+Ancha,Latin,the hip
+Sadachbia,Arabic,possibly the lucky stars of the tents
+Situla,Latin,the pot or bucket
+Homam,Arabic,possibly the lucky stars of the hero
+Tiaki,Tuamotuan,the guardian
+Matar,Arabic,possibly rain
+Sadalbari,Arabic,possibly the lucky stars of the excelling one
+Skat,Arabic,the shin
+Fomalhaut,Arabic,the mouth of the southern fish
+Helvetios,Latin,the Helvetian
+Fumalsamakah,Arabic,the mouth of the fish
+Scheat,Arabic,the shin
+Markab,Arabic,the horse's shoulder
+Salm,Arabic,the leathern bucket
+Alkarab,Arabic,the bucket rope
+Veritate,Latin,where there is truth
+Errai,Arabic,the shepherd
+Latarak,Akkadian,"Latarak, a Mesopotamian god"
+Shenqi,Chinese,the banner of Shen
+Remenherysah,Egyptian,the upper arm of the god Sah
+Yujing,Chinese,the jade well
+Pajjekoe,Makassarese; Buginese,the plow
+Tenggala,Balinese,the plow
+Urinnu,Akkadian,"a Sumerian constellation, possibly the origin of the name Orion"
+Mrigashira,Sanskrit,the deer's head
+Sidamalung,Balinese,the pig
+Sipazianna,Sumerian,the faithful shepherd of heaven
+Siguai,Chinese,the officials in charge of anomalies
+Thorsvagn,Old Norse,Thor's chariot
+Freyjuvagn,Old Norse,Freyja's chariot
+Kama Tala,Lokono,the jaw of the tapir
+Ashvini,Sanskrit,the horse
+Alqata,Arabic,the sandgrouse
+Alrial,Arabic,the ostrich chicks
+Alribq,Arabic,the rope with several loops
+Almabid,Arabic,the inner elbow of al-Thurayya
+Aladud,Arabic,the upper arm of al-Thurayya
+Heka,Arabic,the whorl on a horse's side
+Alhut,Arabic,the fish
+Alsaaid,Arabic,the forearm of al-Thurayya
+Tianlin,Chinese,the celestial foodstuffs
+Psalterium,Latin,"George's psaltery, a former constellation"
+Tianchan,Chinese,the celestial slander
+Juanshe,Chinese,the rolled tongue
+Agaanim,Sumerian,the crown of the sky
+Guanna,Sumerian,the heavenly bull
+Kleeia,Greek,"Kleeia, one of the Hyades"
+Alkalban,Arabic,the two dogs
+Aret,Egyptian,the jaw
+Islee,Akkadian,the jaw of the bull
+Ulfskeptr,Old Norse,the wolf's staff or jaw
+Fuer,Chinese,the attached ear
+Gigir,Sumerian,the chariot
+Arshaljawza,Arabic,the throne of al-Jauza
+Gasha,Manchu,the divine eagle
+Khiba,Arabic,the northern tent
+Tobo,Manchu,the hut
+Shugi-Enmesharra,Sumerian,the old man and the god Enmesharra
+Kuda,Malay,the horse
+Tianhun,Chinese,the celestial pigsty
+Tianjiu,Chinese,the celestial stable
+Gajahmina,Sanskrit,the elephant fish
+Tiancang,Chinese,the square celestial granary
+Alnaamaat,Arabic,the ostriches
+Zuogeng,Chinese,the official in charge of the forest
+Bawy,Egyptian,the two souls
+Anunitu,Akkadian,"the heavenly one, a name of the goddess Ishtar"
+Chugao,Chinese,the hay
+Sawyqed,Egyptian,the circle or the sheepfold
+Weixiu,Chinese,the stomach
+Lintangkumba,Indonesian,the constellation of the water jar or pitcher
+Waiping,Chinese,the outer fence
+Paushna,Sanskrit,"another name of Revati, a goddess"
+Buranun,Sumerian,the river Euphrates
+Idigna,Sumerian,the river Tigris
+Jordanus,Latin,"the Jordan, a former constellation"
+Zibbatu,Akkadian,the tails of the swallow
+Simmakh,Sumerian,the swallow
+Baijiu,Chinese,the broken mortar
+Tiangang,Chinese,the celestial rope
+Fenmu,Chinese,the tomb
+Yunyu,Chinese,cloud and rain
+Puwuh Atarung,Balinese,the battling quails
+Pili,Chinese,the thunderbolt
+Tianyue,Chinese,the celestial keyhole
+Dhanuśarāgra,Sanskrit,the arrow
+Heryibwia,Egyptian,the middle of the boat
+Magur,Sumerian,the boat or ship
+Bie,Chinese,the river turtle
+Alwasl,Arabic,the joint or connection
+Nandou,Chinese,the southern dipper
+Pabilsang,Sumerian,"Pabilsang, a Sumerian god"
+Jian,Chinese,to set up or erect
+Alqiladah,Arabic,the necklace
+Qedty,Egyptian,the two nets
+Alqubba,Arabic,the dome or domed tent
+Kenemu,Egyptian,the 17th decan of ancient Egypt
+Gouguo,Chinese,the territory of the dog
+Jiu,Chinese,the mortar
+Neichu,Chinese,the inner pestle
+Alsamaka,Arabic,the fish
+Tugongli,Chinese,the clerks of the earth official
+Ligong,Chinese,the secondary palace
+Leidian,Chinese,thunder and lightning
+Almighzal,Arabic,the wool spindle
+Sukhurmashu,Akkadian,the goat-fish
+Dhanishta,Sanskrit,"a multitude of stars, one of the lunar mansions of India"
+Protome,Greek,the bust
+Tianjinnan,Chinese,the southern star of the celestial ferry
+Tepennekhet,Egyptian,the head of the giant
+Enduri Senggu,Manchu,the hedgehog goddess
+Aerostaticus,Latin,"the balloon, a former constellation"
+Muning,Wardaman,the small rock cod
+Tianbang,Chinese,the celestial flail
+Yaqana,Quechua,the mother llama
+Tianbian,Chinese,the celestial cap or market officer
+Pongaponga,Cook Islands Maori,the nostrils
+Kautoki,Kapingamarangi,the handle of the adze
+Urquchillay,Quechua,the llama of many colors
+Jiantai,Chinese,the clepsydra terrace
+Niandao,Chinese,the imperial passageway
+Arin-majlep,Marshallese,"the replica of the big eye, Altair"
+Ninnisig,Sumerian,"Ninnisig, a Sumerian goddess"
+Guqi,Chinese,the drum flag
+Hru,Sanskrit,the arrow
+Shakh,Sumerian,the pig
+Zuoqi,Chinese,the left flag
+Pagru,Akkadian,"the dead man, the body or corpse"
+Telum,Latin,the dart
+Bibing,Chinese,the handle of the net
+Shakata,Sanskrit,the cart of Rohini
+Lembu,Proto-Mon-Khmer,"the ox, bull or cow"
+Guansuo,Chinese,the coiled thong
+Baltesha,Sumerian,dignity
+Stephanos,Greek,the wreath
+Matrichakra,Sanskrit,the circle
+Aurwandilsta,Old Norse,Aurvandil's toe
+Asuusiha,Manchu,the net stars
+Tianji,Chinese,the celestial discipline
+Khepdenreret,Egyptian,the buttocks of the hippopotamus goddess Reret
+Nüchuang,Chinese,the women's bed
+Alawaidh,Arabic,the camel mothers
+Tepiamenit,Egyptian,the predecessor of the pole in the mooring post
+Kalasungsang,Sanskrit; Javanese,the upside-down demon
+Genghe,Chinese,the celestial lance
+Alrumh,Arabic,the lance or spear
+Pulcherrima,Latin,the most beautiful or loveliest one
+Maenalus,Latin,"Mount Maenalus, in Greece"
+Qigong,Chinese,the seven excellencies
+Ping,Chinese,the screen in front of a toilet
+Bade,Balinese,the funeral tower
+Darlugal,Sumerian,the rooster
+Gaja,Sanskrit,the elephant
+Tonglingxing,Chinese,the star of the phoenix tree mound
+Yuyu,Javanese,the freshwater crab
+Lumbung,Malay,the rice barn or granary
+Naga,Sanskrit,the large snake or serpent
+Udang,Balinese,the shrimp
+Sarvvis,Sami,the reindeer or moose bull
+Shaowei,Chinese,the second imperial guard
+Custos,Latin,the harvest keeper
+Áldu,Sami,the reindeer cow
+Shangwei,Chinese,the great imperial guard
+Kamelos,Greek,the camel
+Tarandus,Latin,the reindeer
+Gang,Chinese,the shaft
+Rangifer,Latin,the reindeer
+Huagai,Chinese,the canopy of the emperor
+Shangcheng,Chinese,the great imperial minister
+Cexing,Chinese,the whip star
+Bagu,Chinese,the eight kinds of crops
+Tiansi,Chinese,the heavenly team of four horses
+Apdu,Egyptian,the bird
+Alaybasan,Arabic,the two joints
+Apamvatsa,Sanskrit,the calf of the waters or the smaller one
+Shengong,Chinese,the divine palace
+Blaze Star,English,"the nova of 1866, a star that blazes up"
+Shatabhisha,Sanskrit,a hundred physicians
+Junnanmen,Chinese,the southern military gate
+Dajiangjunbei,Chinese,the northern one of the celestial grand general
+Triminus,Latin,the lesser triangle
+Hydor,Greek,the water
+Deltoton,Greek,"the triangle, from the letter delta"
+Bodu,Chinese,the textile ruler
+Ramus,Latin,the branch
+Tusizuo,Chinese,the butcher's shop
+Paradys,Dutch,the bird of paradise
+Honores,Latin,honor
+Alfarasalkamil,Arabic,the complete horse
+Antinous,Greek; Latin,"Antinous, a group of stars in the Almagest"
+Udkadua,Sumerian,the storm demon with the gaping mouth
+Rasalnaqa,Arabic,the head of the she-camel
+Kaffalmusalsala,Arabic,the hand of the chained woman
+Kui,Chinese,the legs
+Shimu,Chinese,the eye of the celestial pig
+Heng,Chinese,possibly a measuring device
+Kulou,Chinese,the arsenal or storied building
+Hoerikwaggo,Khoekhoe,the sea mountain
+Xami,ǀXam,"the lion, after the asterism Eyes of the Lion"
+Safina,Arabic,the ship
+Solitaire,French,"the Rodrigues solitaire, an extinct bird"
+Rhombus,Latin,"the rhombus, a former constellation"
+Garnet Star,English,deep garnet red
+Lang-Exster,Malay; Dutch,"the Indian magpie, literally hornbill magpie"
+Tengshe,Chinese,the flying serpent
+Stellio,Latin,a former name of the constellation Lacerta
+Bake-eo,Marshallese,the spondylus mussel

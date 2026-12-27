@@ -2,6 +2,9 @@ const std = @import("std");
 const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
 const Library = @import("../../show/Library.zig");
+const Defocus = @import("../../render/beam.zig").Defocus;
+
+const Source = @import("../../sky/catalogs/source.zig").Source;
 
 const testing = std.testing;
 
@@ -85,42 +88,70 @@ test "site: the object library by the Digistar's path or a real one" {
     var given = Site.nothing;
     given.set(.dsuser, "copy");
     const join = std.Io.Dir.path.join;
-    for ([_][2]?[]const u8{ .{ null, "dug/1996/ad" }, .{ "/dsuser/other/ad", "other/ad" }, .{ "real/ad", null } }) |case| {
+    for ([_][2]?[]const u8{ .{ null, null }, .{ "/dsuser/other/ad", "other/ad" }, .{ "real/ad", null } }) |case| {
         given.set(.ad, case[0]);
         const site: Site = try .of(arena.allocator(), &settings, &environ, given);
-        const wanted = if (case[1]) |inside| try join(arena.allocator(), &.{ "copy", inside }) else case[0].?;
+        const wanted = if (case[1]) |inside| try join(arena.allocator(), &.{ "copy", inside }) else case[0] orelse "";
         try testing.expectEqualStrings(wanted, site.ad);
     }
 }
 
-test "site: the source of the planets and the kernels" {
+test "site: how far the beam goes out of focus" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    var environ: std.process.Environ.Map = .init(testing.allocator);
+    defer environ.deinit();
+    var settings: Settings = .{ .arena = arena.allocator() };
+    var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    // The usual values are the beam's own.
+    try testing.expectEqual(Defocus{}, site.defocus);
+    try testing.expectEqual(null, try site.complaint(arena.allocator()));
+    try settings.set("PHOSPHOR_DEFOCUS_CORE", "4");
+    try settings.set("PHOSPHOR_DEFOCUS_SHARE", "50");
+    site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+    try testing.expectEqual(Defocus{ .core = 4, .share = 0.5 }, site.defocus);
+    for ([_][]const u8{ "0", "100", "nan", "wide" }) |text| {
+        try settings.set("PHOSPHOR_DEFOCUS_CORE", text);
+        site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
+        try testing.expectEqual(Site.Field.defocus_core, site.unreadable.?);
+        try testing.expectEqual(@as(f32, 12), site.defocus.core);
+    }
+}
+
+test "settings: the star catalog, its file and its mirrors" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var environ: std.process.Environ.Map = .init(testing.allocator);
     defer environ.deinit();
     var settings: Settings = try .usual(arena.allocator());
     var site: Site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
-    try testing.expectEqual(.vsop87, site.source);
-    try testing.expectEqual(null, try site.furnish(testing.allocator, testing.io));
-    try testing.expectEqual(null, try site.complaint(arena.allocator()));
-    try settings.set("PHOSPHOR_EPHEMERIS", "spice");
+    try testing.expectEqual(.sao, site.stars.source);
+    try testing.expectEqual(Source.hyg.mirrors().ptr, (try settings.mirrors(arena.allocator(), .hyg)).ptr);
+    settings = try .parse(arena.allocator(),
+        \\setenv PHOSPHOR_STARS hyg
+        \\setenv PHOSPHOR_STARS_HYG D:/hyg.csv
+        \\setenv PHOSPHOR_STARS_HYG_MIRRORS 'https://one/hyg.csv  https://two/hyg.csv.gz'
+    );
     site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
-    try testing.expect(try site.complaint(arena.allocator()) != null);
-    try settings.set("PHOSPHOR_DSUSER", "copy");
-    try settings.set("PHOSPHOR_KERNELS", "no/such a.bsp; ;/dsuser/b.tm");
+    try testing.expectEqual(.hyg, site.stars.source);
+    try testing.expectEqualStrings("D:/hyg.csv", site.stars.file);
+    const mirrors = try settings.mirrors(arena.allocator(), .hyg);
+    try testing.expectEqual(2, mirrors.len);
+    try testing.expectEqualStrings("https://two/hyg.csv.gz", mirrors[1]);
+    try testing.expectEqual(Source.yale.mirrors().ptr, (try settings.mirrors(arena.allocator(), .yale)).ptr);
+    try settings.set("PHOSPHOR_STARS", "messier");
     site = try .of(arena.allocator(), &settings, &environ, Site.nothing);
-    try testing.expectEqual(@as(usize, 2), site.kernels.len);
-    try testing.expectEqualStrings("no/such a.bsp", site.kernels[0]);
-    try testing.expectEqualStrings(try std.Io.Dir.path.join(arena.allocator(), &.{ "copy", "b.tm" }), site.kernels[1]);
-    var kernels = (try site.furnish(testing.allocator, testing.io)).?;
-    defer kernels.deinit();
-    try testing.expectEqual(@as(usize, 2), kernels.problems.items.len);
-    var given = Site.nothing;
-    given.set(Site.option("--ephemeris").?, "vsop88");
-    site = try .of(arena.allocator(), &settings, &environ, given);
-    try testing.expectEqual(.vsop87, site.source);
-    try testing.expectEqual(Site.Field.ephemeris, site.unreadable.?);
-    try testing.expectEqual(null, Site.option("--site"));
+    try testing.expectEqual(Site.Field.stars, site.unreadable.?);
+    try testing.expectEqual(.sao, site.stars.source);
+}
+
+test "library: without the file of a catalog, the built-in stars" {
+    var library: Library = .init(testing.allocator, testing.io, "copy", "copy/ad");
+    defer library.deinit();
+    library.star_choice = .{ .source = .gaia, .file = "no/such/file" };
+    try testing.expect((try library.starTable()).find("vega") != null);
+    try testing.expectEqual(1, library.remarks.items.len);
+    try testing.expect(std.mem.find(u8, library.remarks.items[0], "there is no such file") != null);
 }
 
 test "library: aliases of folders" {
@@ -133,4 +164,13 @@ test "library: aliases of folders" {
     try testing.expectEqualStrings(wanted, (try library.real("OBJ:ship")).?);
     try testing.expectEqualStrings("/mnt/own/ship", (try library.real("own:ship")).?);
     try testing.expect(try library.real("other:ship") == null);
+    // The top of the user files, as shows name it.
+    const show = try join(testing.allocator, &.{ "copy", "astro/ship" });
+    defer testing.allocator.free(show);
+    try testing.expectEqualStrings(show, (try library.real("/digistar/shows/astro/ship")).?);
+}
+
+test "site: the lines kept to scroll back to" {
+    try testing.expectEqual(250, Site.readScrollback("250"));
+    for ([_][]const u8{ "", "0", "99", "1000001", "-500", "many" }) |text| try testing.expectEqual(null, Site.readScrollback(text));
 }

@@ -1,11 +1,14 @@
 //! The dome drawn by the processor into the canvas, where there is no
 //! GPU to do it.
 const std = @import("std");
+const lens_cover = @import("lens_cover");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Image = @import("../render/Image.zig");
 const Raster = @import("../render/Raster.zig");
+const Defocus = @import("../render/beam.zig").Defocus;
 const tone = @import("../render/tone.zig");
+const cover = @import("../gpu/cover.zig");
 const Painter = @import("../show/paint.zig").Painter;
 const Stage = @import("../show/Stage.zig");
 
@@ -23,7 +26,8 @@ pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
     fallback.made = null;
 }
 
-pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Canvas, box: Box, stage: *const Stage, beam_width: f32, bezel: u32) error{OutOfMemory}!void {
+/// The lids are glass within a `bezel` and dark in the full screen.
+pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Canvas, box: Box, stage: *const Stage, beam_width: f32, defocus: Defocus, bezel: ?u32, lids: cover.Lids) error{OutOfMemory}!void {
     const size: u32 = @intCast(box.width);
     if (fallback.made == null or fallback.made.?.image.size != size) {
         fallback.deinit(gpa);
@@ -32,9 +36,11 @@ pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Ca
         fallback.made = .{ .raster = raster, .image = try .init(gpa, size), .painter = .init(size) };
     }
     const made = &fallback.made.?;
-    made.painter.setWidth(beam_width);
+    made.painter.setBeam(beam_width, defocus);
     try made.painter.paint(&made.raster, stage);
     made.raster.finish(&made.image, .round);
+    const glass: cover.Lids = if (bezel == null) .open else lids;
+    if (bezel == null) made.image.shade(lids);
     const left: u32 = @intCast(box.x);
     const top: u32 = @intCast(box.y);
     for (0..@min(size, canvas.height - top)) |y| {
@@ -46,10 +52,14 @@ pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Ca
         const half = @sqrt(@max(radius * radius - up * up, 0));
         for (to[0..width], from[0..width], 0..) |*pixel, energy, x| {
             if (@abs(@as(f32, @floatFromInt(x)) + 0.5 - radius) > half) {
-                pixel.* = bezel;
+                pixel.* = bezel orelse 0;
                 continue;
             }
-            const rgb = fallback.table.of(energy);
+            var rgb = fallback.table.of(energy);
+            if (glass.away == 0) {
+                const covered = lens_cover.lid_hides * (1 - cover.past(glass, (@as(f32, @floatFromInt(x)) + 0.5) / radius - 1, up / radius));
+                for (&rgb) |*part| part.* = @intFromFloat(@as(f32, @floatFromInt(part.*)) * (1 - covered) + 255 * lens_cover.lid_gray * covered);
+            }
             pixel.* = (@as(u32, rgb[0]) << 16) | (@as(u32, rgb[1]) << 8) | rgb[2];
         }
     }

@@ -1,68 +1,30 @@
 //! The state a show acts on: the observer, the declared objects and
 //! the gradual changes in progress. Times are seconds of one clock.
 const std = @import("std");
-const Model = @import("../model/Model.zig");
+const limits = @import("../constants/limits.zig");
+const physical = @import("../constants/physical.zig");
 const act = @import("Action.zig");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
 const orient = @import("attitude.zig");
 const Sky = @import("../sky/Sky.zig");
-const Trail = @import("Trail.zig");
+const motion = @import("motion.zig");
+const Cover = @import("Cover.zig");
 
 const Stage = @This();
 
-pub const Prop = act.Prop;
-pub const Values = std.EnumArray(Prop, [3]f64);
-
-/// A model, or the frames of an animation; a missing frame is null.
-pub const Shape = struct {
-    frames: []const ?*const Model,
-};
-
-/// What a body's forward axis follows, once `end` is reached; until
-/// then it turns there from `from`.
-pub const Facing = struct {
-    goal: union(enum) { body: u32, point: vec.Vec, attitude: [3]f64 },
-    /// The heading to take; null keeps the one it has.
-    roll: ?f64,
-    from: [3]f64 = .{ 0, 0, 0 },
-    start: f64 = 0,
-    end: f64,
-};
+pub const Body = @import("Body.zig");
+pub const Prop = Body.Prop;
+pub const Values = Body.Values;
+pub const Shape = Body.Shape;
+pub const Facing = Body.Facing;
+pub const defaults = Body.defaults;
 
 /// Seconds: lit for `on` of every `period`.
 pub const Blink = struct { period: f64, on: f64, offset: f64 };
 
-pub const Body = struct {
-    /// Lower case.
-    name: []const u8,
-    values: Values = defaults,
-    shape: ?*const Shape = null,
-    drawn: ?act.Frame = null,
-    /// Brightness was set for this body. Without that a member takes
-    /// its parent's; with it the parent's does not matter. A guess:
-    /// shows fade a parent out and go on with members they then light.
-    lit: bool = false,
-    facing: ?Facing = null,
-    /// Attitude at the start of a gradual relative turn.
-    turn_base: [3]f64 = .{ 0, 0, 0 },
-    blink: ?u8 = null,
-    builtin: bool = false,
-    /// Of the solar system: the date moves it.
-    star: ?Sky.Name = null,
-    rendering: act.Rendering = .off,
-    trail: ?Trail = null,
-    /// The body it went to with `goto object`, and moves along with.
-    /// Shows go to the Earth, back away and let the date run to see
-    /// the planets' loops, which needs this.
-    rides: ?u32 = null,
-    /// 3 is sharp, 0 the most defocused.
-    focus: u8 = 3,
-    sharp: bool = false,
-    /// Times drawn per refresh.
-    passes: u8 = 1,
-    members: std.ArrayList(u32) = .empty,
-};
+/// The date jumps by `days` every `every` seconds.
+pub const DateStep = struct { days: f64, every: f64, next: f64 };
 
 pub const Tween = struct {
     body: u32,
@@ -73,15 +35,8 @@ pub const Tween = struct {
     end: f64,
 };
 
-pub const defaults: Values = blk: {
-    var values: Values = .initFill(.{ 0, 0, 0 });
-    values.set(.scale, .{ 1, 1, 1 });
-    values.set(.brightness, .{ 100, 0, 0 });
-    break :blk values;
-};
-
 /// J2000.0.
-pub const default_date = 2451545.0;
+pub const default_date = physical.j2000;
 pub const observer = 0;
 
 arena: std.mem.Allocator,
@@ -92,6 +47,10 @@ sky: Sky = .{},
 /// The date the solar system stands at; null if some body is new.
 sky_date: ?f64 = null,
 now: f64 = 0,
+cover: Cover = .{},
+/// Of the projector.
+beam_on: bool = true,
+date_step: ?DateStep = null,
 
 pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stage {
     var stage: Stage = .{ .arena = arena };
@@ -100,19 +59,72 @@ pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stage {
     return stage;
 }
 
+/// The object of that name that every show file knows.
 pub fn find(stage: *const Stage, name: []const u8) ?u32 {
+    return stage.findOf(name, null);
+}
+
+/// The object that a show file means by the name: its own before the one
+/// that all know.
+pub fn findIn(stage: *const Stage, name: []const u8, file: u32) ?u32 {
+    return stage.findOf(name, file) orelse stage.find(name);
+}
+
+pub fn findOf(stage: *const Stage, name: []const u8, owner: ?u32) ?u32 {
     for (stage.bodies.items[1..], 1..) |body, index| {
-        if (std.ascii.eqlIgnoreCase(body.name, name)) return @intCast(index);
+        if (body.owner == owner and std.ascii.eqlIgnoreCase(body.name, name)) return @intCast(index);
     }
     return null;
 }
 
 /// The object of that name, made if it does not exist.
 pub fn declare(stage: *Stage, name: []const u8) error{OutOfMemory}!u32 {
-    if (stage.find(name)) |index| return index;
-    const lower = try std.ascii.allocLowerString(stage.arena, name);
-    try stage.bodies.append(stage.arena, .{ .name = lower });
+    return stage.declareFor(name, null);
+}
+
+/// With an owner, an object that only this show file knows.
+pub fn declareFor(stage: *Stage, name: []const u8, owner: ?u32) error{OutOfMemory}!u32 {
+    if (stage.findOf(name, owner)) |index| return index;
+    const body: Body = .{ .name = try std.ascii.allocLowerString(stage.arena, name), .owner = owner };
+    for (stage.bodies.items[1..], 1..) |*place, index| if (place.name.len == 0) {
+        place.* = body;
+        return @intCast(index);
+    };
+    try stage.bodies.append(stage.arena, body);
     return @intCast(stage.bodies.items.len - 1);
+}
+
+/// Takes away the objects that only this show file knows.
+pub fn removeOwned(stage: *Stage, owner: u32) void {
+    for (stage.bodies.items[1..], 1..) |body, index| {
+        if (body.owner == owner) stage.remove(@intCast(index));
+    }
+}
+
+fn remove(stage: *Stage, index: u32) void {
+    stage.dropTweens(index, null);
+    for (stage.bodies.items, 0..) |*body, other| {
+        stage.removeMember(@intCast(other), index);
+        if (body.rides == index) body.rides = null;
+        if (body.facing) |facing| switch (facing.goal) {
+            .body => |goal| if (goal == index) {
+                body.facing = null;
+            },
+            .point, .attitude => {},
+        };
+    }
+    stage.bodies.items[index] = .{ .name = "" };
+}
+
+/// How bright everything is: 0 to 1, and nothing without the beam.
+pub fn light(stage: *const Stage) f32 {
+    if (!stage.beam_on) return 0;
+    return @floatCast(stage.bodies.items[observer].values.get(.brightness)[0] / 100);
+}
+
+/// The brightness of the trails, 0 to 1.
+pub fn trailLight(stage: *const Stage) f32 {
+    return @floatCast(stage.bodies.items[observer].values.get(.trails)[0] / 100);
 }
 
 fn dropTweens(stage: *Stage, body: u32, prop: ?Prop) void {
@@ -141,11 +153,14 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
             item.facing = null;
             stage.dropTweens(body, .turn);
         },
-        // One kind of spin, or of drift, replaces the other.
-        .attitude_rate => stage.halt(body, .turn_rate),
-        .turn_rate => stage.halt(body, .attitude_rate),
-        .position_rate => stage.halt(body, .slide_rate),
-        .slide_rate => stage.halt(body, .position_rate),
+        // One kind of spin, or of drift, replaces the others.
+        .attitude_rate, .turn_rate => for ([_]Prop{ .attitude_rate, .turn_rate }) |other| {
+            if (other != prop) stage.halt(body, other);
+        },
+        .position_rate, .slide_rate => for ([_]Prop{ .position_rate, .slide_rate }) |other| {
+            if (other != prop) stage.halt(body, other);
+        },
+        .date_rate => stage.date_step = null,
         else => {},
     }
     var from = item.values.get(prop);
@@ -162,6 +177,9 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
     if (relative) {
         for (&to, from) |*slot, base| slot.* += base;
     }
+    // Each angle goes the short way. A guess, but shows that follow the
+    // sky past 12 hours in small steps need it.
+    if (!relative and (prop == .attitude or prop == .zenith)) to = orient.near(to, from);
     const end = until orelse stage.now;
     if (end <= stage.now) {
         stage.bodies.items[body].values.set(prop, to);
@@ -179,7 +197,7 @@ fn halt(stage: *Stage, body: u32, prop: Prop) void {
 /// first body it is a member of.
 fn brightness(stage: *const Stage, index: u32, depth: usize) f64 {
     const body = &stage.bodies.items[index];
-    if (!body.lit and depth < 12) {
+    if (!body.lit and depth < limits.nesting) {
         for (stage.bodies.items[1..], 1..) |*parent, at| {
             if (std.mem.findScalar(u32, parent.members.items, index) != null) return stage.brightness(@intCast(at), depth + 1);
         }
@@ -242,13 +260,18 @@ fn follow(stage: *const Stage, body: *Body) void {
                 .attitude => unreachable,
             };
             const way = orient.toward(vec.sub(point, body.values.get(.position))) orelse return;
-            break :blk .{ way[0], way[1], facing.roll orelse now[2] };
+            break :blk .{ way[0], way[1], stage.rollOf(facing, now[2]) };
         },
     };
     const span = facing.end - facing.start;
     const t = if (span <= 0) 1 else (stage.now - facing.start) / span;
     body.values.set(.attitude, orient.blend(facing.from, goal, t));
     if (t >= 1 and facing.goal == .attitude) body.facing = null;
+}
+
+fn rollOf(stage: *const Stage, facing: Facing, now: f64) f64 {
+    const roll = facing.roll orelse return now;
+    return if (roll.rate) facing.from[2] + roll.angle * (stage.now - facing.start) else roll.angle;
 }
 
 pub fn blinkedOff(stage: *const Stage, body: *const Body) bool {
@@ -260,14 +283,6 @@ pub fn blinkedOff(stage: *const Stage, body: *const Body) bool {
 /// Longest step, in seconds, so that what a show does depends little
 /// on the times it is looked at.
 const max_step = 1.0 / 60.0;
-
-const rates = [_][2]Prop{
-    .{ .position, .position_rate },
-    .{ .attitude, .attitude_rate },
-    .{ .zenith, .zenith_rate },
-    .{ .date, .date_rate },
-    .{ .frame, .animate },
-};
 
 /// Moves the clock to `to`: rates act, gradual changes progress.
 pub fn advance(stage: *Stage, to: f64) void {
@@ -283,22 +298,10 @@ pub fn advance(stage: *Stage, to: f64) void {
 fn move(stage: *Stage, to: f64) void {
     const step = to - stage.now;
     stage.now = to;
-    for (stage.bodies.items) |*body| {
-        const spin = body.values.get(.turn_rate);
-        if (vec.length(spin) > 0) {
-            body.values.set(.attitude, orient.turned(body.values.get(.attitude), vec.scale(spin, step)));
-        }
-        const drift = body.values.get(.slide_rate);
-        if (vec.length(drift) > 0) {
-            const way = mat.apply(orient.toMatrix(body.values.get(.attitude)), vec.scale(drift, step));
-            body.values.set(.position, vec.add(body.values.get(.position), way));
-        }
-        for (rates) |pair| {
-            const rate = body.values.get(pair[1]);
-            const slot = body.values.getPtr(pair[0]);
-            for (slot, rate) |*value, speed| value.* += speed * step;
-        }
-    }
+    for (stage.bodies.items) |*body| motion.move(body, step);
+    if (stage.date_step) |*it| while (it.next <= to) : (it.next += it.every) {
+        stage.bodies.items[observer].values.getPtr(.date)[0] += it.days;
+    };
     var i: usize = 0;
     while (i < stage.tweens.items.len) {
         const tween = stage.tweens.items[i];
@@ -320,10 +323,10 @@ fn move(stage: *Stage, to: f64) void {
     stage.leaveTrails();
 }
 
-/// Takes the solar system from other kernels, or null for the built-in
-/// theories. What rides along keeps its place by its body.
-pub fn setKernels(stage: *Stage, kernels: ?*Sky.Kernels) void {
-    stage.sky.kernels = kernels;
+/// Changes the solar system. What rides along keeps its place by its
+/// body.
+pub fn setSky(stage: *Stage, sky: Sky) void {
+    stage.sky = sky;
     stage.sky_date = null;
 }
 
@@ -368,12 +371,19 @@ pub fn goTo(stage: *Stage, index: u32, goal: u32, until: ?f64) error{OutOfMemory
     if (index != goal and stage.bodies.items[goal].star != null) stage.bodies.items[index].rides = goal;
 }
 
+/// Where one sees from: the observer's place, backed away from.
+fn eyePlace(stage: *const Stage) vec.Vec {
+    const values = &stage.bodies.items[observer].values;
+    const away = mat.apply(orient.toMatrix(values.get(.attitude)), .{ values.get(.backaway)[0], 0, 0 });
+    return vec.sub(values.get(.position), away);
+}
+
 /// How the body turns its own things for its rendering, and the lit
 /// part of its disk. Null if it is not turned.
 pub fn shown(stage: *const Stage, body: *const Body) ?struct { turn: mat.Mat, lit: f64 } {
     if (body.rendering != .disk and body.rendering != .phased) return null;
     const place = body.values.get(.position);
-    const sight = vec.normalize(vec.sub(stage.bodies.items[observer].values.get(.position), place)) orelse return null;
+    const sight = vec.normalize(vec.sub(stage.eyePlace(), place)) orelse return null;
     const sun = if (vec.normalize(vec.scale(place, -1))) |way| way else sight;
     // The raster disks lie in their x-z plane, and the phased ones
     // are lit from their -x side.
@@ -397,27 +407,45 @@ pub fn resetBody(stage: *Stage, index: u32) void {
     stage.dropTweens(index, null);
     const body = &stage.bodies.items[index];
     body.values = defaults;
-    body.focus = 3;
-    body.sharp = false;
-    body.passes = 1;
+    body.focus = null;
+    body.sharp = null;
+    body.passes = null;
     body.lit = false;
     body.facing = null;
     body.blink = null;
     body.rides = null;
     if (body.star) |star| body.values.set(.position, stage.sky.position(star, stage.bodies.items[observer].values.get(.date)[0]));
+    if (body.fixed) |place| body.values.set(.position, place);
     if (index == observer) body.values.set(.date, .{ default_date, 0, 0 });
 }
 
-/// Resets and erases everything.
+/// Resets and erases everything but what was saved, which is saved from
+/// one reset only.
 pub fn resetAll(stage: *Stage) void {
-    for (0..stage.bodies.items.len) |index| {
+    stage.date_step = null;
+    for (stage.bodies.items, 0..) |*body, index| {
+        const saved = body.saved;
+        body.saved = false;
+        if (index == observer) {
+            if (saved) stage.resetSettings() else stage.resetBody(observer);
+            continue;
+        }
+        if (saved) continue;
         stage.resetBody(@intCast(index));
-        const body = &stage.bodies.items[index];
         body.drawn = null;
         body.rendering = .off;
         body.trail = null;
     }
     stage.orbit();
+}
+
+/// What is kept with the observer but is not where he is and looks to.
+/// That these do not count as the observer's is a guess.
+fn resetSettings(stage: *Stage) void {
+    for ([_]Prop{ .brightness, .trails, .zenith, .zenith_rate, .date_rate, .diurnal }) |prop| {
+        stage.dropTweens(observer, prop);
+        stage.bodies.items[observer].values.set(prop, defaults.get(prop));
+    }
 }
 
 /// Takes away what the bodies of the solar system look like.

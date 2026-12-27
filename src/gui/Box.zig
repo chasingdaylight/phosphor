@@ -18,6 +18,12 @@ pub fn holds(box: Box, x: i32, y: i32) bool {
     return x >= box.x and x < box.right() and y >= box.y and y < box.bottom();
 }
 
+/// Along the right side from `top` down, `gap` wide with a little room.
+pub fn edgeBar(box: Box, top: i32, gap: i32) Box {
+    const thin = @max(1, @divTrunc(gap, 8));
+    return .{ .x = box.right() - gap + thin, .y = top, .width = gap - 2 * thin, .height = @max(0, box.bottom() - gap - top) };
+}
+
 pub fn inset(box: Box, by: i32) Box {
     return .{ .x = box.x + by, .y = box.y + by, .width = @max(box.width - 2 * by, 0), .height = @max(box.height - 2 * by, 0) };
 }

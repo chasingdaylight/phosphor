@@ -1,0 +1,164 @@
+//! The part of the settings window where the star catalog is chosen: a
+//! line for each, with its file and a button that downloads it.
+const std = @import("std");
+const w = @import("win32/constants.zig");
+const file_dialog = @import("folder_dialog.zig");
+const Form = @import("Form.zig");
+const Settings = @import("../site/Settings.zig");
+const Site = @import("../site/Site.zig");
+const places = @import("../site/places.zig");
+const Download = @import("../sky/catalogs/Download.zig");
+const load = @import("../sky/catalogs/load.zig");
+const Source = @import("../sky/catalogs/source.zig").Source;
+
+const StarChoices = @This();
+
+const Handles = std.EnumArray(Source, w.Handle);
+
+const sources = std.enums.values(Source);
+const id_choice = 300;
+const id_label = 320;
+const id_browse = 340;
+const id_download = 360;
+
+// Sizes at 100 percent.
+const mark_width = 18;
+const label_width = 252;
+const gap = 8;
+const line_height = 30;
+/// Of all of it.
+pub const height = 26 + sources.len * line_height + 6;
+
+arena: std.mem.Allocator = undefined,
+marks: Handles = .initFill(null),
+boxes: Handles = .initFill(null),
+/// Where each is kept if it is downloaded; null for nowhere.
+files: std.EnumArray(Source, ?[]const u8) = .initFill(null),
+mirrors: std.EnumArray(Source, []const []const u8) = .initFill(&.{}),
+download: ?Download = null,
+
+/// `choices` must not move while the form is open.
+pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, settings: *const Settings, site: *const Site, left: i32, first: i32, width: i32) error{ OutOfMemory, WindowSystem }!void {
+    choices.* = .{ .arena = arena };
+    _ = try form.child(arena, "STATIC", "The stars; those that are not built in are downloaded, each under its own terms:", 0, .{ left, first, width, Form.box_height }, 0);
+    const lines = first + 26;
+    const locked: u32 = if (site.fixed.contains(.stars)) w.control.disabled else 0;
+    // The marks come first: they are one group for the keys.
+    for (sources, 0..) |source, i| {
+        const top = lines + @as(i32, @intCast(i)) * line_height;
+        const group: u32 = if (i == 0) w.control.group | w.control.tab_stop else 0;
+        choices.marks.set(source, try form.child(arena, "BUTTON", "", w.control.radio | group | locked, .{ left, top + 3, mark_width, 18 }, id_choice + i));
+    }
+    for (sources, 0..) |source, i| {
+        const top = lines + @as(i32, @intCast(i)) * line_height;
+        const terms = source.terms();
+        const label = if (terms.len > 0) try arena.print("{s} ({s})", .{ source.title(), terms }) else source.title();
+        const group: u32 = if (i == 0) w.control.group else 0;
+        const field = Settings.starFile(source) orelse {
+            _ = try form.child(arena, "STATIC", label, w.control.told | group, .{ left + mark_width, top + 3, width - mark_width, Form.box_height }, id_label + i);
+            continue;
+        };
+        _ = try form.child(arena, "STATIC", label, w.control.told | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
+        choices.files.set(source, try places.state(arena, environ, source.fileName()));
+        choices.mirrors.set(source, try settings.mirrors(arena, source));
+        const fixed: u32 = if (site.fixed.contains(field)) w.control.disabled else 0;
+        const text = if (fixed != 0) site.values.get(field) else settings.get(field.variable()) orelse "";
+        const box = left + mark_width + label_width;
+        const buttons = left + width - 2 * Form.button_width - gap;
+        choices.boxes.set(source, try form.child(arena, "EDIT", text, w.control.edit | fixed, .{ box, top, buttons - gap - box, Form.box_height }, 0));
+        _ = try form.child(arena, "BUTTON", "Browse...", w.control.tab_stop | fixed, .{ buttons, top, Form.button_width, Form.box_height }, id_browse + i);
+        _ = try form.child(arena, "BUTTON", "Download", w.control.tab_stop | fixed, .{ buttons + Form.button_width + gap, top, Form.button_width, Form.box_height }, id_download + i);
+    }
+    choices.mark(site.stars.source);
+}
+
+/// Before the form is closed.
+pub fn close(choices: *StarChoices) void {
+    if (choices.download) |*download| download.stop();
+    choices.download = null;
+}
+
+fn mark(choices: *StarChoices, chosen: Source) void {
+    for (sources) |source| _ = w.SendMessageW(choices.marks.get(source), w.set_mark, @intFromBool(source == chosen), 0);
+}
+
+fn marked(choices: *const StarChoices) Source {
+    return for (sources) |source| {
+        if (w.SendMessageW(choices.marks.get(source), w.get_mark, 0, 0) != 0) break source;
+    } else .sao;
+}
+
+/// Puts what was chosen into `settings`. False, with a word to the
+/// operator, if a file is missing; nothing is changed then.
+pub fn take(choices: *StarChoices, form: *Form, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
+    if (choices.download != null) return form.rejectInput(null, "Wait for the download, or press Cancel to give it up.");
+    const chosen = choices.marked();
+    const box = choices.boxes.get(chosen);
+    if (box != null and w.IsWindowEnabled(box) != 0) {
+        std.Io.Dir.cwd().access(io, try Form.textOf(choices.arena, box), .{}) catch return form.rejectInput(box, "There is no such file of stars; choose one, or press Download.");
+    }
+    if (w.IsWindowEnabled(choices.marks.get(chosen)) != 0) try settings.set(Settings.Field.variable(.stars), @tagName(chosen));
+    for (sources) |source| {
+        const field = Settings.starFile(source) orelse continue;
+        const it = choices.boxes.get(source);
+        if (w.IsWindowEnabled(it) != 0) try settings.set(field.variable(), try Form.textOf(choices.arena, it));
+    }
+    return true;
+}
+
+pub fn press(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std.Io, button: usize) void {
+    if (button < id_choice or button >= id_download + sources.len) return;
+    const source = sources[@min((button - id_choice) % 20, sources.len - 1)];
+    switch (button - (button - id_choice) % 20) {
+        id_label => if (w.IsWindowEnabled(choices.marks.get(source)) != 0) choices.mark(source),
+        id_browse => if (file_dialog.chooseFile(form.handle, choices.boxes.get(source))) choices.mark(source),
+        id_download => choices.begin(form, gpa, io, source),
+        else => {},
+    }
+}
+
+fn begin(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std.Io, source: Source) void {
+    if (choices.download != null) return form.setStatus("One at a time: another download is running.");
+    const file = choices.files.get(source) orelse return form.setStatus("There is no place to keep it.");
+    choices.download = .{ .gpa = gpa, .io = io };
+    choices.download.?.start(source, choices.mirrors.get(source), file) catch {
+        choices.download = null;
+        form.setStatus("The download cannot start.");
+    };
+}
+
+/// Tells how the download goes, and takes its file when it is done.
+pub fn update(choices: *StarChoices, form: *Form) error{OutOfMemory}!void {
+    const download = if (choices.download) |*it| it else return;
+    const source = download.source;
+    var buffer: [400]u8 = undefined;
+    const state = download.state.load(.acquire);
+    const words = switch (state) {
+        .idle => return,
+        .running => running: {
+            const list = choices.mirrors.get(source);
+            const at = @min(download.mirror.load(.monotonic), list.len - 1);
+            const megabytes = @as(f64, @floatFromInt(download.received.load(.monotonic))) / 1e6;
+            break :running std.mem.printSentinel(&buffer, "{s}: {d:.1} MB from {s} (server {d} of {d})", .{ source.title(), megabytes, hostOf(list[at]), at + 1, list.len }, 0);
+        },
+        .done => std.mem.printSentinel(&buffer, "{s} is downloaded. Press OK to use it.", .{source.title()}, 0),
+        .failed => std.mem.printSentinel(&buffer, "No server sent {s}; the last one: {s}.", .{ source.title(), if (download.problem) |problem| @errorName(problem) else "there is none" }, 0),
+    } catch return;
+    form.setStatus(words);
+    if (state == .running) return;
+    if (state == .done) {
+        _ = w.SetWindowTextW(choices.boxes.get(source), try Form.wideOf(choices.arena, download.file));
+        if (w.IsWindowEnabled(choices.marks.get(source)) != 0) choices.mark(source);
+    }
+    choices.close();
+}
+
+/// Short, as it is for the operator.
+fn hostOf(address: []const u8) []const u8 {
+    const uri = std.Uri.parse(address) catch return "?";
+    const host = uri.host orelse return "?";
+    const text = switch (host) {
+        .raw, .percent_encoded => |text| text,
+    };
+    return text[0..@min(text.len, 80)];
+}
