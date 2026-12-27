@@ -10,6 +10,7 @@ const Window = @import("Window.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
 const Slots = @import("../sky/Slots.zig");
+const version = @import("build_options").version;
 
 const Preferences = @This();
 
@@ -78,9 +79,12 @@ fn isFolder(preferences: *const Preferences, path: []const u8) bool {
     return true;
 }
 
+const program = "Phosphor v" ++ version;
+
+/// The program, its version and the site.
 pub fn title(preferences: *const Preferences, window: *Window) error{OutOfMemory}!void {
     const name = preferences.site.values.get(.site);
-    const words = if (name.len > 0) try preferences.arena.print("Phosphor - {s}", .{name}) else "Phosphor";
+    const words = if (name.len > 0) try preferences.arena.print(program ++ " - {s}", .{name}) else program;
     window.setTitle(std.unicode.utf8ToUtf16LeAllocZ(preferences.arena, words) catch return);
 }
 

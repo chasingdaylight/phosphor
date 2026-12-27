@@ -142,7 +142,7 @@ phosphor [SHOW.sfa] [--dsuser /path/to/dsuser]
 - The command window has commands of its own too. `cd FOLDER` changes where names in `play` and the like start, `cd ..` goes up, and `cd` alone goes back to the user files, `/dsuser`, where it begins. `ls` lists the folder it is in, and `ls FOLDER` another. `edit NAME` opens a file in the editor. `fade` fades the dome out in a second, and then resets everything.
 - `stop` ends the show files that are playing, and no more: the picture stays, and motions under way go on. `reset` or `fade` clears the dome.
 - The dialogs, the menu and the editor are dark, like the rest, unless Windows shows high contrast.
-- Help, About tells the version. Its Sources button shows where each kind of built-in data is from and under what terms, with the notes below: the name of a source opens its page in the browser, its terms open the licenses at the section on them, and a number at the end of a row leads to its note. Licenses shows the license of Phosphor and the [third-party licenses](src/data/licenses.md).
+- Help, About tells the version, as does the window's title. Its Sources button shows where each kind of built-in data is from and under what terms, with the notes below: the name of a source opens its page in the browser, its terms open the licenses at the section on them, and a number at the end of a row leads to its note. Licenses shows the license of Phosphor and the [third-party licenses](src/data/licenses.md).
 - `--dome N` sets the size the dome master is drawn at (default 2048), whatever size it is shown at.
 - `--shot OUT.png --at S --type TEXT` draws the window into a file instead of opening it; `--full dome` or `--full audience` draws only that.
 
@@ -162,7 +162,7 @@ File, Settings has the site's settings. They are kept in a file of the kind the 
 | --- | --- | --- |
 | `PHOSPHOR_DSUSER` | `--dsuser DIR` | The copy of the user files, which shows call `/dsuser`; `../dsuser` if nothing says otherwise |
 | `PHOSPHOR_AD` | `--ad DIR` | The standard object library, which shows call `ad:`. Usually empty: Phosphor has objects of its own for it. With a folder, what is in it comes first, and the built-in objects stand in for the rest; a path that begins with `/dsuser` is in the user files. Built in are dots, disks, grids, star fields, galaxies, constellations and their borders (`ad:bound88`, `ad:boundori`), globes and sky surveys |
-| `DS_SITE` | | The site's name, for the window's title; Boonshoft Museum of Discovery in a new file |
+| `DS_SITE` | | The site's name, for the window's title, after the program's version; Boonshoft Museum of Discovery in a new file |
 | `DS_SITE_LATITUDE`, `DS_SITE_LONGITUDE` | `--site LAT LON` | Where `attitude terrestrial here` is, as `dd:mm:ss` or degrees; south and west are negative; `39:46` and `-84:12` if nothing says otherwise |
 | `PHOSPHOR_DEFOCUS_CORE` | | An object as far out of focus as it goes: the width of its beam, in widths of the sharp beam; `12` if nothing says otherwise |
 | `PHOSPHOR_DEFOCUS_PENUMBRA` | | The width of the glow around the beam, in widths of the beam; `2.5` if nothing says otherwise |
