@@ -1,12 +1,12 @@
 //! A spot of the beam: `dotPart` and `linePart` (beam.zig) on the GPU, added
 //! up by blending.
 const std = @import("std");
-const display = @import("display");
+const beam_constants = @import("beam");
 const gaussian = @import("gaussian");
 const io = @import("io.zig");
 const shared = @import("../shared.zig");
 
-const reach = display.reach;
+const reach = beam_constants.reach;
 
 const push = io.constants(shared.MarkPush);
 const ends = io.in(io.Vec4, "ends", 0);

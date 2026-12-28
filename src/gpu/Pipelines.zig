@@ -10,26 +10,45 @@ const Pipelines = @This();
 
 const code align(4) = @embedFile("shaders.spv").*;
 
+pub const Name = enum {
+    /// Spots, added up.
+    mark,
+    enlarge,
+    tone,
+    picture,
+    theater,
+    block,
+    carpet,
+    lens,
+    mouse,
+    projector_mark,
+    /// The round monitor on the desk of the operator.
+    preview,
+};
+
 layout: vk.PipelineLayout,
-/// Spots, added up.
-mark: vk.Pipeline,
-enlarge: vk.Pipeline,
-tone: vk.Pipeline,
-picture: vk.Pipeline,
-theater: vk.Pipeline,
-block: vk.Pipeline,
+all: std.EnumArray(Name, vk.Pipeline),
 
 const Kind = struct {
     vertex: [*:0]const u8 = "cover_vertex",
     fragment: [*:0]const u8,
     format: vk.Format = Texture.color_format,
-    add: bool = false,
+    /// How it is combined with what is there: replaces it, adds to it, or covers
+    /// it by its alpha.
+    blend: enum { none, add, cover } = .none,
     /// Whether there is a depth buffer, and whether it is used.
     depth: enum { none, ignored, used } = .none,
     /// Bytes per instance; 0 if nothing is read from a buffer.
     stride: u32 = 0,
     attributes: []const vk.VertexInputAttributeDescription = &.{},
     strip: bool = false,
+
+    fn with(kind: Kind, fragment: [*:0]const u8, blend: @FieldType(Kind, "blend")) Kind {
+        var other = kind;
+        other.fragment = fragment;
+        other.blend = blend;
+        return other;
+    }
 };
 
 const mark_attributes = [_]vk.VertexInputAttributeDescription{
@@ -39,35 +58,53 @@ const mark_attributes = [_]vk.VertexInputAttributeDescription{
 const block_attributes = [_]vk.VertexInputAttributeDescription{
     .{ .location = 0, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Block, "center") },
     .{ .location = 1, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Block, "half") },
+    .{ .location = 2, .binding = 0, .format = .r32g32b32a32_sfloat, .offset = @offsetOf(shared.Block, "tint") },
 };
 
-pub fn init(gpu: *Gpu) Gpu.Error!Pipelines {
+fn kindOf(name: Name, energy: vk.Format) Kind {
+    const block: Kind = .{ .vertex = "block_vertex", .fragment = "block_fragment", .depth = .used, .stride = @sizeOf(shared.Block), .attributes = &block_attributes };
+    return switch (name) {
+        .mark => .{ .vertex = "mark_vertex", .fragment = "mark_fragment", .format = energy, .blend = .add, .stride = @sizeOf(shared.Mark), .attributes = &mark_attributes, .strip = true },
+        .enlarge => .{ .fragment = "enlarge_fragment", .format = energy },
+        .tone => .{ .fragment = "tone_fragment" },
+        .picture => .{ .fragment = "picture_fragment" },
+        .theater => .{ .fragment = "theater_fragment", .depth = .ignored },
+        .block => block,
+        .carpet => block.with("carpet_fragment", .none),
+        .lens => block.with("lens_fragment", .cover),
+        .mouse => block.with("mouse_fragment", .cover),
+        .projector_mark => block.with("projector_mark_fragment", .none),
+        .preview => block.with("preview_fragment", .cover),
+    };
+}
+
+/// Makes all at once, as a driver may take long to compile each.
+pub fn init(gpu: *Gpu, io: std.Io) Gpu.Error!Pipelines {
     const d = &gpu.d;
     const module = try Gpu.check(d.createShaderModule(gpu.device, &.{ .code_size = code.len, .p_code = @ptrCast(&code) }, null));
     defer d.destroyShaderModule(gpu.device, module, null);
-    var all: Pipelines = undefined;
     const constants = [_]vk.PushConstantRange{.{ .stage_flags = push_stages, .offset = 0, .size = shared.push_size }};
-    all.layout = try Gpu.check(d.createPipelineLayout(gpu.device, &.{
-        .set_layout_count = 1,
-        .p_set_layouts = &.{gpu.set_layout},
+    // The picture that a shader reads, and the lettering.
+    const sets = [_]vk.DescriptorSetLayout{ gpu.set_layout, gpu.set_layout };
+    var pipelines: Pipelines = .{ .all = .initFill(.null), .layout = try Gpu.check(d.createPipelineLayout(gpu.device, &.{
+        .set_layout_count = sets.len,
+        .p_set_layouts = &sets,
         .push_constant_range_count = 1,
         .p_push_constant_ranges = &constants,
-    }, null));
-    const energy = gpu.energy_format;
-    all.mark = try make(gpu, module, all.layout, .{ .vertex = "mark_vertex", .fragment = "mark_fragment", .format = energy, .add = true, .stride = @sizeOf(shared.Mark), .attributes = &mark_attributes, .strip = true });
-    all.enlarge = try make(gpu, module, all.layout, .{ .fragment = "enlarge_fragment", .format = energy });
-    all.tone = try make(gpu, module, all.layout, .{ .fragment = "tone_fragment" });
-    all.picture = try make(gpu, module, all.layout, .{ .fragment = "picture_fragment" });
-    all.theater = try make(gpu, module, all.layout, .{ .fragment = "theater_fragment", .depth = .ignored });
-    all.block = try make(gpu, module, all.layout, .{ .vertex = "block_vertex", .fragment = "block_fragment", .depth = .used, .stride = @sizeOf(shared.Block), .attributes = &block_attributes });
-    return all;
+    }, null)) };
+    errdefer pipelines.deinit(gpu);
+    var tasks: std.EnumArray(Name, std.Io.Future(Gpu.Error!vk.Pipeline)) = undefined;
+    for (std.enums.values(Name)) |name| tasks.set(name, io.async(make, .{ gpu, module, pipelines.layout, kindOf(name, gpu.energy_format) }));
+    var failed: ?Gpu.Error = null;
+    for (std.enums.values(Name)) |name| {
+        if (tasks.getPtr(name).await(io)) |made| pipelines.all.set(name, made) else |err| failed = err;
+    }
+    return failed orelse pipelines;
 }
 
-pub fn deinit(all: *Pipelines, gpu: *Gpu) void {
-    for ([_]vk.Pipeline{ all.mark, all.enlarge, all.tone, all.picture, all.theater, all.block }) |pipeline| {
-        gpu.d.destroyPipeline(gpu.device, pipeline, null);
-    }
-    gpu.d.destroyPipelineLayout(gpu.device, all.layout, null);
+pub fn deinit(pipelines: *Pipelines, gpu: *Gpu) void {
+    for (pipelines.all.values) |pipeline| gpu.d.destroyPipeline(gpu.device, pipeline, null);
+    gpu.d.destroyPipelineLayout(gpu.device, pipelines.layout, null);
 }
 
 const push_stages: vk.ShaderStageFlags = .{ .vertex = true, .fragment = true };
@@ -121,13 +158,14 @@ fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kin
         .max_depth_bounds = 1,
     };
     const one = vk.BlendFactor.one;
+    const under: vk.BlendFactor = if (kind.blend == .cover) .one_minus_src_alpha else .one;
     const blend = [_]vk.PipelineColorBlendAttachmentState{.{
-        .blend_enable = .fromBool(kind.add),
+        .blend_enable = .fromBool(kind.blend != .none),
         .src_color_blend_factor = one,
-        .dst_color_blend_factor = one,
+        .dst_color_blend_factor = under,
         .color_blend_op = .add,
         .src_alpha_blend_factor = one,
-        .dst_alpha_blend_factor = one,
+        .dst_alpha_blend_factor = under,
         .alpha_blend_op = .add,
         .color_write_mask = .{ .r = true, .g = true, .b = true, .a = true },
     }};
@@ -162,10 +200,19 @@ fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kin
 }
 
 /// Selects a pipeline and sets its constants and picture.
-pub fn use(all: *const Pipelines, gpu: *Gpu, pipeline: vk.Pipeline, constants: anytype, picture: ?*const Texture) void {
+pub fn use(pipelines: *const Pipelines, gpu: *Gpu, name: Name, constants: anytype, picture: ?*const Texture) void {
     const d = &gpu.d;
-    d.cmdBindPipeline(gpu.commands, .graphics, pipeline);
+    d.cmdBindPipeline(gpu.commands, .graphics, pipelines.all.get(name));
     const bytes = std.mem.asBytes(constants);
-    if (bytes.len > 0) d.cmdPushConstants(gpu.commands, all.layout, push_stages, 0, @intCast(bytes.len), bytes.ptr);
-    if (picture) |texture| d.cmdBindDescriptorSets(gpu.commands, .graphics, all.layout, 0, &.{texture.set}, null);
+    if (bytes.len > 0) d.cmdPushConstants(gpu.commands, pipelines.layout, push_stages, 0, @intCast(bytes.len), bytes.ptr);
+    if (picture) |texture| pipelines.bind(gpu, 0, texture);
+}
+
+/// Sets the lettering for all that follows in the frame.
+pub fn letter(pipelines: *const Pipelines, gpu: *Gpu, lettering: *const Texture) void {
+    pipelines.bind(gpu, 1, lettering);
+}
+
+fn bind(pipelines: *const Pipelines, gpu: *Gpu, set: u32, texture: *const Texture) void {
+    gpu.d.cmdBindDescriptorSets(gpu.commands, .graphics, pipelines.layout, set, &.{texture.set}, null);
 }

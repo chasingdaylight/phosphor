@@ -70,6 +70,8 @@ pub const ToRenderer = union(enum(u32)) {
     view: View,
     theater: Theater.Settings,
     visitor: Theater.Visitor,
+    /// The separate windows to have.
+    separate: View.Separate,
     /// Asks for the stage of the renderer, to continue from it.
     adopt,
     quit,
@@ -88,4 +90,7 @@ pub const FromRenderer = union(enum(u32)) {
     /// Something came too late: send the whole stage.
     late,
     state,
+    /// The separate windows there are, after the operator closed one or when a
+    /// window asks to `adopt` the renderer.
+    separate: View.Separate,
 };

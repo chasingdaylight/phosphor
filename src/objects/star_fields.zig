@@ -20,9 +20,9 @@ pub const Field = struct {
     faintest: f64 = std.math.inf(f64),
     dark: f64 = brightness.darkest,
     full: f64 = brightness.brightest,
-    /// Set if the stars get brighter as one comes near: the magnitude seen at
-    /// full brightness.
-    in_space: ?f64 = null,
+    /// The stars get brighter as one comes near. From the Sun they look the
+    /// same as the others.
+    in_space: bool = false,
 
     fn level(it: Field, magnitude: f64) f32 {
         return @floatCast(std.math.clamp((it.dark - magnitude) / (it.dark - it.full), 0, 1));
@@ -34,10 +34,11 @@ pub fn field(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model
     errdefer pen.drop();
     for (stars.list) |star| {
         if (star.magnitude > it.faintest) continue;
-        pen.brightness = if (it.in_space) |full| depth.brightnessAt(@exp2(brightness.doublings * (full - star.magnitude)), cue, vec.length(star.place)) else it.level(star.magnitude);
+        const level = it.level(star.magnitude);
+        pen.brightness = if (it.in_space) depth.brightnessAt(level, cue, vec.length(star.place)) else level;
         try pen.dot(star.place);
     }
-    if (it.in_space != null) pen.model.depth_cue = cue;
+    if (it.in_space) pen.model.depth_cue = cue;
     return pen.finish();
 }
 

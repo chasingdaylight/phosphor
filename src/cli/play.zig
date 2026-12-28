@@ -1,7 +1,7 @@
 //! `phosphor play SHOW OUTDIR [options]`: runs a show file and writes dome
 //! master frames.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const limits = @import("../constants/limits.zig");
 const tone = @import("../render/tone.zig");
 const Library = @import("../show/Library.zig");
@@ -24,7 +24,7 @@ pub const usage =
     \\  for as by the window. Without --to the show runs to its end, at
     \\  most two hours. --beam is the thickness of the lines in percent,
     \\  --exposure their brightness, 1 for 100 percent; without them what
-    \\  the window saved, or 60 and 0.75. --cpu draws without the GPU.
+    \\  the window saved, or 100 and 0.6. --cpu draws without the GPU.
     \\
 ;
 
@@ -35,9 +35,10 @@ const Options = struct {
     from: f64 = 0,
     to: ?f64 = null,
     look: tone.Look = .{},
-    /// Of the beam; null for the saved ones. Width 1 is `display.sharp_sigma`.
+    /// Of the beam; null for the saved ones. Width 1 is `beam_constants.sharp_sigma`.
     exposure: ?f32 = null,
     width: ?f32 = null,
+    white: bool = false,
     gpu: bool = true,
 };
 
@@ -75,7 +76,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         } else if (std.mem.eql(u8, arg, "--exposure")) {
             options.exposure = @floatCast(try number(args, &at));
         } else if (std.mem.eql(u8, arg, "--white")) {
-            options.look.color = .{ 1, 1, 1 };
+            options.white = true;
         } else if (std.mem.eql(u8, arg, "--site")) {
             for ([_]Site.Field{ .latitude, .longitude }) |field| {
                 const text = try next(args, &at);
@@ -83,7 +84,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
                 options.given.set(field, text);
             }
         } else if (std.mem.eql(u8, arg, "--beam")) {
-            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, display.least_width, display.most_width));
+            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, beam_constants.least_width, beam_constants.most_width));
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
         } else return out.writeAll(usage);
@@ -96,6 +97,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const file = try places.besideProgram(arena, io, Settings.file_name);
     const site: Site = try .fromFile(arena, io, init.environ_map, options.given, file);
     options.look.exposure = options.exposure orelse site.theater.beamBrightness();
+    options.look.color = tone.phosphor(if (options.white) 0 else site.theater.saturation);
     var library: Library = .init(gpa, io, site.dsuser, site.ad);
     defer library.deinit();
     library.aliases = site.aliases;
@@ -105,6 +107,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const slots = try Slots.beside(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
+    player.heed(&site.theater);
     try player.stage.change(.{ .sky = .{ .slots = slots } });
     player.wall = .{ .show = .now(io, site.position.zone) };
     const show = args[0];

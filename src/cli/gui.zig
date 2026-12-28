@@ -104,7 +104,7 @@ fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || erro
         } else if (std.mem.eql(u8, arg, "--exposure")) {
             try options.setTheater(arena, .brightness, 100 * try reader.number());
         } else if (std.mem.eql(u8, arg, "--white")) {
-            options.look.color = .{ 1, 1, 1 };
+            try options.setTheater(arena, .saturation, 0);
         } else if (std.mem.eql(u8, arg, "--shot")) {
             shot.file = try reader.value();
         } else if (std.mem.eql(u8, arg, "--size")) {

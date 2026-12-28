@@ -1,7 +1,8 @@
 //! The part of the settings window for choosing the star catalog: a line for
 //! each, with its file and a download button.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const file_dialog = @import("folder_dialog.zig");
 const Form = @import("Form.zig");
 const Settings = @import("../site/Settings.zig");
@@ -13,7 +14,7 @@ const Source = @import("../sky/catalogs/source.zig").Source;
 
 const StarChoices = @This();
 
-const Handles = std.EnumArray(Source, w.Handle);
+const Handles = std.EnumArray(Source, ?w.HWND);
 
 const sources = std.enums.values(Source);
 const id_choice = 300;
@@ -42,32 +43,32 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
     choices.* = .{ .arena = arena };
     _ = try form.child(arena, "STATIC", "The stars; those that are not built in are downloaded, each under its own terms:", 0, .{ left, first, width, Form.box_height }, 0);
     const lines = first + 26;
-    const locked: u32 = if (site.fixed.contains(.stars)) w.control.disabled else 0;
+    const locked: u32 = if (site.fixed.contains(.stars)) extra.style.disabled else 0;
     // The radio buttons come first, to be one group for the keys.
     for (sources, 0..) |source, i| {
         const top = lines + @as(i32, @intCast(i)) * line_height;
-        const group: u32 = if (i == 0) w.control.group | w.control.tab_stop else 0;
-        choices.marks.set(source, try form.child(arena, "BUTTON", "", w.control.radio | group | locked, .{ left, top + 3, mark_width, 18 }, id_choice + i));
+        const group: u32 = if (i == 0) extra.style.group | extra.style.tab_stop else 0;
+        choices.marks.set(source, try form.child(arena, "BUTTON", "", extra.style.radio | group | locked, .{ left, top + 3, mark_width, 18 }, id_choice + i));
     }
     for (sources, 0..) |source, i| {
         const top = lines + @as(i32, @intCast(i)) * line_height;
         const terms = source.terms();
         const label = if (terms.len > 0) try arena.print("{s} ({s})", .{ source.title(), terms }) else source.title();
-        const group: u32 = if (i == 0) w.control.group else 0;
+        const group: u32 = if (i == 0) extra.style.group else 0;
         const field = Settings.starFile(source) orelse {
-            _ = try form.child(arena, "STATIC", label, w.control.told | group, .{ left + mark_width, top + 3, width - mark_width, Form.box_height }, id_label + i);
+            _ = try form.child(arena, "STATIC", label, extra.style.told | group, .{ left + mark_width, top + 3, width - mark_width, Form.box_height }, id_label + i);
             continue;
         };
-        _ = try form.child(arena, "STATIC", label, w.control.told | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
+        _ = try form.child(arena, "STATIC", label, extra.style.told | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
         choices.files.set(source, try places.state(arena, environ, source.fileName()));
         choices.mirrors.set(source, try settings.mirrors(arena, source));
-        const fixed: u32 = if (site.fixed.contains(field)) w.control.disabled else 0;
+        const fixed: u32 = if (site.fixed.contains(field)) extra.style.disabled else 0;
         const text = if (fixed != 0) site.values.get(field) else settings.get(field.variable()) orelse "";
         const box = left + mark_width + label_width;
         const buttons = left + width - 2 * Form.button_width - gap;
-        choices.boxes.set(source, try form.child(arena, "EDIT", text, w.control.edit | fixed, .{ box, top, buttons - gap - box, Form.box_height }, 0));
-        _ = try form.child(arena, "BUTTON", "Browse...", w.control.tab_stop | fixed, .{ buttons, top, Form.button_width, Form.box_height }, id_browse + i);
-        _ = try form.child(arena, "BUTTON", "Download", w.control.tab_stop | fixed, .{ buttons + Form.button_width + gap, top, Form.button_width, Form.box_height }, id_download + i);
+        choices.boxes.set(source, try form.child(arena, "EDIT", text, extra.style.edit | fixed, .{ box, top, buttons - gap - box, Form.box_height }, 0));
+        _ = try form.child(arena, "BUTTON", "Browse...", extra.style.tab_stop | fixed, .{ buttons, top, Form.button_width, Form.box_height }, id_browse + i);
+        _ = try form.child(arena, "BUTTON", "Download", extra.style.tab_stop | fixed, .{ buttons + Form.button_width + gap, top, Form.button_width, Form.box_height }, id_download + i);
     }
     choices.mark(site.stars.source);
 }
@@ -79,12 +80,12 @@ pub fn close(choices: *StarChoices) void {
 }
 
 fn mark(choices: *StarChoices, chosen: Source) void {
-    for (sources) |source| _ = w.SendMessageW(choices.marks.get(source), w.set_mark, @intFromBool(source == chosen), 0);
+    for (sources) |source| _ = w.SendMessageW(choices.marks.get(source), w.BM_SETCHECK, @intFromBool(source == chosen), 0);
 }
 
 fn marked(choices: *const StarChoices) Source {
     return for (sources) |source| {
-        if (w.SendMessageW(choices.marks.get(source), w.get_mark, 0, 0) != 0) break source;
+        if (w.SendMessageW(choices.marks.get(source), w.BM_GETCHECK, 0, 0) != 0) break source;
     } else .sao;
 }
 

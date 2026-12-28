@@ -1,13 +1,16 @@
 //! Advances the show in real time and draws it, frame by frame. The show
 //! always advances by the time a frame took, so it keeps up with the clock
-//! however long nothing could be drawn.
+//! when nothing could be drawn for a while. After a long gap,
+//! as when the computer slept, `CatchUp.zig` takes it to the present.
 const std = @import("std");
 const App = @import("App.zig");
+const CatchUp = @import("CatchUp.zig");
 const Link = @import("Link.zig");
 const Pace = @import("Pace.zig");
 const Surface = @import("Surface.zig");
 const Window = @import("Window.zig");
 const timing = @import("../constants/frames.zig");
+const Steering = @import("../theater/Steering.zig");
 const Event = Window.Event;
 
 const Frames = @This();
@@ -82,8 +85,8 @@ fn step(frames: *Frames) !bool {
     frames.last = now;
     frames.passed += seconds;
     if (seconds > 0) app.rate += (1 / seconds - app.rate) * timing.rate_share;
-    if (app.walking) walk(app, window, @min(seconds, timing.longest_walk));
-    try app.advance(seconds);
+    if (app.walking) Steering.walk(&app.theater, &window.held, seconds);
+    try CatchUp.pass(app, seconds);
     const size = window.size() orelse {
         if (frames.link) |link| try link.update(app, now);
         return false;
@@ -114,14 +117,4 @@ fn regain(frames: *Frames, err: Surface.Error) error{OutOfMemory}!void {
         return console.say(.problem, try words.print("The GPU failed to show the panes ({t}), and was started again.", .{err}));
     } else |_| {};
     try console.say(.problem, try words.print("The GPU no longer shows the panes ({t}): they may lag.", .{err}));
-}
-
-fn walk(app: *App, window: *const Window, seconds: f64) void {
-    const held = &window.held;
-    const axis = struct {
-        fn of(more: bool, less: bool) f64 {
-            return @as(f64, @floatFromInt(@intFromBool(more))) - @as(f64, @floatFromInt(@intFromBool(less)));
-        }
-    }.of;
-    app.theater.walk(seconds, axis(held['W'], held['S']), axis(held['D'], held['A']), axis(held['E'], held['Q']));
 }

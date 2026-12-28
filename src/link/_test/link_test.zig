@@ -12,6 +12,8 @@ const Bench = @import("../../show/_test/Bench.zig");
 const Record = @import("../../show/change.zig").Record;
 const Stage = @import("../../show/Stage.zig");
 
+const Room = @import("../../show/room_buttons.zig").Room;
+
 const testing = std.testing;
 
 const sizes: constants.Sizes = .{ .table = Space.page, .ring = 1 << 20, .store = 1 << 24 };
@@ -148,6 +150,9 @@ const Pair = struct {
             };
         }
         try testing.expectEqual(stage.cover.wanted, other.cover.wanted);
+        try testing.expectApproxEqAbs(stage.cove.level, other.cove.level, 0.01);
+        try testing.expectEqual(stage.cove.up, other.cove.up);
+        try testing.expectEqual(stage.house, other.house);
         try testing.expectEqual(stage.beam_on, other.beam_on);
     }
 };
@@ -230,6 +235,7 @@ test "link: changes happen in their time, however the messages come" {
     for (0..240) |i| {
         const clock = @as(f64, @floatFromInt(i + 1)) / 60;
         if (i == 30) for (lines) |line| try pair.bench.enter(line);
+        if (i == 30) for (std.enums.values(Room)) |button| try button.press(player, 1);
         try player.advance(clock);
         try pair.sendChanges();
         try pair.sendTick(clock, 1);
@@ -281,6 +287,48 @@ test "link: a silent window does not stop the show, and what is late is set righ
     try pair.hear();
     _ = try pair.follower.advance(nanoseconds(9));
     try testing.expectApproxEqAbs(2, pair.follower.stageNow().now, 1e-9);
+}
+
+test "link: after a sleep, the stage goes on where it was, and follows the window to the present" {
+    var pair: Pair = undefined;
+    try pair.init();
+    defer pair.deinit();
+    const player = &pair.bench.player;
+    try pair.sendWhole();
+    try pair.sendTick(0, 1);
+    try pair.hear();
+    for (1..61) |i| _ = try pair.follower.advance(nanoseconds(@as(f64, @floatFromInt(i)) / 60));
+    const before = pair.follower.stageNow().now;
+    try testing.expectApproxEqAbs(1 - lag, before, 1e-6);
+    // Four hours later, before the window says anything.
+    const wake = 14400;
+    _ = try pair.follower.advance(nanoseconds(wake));
+    try testing.expectApproxEqAbs(before, pair.follower.stageNow().now, 1e-6);
+    // The window runs fast.
+    for (1..11) |i| {
+        try player.advance(1 + 5 * @as(f64, @floatFromInt(i)));
+        const clock = wake + @as(f64, @floatFromInt(i)) / 60;
+        try pair.sendTick(clock, 1);
+        try pair.hear();
+        const was = pair.follower.stageNow().now;
+        _ = try pair.follower.advance(nanoseconds(clock));
+        try testing.expect(pair.follower.stageNow().now >= was);
+    }
+    _ = try pair.follower.advance(nanoseconds(wake + 10.0 / 60.0 + lag));
+    try testing.expectApproxEqAbs(51, pair.follower.stageNow().now, 1e-6);
+    try testing.expect(!pair.follower.late);
+}
+
+test "wire: the wish for separate windows goes over" {
+    var pair: Pair = undefined;
+    try pair.init();
+    defer pair.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    try pair.writer().put(message.ToRenderer{ .separate = .{ .audience = true } }, &pair.mine);
+    var reader: wire.Reader = .{ .arena = arena.allocator(), .left = pair.out.items };
+    const got = try reader.get(message.ToRenderer, &pair.theirs);
+    try testing.expect(got.separate.audience and !got.separate.dome);
 }
 
 test "wire: what is cut off or no message is refused" {

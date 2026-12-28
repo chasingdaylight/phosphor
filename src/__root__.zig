@@ -24,7 +24,9 @@ test {
     _ = @import("show/_test/motion_test.zig");
     _ = @import("show/_test/tour_test.zig");
     _ = @import("show/_test/change_test.zig");
+    _ = @import("show/_test/bezier_test.zig");
     _ = @import("show/_test/bodies_test.zig");
+    _ = @import("show/_test/theater_test.zig");
     _ = @import("show/_test/time_test.zig");
     _ = @import("show/_test/pace_test.zig");
     _ = @import("show/_test/scope_test.zig");
@@ -32,6 +34,7 @@ test {
     _ = @import("show/_test/devices_test.zig");
     _ = @import("show/dials/_test/dials_test.zig");
     _ = @import("show/_test/system_buttons_test.zig");
+    _ = @import("show/_test/room_test.zig");
     _ = @import("show/_test/report_test.zig");
     _ = @import("show/_test/library_test.zig");
     _ = @import("show/_test/ahead_test.zig");
@@ -49,15 +52,18 @@ test {
     _ = @import("sky/catalogs/_test/catalogs_test.zig");
     _ = @import("sky/catalogs/_test/download_test.zig");
     _ = @import("theater/_test/theater_test.zig");
+    _ = @import("theater/Steering.zig");
     _ = @import("link/_test/link_test.zig");
     _ = @import("gui/_test/sources_test.zig");
     _ = @import("gui/_test/licenses_test.zig");
     _ = @import("gui/_test/stats_test.zig");
-    _ = @import("gui/_test/renderer_buttons_test.zig");
+    _ = @import("gui/_test/renderer_button_test.zig");
     if (@import("builtin").target.os.tag == .windows) {
         _ = @import("gui/_test/app_test.zig");
+        _ = @import("gui/_test/catch_up_test.zig");
         _ = @import("gui/TheaterDialog.zig");
         _ = @import("gui/_test/dial_pane_test.zig");
+        _ = @import("gui/_test/dome_clock_test.zig");
         _ = @import("gui/show_clock.zig");
         _ = @import("gui/ValueField.zig");
     }
@@ -68,4 +74,5 @@ test {
     _ = @import("model/_test/vl_test.zig");
     _ = @import("anim/_test/anim_test.zig");
     _ = @import("render/_test/render_test.zig");
+    _ = @import("render/_test/lettering_test.zig");
 }

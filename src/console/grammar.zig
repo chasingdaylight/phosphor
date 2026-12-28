@@ -49,6 +49,9 @@ const date_keys = [_][]const u8{
     "september", "october", "november", "december",
 };
 
+const light_keys = [_][]const u8{ "cove", "house", "status", "strobe" };
+const audio_keys = [_][]const u8{ "goto", "pause", "play", "source", "status", "stop", "volume" };
+
 /// `text` as one of `keys`, by the abbreviation rule of the language.
 fn key(comptime keys: []const []const u8, text: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
@@ -118,6 +121,12 @@ pub fn after(before: []const []const u8) Next {
         .dials => if (rest.len == 0) .{ .keywords = &.{ "off", "on" }, .hint = "<1 or 2> <command>" } else if (rest.len == 1 and (is(rest[0], "1") or is(rest[0], "2"))) .{ .keywords = &.{ "adjust", "attitude", "backaway", "date", "goto", "scale" } } else .{},
         .output => if (rest.len == 0) .{ .keywords = &.{"stop"}, .hint = "<time>" } else .{},
         .psun, .pmoon => disc(rest),
+        .lights => switch (rest.len) {
+            0 => .{ .keywords = &light_keys },
+            1 => .{ .keywords = if (is(key(&light_keys, rest[0]), "house") or is(key(&light_keys, rest[0]), "cove")) &.{ "off", "on" } else &.{} },
+            else => .{},
+        },
+        .audio => audio(rest),
         .tour => if (rest.len == 0) .{ .keywords = &.{ "begin", "end" } } else .{},
         .backaway => if (rest.len == 0) .{ .hint = "<distance>[km|au|ly]" } else .{},
         .initialize => if (rest.len == 0) .{ .keywords = &.{ "bodies", "definitions", "memberships" } } else .{},
@@ -129,6 +138,18 @@ pub fn after(before: []const []const u8) Next {
         },
         else => .{},
     };
+}
+
+fn audio(rest: []const []const u8) Next {
+    if (rest.len == 0) return .{ .keywords = &audio_keys };
+    const what = key(&audio_keys, rest[0]);
+    if (rest.len == 2 and is(what, "goto") and is(key(&.{"code"}, rest[1]), "code")) return .{ .hint = "<time code>" };
+    if (rest.len > 1) return .{};
+    if (is(what, "play")) return .{ .hint = "<audio file>, or nothing to go on" };
+    if (is(what, "goto")) return .{ .keywords = &.{"code"}, .hint = "<time in the file>" };
+    if (is(what, "source")) return .{ .keywords = &.{ "auto", "file", "input" } };
+    if (is(what, "volume")) return .{ .hint = "<percent>" };
+    return .{};
 }
 
 fn date(rest: []const []const u8) Next {

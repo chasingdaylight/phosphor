@@ -79,7 +79,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
     # These two match src/constants/theater.zig.
     exposure: FloatProperty(
         name='Brightness',
-        default=75,
+        default=60,
         min=0,
         soft_max=400,
         subtype='PERCENTAGE',

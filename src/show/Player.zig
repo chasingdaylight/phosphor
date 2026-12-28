@@ -21,6 +21,8 @@ const Runner = @import("Runner.zig");
 const Script = @import("Script.zig");
 const Stage = @import("Stage.zig");
 const TimeCode = @import("TimeCode.zig");
+const Theater = @import("../theater/Settings.zig");
+const usual = @import("../constants/theater.zig").usual;
 
 const Player = @This();
 
@@ -57,12 +59,14 @@ nap: ?f64 = null,
 rush: ?pace.Rush = null,
 /// Counts changes of pace.
 turns: u32 = 0,
-/// Milliseconds between two pictures. The default is a guess.
-update: f64 = 40,
+/// Milliseconds between two pictures.
+update: f64 = std.time.ms_per_s / @as(f64, usual.render_fps),
 /// The most show time, in seconds, that one picture may skip. The default is
 /// a guess.
 most_advance: f64 = 1,
 code: TimeCode = .{},
+/// Seconds in which the flash of the strobe fades.
+taper: f64 = usual.taper,
 devices: Devices = .{},
 /// The clock for `date now`: that of the system, or one that read this at
 /// show time 0.
@@ -116,6 +120,18 @@ pub fn wallClock(player: *const Player) Moment {
         .system => .now(player.library.io, player.site.zone),
         .show => |moment| moment.later(player.stage.now),
     };
+}
+
+/// What the theater settings say about shows.
+pub fn heed(player: *Player, settings: *const Theater) void {
+    player.setPicturesPerSecond(settings.render_fps);
+    player.code.speed = settings.syncSpeed();
+    player.taper = settings.taper;
+}
+
+/// The rate until a show or a command sets another one.
+pub fn setPicturesPerSecond(player: *Player, rate: f64) void {
+    player.update = std.time.ms_per_s / rate;
 }
 
 /// The number of show files still running.
@@ -264,6 +280,11 @@ pub fn hear(player: *Player) error{OutOfMemory}!void {
     const said = player.library.remarks.items;
     for (said) |words| try player.note("{s}", .{words});
     player.library.remarks.clearRetainingCapacity();
+}
+
+/// The show is paused until the operator goes on.
+pub fn stands(player: *const Player) bool {
+    return player.paused and player.nap == null;
 }
 
 /// Called before a show; does nothing if another is playing.

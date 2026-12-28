@@ -2,7 +2,7 @@
 //! Digistar kept its own: `setenv NAME value` lines. Whatever Phosphor does
 //! not know there stays as it is.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const limits = @import("../constants/limits.zig");
 const scrollback = @import("../constants/scrollback.zig");
 const usual_site = @import("../constants/site.zig");
@@ -38,9 +38,22 @@ pub const Field = enum {
     theater_rim,
     theater_field,
     theater_light,
+    theater_dark,
+    theater_bright,
+    theater_seat_reflectivity,
+    cove_red,
+    cove_green,
+    cove_blue,
+    strobe_taper,
     theater_seats,
+    render_fps,
+    /// By the name in `Rate`.
+    sync_fps,
+    /// `true` or `false`.
+    sync_dropframe,
     beam_width,
     beam_brightness,
+    beam_saturation,
     /// The star catalog, by its name in `Source`.
     stars,
     stars_hyg,
@@ -66,9 +79,20 @@ pub const Field = enum {
             .theater_rim => variables.theater_rim,
             .theater_field => variables.theater_field,
             .theater_light => variables.theater_light,
+            .theater_dark => variables.theater_dark,
+            .theater_bright => variables.theater_bright,
+            .theater_seat_reflectivity => variables.theater_seat_reflectivity,
+            .cove_red => variables.cove_red,
+            .cove_green => variables.cove_green,
+            .cove_blue => variables.cove_blue,
+            .strobe_taper => variables.strobe_taper,
             .theater_seats => variables.theater_seats,
+            .render_fps => variables.render_fps,
+            .sync_fps => variables.sync_fps,
+            .sync_dropframe => variables.sync_dropframe,
             .beam_width => variables.beam_width,
             .beam_brightness => variables.beam_brightness,
+            .beam_saturation => variables.beam_saturation,
             .stars => variables.stars,
             .stars_hyg => variables.stars_hyg,
             .stars_gaia => variables.stars_gaia,
@@ -79,14 +103,15 @@ pub const Field = enum {
 
     /// The value in a new file.
     pub fn usual(field: Field) []const u8 {
+        @setEvalBranchQuota(10_000);
         return switch (field) {
             .site => usual_site.name,
             .latitude => usual_site.latitude,
             .longitude => usual_site.longitude,
             .dsuser => usual_site.dsuser,
-            .defocus_core => std.fmt.comptimePrint("{d}", .{display.defocus.core}),
-            .defocus_penumbra => std.fmt.comptimePrint("{d}", .{display.defocus.penumbra}),
-            .defocus_share => std.fmt.comptimePrint("{d}", .{100 * display.defocus.share}),
+            .defocus_core => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.core}),
+            .defocus_penumbra => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.penumbra}),
+            .defocus_share => std.fmt.comptimePrint("{d}", .{100 * beam_constants.defocus.share}),
             .text_font => @tagName(Font.hershey),
             .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
             .theater_diameter => std.fmt.comptimePrint("{d}", .{usual_theater.diameter}),
@@ -94,9 +119,20 @@ pub const Field = enum {
             .theater_rim => std.fmt.comptimePrint("{d}", .{usual_theater.rim}),
             .theater_field => std.fmt.comptimePrint("{d}", .{usual_theater.field}),
             .theater_light => std.fmt.comptimePrint("{d}", .{usual_theater.light}),
+            .theater_dark => std.fmt.comptimePrint("{d}", .{usual_theater.dark}),
+            .theater_bright => std.fmt.comptimePrint("{d}", .{usual_theater.bright}),
+            .theater_seat_reflectivity => std.fmt.comptimePrint("{d}", .{usual_theater.reflectivity}),
+            .cove_red => std.fmt.comptimePrint("{d}", .{usual_theater.cove_red}),
+            .cove_green => std.fmt.comptimePrint("{d}", .{usual_theater.cove_green}),
+            .cove_blue => std.fmt.comptimePrint("{d}", .{usual_theater.cove_blue}),
+            .strobe_taper => std.fmt.comptimePrint("{d}", .{usual_theater.taper}),
             .theater_seats => @tagName(usual_theater.seats),
+            .render_fps => std.fmt.comptimePrint("{d}", .{usual_theater.render_fps}),
+            .sync_fps => @tagName(usual_theater.sync_fps),
+            .sync_dropframe => if (usual_theater.sync_dropframe) "true" else "false",
             .beam_width => std.fmt.comptimePrint("{d}", .{usual_theater.beam}),
             .beam_brightness => std.fmt.comptimePrint("{d}", .{usual_theater.brightness}),
+            .beam_saturation => std.fmt.comptimePrint("{d}", .{usual_theater.saturation}),
             .stars => @tagName(usual_site.stars),
             .time_zone => usual_site.time_zone,
             // Without a folder, only the built-in objects are used.
@@ -124,8 +160,17 @@ pub fn theaterField(number: Number) Field {
         .rim => .theater_rim,
         .field => .theater_field,
         .light => .theater_light,
+        .dark => .theater_dark,
+        .bright => .theater_bright,
+        .reflectivity => .theater_seat_reflectivity,
+        .cove_red => .cove_red,
+        .cove_green => .cove_green,
+        .cove_blue => .cove_blue,
+        .taper => .strobe_taper,
         .beam => .beam_width,
         .brightness => .beam_brightness,
+        .saturation => .beam_saturation,
+        .render_fps => .render_fps,
     };
 }
 

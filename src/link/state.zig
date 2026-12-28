@@ -6,7 +6,7 @@ const wire = @import("wire.zig");
 
 /// All but the list of what is blinking, which has no fixed order, and what
 /// belongs to one process.
-const sent = .{ "bodies", "tweens", "tours", "sky_date", "now", "cover", "beam_on", "date_step" };
+const sent = .{ "bodies", "tweens", "tours", "sky_date", "now", "cover", "house", "cove", "strobe", "beam_on", "date_step" };
 
 pub fn write(writer: wire.Writer, stage: *const Stage, shapes: anytype) !void {
     inline for (sent) |name| try writer.put(@field(stage, name), shapes);

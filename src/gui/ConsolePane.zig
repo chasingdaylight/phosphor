@@ -47,7 +47,7 @@ pub const Output = struct {
     }
 };
 
-fn columns(pane: *const ConsolePane) usize {
+pub fn columns(pane: *const ConsolePane) usize {
     return @intCast(@max(1, @divTrunc(pane.box.width - 2 * pane.gap, pane.font.width)));
 }
 

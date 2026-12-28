@@ -13,6 +13,10 @@
             .url = "git+https://github.com/KhronosGroup/Vulkan-Headers?ref=v1.4.372#b32b336a4e540ca06c830c48deee337b6f5bca20",
             .hash = "N-V-__8AANQijAIBk0X9h300aGBfLjcmT7qddqrSulY18wfQ",
         },
+        .win32 = .{
+            .url = "git+https://github.com/randyos-org/zigwin32#67c11ea05ef73e020a93983e550f8b5331f33d50",
+            .hash = "win32-42.0.39-preview-mX5pFbb94wNMdHT6x150Tyn48Cx5J8tyunGOmJ8iBfPr",
+        },
     },
     .paths = .{
         "build.zig",

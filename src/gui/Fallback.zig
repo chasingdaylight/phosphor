@@ -14,6 +14,8 @@ const Stage = @import("../show/Stage.zig");
 const Fallback = @This();
 
 table: tone.Table,
+/// That of the table.
+look: tone.Look,
 /// Fits the pane it was last drawn to.
 made: ?struct { raster: Raster, image: Image, painter: Painter } = null,
 
@@ -23,6 +25,16 @@ pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
         made.raster.deinit();
     }
     fallback.made = null;
+}
+
+pub fn init(look: tone.Look) Fallback {
+    return .{ .table = .init(look), .look = look };
+}
+
+pub fn setLook(fallback: *Fallback, look: tone.Look) void {
+    if (std.meta.eql(fallback.look, look)) return;
+    fallback.look = look;
+    fallback.table = .init(look);
 }
 
 /// The lids are glass within a `bezel`, and dark in the full screen.

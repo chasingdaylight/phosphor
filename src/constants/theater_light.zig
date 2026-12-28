@@ -1,14 +1,11 @@
-//! How the picture on the dome lights the theater, for the shaders.
+//! How the picture on the dome lights the theater, for the shaders. The light
+//! of the room itself is in `room_lights.zig`.
 
 /// Share of the light that falls on them.
-pub const floor_shade = 0.16;
-pub const wall_shade = 0.16;
+pub const floor_shade = 0.016;
+pub const wall_shade = 0.016;
 /// The screen lights itself.
 pub const screen_shade = 0.10;
-/// Keeps the room from being lost in the dark, and the part of it on the
-/// screen.
-pub const room_light = 0.003;
-pub const screen_room = 0.6;
 /// How much darker the floor is at the wall, and how fast the wall darkens
 /// toward the floor.
 pub const floor_fall = 0.5;
@@ -17,11 +14,8 @@ pub const wall_fall = 3;
 pub const rim_width = 0.008;
 pub const rim_light = 3;
 
-/// The seats and the projector: factor of the light that falls on them, and
-/// their light without it, everywhere and extra on top.
-pub const box_light = 2.2;
-pub const box_room = 0.02;
-pub const box_top = 0.02;
+/// The same for the seats, the projector, and the desk, times their shade.
+pub const box_light = 0.136;
 
 /// Dome light on a surface: all of it, and the parts that do not and do
 /// depend on whether it faces up.

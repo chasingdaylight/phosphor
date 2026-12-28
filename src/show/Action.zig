@@ -158,6 +158,27 @@ pub const Buttons = union(enum) {
     clear: struct { level: u8, number: u8 },
 };
 
+/// The lights in the theater, as on their buttons.
+pub const Lights = union(enum) { house: bool, cove: bool, strobe, status };
+
+/// Where the time code comes from; `auto` is the file while it plays, or else
+/// the input.
+pub const AudioSource = enum { auto, file, input };
+
+/// Sound, to come. Times are in seconds.
+pub const Audio = union(enum) {
+    /// Null goes on with the file at hand.
+    play: ?[]const u8,
+    pause,
+    stop,
+    goto: f64,
+    goto_code: f64,
+    /// Percent.
+    volume: f64,
+    source: AudioSource,
+    status,
+};
+
 /// Null for the observer.
 pub const Move = struct { target: ?[]const u8, by: [3]f64 };
 
@@ -224,6 +245,8 @@ pub const Action = union(enum) {
     dials: Dials,
     beam: bool,
     lens_cover: bool,
+    lights: Lights,
+    audio: Audio,
     disc: struct { which: DiscProjector.Which, change: DiscProjector.Change },
     output: union(enum) { stop, run: struct { seconds: ?f64, continuous: bool } },
     /// The present moment.

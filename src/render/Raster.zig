@@ -2,7 +2,7 @@
 //! band of rows each. Wide spots are smooth, so they are deposited at half, a
 //! quarter ... of the size and enlarged.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const Image = @import("Image.zig");
 const beam_mod = @import("beam.zig");
 
@@ -137,7 +137,7 @@ fn band(target: *Image, wider: ?Image, marks: []const Mark, first: u32, last: u3
     const low: f32 = @floatFromInt(first);
     const high: f32 = @floatFromInt(last);
     for (marks) |mark| {
-        const reach = display.reach * mark.sigma;
+        const reach = beam_constants.reach * mark.sigma;
         if (@max(mark.y0, mark.y1) + reach < low or @min(mark.y0, mark.y1) - reach > high) continue;
         if (mark.x0 == mark.x1 and mark.y0 == mark.y1) {
             beam_mod.dotPart(target, .{ first, last }, mark.sigma, mark.x0, mark.y0, mark.peaks[0]);

@@ -35,7 +35,7 @@ test "boundaries: 88 and one for all, by names that no other object has" {
 }
 
 test "boundaries: every line is known, whole and short" {
-    var borders: boundaries.Borders = .init;
+    var borders: boundaries.BorderReader = .init;
     while (borders.next()) |border| {
         errdefer std.debug.print("{s} {s}\n", .{ border.between[0], border.between[1] });
         try testing.expect(!std.mem.eql(u8, border.between[0], border.between[1]));

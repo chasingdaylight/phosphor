@@ -1,4 +1,4 @@
-//! The display: the spot of the electron beam and the phosphor it lights, for
+//! The beam: the spot of the electron beam and the phosphor it lights, for
 //! `../render/beam.zig`, `../render/tone.zig`, and the shaders. All values
 //! are our own guesses, to be set against a recollection of the dome: no
 //! measured ones are known.
@@ -26,9 +26,9 @@ pub const response = 2.2;
 
 /// The softest focus; 1 is sharp.
 pub const most_focus = 4.0;
-/// Focus for `adjust ... focus` 0 to 3. Our guess: the defocus goes as the
-/// square root of the step, so that the least is easy to see.
-pub const focus_levels = [4]f32{ most_focus, 3.45, 2.73, 1 };
+/// Focus for `adjust ... focus` 0 to 3. Our guess: the defocus goes evenly
+/// with the step.
+pub const focus_levels = [4]f32{ most_focus, 3, 2, 1 };
 
 /// The spot at `most_focus`, and the ranges a user may set.
 pub const defocus = struct {
@@ -36,8 +36,12 @@ pub const defocus = struct {
     /// sharp beam is set.
     pub const core = 30;
     pub const core_range = .{ 1, 100 };
-    /// Width of the sharp spot it takes its light from, in `sharp_sigma`.
-    pub const source = 1.0 / 0.6;
+    /// Width of the sharp spot that a dot takes its light from, in
+    /// `sharp_sigma`.
+    pub const dot_source = 1.0 / 0.6;
+    /// How much light a line loses with its width, beyond being spread out:
+    /// its light goes as the width to minus this power.
+    pub const line_loss = 0.4;
     /// Penumbra sigma as a multiple of the core sigma, at any focus.
     pub const penumbra = 2.5;
     pub const penumbra_range = .{ 1, 6 };
@@ -46,8 +50,11 @@ pub const defocus = struct {
     pub const share_range = .{ 0, 0.95 };
 };
 
-/// Linear color of a saturated phosphor.
-pub const phosphor = [3]f32{ 0.55, 1.0, 0.35 };
+/// Linear colors of a phosphor that is fully lit, at a beam saturation of 0 and
+/// of 100 percent.
+pub const white = [3]f32{ 1, 1, 1 };
+pub const green = [3]f32{ 0.55, 1, 0.35 };
+
 /// Of the curve from light to picture values.
 pub const gamma = 2.2;
 /// Factor on the energy before it lights the phosphor.

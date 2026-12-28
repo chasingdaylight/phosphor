@@ -1,16 +1,26 @@
 //! From beam energy to the color of a pixel.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
+const usual = @import("../constants/theater.zig").usual;
 
 pub const Look = struct {
     /// Linear color of a saturated phosphor.
-    color: [3]f32 = display.phosphor,
-    exposure: f32 = display.exposure,
-    gamma: f32 = display.gamma,
+    color: [3]f32 = phosphor(usual.saturation),
+    exposure: f32 = beam_constants.exposure,
+    gamma: f32 = beam_constants.gamma,
 };
 
-const steps = display.tone_steps;
-const full = display.full_energy;
+/// Linear color of a saturated phosphor at a beam saturation in percent: evenly
+/// between white and green.
+pub fn phosphor(percent: f64) [3]f32 {
+    const share: f32 = @floatCast(percent / 100);
+    var color: [3]f32 = undefined;
+    for (&color, beam_constants.white, beam_constants.green) |*part, from, to| part.* = from + (to - from) * share;
+    return color;
+}
+
+const steps = beam_constants.tone_steps;
+const full = beam_constants.full_energy;
 
 /// Colors by energy. Light is 1 - exp(-energy), as a phosphor saturates. The
 /// steps are finer toward zero.

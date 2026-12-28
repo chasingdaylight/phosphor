@@ -65,7 +65,7 @@ test "figures: every star is found, no line is drawn twice or is too long" {
     defer arena.deinit();
     const stars: Stars = try .init(arena.allocator());
     var drawn: std.ArrayList(Line) = .empty;
-    var chains: figures.Chains = .init;
+    var chains: figures.ChainReader = .init;
     while (chains.next()) |chain| {
         const limit: f64 = for (figures.others) |other| {
             if (std.mem.eql(u8, other, chain.figure)) break longest;

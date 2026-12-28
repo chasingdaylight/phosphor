@@ -38,6 +38,11 @@ pub fn stageTime(runner: Runner, time: f64) f64 {
     return runner.start + time / runner.rate;
 }
 
+/// Stage time of its next command, if any is left.
+pub fn due(runner: *const Runner) ?f64 {
+    return if (runner.done()) null else runner.stageTime(runner.script.cues[runner.next].time);
+}
+
 /// Delays what comes next by `seconds` of stage time.
 pub fn hold(runner: *Runner, now: f64, seconds: f64) void {
     runner.start += seconds;

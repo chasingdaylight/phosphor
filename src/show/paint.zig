@@ -6,7 +6,7 @@
 //! dec); for the observer, +x is the zenith and, at heading 0, +z is north,
 //! so that south is at the front. The axis choices beyond that are guesses.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const limits = @import("../constants/limits.zig");
 const Raster = @import("../render/Raster.zig");
 const View = @import("../render/View.zig");
@@ -37,7 +37,7 @@ pub const Painter = struct {
 
     /// Beam thickness (1 is normal) and how far it goes out of focus.
     pub fn setBeam(painter: *Painter, width: f32, defocus: beam_mod.Defocus) void {
-        for (&painter.beams, display.focus_levels) |*beam, focus| beam.* = .ofWidth(painter.view.size, focus, width, defocus);
+        for (&painter.beams, beam_constants.focus_levels) |*beam, focus| beam.* = .ofWidth(painter.view.size, focus, width, defocus);
     }
 
     pub fn paint(painter: *const Painter, raster: *Raster, stage: *const Stage) error{OutOfMemory}!void {

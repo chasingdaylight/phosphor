@@ -1,38 +1,32 @@
 //! The system dialog for choosing a folder or a file.
-const com = @import("com.zig");
-const w = @import("win32/constants.zig");
-
-const Object = com.Object;
-
-const code = w.file_dialog;
-const call = code.call;
+const w = @import("win32").everything;
 
 /// Puts the chosen folder, if any, into the text box.
-pub fn choose(owner: w.Handle, box: w.Handle) void {
-    _ = ask(owner, box, code.folders_only, w.wide("Choose the folder"));
+pub fn choose(owner: ?w.HWND, box: ?w.HWND) void {
+    _ = ask(owner, box, .{ .PICKFOLDERS = 1, .FORCEFILESYSTEM = 1 }, w.L("Choose the folder"));
 }
 
 /// The same for a file. False if none was chosen.
-pub fn chooseFile(owner: w.Handle, box: w.Handle) bool {
-    return ask(owner, box, code.files_only, w.wide("Choose the file"));
+pub fn chooseFile(owner: ?w.HWND, box: ?w.HWND) bool {
+    return ask(owner, box, .{ .FORCEFILESYSTEM = 1, .FILEMUSTEXIST = 1 }, w.L("Choose the file"));
 }
 
-fn ask(owner: w.Handle, box: w.Handle, options: u32, title: [*:0]const u16) bool {
-    if (w.CoInitializeEx(null, w.apartment) < 0) return false;
+fn ask(owner: ?w.HWND, box: ?w.HWND, options: w.FILEOPENDIALOGOPTIONS, title: [*:0]const u16) bool {
+    if (w.CoInitializeEx(null, w.COINIT_APARTMENTTHREADED).failed) return false;
     defer w.CoUninitialize();
-    var made: ?Object = null;
-    if (w.CoCreateInstance(&code.class, null, w.in_process, &code.id, &made) < 0) return false;
-    const dialog = made orelse return false;
-    defer com.free(dialog);
-    _ = com.method(dialog, call.set_options, fn (Object, u32) callconv(.winapi) i32)(dialog, options);
-    _ = com.method(dialog, call.set_title, fn (Object, [*:0]const u16) callconv(.winapi) i32)(dialog, title);
-    if (com.method(dialog, call.show, fn (Object, w.Handle) callconv(.winapi) i32)(dialog, owner) < 0) return false;
-    var result: ?Object = null;
-    if (com.method(dialog, call.result, fn (Object, *?Object) callconv(.winapi) i32)(dialog, &result) < 0) return false;
-    const folder = result orelse return false;
-    defer com.free(folder);
+    var made: *anyopaque = undefined;
+    if (w.CoCreateInstance(w.CLSID_FileOpenDialog, null, w.CLSCTX_INPROC_SERVER, w.IID_IFileOpenDialog, &made).failed) return false;
+    const dialog: *w.IFileOpenDialog = @ptrCast(@alignCast(made));
+    defer _ = dialog.IUnknown.Release();
+    _ = dialog.IFileDialog.SetOptions(options);
+    _ = dialog.IFileDialog.SetTitle(title);
+    if (dialog.IModalWindow.Show(owner).failed) return false;
+    var result: ?*w.IShellItem = null;
+    if (dialog.IFileDialog.GetResult(&result).failed) return false;
+    const item = result orelse return false;
+    defer _ = item.IUnknown.Release();
     var path: ?[*:0]u16 = null;
-    if (com.method(folder, call.name, fn (Object, i32, *?[*:0]u16) callconv(.winapi) i32)(folder, code.file_path, &path) < 0) return false;
+    if (item.GetDisplayName(w.SIGDN_FILESYSPATH, &path).failed) return false;
     defer w.CoTaskMemFree(path);
     return if (path) |it| w.SetWindowTextW(box, it) != 0 else false;
 }

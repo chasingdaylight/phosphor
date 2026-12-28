@@ -142,6 +142,8 @@ The 10,500 strongest sources of the catalog, made with the 91-meter telescope at
 
 `src/data/letters.txt`, Hershey Roman Complex, is on the grids and is the default for show text. The alternate, `src/constants/font.zig`, is for show text only.
 
+`src/constants/projector_mark_letters.zig`, a few letters of Archivo, is on the projector in the theater.
+
 ## Standard objects
 
 Drawn by the code in `src/objects/`, with the layout and sizes of a Digistar II:

@@ -7,7 +7,7 @@
 `phosphor play SHOW.sfa OUTDIR --dsuser /path/to/dsuser` writes a show as dome master frames (`frame-NNNNNN.png`), then lists what it could not do.
 
 - `--cpu` draws without the GPU.
-- `--beam PERCENT` sets the line thickness and `--exposure E` the brightness. The defaults are the values saved by the window, or 100 and 0.75.
+- `--beam PERCENT` sets the line thickness and `--exposure E` the brightness. The defaults are the values saved by the window, or 100 and 0.6.
 - `--to S` ends at that second; otherwise the show runs to its end, at most two hours.
 
 ## Render models
@@ -24,7 +24,8 @@ It also lists lines that Phosphor accepts, but the Digistar compiler did not:
 - a `/until` without a proper time;
 - anything but `goto` in a tour;
 - a missing quote, or words after the end of a command;
-- a qualifier without a blank after a file name (`play show/clock 2`).
+- a qualifier without a blank after a file name (`play show/clock 2`);
+- [a command that only Phosphor has](shows.md#only-in-phosphor).
 
 ## Read a whole folder
 

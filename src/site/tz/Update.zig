@@ -5,7 +5,7 @@ const std = @import("std");
 const files = @import("../../files.zig");
 const web = @import("../../web.zig");
 const limits = @import("../../constants/limits.zig");
-const source = @import("../../constants/time_zones.zig");
+const source = @import("../../constants/time_zone_data.zig");
 const Zones = @import("Zones.zig");
 
 const Update = @This();

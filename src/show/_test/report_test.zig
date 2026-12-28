@@ -30,7 +30,7 @@ test "show: about objects and the observer" {
         .{ "show blink", "blink: 2: 1 0.5 0;" },
         .{ "show date", "date January 1, 2000 12:00:00" },
         .{ "show jed", "date 2451545.00000 JED" },
-        .{ "show update", "update 40 ms, advance 1 s" },
+        .{ "show update", "update 20 ms, advance 1 s" },
         .{ "show showtime", "show time 0:00.00" },
         .{ "show directory", "directory of the user files" },
         .{ "show info", "2 objects, 1 drawn; 0 show files playing; beam on, lens cover open" },

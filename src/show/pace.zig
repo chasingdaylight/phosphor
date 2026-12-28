@@ -9,6 +9,9 @@ pub const Rush = struct { goal: f64, hold: bool };
 
 /// Milliseconds; shorter times between pictures count as this.
 const least_update = 1;
+/// Seconds within which commands of different files are due together: sums of
+/// the same times differ by rounding. A guess, below any step in a show file.
+const same_time = 1e-3;
 
 /// Runs everything due up to operator time `to`.
 pub fn advance(player: *Player, to: f64) error{OutOfMemory}!void {
@@ -18,11 +21,11 @@ pub fn advance(player: *Player, to: f64) error{OutOfMemory}!void {
             const nap = player.nap orelse left;
             if (player.nap == null or nap > left) {
                 if (player.nap) |*it| it.* -= left;
-                player.stage.cover.advance(left);
+                player.stage.advanceRoom(left);
                 player.time = to;
                 return;
             }
-            player.stage.cover.advance(nap);
+            player.stage.advanceRoom(nap);
             player.time += nap;
             pauseOver(player);
         }
@@ -53,7 +56,12 @@ pub fn advance(player: *Player, to: f64) error{OutOfMemory}!void {
 /// Speed of show time relative to operator time while not paused.
 pub fn speedOf(player: *const Player) f64 {
     if (player.rush == null) return 1;
-    return @max(1, player.most_advance * std.time.ms_per_s / @max(player.update, least_update));
+    return @max(1, player.most_advance * updateRate(player));
+}
+
+/// Pictures of the show per second, by `set update`.
+pub fn updateRate(player: *const Player) f64 {
+    return std.time.ms_per_s / @max(player.update, least_update);
 }
 
 pub fn runFast(player: *Player, goal: f64, hold: bool) void {
@@ -82,10 +90,10 @@ fn pauseOver(player: *Player) void {
     player.turns += 1;
 }
 
-/// Advances the stage. The lens cover is a thing in the theater: it follows
-/// operator time, however fast the show runs or if it is paused.
+/// Advances the stage. The lens cover and the lights are things in the
+/// theater: they follow operator time, however fast the show runs or if it is paused.
 fn goAlong(player: *Player, to: f64, speed: f64) void {
-    player.stage.cover.advance(@max(0, to - player.stage.now) / speed);
+    player.stage.advanceRoom(@max(0, to - player.stage.now) / speed);
     player.stage.advance(to);
 }
 
@@ -93,18 +101,17 @@ fn goAlong(player: *Player, to: f64, speed: f64) void {
 fn runTo(player: *Player, to: f64, speed: f64) error{OutOfMemory}!void {
     const turns = player.turns;
     while (true) {
-        var best: ?usize = null;
-        var best_time = to;
-        for (player.runners.items, 0..) |runner, index| {
-            if (runner.done()) continue;
-            const time = runner.stageTime(runner.script.cues[runner.next].time);
-            if (time < best_time or (best == null and time <= best_time)) {
-                best = index;
-                best_time = time;
-            }
+        var first: ?f64 = null;
+        for (player.runners.items) |*runner| {
+            const time = runner.due() orelse continue;
+            if (time <= first orelse to) first = time;
         }
-        const index = best orelse break;
-        goAlong(player, best_time, speed);
+        const time = first orelse break;
+        // Of the files due together, the one that began first.
+        const index = for (player.runners.items, 0..) |*runner, index| {
+            if ((runner.due() orelse continue) <= time + same_time) break index;
+        } else unreachable;
+        goAlong(player, time, speed);
         const runner = &player.runners.items[index];
         const cue = runner.script.cues[runner.next];
         runner.next += 1;

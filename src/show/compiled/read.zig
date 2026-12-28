@@ -244,7 +244,7 @@ fn buttons(names: *Names, record: []const u8) Error!Read {
 }
 
 fn dials(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
-    const change: act.Dials = switch (try formAt(codes.Dials, record, 16)) {
+    const change: act.Dials = switch (try formAt(codes.DialsForm, record, 16)) {
         .on => .on,
         .off => .off,
         .column => column: {

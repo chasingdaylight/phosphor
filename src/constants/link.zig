@@ -39,7 +39,8 @@ pub const patience = struct {
 };
 /// Seconds it must have run to be restarted automatically.
 pub const least_run = 10;
-/// Seconds the lamp for late commands stays on.
-pub const lamp = 2;
+/// Nanoseconds between two pictures after which the renderer stood still, as while
+/// the computer slept, unless the window has gone on.
+pub const asleep = 2 * std.time.ns_per_s;
 /// Between two checks whether the other side has answered.
 pub const look: std.Io.Duration = .fromMilliseconds(5);

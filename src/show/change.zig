@@ -62,6 +62,10 @@ pub const Change = union(enum) {
     reset_all,
     beam: bool,
     cover: @FieldType(@import("Cover.zig"), "wanted"),
+    house: bool,
+    cove: @import("CoveLights.zig"),
+    /// One flash, with a taper of so many seconds.
+    strobe: f64,
     sky: Sky,
 };
 
@@ -133,6 +137,9 @@ pub fn change(stage: *Stage, what: Change) error{OutOfMemory}!void {
         .reset_all => stage.resetAll(),
         .beam => |on| stage.beam_on = on,
         .cover => |wanted| stage.cover.wanted = wanted,
+        .house => |on| stage.house = on,
+        .cove => |lights| stage.cove = lights,
+        .strobe => |taper| stage.strobe = .flash(taper),
         .sky => |sky| stage.setSky(sky),
     }
 }

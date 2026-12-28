@@ -31,7 +31,7 @@ pub fn make(gpa: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?Model 
 fn draw(gpa: std.mem.Allocator, constellation: ?[]const u8) error{OutOfMemory}!Model {
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
-    var borders: Borders = .init;
+    var borders: BorderReader = .init;
     while (borders.next()) |border| {
         if (constellation) |one| {
             for (border.between) |it| {
@@ -66,12 +66,12 @@ pub const Border = struct {
 };
 
 /// The borders of the file.
-pub const Borders = struct {
+pub const BorderReader = struct {
     lines: std.mem.TokenIterator(u8, .any),
 
-    pub const init: Borders = .{ .lines = std.mem.tokenizeAny(u8, @embedFile("../data/boundaries.txt"), "\r\n") };
+    pub const init: BorderReader = .{ .lines = std.mem.tokenizeAny(u8, @embedFile("../data/boundaries.txt"), "\r\n") };
 
-    pub fn next(borders: *Borders) ?Border {
+    pub fn next(borders: *BorderReader) ?Border {
         while (borders.lines.next()) |line| {
             if (line[0] == '#') continue;
             const both, const points = std.mem.cut(u8, line, ": ") orelse continue;

@@ -59,11 +59,11 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
         if (k < top) {
             const wider = &dome.energy[k + 1];
             const step = 0.5 / @as(f32, @floatFromInt(wider.width));
-            pipelines.use(gpu, pipelines.enlarge, &shared.EnlargePush{ .step = .{ step, step } }, wider);
+            pipelines.use(gpu, .enlarge, &shared.EnlargePush{ .step = .{ step, step } }, wider);
             gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
         }
         if (marks.len > 0) {
-            pipelines.use(gpu, pipelines.mark, &shared.MarkPush{ .side = @floatFromInt(target.width) }, null);
+            pipelines.use(gpu, .mark, &shared.MarkPush{ .side = @floatFromInt(target.width) }, null);
             gpu.d.cmdDraw(gpu.commands, 4, @intCast(marks.len), 0, @intCast(first));
         }
         pass.end(gpu);
@@ -74,7 +74,7 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
 
     dome.picture.drawable(gpu);
     pass.begin(gpu, .{ .view = dome.picture.target, .width = raster.size, .height = raster.size });
-    pipelines.use(gpu, pipelines.tone, &shared.TonePush{
+    pipelines.use(gpu, .tone, &shared.TonePush{
         .color = .{ look.color[0], look.color[1], look.color[2], look.exposure },
         .side = @floatFromInt(raster.size),
         .gamma = look.gamma,

@@ -21,6 +21,12 @@ pub const least_kept = 10 * std.time.ns_per_s;
 pub const end_wait = 1000;
 /// Weight of one frame in the pictures per second that are shown.
 pub const rate_share = 0.05;
+/// Longest time between two frames, in seconds, that the show makes up for at
+/// once. After more, as when the computer slept, it runs fast to the present, in
+/// steps of so many seconds, and for so many nanoseconds in each frame.
+pub const longest_step = 1;
+pub const catch_up_step = 0.25;
+pub const catch_up_work = 10 * std.time.ns_per_ms;
 /// Longest step walked in the theater, in seconds: after a stall, the visitor
 /// must not run into the wall.
 pub const longest_walk = 0.1;

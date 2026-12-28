@@ -1,7 +1,8 @@
 //! A window to edit one show, include, model, or animation file, with syntax
 //! colors and a list of flaws. The show goes on meanwhile.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const dark = @import("win32/dark.zig");
 const user_data = @import("win32/user_data.zig");
 const theme = @import("theme.zig");
@@ -34,11 +35,11 @@ document: Document,
 language: highlight.Language,
 /// Read-only: the file holds something that saving would lose.
 fixed: bool = false,
-handle: w.Handle = null,
+handle: ?w.HWND = null,
 edit: RichEdit = .{},
-list: w.Handle = null,
-status: w.Handle = null,
-fonts: [2]w.Handle = .{ null, null },
+list: ?w.HWND = null,
+status: ?w.HWND = null,
+fonts: [2]?w.HFONT = .{ null, null },
 scale: f64 = 1,
 /// One byte per character, a line feed after each line.
 text: []const u8 = "",
@@ -62,7 +63,7 @@ question: Form = .{ .on_button = onButton },
 done: bool = false,
 
 /// Close it with `deinit`. `owner` gives the scale and place.
-pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: w.Handle, scale: f64) (Document.Error || error{WindowSystem})!*Editor {
+pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND, scale: f64) (Document.Error || error{WindowSystem})!*Editor {
     const editor = try gpa.create(Editor);
     errdefer gpa.destroy(editor);
     editor.* = .{ .gpa = gpa, .io = io, .arena = .init(gpa), .now = .init(gpa), .document = undefined, .language = .of(file), .scale = scale };
@@ -87,7 +88,7 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: w.Handl
     editor.until_check = 0;
     editor.arrange();
     try editor.showTitle();
-    _ = w.ShowWindow(editor.handle, w.show_normal);
+    _ = w.ShowWindow(editor.handle, w.SW_SHOWNORMAL);
     editor.edit.select(0, 0);
     editor.edit.enableEvents(true);
     editor.setStatus(if (editor.fixed)
@@ -114,31 +115,31 @@ fn at(editor: *const Editor, length: i32) i32 {
     return @intFromFloat(@round(@as(f64, @floatFromInt(length)) * editor.scale));
 }
 
-fn makeWindow(editor: *Editor, owner: w.Handle) error{WindowSystem}!void {
+fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
     const instance = w.GetModuleHandleA(null);
-    _ = w.RegisterClassExW(&.{ .procedure = procedure, .instance = instance, .icon = w.LoadIconA(instance, w.program_icon), .cursor = w.LoadCursorA(null, w.arrow), .name = class_name });
-    var over: w.Rect = .{};
+    _ = extra.register(u16, class_name, procedure, null);
+    var over: w.RECT = std.mem.zeroes(w.RECT);
     _ = w.GetWindowRect(owner, &over);
     const bar = w.CreateMenu();
     const menu = w.CreatePopupMenu();
-    _ = w.AppendMenuA(menu, 0, id_save, "&Save\tCtrl+S");
-    _ = w.AppendMenuA(menu, 0, id_close, "&Close\tCtrl+W");
-    _ = w.AppendMenuA(bar, w.menu_popup, @intFromPtr(menu), "&File");
-    editor.handle = w.CreateWindowExW(0, class_name, w.wide(""), w.overlapped_window | w.clip_children, over.left + editor.at(120), over.top + editor.at(90), editor.at(900), editor.at(640), null, bar, instance, null) orelse return error.WindowSystem;
+    _ = w.AppendMenuA(menu, .{}, id_save, "&Save\tCtrl+S");
+    _ = w.AppendMenuA(menu, .{}, id_close, "&Close\tCtrl+W");
+    _ = w.AppendMenuA(bar, w.MF_POPUP, @intFromPtr(menu), "&File");
+    editor.handle = w.CreateWindowExW(.{}, class_name, w.L(""), extra.main_window, over.left + editor.at(120), over.top + editor.at(90), editor.at(900), editor.at(640), null, bar, instance, null) orelse return error.WindowSystem;
     dark.window(editor.handle);
     user_data.set(editor.handle, editor);
     editor.fonts = .{
-        w.CreateFontA(-editor.at(14), 0, 0, 0, w.font.normal, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Consolas"),
-        w.CreateFontA(-editor.at(12), 0, 0, 0, w.font.normal, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Segoe UI"),
+        extra.newFont(editor.at(14), "Consolas", w.FW_NORMAL),
+        extra.newFont(editor.at(12), "Segoe UI", w.FW_NORMAL),
     };
-    editor.status = w.CreateWindowExW(0, w.wide("STATIC"), w.wide(""), w.control.visible_child, 0, 0, 0, 0, editor.handle, null, instance, null);
-    const drawn: u32 = if (dark.drawsRows()) w.control.drawn_list else 0;
-    editor.list = w.CreateWindowExW(0, w.wide("LISTBOX"), w.wide(""), w.control.visible_child | w.control.list | drawn, 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
-    for ([_]w.Handle{ editor.status, editor.list }) |it| {
+    editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
+    const drawn: u32 = if (dark.drawsRows()) extra.style.drawn_list else 0;
+    editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | drawn), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
+    for ([_]?w.HWND{ editor.status, editor.list }) |it| {
         dark.control(it, .other);
-        _ = w.SendMessageW(it, w.wm.set_font, @intFromPtr(editor.fonts[1]), 0);
+        _ = w.SendMessageW(it, w.WM_SETFONT, @intFromPtr(editor.fonts[1]), 0);
     }
-    _ = w.SendMessageW(editor.list, w.list_box.set_row_height, 0, editor.at(18));
+    _ = w.SendMessageW(editor.list, w.LB_SETITEMHEIGHT, 0, editor.at(18));
 }
 
 fn destroyWindow(editor: *Editor) void {
@@ -153,7 +154,7 @@ fn destroyWindow(editor: *Editor) void {
 }
 
 fn arrange(editor: *Editor) void {
-    var all: w.Rect = .{};
+    var all: w.RECT = std.mem.zeroes(w.RECT);
     if (w.GetClientRect(editor.handle, &all) == 0) return;
     const line = editor.at(22);
     const listed = if (editor.flaws.len > 0) @min(list_rows * line, @divTrunc(all.bottom, 3)) else 0;
@@ -177,7 +178,7 @@ fn setStatus(editor: *const Editor, words: [*:0]const u8) void {
 }
 
 pub fn raise(editor: *const Editor) void {
-    _ = w.ShowWindow(editor.handle, w.show_restored);
+    _ = w.ShowWindow(editor.handle, w.SW_RESTORE);
     _ = w.SetForegroundWindow(editor.handle);
 }
 
@@ -198,12 +199,12 @@ pub fn leave(editor: *Editor) error{OutOfMemory}!void {
 fn ask(editor: *Editor) error{ OutOfMemory, WindowSystem }!void {
     const arena = editor.now.allocator();
     const form = &editor.question;
-    try form.open(editor.handle, editor.scale, w.wide("Not saved"), .{ .width = 380, .height = 96 });
+    try form.open(editor.handle, editor.scale, w.L("Not saved"), .{ .width = 380, .height = 96 });
     errdefer form.close();
     const words = try arena.print("Save the changes to {s}?", .{std.Io.Dir.path.basename(editor.document.file)});
     _ = try form.child(arena, "STATIC", words, 0, .{ 14, 14, 352, 24 }, 0);
     const wide = Form.button_width + 14;
-    _ = try form.child(arena, "BUTTON", "Do not save", w.control.tab_stop, .{ 14, 54, wide, Form.box_height + 4 }, id_drop);
+    _ = try form.child(arena, "BUTTON", "Do not save", extra.style.tab_stop, .{ 14, 54, wide, Form.box_height + 4 }, id_drop);
     const first = try form.addAnswers(arena, 366, 54, "Save");
     form.show(first);
 }
@@ -277,11 +278,11 @@ fn examine(editor: *Editor, player: *Player) error{OutOfMemory}!void {
     const arena = editor.now.allocator();
     const part = std.ascii.endsWithIgnoreCase(editor.document.file, ".inc");
     editor.flaws = try check.check(arena, editor.text, if (part) null else player.known());
-    _ = w.SendMessageW(editor.list, w.list_box.clear, 0, 0);
+    _ = w.SendMessageW(editor.list, w.LB_RESETCONTENT, 0, 0);
     for (editor.flaws[0..@min(editor.flaws.len, most_listed)]) |flaw| {
         const words = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.words, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
         const wide = try Form.wideOf(arena, words);
-        _ = w.SendMessageW(editor.list, w.list_box.add, 0, @bitCast(@intFromPtr(wide.ptr)));
+        _ = w.SendMessageW(editor.list, w.LB_ADDSTRING, 0, @bitCast(@intFromPtr(wide.ptr)));
     }
     editor.arrange();
 }
@@ -347,20 +348,20 @@ fn save(editor: *Editor) error{OutOfMemory}!bool {
     return false;
 }
 
-const class_name = w.wide("phosphor-editor");
+const class_name = w.L("phosphor-editor");
 
-fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
+fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const editor = user_data.of(Editor, handle) orelse return w.DefWindowProcW(handle, id, wparam, lparam);
     if (dark.answer(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
-        w.wm.close => editor.requests.close = true,
-        w.wm.size => editor.arrange(),
-        w.wm.set_focus => _ = w.SetFocus(editor.edit.handle),
-        w.wm.erase_background => return Form.erase(handle, wparam),
-        w.wm.command => editor.onCommand(wparam, lparam),
-        w.wm.notify => {
-            const notification: *const w.Notification = @ptrFromInt(@as(usize, @bitCast(lparam)));
-            if (notification.code == RichEdit.key_pressed) return editor.key(@ptrCast(@alignCast(notification)));
+        w.WM_CLOSE => editor.requests.close = true,
+        w.WM_SIZE => editor.arrange(),
+        w.WM_SETFOCUS => _ = w.SetFocus(editor.edit.handle),
+        w.WM_ERASEBKGND => return Form.erase(handle, wparam),
+        w.WM_COMMAND => editor.onCommand(wparam, lparam),
+        w.WM_NOTIFY => {
+            const notification: *const w.NMHDR = @ptrFromInt(@as(usize, @bitCast(lparam)));
+            if (notification.code == w.EN_MSGFILTER) return editor.key(@ptrCast(@alignCast(notification)));
         },
         else => return w.DefWindowProcW(handle, id, wparam, lparam),
     }
@@ -368,10 +369,10 @@ fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.
 }
 
 fn onCommand(editor: *Editor, wparam: usize, lparam: isize) void {
-    const from: w.Handle = @ptrFromInt(@as(usize, @bitCast(lparam)));
+    const from: ?w.HWND = @ptrFromInt(@as(usize, @bitCast(lparam)));
     const notification = wparam >> 16 & 0xffff;
     if (from != null and from == editor.edit.handle) {
-        if (notification != RichEdit.changed) return;
+        if (notification != w.EN_CHANGE) return;
         editor.changed = !editor.fixed;
         editor.stale = true;
         editor.until_check = check_after;
@@ -380,13 +381,13 @@ fn onCommand(editor: *Editor, wparam: usize, lparam: isize) void {
     switch (wparam & 0xffff) {
         id_save => editor.requests.save = true,
         id_close => editor.requests.close = true,
-        id_list => if (notification == w.list_box.chosen) editor.goToFlaw(),
+        id_list => if (notification == w.LBN_SELCHANGE) editor.goToFlaw(),
         else => {},
     }
 }
 
 fn goToFlaw(editor: *Editor) void {
-    const index = w.SendMessageW(editor.list, w.list_box.selected, 0, 0);
+    const index = w.SendMessageW(editor.list, w.LB_GETCURSEL, 0, 0);
     // The lines may have moved since the check.
     if (index < 0 or index >= editor.flaws.len or editor.stale) return;
     const flaw = editor.flaws[@intCast(index)];
@@ -396,16 +397,16 @@ fn goToFlaw(editor: *Editor) void {
 
 /// Returns 1 to keep the key from the text control, as for Ctrl keys that
 /// change fonts and the like.
-fn key(editor: *Editor, it: *const RichEdit.KeyNotification) isize {
-    if (it.message != w.wm.key_down or w.GetKeyState(w.key.control) >= 0) return 0;
+fn key(editor: *Editor, it: *const w.MSGFILTER) isize {
+    if (it.msg != w.WM_KEYDOWN or w.GetKeyState(@backingInt(w.VK_CONTROL)) >= 0) return 0;
     // Ctrl+Alt types letters on some keyboards.
-    if (w.GetKeyState(w.key.alt) < 0) return 0;
-    switch (it.wparam) {
+    if (w.GetKeyState(@backingInt(w.VK_MENU)) < 0) return 0;
+    switch (it.wParam) {
         'S' => editor.requests.save = true,
         'W' => editor.requests.close = true,
         'V' => editor.edit.paste(),
         'A', 'C', 'X', 'Y', 'Z' => return 0,
-        'B', 'D'...'R', 'T', 'U', '0'...'9', w.key.first_sign...w.key.last_sign => {},
+        'B', 'D'...'R', 'T', 'U', '0'...'9', @backingInt(w.VK_OEM_1)...@backingInt(w.VK_OEM_102) => {},
         else => return 0,
     }
     return 1;

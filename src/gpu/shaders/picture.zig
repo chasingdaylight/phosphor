@@ -13,8 +13,10 @@ export fn picture_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     var shown: io.Vec3 = .{ found[0], found[1], found[2] };
     if (push.light > 0) shown = .{ io.coded(found[0]), io.coded(found[1]), io.coded(found[2]) };
     if (push.lids.away == 0) {
-        const covered = lens_cover.lid_hides * (1 - cover.past(push.lids, 2 * at.*[0] - 1, 2 * at.*[1] - 1));
-        shown = io.scale(shown, 1 - covered) + @as(io.Vec3, @splat(lens_cover.lid_gray * covered));
+        const hides: f32 = if (push.black > 0) 1 else lens_cover.lid_hides;
+        const gray: f32 = if (push.black > 0) 0 else lens_cover.lid_gray;
+        const covered = hides * (1 - cover.past(push.lids, 2 * at.*[0] - 1, 2 * at.*[1] - 1));
+        shown = io.scale(shown, 1 - covered) + @as(io.Vec3, @splat(gray * covered));
     }
     if (push.pixel > 0) {
         const x = at.*[0] - 0.5;

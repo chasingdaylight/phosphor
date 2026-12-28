@@ -3,23 +3,29 @@ const std = @import("std");
 const Box = @import("Box.zig");
 const ButtonPane = @import("ButtonPane.zig");
 const Canvas = @import("Canvas.zig");
+const CatchUp = @import("CatchUp.zig");
 const ConsolePane = @import("ConsolePane.zig");
 const DialPane = @import("DialPane.zig");
+const DomeClock = @import("DomeClock.zig");
 const MessagePane = @import("MessagePane.zig");
 const StatusBar = @import("StatusBar.zig");
+const View = @import("View.zig");
 const layout = @import("layout.zig");
 const theme = @import("theme.zig");
 const Player = @import("../show/Player.zig");
 
 const Screen = @This();
 
-/// The status line, the dials, and the list that opens from them.
-pub const most_parts = 3;
+/// The clocks, the status bar, the dials, and the list that opens from them.
+pub const most_parts = 6;
 
 canvas: Canvas,
 font: Canvas.Font,
 dome: Box,
 audience: Box,
+/// In the corners of the dome.
+clocks: std.EnumArray(DomeClock.Kind, DomeClock),
+status: StatusBar,
 messages: MessagePane,
 buttons: ButtonPane,
 dials: DialPane,
@@ -41,6 +47,8 @@ pub fn init(width: u32, height: u32, scale: f64) (Canvas.Error || error{OutOfMem
         .font = font,
         .dome = panes.dome,
         .audience = panes.audience,
+        .clocks = .init(.{ .render = .init(.render, panes.dome, font, gap), .sync = .init(.sync, panes.dome, font, gap), .sky = .init(.sky, panes.dome, font, gap) }),
+        .status = .{ .box = panes.status, .font = font, .gap = gap },
         .messages = .{ .box = panes.messages, .font = font, .gap = gap, .view = .{ .font = font }, .playing = .{ .font = font } },
         .buttons = buttons,
         .dials = try .init(&canvas, panes.dials, font, gap),
@@ -60,24 +68,18 @@ pub fn lineHeight(screen: *const Screen) i32 {
     return screen.font.height + 4;
 }
 
-pub fn statusBar(screen: *const Screen) StatusBar {
-    const height = screen.lineHeight();
-    return .{
-        .box = .{ .y = @as(i32, @intCast(screen.canvas.height)) - height, .width = @intCast(screen.canvas.width), .height = height },
-        .font = screen.font,
-        .gap = screen.messages.gap,
-    };
-}
-
 /// Draws only what changes with every picture; null if nothing changed.
-pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, blink: bool) ?*Canvas {
+pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, catch_up: *const CatchUp, blink: bool) ?*Canvas {
     const canvas = &screen.canvas;
     var parts: std.ArrayList(Box) = .initBuffer(&screen.parts);
-    if (screen.messages.statusChanged(player, rate)) {
-        screen.messages.drawStatus(canvas, player, rate);
-        parts.appendAssumeCapacity(screen.messages.statusBox());
+    for (&screen.clocks.values) |*clock| if (clock.refresh(canvas, player)) parts.appendAssumeCapacity(clock.box);
+    var covers = false;
+    if (screen.status.refresh(canvas, player, rate, catch_up)) {
+        parts.appendAssumeCapacity(screen.status.box);
+        // An open list may reach over the bar.
+        if (screen.dials.listBox()) |list| covers = list.bottom() > screen.status.box.y;
     }
-    if (screen.dials.changed(player, blink)) {
+    if (covers or screen.dials.changed(player, blink)) {
         screen.dials.draw(canvas, player, blink);
         parts.appendAssumeCapacity(screen.dials.box);
         if (screen.dials.listBox()) |box| parts.appendAssumeCapacity(box);
@@ -86,6 +88,19 @@ pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, blink: bool) 
     canvas.sync();
     canvas.parts = parts.items;
     return canvas;
+}
+
+/// Where the clocks are.
+pub fn corners(screen: *const Screen) View.Corners {
+    var boxes: View.Corners = undefined;
+    for (&boxes, screen.clocks.values) |*box, clock| box.* = clock.box;
+    return boxes;
+}
+
+/// Only the words of the clocks, over a dome drawn on the canvas.
+pub fn writeClocks(screen: *Screen) void {
+    for (&screen.clocks.values) |*clock| clock.write(&screen.canvas);
+    screen.canvas.sync();
 }
 
 /// Shown in place of the dome while nobody draws it.

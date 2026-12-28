@@ -1,7 +1,7 @@
 //! The settings in effect for this run: the command line first, then the
 //! environment, the saved settings, and the usual values.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const lines_kept = @import("../constants/scrollback.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
@@ -14,6 +14,7 @@ const angle = @import("../show/value.zig").angle;
 const Source = @import("../sky/catalogs/source.zig").Source;
 const TheaterSettings = @import("../theater/Settings.zig");
 const seating = @import("../theater/seating.zig");
+const Rate = @import("../show/frame_rate.zig").Rate;
 
 const Site = @This();
 
@@ -83,6 +84,8 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
         if (number.read(orUsual(&values, field))) |value| number.in(&site.theater).* = value else site.unreadable = field;
     }
     if (std.meta.stringToEnum(seating.Plan, orUsual(&values, .theater_seats))) |plan| site.theater.seats = plan else site.unreadable = .theater_seats;
+    if (std.meta.stringToEnum(Rate, orUsual(&values, .sync_fps))) |rate| site.theater.sync_fps = rate else site.unreadable = .sync_fps;
+    if (readBool(orUsual(&values, .sync_dropframe))) |drops| site.theater.sync_dropframe = drops else site.unreadable = .sync_dropframe;
     for ([_]Field{ .latitude, .longitude }) |field| {
         const text = values.get(field);
         if (text.len == 0) continue;
@@ -141,7 +144,7 @@ pub fn option(arg: []const u8) ?Field {
         .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .text_font, .scrollback => null,
         .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
         // These have options of their own.
-        .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_seats, .beam_width, .beam_brightness => null,
+        .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_dark, .theater_bright, .theater_seat_reflectivity, .cove_red, .cove_green, .cove_blue, .strobe_taper, .theater_seats, .render_fps, .sync_fps, .sync_dropframe, .beam_width, .beam_brightness, .beam_saturation => null,
     };
 }
 
@@ -161,6 +164,12 @@ pub fn readPlace(field: Field, text: []const u8) ?f64 {
     return if (@abs(degrees) <= most) degrees else null;
 }
 
+/// Null if it is neither `true` nor `false`.
+fn readBool(text: []const u8) ?bool {
+    if (std.ascii.eqlIgnoreCase(text, "true")) return true;
+    return if (std.ascii.eqlIgnoreCase(text, "false")) false else null;
+}
+
 /// Null if it is not a whole number or is out of range.
 pub fn readScrollback(text: []const u8) ?usize {
     const lines = std.fmt.parseInt(usize, text, 10) catch return null;
@@ -172,9 +181,9 @@ pub fn readScrollback(text: []const u8) ?usize {
 pub fn readDefocus(field: Field, text: []const u8) ?f32 {
     const number = std.fmt.parseFloat(f32, text) catch return null;
     const least: f32, const most: f32 = switch (field) {
-        .defocus_core => display.defocus.core_range,
-        .defocus_penumbra => display.defocus.penumbra_range,
-        else => .{ 100 * display.defocus.share_range[0], 100 * display.defocus.share_range[1] },
+        .defocus_core => beam_constants.defocus.core_range,
+        .defocus_penumbra => beam_constants.defocus.penumbra_range,
+        else => .{ 100 * beam_constants.defocus.share_range[0], 100 * beam_constants.defocus.share_range[1] },
     };
     return if (number >= least and number <= most) number else null;
 }

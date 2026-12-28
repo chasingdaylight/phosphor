@@ -5,7 +5,7 @@ const compile = @import("compile.zig");
 const when = @import("when.zig");
 const limits = @import("../../constants/limits.zig");
 const physical = @import("../../constants/physical.zig");
-const years = @import("../../constants/time_zones.zig").years;
+const years = @import("../../constants/time_zone_data.zig").years;
 
 const Zones = @This();
 

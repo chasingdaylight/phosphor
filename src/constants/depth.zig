@@ -1,4 +1,12 @@
-//! How much light a model brightness stands for, for `../render/depth.zig`.
+//! How much light a model brightness stands for, and how bright light looks,
+//! for `../render/depth.zig`.
+
+/// Brightness goes as the logarithm of the light, as star magnitudes do: this
+/// much at light 1, and this many powers of ten from dark to full. Measured
+/// between the two star fields of the Digistar II, which have the same stars
+/// with and without depth cueing.
+pub const at_one = 0.812;
+pub const decades = 3.743;
 
 /// Brightness, and the binary logarithm of its strength. Measured in models
 /// compiled by a Digistar II.

@@ -1,6 +1,7 @@
 //! An off-screen picture for drawing panes, text, and pixels.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const Box = @import("Box.zig");
 
 const Canvas = @This();
@@ -12,7 +13,7 @@ pub const Error = error{WindowSystem};
 
 /// A fixed-width font and its cell size.
 pub const Font = struct {
-    handle: w.Handle,
+    handle: ?w.HFONT,
     width: i32,
     height: i32,
 
@@ -21,9 +22,9 @@ pub const Font = struct {
     }
 };
 
-context: w.Handle,
-bitmap: w.Handle,
-previous: w.Handle,
+context: w.CreatedHDC,
+bitmap: ?w.HBITMAP,
+previous: ?w.HGDIOBJ,
 pixels: []u32,
 width: u32,
 height: u32,
@@ -31,17 +32,25 @@ height: u32,
 parts: ?[]const Box = null,
 
 pub fn init(width: u32, height: u32) Error!Canvas {
-    const context = w.CreateCompatibleDC(null) orelse return error.WindowSystem;
+    const context = w.CreateCompatibleDC(null);
     errdefer _ = w.DeleteDC(context);
-    const info: w.BitmapInfo = .{ .width = @intCast(width), .height = -@as(i32, @intCast(height)) };
+    var info = std.mem.zeroes(w.BITMAPINFO);
+    info.bmiHeader.biSize = @sizeOf(w.BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = @intCast(width);
+    // Negative: the first row is the top one.
+    info.bmiHeader.biHeight = -@as(i32, @intCast(height));
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
     var bits: ?*anyopaque = null;
-    const bitmap = w.CreateDIBSection(context, &info, 0, &bits, null, 0) orelse return error.WindowSystem;
+    const bitmap = w.CreateDIBSection(context, &info, w.DIB_RGB_COLORS, &bits, null, 0) orelse return error.WindowSystem;
     const start: [*]u32 = @ptrCast(@alignCast(bits orelse return error.WindowSystem));
-    _ = w.SetBkMode(context, w.transparent);
+    // Fails without a context too.
+    const previous = w.SelectObject(context, bitmap) orelse return error.WindowSystem;
+    _ = w.SetBkMode(context, w.TRANSPARENT);
     return .{
         .context = context,
         .bitmap = bitmap,
-        .previous = w.SelectObject(context, bitmap),
+        .previous = previous,
         .pixels = start[0 .. @as(usize, width) * height],
         .width = width,
         .height = height,
@@ -56,12 +65,12 @@ pub fn deinit(canvas: *Canvas) void {
 
 /// A font whose lines are `height` pixels tall.
 pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
-    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, if (bold) w.font.bold else w.font.normal, 0, 0, 0, 0, 0, 0, w.font.smooth, w.font.fixed_pitch, "Consolas") orelse return error.WindowSystem;
+    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(if (bold) w.FW_BOLD else w.FW_NORMAL)), 0, 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), "Consolas") orelse return error.WindowSystem;
     const before = w.SelectObject(canvas.context, handle);
     defer _ = w.SelectObject(canvas.context, before);
-    var size: w.Point = .{};
+    var size: w.SIZE = std.mem.zeroes(w.SIZE);
     if (w.GetTextExtentPoint32A(canvas.context, "M", 1, &size) == 0) return error.WindowSystem;
-    return .{ .handle = handle, .width = @max(size.x, 1), .height = @max(size.y, 1) };
+    return .{ .handle = handle, .width = @max(size.cx, 1), .height = @max(size.cy, 1) };
 }
 
 /// Call before touching `pixels`: the system draws text with a delay.
@@ -121,7 +130,7 @@ pub fn text(canvas: *Canvas, face: Font, x: i32, y: i32, clip: Box, color: Color
     if (words.len == 0) return;
     const before = w.SelectObject(canvas.context, face.handle);
     defer _ = w.SelectObject(canvas.context, before);
-    _ = w.SetTextColor(canvas.context, @byteSwap(color) >> 8);
-    const rect: w.Rect = .{ .left = clip.x, .top = clip.y, .right = clip.right(), .bottom = clip.bottom() };
-    _ = w.ExtTextOutA(canvas.context, x, y, w.text_clipped, &rect, words.ptr, @intCast(@min(words.len, 4096)), null);
+    _ = w.SetTextColor(canvas.context, extra.colorOf(color));
+    const rect: w.RECT = .{ .left = clip.x, .top = clip.y, .right = clip.right(), .bottom = clip.bottom() };
+    _ = w.ExtTextOutA(canvas.context, x, y, w.ETO_CLIPPED, &rect, @ptrCast(words.ptr), @intCast(@min(words.len, 4096)), null);
 }

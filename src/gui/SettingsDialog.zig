@@ -1,8 +1,9 @@
 //! The window for the site settings.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const scrollback = @import("../constants/scrollback.zig");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const folder_dialog = @import("folder_dialog.zig");
 const Form = @import("Form.zig");
 const StarChoices = @import("StarChoices.zig");
@@ -49,22 +50,22 @@ const alias_height = 84;
 const note_height = 34;
 
 form: Form = .{ .on_button = onButton },
-boxes: std.EnumArray(Field, w.Handle) = .initFill(null),
-aliases: w.Handle = null,
+boxes: std.EnumArray(Field, ?w.HWND) = .initFill(null),
+aliases: ?w.HWND = null,
 stars: StarChoices = .{},
 gpa: std.mem.Allocator = undefined,
 io: std.Io = undefined,
 zones: *const Zones = undefined,
 
 /// `dialog` and `zones` must not move while it is open.
-pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, owner: w.Handle, scale: f64, settings: *const Settings, site: *const Site, zones: *const Zones, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
+pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, owner: ?w.HWND, scale: f64, settings: *const Settings, site: *const Site, zones: *const Zones, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
     const form = &dialog.form;
     if (form.handle != null) return;
     dialog.gpa = gpa;
     dialog.io = io;
     dialog.zones = zones;
     const height = 2 * margin + (rows.len + 3) * line_height + StarChoices.height + alias_height;
-    try form.open(owner, scale, w.wide("Settings"), .{ .width = width, .height = height });
+    try form.open(owner, scale, w.L("Settings"), .{ .width = width, .height = height });
     errdefer form.close();
 
     var top: i32 = margin;
@@ -79,16 +80,16 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
         const box = if (row.kind == .zone or row.kind == .font)
             // The height includes the open list.
-            try form.child(arena, "COMBOBOX", "", w.control.typed_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
+            try form.child(arena, "COMBOBOX", "", extra.style.typed_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
         else
-            try form.child(arena, "EDIT", text, w.control.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id);
+            try form.child(arena, "EDIT", text, extra.style.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id);
         dialog.boxes.set(row.field, box);
         if (row.kind == .zone) {
             try fill(arena, box, &[_][]const u8{follow_system}, "");
             try fill(arena, box, try zones.list(arena), if (Site.followsSystem(text)) follow_system else text);
         }
         if (row.kind == .font) try fill(arena, box, comptime std.meta.fieldNames(Font), if (text.len > 0) text else row.field.usual());
-        if (row.kind == .folder) _ = try form.child(arena, "BUTTON", "Browse...", w.control.tab_stop | locked, .{ width - margin - button_width, top, button_width, box_height }, id_browse + field_id);
+        if (row.kind == .folder) _ = try form.child(arena, "BUTTON", "Browse...", extra.style.tab_stop | locked, .{ width - margin - button_width, top, button_width, box_height }, id_browse + field_id);
         top += line_height;
     }
     try dialog.stars.open(form, arena, environ, settings, site, margin, top + 4, width - 2 * margin);
@@ -96,7 +97,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     _ = try form.child(arena, "STATIC", "Folder aliases, one to a line:\nobj /dsuser/shows/objects\nmakes obj: a name for that folder.", 0, .{ margin, top + 3, label_width, alias_height }, 0);
     var list: std.Io.Writer.Allocating = .init(arena);
     for (try settings.aliases(arena)) |alias| list.writer.print("{s} {s}\r\n", .{ alias.name, alias.folder }) catch return error.OutOfMemory;
-    dialog.aliases = try form.child(arena, "EDIT", list.written(), w.control.edit | w.control.many_lines, .{ margin + label_width, top, width - 2 * margin - label_width, alias_height }, id_field + 50);
+    dialog.aliases = try form.child(arena, "EDIT", list.written(), extra.style.edit | extra.style.many_lines, .{ margin + label_width, top, width - 2 * margin - label_width, alias_height }, id_field + 50);
     top += alias_height + 10;
     const note = try arena.print("{s}{s}\n{s}", .{
         if (file == null) "There is no place to save these." else "Saved in ",
@@ -110,10 +111,10 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
 }
 
 /// Lists all names and puts `text` in the field.
-fn fill(arena: std.mem.Allocator, box: w.Handle, names: anytype, text: []const u8) error{OutOfMemory}!void {
+fn fill(arena: std.mem.Allocator, box: ?w.HWND, names: anytype, text: []const u8) error{OutOfMemory}!void {
     for (names) |name| {
         const words = try Form.wideOf(arena, name);
-        _ = w.SendMessageW(box, w.combo_box.add, 0, @bitCast(@intFromPtr(words.ptr)));
+        _ = w.SendMessageW(box, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
     }
     _ = w.SetWindowTextW(box, try Form.wideOf(arena, text));
 }
@@ -129,7 +130,7 @@ pub fn update(dialog: *SettingsDialog) error{OutOfMemory}!void {
 }
 
 fn lock(site: *const Site, field: Field) u32 {
-    return if (site.fixed.contains(field)) w.control.disabled else 0;
+    return if (site.fixed.contains(field)) extra.style.disabled else 0;
 }
 
 /// Puts the input into `settings`. If something is invalid, tells the
@@ -147,9 +148,9 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
         switch (row.field) {
             .site => {},
             .defocus_core, .defocus_penumbra, .defocus_share => if (Site.readDefocus(row.field, text) == null) return dialog.form.rejectInput(box, switch (row.field) {
-                .defocus_core => comptime rangeWords(display.defocus.core_range, 1),
-                .defocus_penumbra => comptime rangeWords(display.defocus.penumbra_range, 1),
-                else => comptime rangeWords(display.defocus.share_range, 100),
+                .defocus_core => comptime rangeWords(beam_constants.defocus.core_range, 1),
+                .defocus_penumbra => comptime rangeWords(beam_constants.defocus.penumbra_range, 1),
+                else => comptime rangeWords(beam_constants.defocus.share_range, 100),
             }),
             .text_font => if (std.meta.stringToEnum(Font, text) == null) return dialog.form.rejectInput(box, "That must be hershey or plain."),
             .scrollback => if (Site.readScrollback(text) == null) return dialog.form.rejectInput(box, comptime rangeWords(scrollback.range, 1)),
@@ -163,7 +164,7 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
             },
             // Handled by `StarChoices` and `TheaterDialog`.
             .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => unreachable,
-            .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_seats, .beam_width, .beam_brightness => unreachable,
+            .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_dark, .theater_bright, .theater_seat_reflectivity, .cove_red, .cove_green, .cove_blue, .strobe_taper, .theater_seats, .render_fps, .sync_fps, .sync_dropframe, .beam_width, .beam_brightness, .beam_saturation => unreachable,
         }
     }
     var list: std.ArrayList(Alias) = .empty;

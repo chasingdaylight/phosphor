@@ -4,7 +4,7 @@ const Settings = @import("../Settings.zig");
 const Site = @import("../Site.zig");
 const Zones = @import("../tz/Zones.zig");
 const Library = @import("../../show/Library.zig");
-const display = @import("../../constants/display.zig");
+const beam_constants = @import("../../constants/beam.zig");
 const Defocus = @import("../../render/beam.zig").Defocus;
 
 const Source = @import("../../sky/catalogs/source.zig").Source;
@@ -117,7 +117,7 @@ test "site: how far the beam goes out of focus" {
         try settings.set("PHOSPHOR_DEFOCUS_CORE", text);
         site = try bench.site(Site.nothing);
         try testing.expectEqual(Site.Field.defocus_core, site.unreadable.?);
-        try testing.expectEqual(@as(f32, display.defocus.core), site.defocus.core);
+        try testing.expectEqual(@as(f32, beam_constants.defocus.core), site.defocus.core);
     }
 }
 
@@ -230,13 +230,16 @@ test "site: the theater and the beam" {
     try settings.set("PHOSPHOR_THEATER_RIM", "3.1");
     try settings.set("PHOSPHOR_THEATER_SEATS", "rings");
     try settings.set("PHOSPHOR_BEAM_WIDTH", "80");
+    try settings.set("PHOSPHOR_RENDER_FPS", "60");
+    try settings.set("PHOSPHOR_SYNC_FPS", "29.97");
+    try settings.set("PHOSPHOR_SYNC_DROPFRAME", "false");
     var given = Site.nothing;
     given.set(.beam_width, "120");
     site = try bench.site(given);
-    try testing.expectEqual(TheaterSettings{ .rim = 3.1, .seats = .rings, .beam = 120 }, site.theater);
+    try testing.expectEqual(TheaterSettings{ .rim = 3.1, .seats = .rings, .render_fps = 60, .sync_fps = .@"29.97", .sync_dropframe = false, .beam = 120 }, site.theater);
     try testing.expect(site.unreadable == null);
     try settings.set("PHOSPHOR_THEATER_DIAMETER", "nan");
     site = try bench.site(Site.nothing);
     try testing.expectEqual(.theater_diameter, site.unreadable.?);
-    try testing.expectEqual(15, site.theater.diameter);
+    try testing.expectEqual(15.24, site.theater.diameter);
 }

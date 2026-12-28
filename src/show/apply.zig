@@ -7,6 +7,7 @@ const physical = @import("../constants/physical.zig");
 const dome_text = @import("dome_text.zig");
 const names = @import("names.zig");
 const report = @import("report.zig");
+const room_buttons = @import("room_buttons.zig");
 const star_report = @import("star_report.zig");
 const Dials = @import("dials/Dials.zig");
 const Player = @import("Player.zig");
@@ -184,6 +185,8 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .dials => |change| try Dials.apply(player, change),
         .beam => |on| try stage.change(.{ .beam = on }),
         .lens_cover => |open| try stage.change(.{ .cover = if (open) .open else .closed }),
+        .lights => |it| try room_buttons.obey(player, it),
+        .audio => try player.note("Phosphor has no sound yet; audio commands do nothing", .{}),
         .disc => |it| {
             const disc = player.devices.discs.getPtr(it.which);
             disc.apply(it.change);

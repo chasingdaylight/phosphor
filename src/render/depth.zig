@@ -1,14 +1,14 @@
 //! Depth cueing: things get dimmer with distance from the viewer.
 //!
 //! A model gives a point the brightness b, which stands for the light
-//! `strength(b)`, as in the compiled models. What is seen is that divided by
-//! the distance in meters, or by its square, up to full brightness. That the
-//! original divided this way is a guess, but it fits the advice to give such
-//! models 0.35 to 0.4: these reach full brightness at about 5 light years,
-//! and 1 does at 1100.
+//! `strength(b)`, as in the compiled models. That is divided by the distance in
+//! meters, or by its square, and brightness is the logarithm of the rest, as
+//! with magnitudes. A video of a Digistar II playing `cosmiczoom2.sfa` agrees:
+//! its strands of galaxies hardly get dimmer on their way out.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
-const table = @import("../constants/depth.zig").table;
+const scale = @import("../constants/depth.zig");
+const table = scale.table;
 
 /// The power of the distance; 0 is no depth cueing.
 pub const Power = u2;
@@ -34,9 +34,11 @@ pub fn brightnessOf(stored: f64) f64 {
     return std.math.clamp(between(1, 0, @log2(stored)), 0, 1);
 }
 
-/// The brightness that is seen as `light` (1 is full) at `distance` light
+/// The brightness in a model that looks like `brightness` at `distance` light
 /// years.
-pub fn brightnessAt(light: f64, power: Power, distance: f64) f32 {
+pub fn brightnessAt(brightness: f64, power: Power, distance: f64) f32 {
+    if (!(brightness > 0)) return 0;
+    const light = std.math.pow(f64, 10, (brightness - scale.at_one) * scale.decades);
     return @floatCast(brightnessOf(light * std.math.pow(f64, distance * physical.light_year, @floatFromInt(power))));
 }
 
@@ -44,6 +46,8 @@ pub fn brightnessAt(light: f64, power: Power, distance: f64) f32 {
 pub fn seen(brightness: f64, power: Power, distance: f64) f64 {
     if (power == 0) return brightness;
     const meters = distance * physical.light_year;
-    if (!(meters > 0)) return if (brightness > 0) 1 else 0;
-    return @min(1, strength(brightness) / std.math.pow(f64, meters, @floatFromInt(power)));
+    if (!(brightness > 0)) return 0;
+    if (!(meters > 0)) return 1;
+    const light = strength(brightness) / std.math.pow(f64, meters, @floatFromInt(power));
+    return std.math.clamp(scale.at_one + std.math.log10(light) / scale.decades, 0, 1);
 }

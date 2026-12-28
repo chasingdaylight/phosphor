@@ -66,6 +66,8 @@ picked: ?usize = null,
 closed: bool = false,
 /// `end`, `exit`, or `quit` was typed.
 ended: bool = false,
+/// Characters across in the command window.
+width: usize = 80,
 /// The file that `edit` named, until the window opens it.
 wanted: ?[]const u8 = null,
 
@@ -305,7 +307,7 @@ fn runOwn(console: *Console, own: shell.Command) error{OutOfMemory}!void {
             try console.say(.answer, console.folder(&buffer));
         },
         .list => |name| {
-            const lines = try ls.of(arena, player.library, name, player.whereLive()) orelse
+            const lines = try ls.of(arena, player.library, name, player.whereLive(), console.width) orelse
                 return console.say(.problem, try arena.print("there is no folder {s}", .{if (name.len > 0) name else player.whereLive().directory}));
             if (lines.len == 0) return console.say(.answer, "the folder is empty");
             for (lines) |line| try console.say(.answer, line);

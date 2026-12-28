@@ -28,7 +28,7 @@ test "app: the full screen is the dome master or the audience view" {
     try app.handle(.{ .full = .audience });
     try testing.expectEqual(.none, app.full);
     // Without a GPU there is only the dome master.
-    app.fallback = .{ .table = .init(.{}) };
+    app.fallback = .init(.{});
     try app.handle(.{ .full = .audience });
     try testing.expectEqual(.dome, app.full);
 }

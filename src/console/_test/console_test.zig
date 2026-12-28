@@ -258,8 +258,8 @@ test "console: ls lists a folder, and the built-in objects" {
             return it.console.output.items[it.console.output.items.len - 1].text;
         }
     }.answer;
-    try testing.expectEqualStrings("ad/    park/", try answer(&setup, "ls"));
-    try testing.expectEqualStrings("rides/    main.sfa  map.sfa", try answer(&setup, "ls park"));
+    try testing.expectEqualStrings("ad/  park/", try answer(&setup, "ls"));
+    try testing.expectEqualStrings("main.sfa  map.sfa  rides/", try answer(&setup, "ls park"));
     try testing.expectEqualStrings("", setup.player.whereLive().directory);
     _ = try answer(&setup, "cd park/rides");
     try testing.expectEqualStrings("wheel.sfa", try answer(&setup, "ls"));
@@ -267,7 +267,7 @@ test "console: ls lists a folder, and the built-in objects" {
     setup.library.move(setup.library.root, "", &.{});
     const before = console.output.items.len;
     _ = try answer(&setup, "ls ad:");
-    try testing.expect(console.output.items.len > before + 20);
+    try testing.expect(console.output.items.len > before + 5);
 }
 
 test "console: fade darkens in a second, then stops and resets" {

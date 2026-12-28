@@ -148,7 +148,7 @@ pub const Buttons = enum(u32) {
 };
 pub const ButtonBody = enum(u32) { dot = 0, orrery = 1, trail = 2 };
 
-pub const Dials = enum(u32) { on = 0, off = 1, column = 2 };
+pub const DialsForm = enum(u32) { on = 0, off = 1, column = 2 };
 /// What a dial turns.
 pub const Dial = enum(u32) {
     scale = @bitCast(@as(i32, -1)),

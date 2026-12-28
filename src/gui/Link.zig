@@ -4,7 +4,6 @@
 const std = @import("std");
 const App = @import("App.zig");
 const View = @import("View.zig");
-const renderer_buttons = @import("renderer_buttons.zig");
 const constants = @import("../constants/link.zig");
 const cli = @import("../cli/renderer.zig");
 const Shapes = @import("../link/Shapes.zig");
@@ -21,8 +20,7 @@ const Theater = @import("../theater/Theater.zig");
 
 const Link = @This();
 
-const Status = renderer_buttons.Status;
-const State = renderer_buttons.State;
+const State = @import("renderer_button.zig").State;
 
 pub const Error = error{ OutOfMemory, WindowSystem };
 
@@ -58,11 +56,10 @@ whole: bool = true,
 view: ?View = null,
 theater: ?Theater.Settings = null,
 visitor: ?Theater.Visitor = null,
+/// The separate windows that the renderer has or was told to have.
+separate: ?View.Separate = null,
 beats: u32 = 0,
 beaten: std.Io.Timestamp = .zero,
-rate: u32 = 0,
-rated: std.Io.Timestamp = .zero,
-late: ?std.Io.Timestamp = null,
 out: std.ArrayList(u8) = .empty,
 room: std.ArrayList(u8) = .empty,
 
@@ -218,6 +215,7 @@ fn greet(link: *Link) void {
     link.view = null;
     link.theater = null;
     link.visitor = null;
+    link.separate = null;
     link.beaten = link.now();
     _ = link.send(.{ .attach = @intFromPtr(link.window) }) catch false;
 }
@@ -227,6 +225,7 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
     link.space.header.window = win32.thisProcess();
     if (!(link.send(.adopt) catch false)) return false;
     const from = link.now();
+    var separate: ?View.Separate = null;
     while (link.since(from) < constants.patience.answer) {
         const bytes = (link.space.to_window.take(link.gpa, &link.room) catch return false) orelse {
             link.io.sleep(constants.look, .awake) catch return false;
@@ -234,6 +233,7 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
         };
         var reader: wire.Reader = .{ .arena = player.arena, .left = bytes };
         const tag = reader.get(std.meta.Tag(message.FromRenderer), &link.shapes) catch return false;
+        if (tag == .separate) separate = reader.get(View.Separate, &link.shapes) catch return false;
         // Other messages are from before.
         if (tag != .state) continue;
         var copies: Copies = .{ .shapes = &link.shapes, .arena = player.arena };
@@ -248,6 +248,7 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
         player.stage = stage;
         link.begun = from;
         link.greet();
+        link.separate = separate;
         link.state = .begins;
         return true;
     }
@@ -277,11 +278,8 @@ pub fn shows(link: *const Link) bool {
 /// Handles all traffic between the two. Call it after the show has advanced
 /// to `clock`.
 pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
-    if (app.wanted) |wish| switch (wish) {
-        .sync => link.whole = true,
-        .restart => try link.restart(app),
-    };
-    app.wanted = null;
+    if (app.restart) try link.restart(app);
+    app.restart = false;
     if (link.mapping != null and !link.isMine()) {
         link.letGo();
         link.state = .down;
@@ -299,9 +297,8 @@ pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
         };
     }
     link.record.list.clearRetainingCapacity();
-    const status: Status = .{ .state = link.state, .rate = link.rate, .late = if (link.late) |time| link.since(time) < constants.lamp else false };
     if (link.shows()) app.rate = link.space.header.rate.load(.monotonic);
-    app.renderer = status;
+    app.renderer = link.state;
 }
 
 fn listen(link: *Link, app: *App) Error!void {
@@ -316,12 +313,13 @@ fn listen(link: *Link, app: *App) Error!void {
                 try app.console.say(.problem, try app.console.arena.allocator().print("The renderer failed: {s}", .{why}));
             } else {
                 link.state = .no_gpu;
-                app.fallback = .{ .table = .init(app.look) };
+                app.fallback = .init(app.look);
                 try app.console.say(.problem, try app.console.arena.allocator().print("Drawing without the GPU: {s}", .{why}));
             },
-            .late => {
-                link.whole = true;
-                link.late = link.now();
+            .late => link.whole = true,
+            .separate => |windows| {
+                link.separate = windows;
+                app.separate = windows;
             },
             // A late answer to `adopt`, or not meant for a window.
             .state, .model, .show, .picture => {},
@@ -343,7 +341,7 @@ fn watch(link: *Link, app: *App) Error!void {
         const words = app.console.arena.allocator();
         const code = win32.exitCode(link.process);
         link.state = .down;
-        if (link.since(link.begun) < constants.least_run) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). RESTART RENDER begins another.", .{code}));
+        if (link.since(link.begun) < constants.least_run) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press RENDER to begin another.", .{code}));
         try app.console.say(.problem, try words.print("The renderer ended (code {d}); another begins.", .{code}));
         return link.start();
     }
@@ -356,10 +354,6 @@ fn watch(link: *Link, app: *App) Error!void {
         link.state = .stuck;
     } else if (link.state == .begins and link.since(link.beaten) > constants.patience.begin) {
         link.state = .stuck;
-    }
-    if (link.since(link.rated) >= 1) {
-        link.rated = link.now();
-        link.rate = @intFromFloat(std.math.clamp(@round(header.rate.load(.monotonic)), 0, 9999));
     }
 }
 
@@ -394,6 +388,7 @@ fn tell(link: *Link, app: *App, clock: std.Io.Timestamp) !void {
     }
     const visitor = app.theater.visitor();
     if (!std.meta.eql(link.visitor, visitor) and try link.send(.{ .visitor = visitor })) link.visitor = visitor;
+    if (!std.meta.eql(link.separate, app.separate) and try link.send(.{ .separate = app.separate })) link.separate = app.separate;
     const view = app.view();
     if (!std.meta.eql(link.view, view) and try link.send(.{ .view = view })) link.view = view;
 }

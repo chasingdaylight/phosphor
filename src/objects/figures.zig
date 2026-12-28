@@ -21,7 +21,7 @@ pub const others = [_][]const u8{ "dip", "ldp", "str", "wtr", "wcr" };
 pub const list = figures: {
     @setEvalBranchQuota(1_000_000);
     var found: []const []const u8 = &.{};
-    var chains: Chains = .init;
+    var chains: ChainReader = .init;
     while (chains.next()) |chain| {
         if (found.len > 0 and std.mem.eql(u8, found[found.len - 1], chain.figure)) continue;
         found = found ++ .{chain.figure};
@@ -44,12 +44,12 @@ pub const Chain = struct {
 };
 
 /// The chains of the file, those of a figure in sequence.
-pub const Chains = struct {
+pub const ChainReader = struct {
     lines: std.mem.TokenIterator(u8, .any),
 
-    pub const init: Chains = .{ .lines = std.mem.tokenizeAny(u8, @embedFile("../data/figures.txt"), "\r\n") };
+    pub const init: ChainReader = .{ .lines = std.mem.tokenizeAny(u8, @embedFile("../data/figures.txt"), "\r\n") };
 
-    pub fn next(chains: *Chains) ?Chain {
+    pub fn next(chains: *ChainReader) ?Chain {
         while (chains.lines.next()) |line| {
             if (line[0] == '#') continue;
             const figure, const stars = std.mem.cut(u8, line, ": ") orelse continue;
@@ -74,7 +74,7 @@ fn draw(gpa: std.mem.Allocator, stars: *const Stars, figure: ?[]const u8, moves:
     var pen: Pen = .init(gpa);
     errdefer pen.drop();
     pen.model.parametric = moves;
-    var chains: Chains = .init;
+    var chains: ChainReader = .init;
     while (chains.next()) |chain| {
         if (if (figure) |one| !std.mem.eql(u8, one, chain.figure) else isOther(chain.figure)) continue;
         var words = chain.stars;

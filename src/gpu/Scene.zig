@@ -9,11 +9,16 @@ const pass = @import("pass.zig");
 const shared = @import("shared.zig");
 const Lids = @import("cover.zig").Lids;
 const Theater = @import("../theater/Theater.zig");
+const seating = @import("../theater/seating.zig");
 
 const Scene = @This();
 
 /// Pixels drawn per pixel shown, across; smooths the edges of the seats.
 const detail = 1.5;
+
+/// Lamps in the theater: whether the house lights are on, and shares of the full
+/// light of the others.
+pub const Lamps = struct { house: bool, cove: f32, strobe: f32 };
 
 picture: Texture = .{},
 depth: Texture = .{},
@@ -41,9 +46,10 @@ fn four(v: Theater.Vec, w: f64) [4]f32 {
     return .{ @floatCast(v[0]), @floatCast(v[1]), @floatCast(v[2]), @floatCast(w) };
 }
 
-/// Records the drawing. `dome` must be readable with its reduced copies, and
-/// the GPU must be done with the last frame.
-pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, lids: Lids) Gpu.Error!void {
+/// Records the drawing. `dome` must be readable with its reduced copies, and so
+/// must `preview`, the picture of the monitor, if the visitor sees it. The GPU
+/// must be done with the last frame.
+pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, preview: *const Texture, lettering: *const Texture, lids: Lids, lamps: Lamps) Gpu.Error!void {
     if (theater.rebuilt or scene.blocks.handle == .null) {
         const blocks = theater.blocks.items;
         try scene.blocks.reserve(gpu, blocks.len * @sizeOf(shared.Block));
@@ -55,23 +61,44 @@ pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *The
     const axes = theater.axes();
     const aspect = @as(f64, @floatFromInt(scene.picture.width)) / @as(f64, @floatFromInt(scene.picture.height));
     const tilt = std.math.degreesToRadians(settings.tilt);
+    const room = settings.roomLight(lamps.house);
+    const cove = settings.coveLight(lamps.cove, lamps.house);
     const push: shared.TheaterPush = .{
         .eye = four(theater.eye, @tan(std.math.degreesToRadians(theater.view / 2))),
         .right = four(axes.right, aspect),
-        .up = four(axes.up, 0),
-        .ahead = four(axes.ahead, 0),
+        .up = four(axes.up, cove[0]),
+        .ahead = four(axes.ahead, cove[1]),
         .dome = four(.{ settings.radius(), settings.rim, @sin(tilt) }, @cos(tilt)),
         .more = four(.{ std.math.degreesToRadians(settings.field / 2), settings.light / 100, settings.slope() }, @floatFromInt(dome.levels - 1)),
         .lids = lids,
+        .lamps = .{ room[0], room[1], lamps.strobe, cove[2] },
     };
     scene.picture.drawable(gpu);
     scene.depth.drawable(gpu);
     pass.begin(gpu, .{ .view = scene.picture.target, .width = scene.picture.width, .height = scene.picture.height, .depth = scene.depth.target });
-    pipelines.use(gpu, pipelines.theater, &push, dome);
+    pipelines.letter(gpu, lettering);
+    pipelines.use(gpu, .theater, &push, dome);
     gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
-    pipelines.use(gpu, pipelines.block, &push, dome);
+    pipelines.use(gpu, .block, &push, dome);
     gpu.d.cmdBindVertexBuffers(gpu.commands, 0, &.{scene.blocks.handle}, &.{0});
-    gpu.d.cmdDraw(gpu.commands, 36, scene.count, 0, 0);
+    // See `seating.last`. The lens, the preview, and the mouse have clear parts, so they
+    // are drawn after the rest.
+    const plain = scene.count - seating.last.count;
+    gpu.d.cmdDraw(gpu.commands, 36, plain, 0, 0);
+    pipelines.use(gpu, .carpet, &push, dome);
+    gpu.d.cmdDraw(gpu.commands, 36, seating.last.carpets, 0, plain + seating.last.carpet);
+    pipelines.use(gpu, .projector_mark, &push, dome);
+    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.mark);
+    if (theater.seesPreview()) {
+        pipelines.use(gpu, .preview, &push, preview);
+        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.preview);
+    }
+    if (theater.hasDesk()) {
+        pipelines.use(gpu, .mouse, &push, dome);
+        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.mouse);
+    }
+    pipelines.use(gpu, .lens, &push, dome);
+    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.lens);
     pass.end(gpu);
     scene.picture.readable(gpu);
 }

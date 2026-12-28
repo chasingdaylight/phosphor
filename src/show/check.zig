@@ -92,6 +92,7 @@ const Checker = struct {
             // What it declares is unknown here.
             .include => checker.known = null,
             .end => return false,
+            .audio, .lights => try checker.add(line.words[0], false, "only Phosphor has this command"),
             else => {},
         }
         try checker.names(line, action);

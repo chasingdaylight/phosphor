@@ -1,17 +1,24 @@
 //! Ends each frame of the window loop: after a steady time, or at once when a
 //! key or a click comes in, so that it shows without waiting for the screen.
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
 const std = @import("std");
 const period = @import("../constants/frames.zig").window_period;
 
 const Pace = @This();
 
+/// To set the timer, which zigwin32 has under the name for events, and to
+/// wait for it.
+const access: u32 = @bitCast(w.SYNCHRONIZATION_ACCESS_RIGHTS{ .EVENT_MODIFY_STATE = 1, .SYNCHRONIZATION_SYNCHRONIZE = 1 });
+/// Posted messages are menu commands, for example.
+const waking: w.QUEUE_STATUS_FLAGS = .{ .KEY = 1, .MOUSEBUTTON = 1, .POSTMESSAGE = 1 };
+
 /// Null if the system refuses; then nothing waits.
-timer: w.Handle = null,
+timer: ?w.HANDLE = null,
 due: i96 = 0,
 
 pub fn init() Pace {
-    return .{ .timer = w.CreateWaitableTimerExW(null, null, w.exact_timer, w.timer_access) };
+    // Good to under a millisecond, not the usual 16.
+    return .{ .timer = w.CreateWaitableTimerExW(null, null, w.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, access) };
 }
 
 pub fn deinit(pace: *Pace) void {
@@ -25,7 +32,8 @@ pub fn wait(pace: *Pace, now: i96) bool {
     // delay, they start over from now.
     if (pace.due <= now) pace.due = if (now - pace.due < period) pace.due + period else now + period;
     // Negative: from now, in units of 100 nanoseconds.
-    const left: i64 = @intCast(@min(-1, @divTrunc(now - pace.due, 100)));
+    const left: w.LARGE_INTEGER = .{ .QuadPart = @intCast(@min(-1, @divTrunc(now - pace.due, 100))) };
     if (pace.timer == null or w.SetWaitableTimer(pace.timer, &left, 0, null, null, 0) == 0) return false;
-    return w.MsgWaitForMultipleObjectsEx(1, &.{pace.timer}, w.forever, w.waking_input, w.also_waiting_input) != w.wait_failed;
+    // Input that was there before the wait counts too.
+    return w.MsgWaitForMultipleObjectsEx(1, &.{pace.timer}, w.INFINITE, waking, w.MWMO_INPUTAVAILABLE) != @backingInt(w.WAIT_FAILED);
 }

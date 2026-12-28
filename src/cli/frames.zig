@@ -33,7 +33,7 @@ pub const Maker = union(enum) {
     pub fn initGpu(raster: *const Raster) Gpu.Error!Maker {
         var gpu: Gpu = try .init(false);
         errdefer gpu.deinit();
-        var pipelines: Pipelines = try .init(&gpu);
+        var pipelines: Pipelines = try .init(&gpu, raster.io);
         errdefer pipelines.deinit(&gpu);
         var dome: Dome = try .init(&gpu, raster, false);
         errdefer dome.deinit(&gpu);

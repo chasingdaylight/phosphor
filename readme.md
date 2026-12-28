@@ -18,7 +18,9 @@ Phosphor plays the original show files of an Evans & Sutherland Digistar II plan
 - Writes numbered PNG frames for fulldome systems, up to 8K and beyond.
 - Has a Blender add-on that plays shows on the timeline and renders models.
 
-![The same picture seen from a seat under the dome](docs/images/audience.png)
+![The dome seen from a seat at house right, with the projector in the pit along the bottom edge](docs/images/audience.png)
+
+![The dome seen from the desk of the operator](docs/images/operator.png)
 
 | A dome master | Another |
 | --- | --- |

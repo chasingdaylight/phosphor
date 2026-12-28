@@ -6,21 +6,26 @@ const lens_cover = @import("lens_cover");
 
 const softness = lens_cover.softness;
 
-/// The edges of the two lids.
+/// The edges of the two lids. Their shadow is not cast from where they are, but
+/// reaches the rim of the dome when they are clear of the light.
 pub const Lids = extern struct {
-    /// Sine and cosine of their angle from the zenith.
+    /// Sine and cosine of the angle of their shadow from the zenith.
     sine: f32,
     cosine: f32,
-    /// 1 if the lids are out of the way.
+    /// 1 if there is no shadow.
     away: f32,
+    /// Angle of the lids themselves from the zenith.
+    turned: f32,
 
-    pub const open: Lids = .{ .sine = 1, .cosine = 0, .away = 1 };
+    const full = std.math.pi / 2.0 + softness;
+    pub const open: Lids = .{ .sine = 1, .cosine = 0, .away = 1, .turned = full };
 
     /// `opening` is 0 for closed and 1 for open.
     pub fn at(opening: f64) Lids {
-        if (opening >= 1) return .open;
-        const angle = @max(opening, 0) * (std.math.pi / 2.0 + softness);
-        return .{ .sine = @floatCast(@sin(angle)), .cosine = @floatCast(@cos(angle)), .away = 0 };
+        const turned: f32 = @floatCast(std.math.clamp(opening, 0, 1) * full);
+        if (opening >= lens_cover.clear) return .{ .sine = 1, .cosine = 0, .away = 1, .turned = turned };
+        const angle = @max(opening, 0) / lens_cover.clear * full;
+        return .{ .sine = @floatCast(@sin(angle)), .cosine = @floatCast(@cos(angle)), .away = 0, .turned = turned };
     }
 };
 

@@ -13,7 +13,7 @@ const Site = @import("../site/Site.zig");
 const Update = @import("../site/tz/Update.zig");
 const Zones = @import("../site/tz/Zones.zig");
 const Slots = @import("../sky/Slots.zig");
-const asked_every: f64 = @floatFromInt(@import("../constants/time_zones.zig").asked_every.toSeconds());
+const asked_every: f64 = @floatFromInt(@import("../constants/time_zone_data.zig").asked_every.toSeconds());
 const Number = @import("../theater/Settings.zig").Number;
 const version = @import("build_options").version;
 
@@ -220,6 +220,14 @@ fn takeTheater(preferences: *Preferences) error{OutOfMemory}!bool {
     }
     if (dialog.settings.seats != dialog.before.seats) {
         try preferences.settings.set(Site.Field.variable(.theater_seats), @tagName(dialog.settings.seats));
+        changed = true;
+    }
+    if (dialog.settings.sync_fps != dialog.before.sync_fps) {
+        try preferences.settings.set(Site.Field.variable(.sync_fps), @tagName(dialog.settings.sync_fps));
+        changed = true;
+    }
+    if (dialog.settings.sync_dropframe != dialog.before.sync_dropframe) {
+        try preferences.settings.set(Site.Field.variable(.sync_dropframe), if (dialog.settings.sync_dropframe) "true" else "false");
         changed = true;
     }
     return changed;

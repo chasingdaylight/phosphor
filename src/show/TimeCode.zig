@@ -11,10 +11,18 @@ const Point = struct { code: f64, stage: f64 };
 mode: Mode = .follow,
 /// Null until a show asks for a code.
 known: ?Point = null,
+/// Seconds of the code in each second of the show.
+speed: f64 = 1,
 
 pub fn at(code: *const TimeCode, stage: f64) ?f64 {
     const known = code.known orelse return null;
-    return known.code + stage - known.stage;
+    return known.code + (stage - known.stage) * code.speed;
+}
+
+/// The code goes on from where it is.
+pub fn setSpeed(code: *TimeCode, speed: f64, stage: f64) void {
+    if (code.at(stage)) |now| code.known = .{ .code = now, .stage = stage };
+    code.speed = speed;
 }
 
 pub fn set(code: *TimeCode, seconds: f64, stage: f64) void {
@@ -25,7 +33,7 @@ pub fn set(code: *TimeCode, seconds: f64, stage: f64) void {
 /// first.
 pub fn wait(code: *TimeCode, seconds: f64, stage: f64) f64 {
     if (code.mode == .ignore) return 0;
-    if (code.at(stage)) |now| if (seconds > now) return seconds - now;
+    if (code.at(stage)) |now| if (seconds > now) return (seconds - now) / code.speed;
     code.set(seconds, stage);
     return 0;
 }

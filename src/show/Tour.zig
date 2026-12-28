@@ -1,31 +1,30 @@
-//! The path of a body through the places of a `tour`: a curve without
+//! The path of a body through the places of a `tour`: a Bezier curve without
 //! corners, shaped by the distances between the places, not their times, so
 //! that it is the same at any speed. That the Digistar did this is a guess;
-//! of the curves tried, only this one keeps a rider on the roller coaster of
-//! a show above its rails.
+//! of the curves tried, it is best at keeping riders above the rails of a
+//! roller coaster and inside tunnels.
 const std = @import("std");
+const tuning = @import("../constants/tour.zig");
 const vec = @import("../render/vec.zig");
+const Bezier = @import("Bezier.zig");
 
 const Tour = @This();
 
 const Stop = struct {
     time: f64,
     place: vec.Vec,
-    /// Straight distance to the next stop.
+    /// Straight distance to the next stop, and the distance along the path.
+    straight: f64 = 0,
     length: f64 = 0,
     /// Along the path, per second.
     speed: f64 = 0,
-    /// Second derivative of the curve by its length.
-    bend: vec.Vec = @splat(0),
-    /// Used only while solving for the bends.
+    /// From the place to the handle before it, and to the one after it.
+    back: vec.Vec = @splat(0),
+    ahead: vec.Vec = @splat(0),
+    /// Used only while fitting the path: what `solve` finds.
+    slope: vec.Vec = @splat(0),
     share: f64 = 0,
 };
-
-/// Limit of a speed relative to the mean speeds around it, so that nothing
-/// moves backward.
-const most_speed = 3;
-/// Length between two stops at the same place, as a part of the whole.
-const no_length = 1e-9;
 
 body: u32,
 /// The number of its `tour begin`.
@@ -71,15 +70,12 @@ pub fn at(tour: *const Tour, time: f64) vec.Vec {
     if (a.length == 0) return a.place;
     const span = b.time - a.time;
     const t = std.math.clamp((time - a.time) / span, 0, 1);
-    // The part of the length covered so far.
-    const u = t * t * (3 - 2 * t) + span / a.length * (a.speed * t * (1 - t) * (1 - t) - b.speed * t * t * (1 - t));
-    const v = 1 - u;
-    const scale = a.length * a.length / 6;
-    var place: vec.Vec = undefined;
-    for (&place, a.place, b.place, a.bend, b.bend) |*part, p, q, m, n| {
-        part.* = v * p + u * q + scale * ((v * v * v - v) * m + (u * u * u - u) * n);
-    }
-    return place;
+    const gone = a.length * t * t * (3 - 2 * t) + span * (a.speed * t * (1 - t) * (1 - t) - b.speed * t * t * (1 - t));
+    return between(a, b).after(gone, a.length);
+}
+
+fn between(a: Stop, b: Stop) Bezier {
+    return .{ .points = .{ a.place, vec.add(a.place, a.ahead), vec.add(b.place, b.back), b.place } };
 }
 
 pub fn velocity(tour: *const Tour, time: f64) vec.Vec {
@@ -92,55 +88,96 @@ fn fit(tour: *Tour) void {
     if (stops.len < 2) return;
     var whole: f64 = 0;
     for (stops[0 .. stops.len - 1], stops[1..]) |*a, b| {
-        a.length = vec.length(vec.sub(b.place, a.place));
-        whole += a.length;
+        a.straight = vec.length(vec.sub(b.place, a.place));
+        whole += a.straight;
     }
     for (stops[0 .. stops.len - 1]) |*a| {
-        if (a.length == 0) a.length = no_length * whole;
+        if (a.straight == 0) a.straight = tuning.no_length * whole;
+        a.length = a.straight;
     }
     if (whole == 0) return;
-    tour.bendAll();
+    tour.bend();
+    for (stops[0 .. stops.len - 1], stops[1..]) |*a, b| a.length = @max(a.straight, between(a.*, b).length());
+    tour.pace();
+}
+
+/// Sets the handles. They point as a cubic spline through the stops does.
+fn bend(tour: *Tour) void {
+    const stops = tour.stops.items;
+    const end = stops.len - 1;
+    solve(stops, tour.heading, null, struct {
+        fn piece(a: Stop, b: Stop) Piece {
+            return .{ .span = a.straight, .slope = vec.scale(vec.sub(b.place, a.place), 1 / a.straight) };
+        }
+    }.piece);
+    for (stops, 0..) |*stop, i| {
+        const way = vec.normalize(stop.slope) orelse @as(vec.Vec, @splat(0));
+        const before = if (i > 0) stops[i - 1].straight else std.math.inf(f64);
+        const after = if (i < end) stop.straight else std.math.inf(f64);
+        stop.back = vec.scale(way, -reach(before, after));
+        stop.ahead = vec.scale(way, reach(after, before));
+    }
+    // A free end points at the handle nearest to it.
+    const first, const second = .{ &stops[0], stops[1] };
+    if (tour.heading == null) {
+        const goal = if (end > 1) vec.add(second.place, second.back) else second.place;
+        first.ahead = vec.scale(vec.normalize(vec.sub(goal, first.place)) orelse @as(vec.Vec, @splat(0)), reach(first.straight, std.math.inf(f64)));
+    }
+    const a, const b = .{ stops[end - 1], &stops[end] };
+    const from = vec.add(a.place, a.ahead);
+    b.back = vec.scale(vec.normalize(vec.sub(from, b.place)) orelse @as(vec.Vec, @splat(0)), reach(a.straight, std.math.inf(f64)));
+}
+
+/// Length of the handle of a piece at a stop, with `other` on its far side.
+fn reach(length: f64, other: f64) f64 {
+    return if (std.math.isInf(length)) 0 else @min(tuning.handle * length, tuning.most_handle * other);
+}
+
+/// Sets the speeds: the distance gone is a cubic spline by time, without
+/// jerks. It starts at the speed it had, and comes to rest.
+fn pace(tour: *Tour) void {
+    const stops = tour.stops.items;
     const mean = struct {
         fn of(a: Stop, b: Stop) f64 {
             return a.length / (b.time - a.time);
         }
     }.of;
-    // Starts at the speed it had, and comes to rest.
-    stops[0].speed = @min(tour.before, most_speed * mean(stops[0], stops[1]));
+    stops[0].speed = @min(tour.before, tuning.most_speed * mean(stops[0], stops[1]));
+    solve(stops, .{ stops[0].speed, 0, 0 }, @splat(0), struct {
+        fn piece(a: Stop, b: Stop) Piece {
+            return .{ .span = b.time - a.time, .slope = .{ mean(a, b), 0, 0 } };
+        }
+    }.piece);
     stops[stops.len - 1].speed = 0;
     for (1..stops.len - 1) |i| {
-        const old, const new = .{ mean(stops[i - 1], stops[i]), mean(stops[i], stops[i + 1]) };
-        const part = (stops[i].time - stops[i - 1].time) / (stops[i + 1].time - stops[i - 1].time);
-        stops[i].speed = @min(std.math.lerp(old, new, part), most_speed * @min(old, new));
+        const least = @min(mean(stops[i - 1], stops[i]), mean(stops[i], stops[i + 1]));
+        stops[i].speed = std.math.clamp(stops[i].slope[0], 0, tuning.most_speed * least);
     }
 }
 
-/// The cubic spline through the stops: straight at the end, and at the start
-/// unless there is a heading.
-fn bendAll(tour: *Tour) void {
-    const stops = tour.stops.items;
-    const slope = struct {
-        fn of(a: Stop, b: Stop) vec.Vec {
-            return vec.scale(vec.sub(b.place, a.place), 1 / a.length);
-        }
-    }.of;
-    stops[0].share = 0;
-    stops[0].bend = @splat(0);
-    if (tour.heading) |way| {
-        stops[0].share = 0.5;
-        stops[0].bend = vec.scale(vec.sub(slope(stops[0], stops[1]), way), 3 / stops[0].length);
+/// One piece of a spline: how long it is, and how fast it rises on average.
+const Piece = struct { span: f64, slope: vec.Vec };
+
+/// Finds the slopes at the stops of the cubic spline with these pieces. An
+/// end without a slope is straight.
+fn solve(stops: []Stop, start: ?vec.Vec, finish: ?vec.Vec, comptime piece: fn (Stop, Stop) Piece) void {
+    const end = stops.len - 1;
+    stops[0].share = if (start == null) 0.5 else 0;
+    stops[0].slope = start orelse vec.scale(piece(stops[0], stops[1]).slope, 1.5);
+    for (1..end) |i| {
+        const old, const new = .{ piece(stops[i - 1], stops[i]), piece(stops[i], stops[i + 1]) };
+        const pivot = 2 * (old.span + new.span) - new.span * stops[i - 1].share;
+        const sum = vec.scale(vec.add(vec.scale(old.slope, new.span), vec.scale(new.slope, old.span)), 3);
+        stops[i].share = old.span / pivot;
+        stops[i].slope = vec.scale(vec.sub(sum, vec.scale(stops[i - 1].slope, new.span)), 1 / pivot);
     }
-    for (1..stops.len - 1) |i| {
-        const before, const here = .{ stops[i - 1], &stops[i] };
-        const pivot = 2 * (before.length + here.length) - before.length * before.share;
-        const turn = vec.scale(vec.sub(slope(here.*, stops[i + 1]), slope(before, here.*)), 6);
-        here.share = here.length / pivot;
-        here.bend = vec.scale(vec.sub(turn, vec.scale(before.bend, before.length)), 1 / pivot);
-    }
-    stops[stops.len - 1].bend = @splat(0);
-    var i = stops.len - 1;
+    stops[end].slope = finish orelse blk: {
+        const last_slope = piece(stops[end - 1], stops[end]).slope;
+        break :blk vec.scale(vec.sub(vec.scale(last_slope, 3), stops[end - 1].slope), 1 / (2 - stops[end - 1].share));
+    };
+    var i = end;
     while (i > 0) {
         i -= 1;
-        stops[i].bend = vec.sub(stops[i].bend, vec.scale(stops[i + 1].bend, stops[i].share));
+        stops[i].slope = vec.sub(stops[i].slope, vec.scale(stops[i + 1].slope, stops[i].share));
     }
 }

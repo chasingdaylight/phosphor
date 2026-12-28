@@ -107,9 +107,21 @@ fn goalAt(follower: *const Follower, clock: i64) ?f64 {
     return after.?.time;
 }
 
+/// Nanoseconds since the last picture, or 0 if both processes stood still: then
+/// the stage goes on from where it is, and the window leads it to the present.
+fn wakeAt(follower: *Follower, clock: i64) i64 {
+    const passed = clock - (follower.clock orelse clock);
+    if (passed < constants.asleep or follower.tick_count == 0) return passed;
+    const newest = follower.ticks[(follower.tick_count - 1) % constants.ticks];
+    if (clock - newest.clock < constants.asleep) return passed;
+    follower.tick_count = 0;
+    follower.takeTick(.{ .clock = clock - constants.lag, .time = follower.held.stage.now, .speed = newest.speed });
+    return 0;
+}
+
 /// Advances to that clock time. True if the picture changed.
 pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
-    const passed = clock - (follower.clock orelse clock);
+    const passed = follower.wakeAt(clock);
     follower.clock = clock;
     var changed = false;
     const goal = follower.goalAt(clock) orelse follower.held.stage.now;
@@ -138,8 +150,8 @@ pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
         stage.advance(goal);
         changed = true;
     }
-    if (stage.cover.moving()) {
-        stage.cover.advance(@as(f64, @floatFromInt(@max(passed, 0))) / std.time.ns_per_s);
+    if (stage.roomChanges()) {
+        stage.advanceRoom(@as(f64, @floatFromInt(@max(passed, 0))) / std.time.ns_per_s);
         changed = true;
     }
     return changed;

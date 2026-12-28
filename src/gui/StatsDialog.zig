@@ -1,14 +1,14 @@
 //! The window that shows how much data there is, where to change it, and how
 //! far off it is.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
 const NotesDialog = @import("NotesDialog.zig");
 const summary = @import("stats/summary.zig");
 
 const StatsDialog = @This();
 
 const layout: NotesDialog.Layout = .{
-    .title = w.wide("Statistics of the data"),
+    .title = w.L("Statistics of the data"),
     .width = 900,
     .index_height = 270,
     .tabs = &.{ 180, 250 },
@@ -24,7 +24,7 @@ pub fn init(gpa: std.mem.Allocator) StatsDialog {
 }
 
 /// `stats` must not move while it is open.
-pub fn open(stats: *StatsDialog, owner: w.Handle, scale: f64, now: *const summary.Now) error{OutOfMemory}!void {
+pub fn open(stats: *StatsDialog, owner: ?w.HWND, scale: f64, now: *const summary.Now) error{OutOfMemory}!void {
     if (stats.dialog.form.handle != null) return;
     _ = stats.arena.reset(.free_all);
     const arena = stats.arena.allocator();

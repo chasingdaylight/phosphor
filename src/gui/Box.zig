@@ -18,6 +18,12 @@ pub fn holds(box: Box, x: i32, y: i32) bool {
     return x >= box.x and x < box.right() and y >= box.y and y < box.bottom();
 }
 
+/// The part from `from` to `to`; empty if there is none.
+pub fn clipped(box: Box, from: i32, to: i32) Box {
+    const left = @max(box.x, from);
+    return .{ .x = left, .y = box.y, .width = @max(0, @min(box.right(), to) - left), .height = box.height };
+}
+
 /// A bar along the right side from `top` down, a little narrower than `gap`.
 pub fn edgeBar(box: Box, top: i32, gap: i32) Box {
     const thin = @max(1, @divTrunc(gap, 8));

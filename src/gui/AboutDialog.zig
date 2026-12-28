@@ -2,8 +2,9 @@
 //! the licenses.
 const std = @import("std");
 const version = @import("build_options").version;
-const links = @import("../constants/links.zig");
-const w = @import("win32/constants.zig");
+const web_pages = @import("../constants/web_pages.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const Form = @import("Form.zig");
 const NotesDialog = @import("NotesDialog.zig");
 const licenses = @import("licenses.zig");
@@ -15,12 +16,12 @@ const id_sources = 100;
 const id_licenses = 101;
 
 const sources_layout: NotesDialog.Layout = .{
-    .title = w.wide("Sources of the built-in data"),
+    .title = w.L("Sources of the built-in data"),
     .width = 1290,
     .index_height = 350,
     .tabs = &.{ 88, 218, 543, 718 },
 };
-const licenses_layout: NotesDialog.Layout = .{ .title = w.wide("Licenses"), .width = 760, .index_height = 206 };
+const licenses_layout: NotesDialog.Layout = .{ .title = w.L("Licenses"), .width = 760, .index_height = 206 };
 
 // Sizes at 100 percent.
 const width = 600;
@@ -37,7 +38,7 @@ const lines = [_][]const u8{
     "",
     "Copyright (c) 2026 Randy Eckman/Chasing Daylight Technologies LLC",
     "MIT license.",
-    links.home,
+    web_pages.home,
     "",
     "The stars, orbits, and drawings that are built in come from the",
     "sources in the table.",
@@ -55,30 +56,30 @@ sources_dialog: NotesDialog = .{},
 /// Opens over About or over the sources.
 licenses_dialog: NotesDialog = .{},
 /// The program icon.
-picture: w.Handle = null,
-bold: w.Handle = null,
+picture: ?w.HICON = null,
+bold: ?w.HFONT = null,
 /// The button that was pressed.
 requested: ?usize = null,
 
 /// `dialog` must not move while it is open.
-pub fn open(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle, scale: f64) error{OutOfMemory}!void {
+pub fn open(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64) error{OutOfMemory}!void {
     dialog.build(arena, owner, scale) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => {},
     };
 }
 
-fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle, scale: f64) error{ OutOfMemory, WindowSystem }!void {
+fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64) error{ OutOfMemory, WindowSystem }!void {
     const form = &dialog.form;
     if (form.handle != null) return;
     const notice_top = 2 * margin + lines.len * line_height;
     const bottom = notice_top + notice_height + margin;
-    try form.open(owner, scale, w.wide("About Phosphor"), .{ .width = width, .height = bottom + button_height + margin });
+    try form.open(owner, scale, w.L("About Phosphor"), .{ .width = width, .height = bottom + button_height + margin });
     errdefer dialog.closeForm();
     const side = form.at(icon_size);
-    dialog.picture = w.LoadImageA(w.GetModuleHandleA(null), w.program_icon, w.image_icon, side, side, 0);
-    const frame = try form.child(arena, "STATIC", "", w.control.icon, .{ margin, margin, icon_size, icon_size }, 0);
-    _ = w.SendMessageW(frame, w.set_icon, @intFromPtr(dialog.picture), 0);
+    dialog.picture = @ptrCast(w.LoadImageA(w.GetModuleHandleA(null), extra.program_icon, w.IMAGE_ICON, side, side, .{}));
+    const frame = try form.child(arena, "STATIC", "", extra.style.icon, .{ margin, margin, icon_size, icon_size }, 0);
+    _ = w.SendMessageW(frame, w.STM_SETICON, @intFromPtr(dialog.picture), 0);
     for (lines, 0..) |line, row| {
         const top: i32 = @intCast(margin + row * line_height);
         if (line.len > 0) _ = try form.child(arena, "STATIC", line, 0, .{ text_left, top, width - text_left - margin, line_height }, 0);
@@ -86,11 +87,11 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle, scale:
     // A single ampersand would underline the next letter.
     const words = try std.mem.replaceOwned(u8, arena, notice, "&", "&&");
     const told = try form.child(arena, "STATIC", words, 0, .{ text_left, notice_top, width - text_left - margin, notice_height }, 0);
-    dialog.bold = w.CreateFontA(-form.at(12), 0, 0, 0, w.font.bold, 0, 0, 0, w.font.any_charset, 0, 0, w.font.smooth, 0, "Segoe UI");
-    _ = w.SendMessageW(told, w.wm.set_font, @intFromPtr(dialog.bold), 0);
-    _ = try form.child(arena, "BUTTON", "Sources...", w.control.tab_stop, .{ margin, bottom, Form.button_width + 10, button_height }, id_sources);
-    _ = try form.child(arena, "BUTTON", "Licenses...", w.control.tab_stop, .{ margin + Form.button_width + 18, bottom, Form.button_width + 10, button_height }, id_licenses);
-    const close_button = try form.child(arena, "BUTTON", "Close", w.control.tab_stop | w.control.default_button, .{ width - margin - Form.button_width, bottom, Form.button_width, button_height }, w.id_cancel);
+    dialog.bold = extra.newFont(form.at(12), "Segoe UI", w.FW_BOLD);
+    _ = w.SendMessageW(told, w.WM_SETFONT, @intFromPtr(dialog.bold), 0);
+    _ = try form.child(arena, "BUTTON", "Sources...", extra.style.tab_stop, .{ margin, bottom, Form.button_width + 10, button_height }, id_sources);
+    _ = try form.child(arena, "BUTTON", "Licenses...", extra.style.tab_stop, .{ margin + Form.button_width + 18, bottom, Form.button_width + 10, button_height }, id_licenses);
+    const close_button = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
     form.show(close_button);
 }
 
@@ -137,7 +138,7 @@ fn openSources(dialog: *AboutDialog, arena: std.mem.Allocator) error{ OutOfMemor
 }
 
 /// `owner` is About or the sources.
-fn openLicenses(dialog: *AboutDialog, arena: std.mem.Allocator, owner: w.Handle) error{ OutOfMemory, WindowSystem }!void {
+fn openLicenses(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND) error{ OutOfMemory, WindowSystem }!void {
     const texts = try licenses.shown(arena);
     const contents = try licenses.contents(arena, texts);
     try dialog.licenses_dialog.open(arena, owner, dialog.form.scale, licenses_layout, .{ .index = contents.text, .links = contents.links, .notes = texts });

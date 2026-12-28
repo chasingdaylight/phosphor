@@ -206,7 +206,7 @@ pub fn begin(gpu: *Gpu) Error!vk.CommandBuffer {
 }
 
 /// Also, the most surfaces that can be drawn to at once.
-pub const most_semaphores = 2;
+pub const most_semaphores = 4;
 
 /// Submits the frame. It starts after all of `after` and signals `then`, each
 /// at most `most_semaphores`.

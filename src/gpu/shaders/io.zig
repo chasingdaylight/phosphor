@@ -29,11 +29,18 @@ const Image = @SpirvType(.{ .image = .{
 } });
 const Sampled = @SpirvType(.{ .sampled_image = Image });
 
-/// The one picture a shader reads.
+/// The picture a shader reads.
 const texture = @extern(*addrspace(.constant) const Sampled, .{ .name = "picture", .decoration = .{ .descriptor = .{ .set = 0, .binding = 0 } } });
 
 pub fn sample(at: Vec2) Vec4 {
     return std.spirv.imageSampleImplicitLod(texture, at);
+}
+
+/// The lettering of the projector, for those that use it.
+const lettering = @extern(*addrspace(.constant) const Sampled, .{ .name = "lettering", .decoration = .{ .descriptor = .{ .set = 1, .binding = 0 } } });
+
+pub fn sampleLettering(at: Vec2) Vec4 {
+    return std.spirv.imageSampleImplicitLod(lettering, at);
 }
 
 pub fn sampleLevel(at: Vec2, level: f32) Vec4 {
@@ -46,6 +53,17 @@ pub fn sampleLevel(at: Vec2, level: f32) Vec4 {
           [Result] "t" (Vec4),
           [at] "" (at),
           [level] "" (level),
+    );
+}
+
+/// How much a value differs between neighboring pixels. Not for use inside
+/// branches.
+pub fn change(value: f32) f32 {
+    return asm volatile (
+        \\%ret = OpFwidth %Result %value
+        : [ret] "" (-> f32),
+        : [Result] "t" (f32),
+          [value] "" (value),
     );
 }
 

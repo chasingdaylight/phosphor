@@ -4,6 +4,7 @@
 const std = @import("std");
 const Box = @import("Box.zig");
 const ButtonPane = @import("ButtonPane.zig");
+const CatchUp = @import("CatchUp.zig");
 const Canvas = @import("Canvas.zig");
 const ConsolePane = @import("ConsolePane.zig");
 const Fallback = @import("Fallback.zig");
@@ -11,7 +12,7 @@ const MessagePane = @import("MessagePane.zig");
 const Screen = @import("Screen.zig");
 const ValueField = @import("ValueField.zig");
 const View = @import("View.zig");
-const renderer_buttons = @import("renderer_buttons.zig");
+const RendererState = @import("renderer_button.zig").State;
 const layout = @import("layout.zig");
 const theme = @import("theme.zig");
 const lines_kept = @import("../constants/scrollback.zig");
@@ -22,7 +23,9 @@ const Defocus = @import("../render/beam.zig").Defocus;
 const tone = @import("../render/tone.zig");
 const Lids = @import("../gpu/cover.zig").Lids;
 const Player = @import("../show/Player.zig");
+const room_buttons = @import("../show/room_buttons.zig");
 const DialInput = @import("../show/dials/Input.zig");
+const Steering = @import("../theater/Steering.zig");
 const Theater = @import("../theater/Theater.zig");
 
 const App = @This();
@@ -32,14 +35,9 @@ pub const Error = Canvas.Error || error{OutOfMemory};
 /// What F11 fills the window with.
 pub const Full = @import("../cli/gui.zig").Full;
 
-/// A mouse button held in the audience view.
-const Drag = struct { last: Event.At, far: i32 = 0 };
-
 /// Where the mouse selects, and what Copy and Select all apply to.
 const Text = enum { line, commands, messages, playing };
 
-/// Pixels the mouse may move during a click.
-const click_slack = 4;
 const cursor_period = 1.0;
 
 gpa: std.mem.Allocator,
@@ -57,9 +55,12 @@ fallback: ?Fallback = null,
 screen: ?Screen = null,
 scale: f64 = 1,
 full: Full = .none,
+/// The pictures that have a window of their own besides.
+separate: View.Separate = .{},
 /// The keys walk through the theater instead of typing.
 walking: bool = false,
-drag: ?Drag = null,
+/// In the audience view.
+steering: Steering = .{},
 text: Text = .line,
 /// Where the mouse is while it selects or holds a scroll bar.
 pulled: ?Event.At = null,
@@ -72,10 +73,11 @@ dial_share: f64 = 1,
 rate: f64 = 0,
 /// Time since the last key, for the blinking cursor.
 idle: f64 = 0,
-/// Status of the renderer.
-renderer: renderer_buttons.Status = .{},
-/// What its buttons asked for, until it is done.
-wanted: ?renderer_buttons.Wish = null,
+renderer: RendererState = .none,
+/// Runs the show fast after a long gap.
+catch_up: CatchUp = .{},
+/// The renderer button asked for another, until there is one.
+restart: bool = false,
 /// The dome changed.
 stale: bool = true,
 /// Input changed something in the panes.
@@ -83,11 +85,12 @@ touched: bool = true,
 drawn: Seen = .{},
 
 /// What changes by itself in the panes. Between tenths of a second only the
-/// status line and the dials are drawn.
-const Seen = struct { tenths: i64 = -1, rate: i64 = 0, messages: usize = 0, playing: usize = 0, blink: bool = false, beam: bool = false, lens_closed: bool = false, paused: bool = false, renderer: renderer_buttons.Status = .{} };
+/// clocks, the status bar, and the dials are drawn.
+const Seen = struct { tenths: i64 = -1, rate: i64 = 0, messages: usize = 0, playing: usize = 0, blink: bool = false, beam: bool = false, lens_closed: bool = false, paused: bool = false, strobe: bool = false, house: bool = false, cove: u32 = 0, cove_up: bool = false, renderer: RendererState = .none };
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, player: *Player, look: tone.Look, room: Theater.Settings, history: History) error{OutOfMemory}!App {
     player.holds = true;
+    player.heed(&room);
     var theater: Theater = try .init(gpa, room);
     errdefer theater.deinit(gpa);
     return .{ .gpa = gpa, .io = io, .player = player, .theater = theater, .console = try .init(gpa, player, history), .look = look };
@@ -108,6 +111,7 @@ pub fn resize(app: *App, width: u32, height: u32, scale: f64) Error!void {
     const made: Screen = try .init(width, height, scale);
     if (app.screen) |*old| old.deinit();
     app.screen = made;
+    app.console.width = made.console.columns();
     app.scale = scale;
     app.touched = true;
     app.stale = true;
@@ -136,7 +140,7 @@ pub fn audienceBox(app: *const App) ?Box {
         // The line below it is for text.
         .none => .{ .x = screen.audience.x, .y = screen.audience.y, .width = screen.audience.width, .height = screen.audience.height - screen.lineHeight() },
         .dome => return null,
-        .audience => .{ .width = @intCast(screen.canvas.width), .height = screen.statusBar().box.y },
+        .audience => .{ .width = @intCast(screen.canvas.width), .height = screen.status.box.y },
     };
     return if (box.width > 0 and box.height > 0) box else null;
 }
@@ -149,7 +153,7 @@ pub fn toggleFull(app: *App, wish: Full) void {
 /// The audience view needs a GPU.
 fn fill(app: *App, wish: Full) void {
     app.full = if (wish == .audience and app.fallback != null) .dome else wish;
-    app.drag = null;
+    app.steering = .{};
     app.walking = app.full == .audience;
     app.touched = true;
     app.stale = true;
@@ -212,7 +216,7 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
             screen.messages.view.held = .nothing;
             screen.messages.playing.held = .nothing;
             screen.console.view.held = .nothing;
-            app.release();
+            if (app.audienceBox()) |box| app.steering.release(&app.theater, box.width, box.height) else app.steering = .{};
         },
         .down => |at| try app.pressedAt(screen, at),
         .wheel => |it| try app.wheeled(screen, it.at, it.lines),
@@ -242,7 +246,7 @@ fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
     }
     if (app.audienceBox()) |box| if (box.holds(at.x, at.y)) {
         app.walking = true;
-        app.drag = .{ .last = at };
+        app.steering.press(at.x - box.x, at.y - box.y);
         return;
     };
     if (app.full != .none) return;
@@ -256,8 +260,9 @@ fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
         return switch (button) {
             .box => |number| app.player.press(number),
             .system => |it| it.press(app.player),
-            .renderer => |it| if (it.wish(app.renderer)) |wish| {
-                app.wanted = wish;
+            .room => |it| it.press(app.player, app.theater.settings.taper),
+            .renderer => if (app.renderer.restarts()) {
+                app.restart = true;
             },
             .previous => app.player.box.previousLevel(),
             .next => app.player.box.nextLevel(),
@@ -368,7 +373,11 @@ pub fn paste(app: *App, words: []const u8) error{OutOfMemory}!void {
 }
 
 pub fn setTheater(app: *App, settings: Theater.Settings) error{OutOfMemory}!void {
+    app.touched = true;
     app.stale = true;
+    if (settings.render_fps != app.theater.settings.render_fps) app.player.setPicturesPerSecond(settings.render_fps);
+    app.player.taper = settings.taper;
+    app.player.code.setSpeed(settings.syncSpeed(), app.player.stage.now);
     return app.theater.configure(app.gpa, settings);
 }
 
@@ -394,26 +403,7 @@ fn moved(app: *App, at: Event.At) error{OutOfMemory}!void {
         if (screen.dials.busy()) app.touched = true;
     };
     const box = app.audienceBox() orelse return;
-    const drag = if (app.drag) |*it| it else return;
-    const dx = at.x - drag.last.x;
-    const dy = at.y - drag.last.y;
-    drag.last = at;
-    drag.far += @as(i32, @intCast(@abs(dx) + @abs(dy)));
-    const high: f64 = @floatFromInt(box.height);
-    app.theater.look(@as(f64, @floatFromInt(dx)) / high, @as(f64, @floatFromInt(dy)) / high);
-}
-
-/// A press in the audience view that did not turn it is a click.
-fn release(app: *App) void {
-    const drag = app.drag orelse return;
-    app.drag = null;
-    const box = app.audienceBox() orelse return;
-    if (drag.far > click_slack) return;
-    const wide: f64 = @floatFromInt(box.width);
-    const high: f64 = @floatFromInt(box.height);
-    const x = (@as(f64, @floatFromInt(drag.last.x - box.x)) + 0.5) / wide * 2 - 1;
-    const y = 1 - (@as(f64, @floatFromInt(drag.last.y - box.y)) + 0.5) / high * 2;
-    _ = app.theater.click(x, y, wide / high);
+    app.steering.move(&app.theater, at.x - box.x, at.y - box.y, box.height);
 }
 
 /// The present position of the lens cover.
@@ -426,6 +416,7 @@ pub fn view(app: *const App) View {
     return .{
         .dome = app.domeBox(),
         .audience = app.audienceBox(),
+        .corners = if (app.full != .none) null else if (app.screen) |*screen| screen.corners() else null,
         .bezel = app.bezel(),
         .full = app.full,
         .look = app.lookNow(),
@@ -438,6 +429,7 @@ pub fn view(app: *const App) View {
 pub fn lookNow(app: *const App) tone.Look {
     var look = app.look;
     look.exposure *= app.theater.settings.beamBrightness();
+    look.color = tone.phosphor(app.theater.settings.saturation);
     return look;
 }
 
@@ -449,7 +441,7 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
         app.stale = true;
     };
     if (try app.dial_input.apply(&app.player.devices.dials, &app.player.stage, seconds)) app.stale = true;
-    if (app.player.paused and app.player.nap == null and !app.player.stage.cover.moving()) return;
+    if (app.player.stands() and !app.player.stage.roomChanges()) return;
     try app.player.advance(app.player.time + seconds);
     app.stale = true;
 }
@@ -458,6 +450,7 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
 /// `resize`.
 pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
     const screen = if (app.screen) |*it| it else return null;
+    screen.clocks.getPtr(.sync).expect(&app.theater.settings);
     const blink = @mod(app.idle, cursor_period) < cursor_period / 2.0;
     const seen: Seen = .{
         .tenths = @intFromFloat(app.player.stage.now * 10),
@@ -468,32 +461,39 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         .beam = app.player.stage.beam_on,
         .lens_closed = app.player.stage.cover.wanted == .closed,
         .paused = app.player.paused,
-        .renderer = app.renderer,
+        .strobe = app.player.stage.strobe.age != null,
+        .house = app.player.stage.house,
+        .cove = room_buttons.percent(app.player),
+        .cove_up = app.player.stage.cove.up,
+        .renderer = app.renderer.during(&app.catch_up),
     };
     const dome_here = app.fallback != null and app.stale;
-    if (!app.touched and !dome_here and std.meta.eql(seen, app.drawn)) return if (app.full == .none) screen.drawLive(app.player, app.rate, blink) else null;
+    if (!app.touched and !dome_here and std.meta.eql(seen, app.drawn)) return if (app.full == .none) screen.drawLive(app.player, app.rate, &app.catch_up, blink) else null;
     app.touched = false;
     app.drawn = seen;
     const canvas = &screen.canvas;
     canvas.parts = null;
     if (app.full != .none) {
         canvas.fill(canvas.whole(), 0);
-        if (app.full == .audience) screen.statusBar().draw(canvas, app.player, app.rate);
+        if (app.full == .audience) screen.status.drawFull(canvas, app.player, app.rate, &app.catch_up);
     } else {
         screen.messages.view.limit = app.scrollback;
         screen.console.view.limit = app.scrollback;
-        screen.messages.draw(canvas, app.player, app.rate);
-        screen.buttons.draw(canvas, app.player, app.renderer, app.pressed);
+        screen.messages.draw(canvas, app.player);
+        screen.buttons.draw(canvas, app.player, seen.renderer, app.pressed);
+        screen.status.drawWindow(canvas, app.player, app.rate, &app.catch_up);
         screen.console.draw(canvas, &app.console, seen.blink);
         screen.drawAudienceLine(app.fallback == null, app.walking);
         if (app.fallback == null) if (app.renderer.absent()) |words| screen.drawAbsent(words);
+        for (&screen.clocks.values) |*clock| clock.draw(canvas, app.player);
         // Drawn last: the list of the dials covers the other panes.
         screen.dials.draw(canvas, app.player, blink);
     }
     canvas.sync();
     if (app.fallback) |*fallback| if (app.domeBox()) |box| {
-        fallback.table.exposure = app.lookNow().exposure;
+        fallback.setLook(app.lookNow());
         try fallback.draw(app.gpa, app.io, canvas, box, &app.player.stage, app.theater.settings.beamWidth(), app.defocus, app.bezel(), app.lids());
+        if (app.full == .none) screen.writeClocks();
         app.stale = false;
     };
     return canvas;

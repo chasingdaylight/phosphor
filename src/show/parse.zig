@@ -8,6 +8,7 @@ const act = @import("Action.zig");
 const orient = @import("attitude.zig");
 const Cursor = @import("parse/Cursor.zig");
 const devices = @import("parse/devices.zig");
+const theater = @import("parse/theater.zig");
 const report = @import("parse/report.zig");
 const time = @import("parse/time.zig");
 
@@ -114,6 +115,8 @@ fn read(cursor: *Cursor, line: lex.Line) Error!Parsed {
         .psun => try devices.disc(cursor, .sun),
         .pmoon => try devices.disc(cursor, .moon),
         .output => try devices.output(cursor, line),
+        .audio => .{ .audio = try theater.audio(cursor) },
+        .lights => .{ .lights = try theater.lights(cursor) },
     };
     return .{ .verb = verb, .action = action };
 }

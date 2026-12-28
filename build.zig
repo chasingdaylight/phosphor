@@ -37,9 +37,12 @@ pub fn build(b: *std.Build) void {
 /// What the program and its tests import by name.
 fn addImports(b: *std.Build, mod: *std.Build.Module, shaders: std.Build.LazyPath, vulkan: *std.Build.Module) void {
     mod.addImport("vulkan", vulkan);
+    // Only used on Windows; elsewhere, nothing of it is compiled.
+    mod.addImport("win32", b.dependency("win32", .{}).module("win32"));
     mod.addAnonymousImport("shaders.spv", .{ .root_source_file = shaders });
     mod.addAnonymousImport("erf", .{ .root_source_file = b.path("src/constants/erf.zig") });
     mod.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });
+    mod.addAnonymousImport("room_lights", .{ .root_source_file = b.path("src/constants/room_lights.zig") });
     mod.addAnonymousImport("license", .{ .root_source_file = b.path("LICENSE") });
 }
 
@@ -60,12 +63,18 @@ fn compileShaders(b: *std.Build) std.Build.LazyPath {
         }),
     });
     // A module does not import files from outside its own folder.
-    object.root_module.addAnonymousImport("display", .{ .root_source_file = b.path("src/constants/display.zig") });
+    object.root_module.addAnonymousImport("beam", .{ .root_source_file = b.path("src/constants/beam.zig") });
     const gaussian = b.createModule(.{ .root_source_file = b.path("src/render/gaussian.zig") });
     gaussian.addAnonymousImport("erf", .{ .root_source_file = b.path("src/constants/erf.zig") });
     object.root_module.addImport("gaussian", gaussian);
     object.root_module.addAnonymousImport("lens_cover", .{ .root_source_file = b.path("src/constants/lens_cover.zig") });
+    object.root_module.addAnonymousImport("room_lights", .{ .root_source_file = b.path("src/constants/room_lights.zig") });
     object.root_module.addAnonymousImport("theater_light", .{ .root_source_file = b.path("src/constants/theater_light.zig") });
+    object.root_module.addAnonymousImport("projector", .{ .root_source_file = b.path("src/constants/projector.zig") });
+    object.root_module.addAnonymousImport("projector_mark", .{ .root_source_file = b.path("src/constants/projector_mark.zig") });
+    object.root_module.addAnonymousImport("carpet", .{ .root_source_file = b.path("src/constants/carpet.zig") });
+    object.root_module.addAnonymousImport("mouse", .{ .root_source_file = b.path("src/constants/mouse.zig") });
+    object.root_module.addAnonymousImport("console", .{ .root_source_file = b.path("src/constants/console.zig") });
     b.step("shaders", "Write the shaders to zig-out/shaders.spv").dependOn(&b.addInstallFile(object.getEmittedBin(), "shaders.spv").step);
     return object.getEmittedBin();
 }

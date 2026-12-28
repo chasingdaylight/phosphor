@@ -17,6 +17,13 @@ pub fn text(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
     return at(buffer, jd, offset);
 }
 
+/// The time above the date, so that both fit beside the dome.
+pub fn lines(words: []const u8) [2][]const u8 {
+    const zone = std.mem.findLast(u8, words, " UTC") orelse return .{ "", words };
+    const day = std.mem.findScalarLast(u8, words[0..zone], ' ') orelse return .{ "", words };
+    return .{ words[day + 1 ..], words[0..day] };
+}
+
 fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
     var scratch: [64]u8 = undefined;
     var fixed: std.heap.FixedBufferAllocator = .init(&scratch);
@@ -35,4 +42,9 @@ test "clock: local time of the show date" {
     try std.testing.expectEqualStrings("January 1, 2000 05:30:00 UTC+5:30", at(&buffer, physical.year_2000, 5.5 * 3600));
     try std.testing.expectEqualStrings("JD 1.000000e300", text(&buffer, 1e300, .computer));
     try std.testing.expect(text(&buffer, 0, .computer).len > 0);
+}
+
+test "clock: two lines" {
+    try std.testing.expectEqualDeep([2][]const u8{ "06:20:49 UTC-6", "November 20, 1981" }, lines("November 20, 1981 06:20:49 UTC-6"));
+    try std.testing.expectEqualDeep([2][]const u8{ "", "JD 1.000000e300" }, lines("JD 1.000000e300"));
 }

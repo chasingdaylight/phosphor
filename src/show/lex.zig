@@ -95,6 +95,7 @@ fn fileName(code: []const u8) ?Span {
     const verb = verbs.match(verbs.Verb, tokens.next() orelse return null) catch return null;
     switch (verb) {
         .play, .include => {},
+        .audio => if (!std.ascii.eqlIgnoreCase(tokens.next() orelse return null, "play")) return null,
         .set => if (!begins(tokens.next() orelse return null, "directory")) return null,
         .adjust => {
             _ = tokens.next();

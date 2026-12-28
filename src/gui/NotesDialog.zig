@@ -2,7 +2,8 @@
 //! licenses. Clicking a link goes to its note, opens its page in the browser,
 //! or asks for a license.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const theme = @import("theme.zig");
 const notes = @import("notes.zig");
 const Form = @import("Form.zig");
@@ -39,7 +40,7 @@ requested: ?notes.Link = null,
 
 /// While it is open, `dialog` must not move, and what `content` points to
 /// must stay valid.
-pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: w.Handle, scale: f64, layout: Layout, content: Content) error{ OutOfMemory, WindowSystem }!void {
+pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64, layout: Layout, content: Content) error{ OutOfMemory, WindowSystem }!void {
     const form = &dialog.form;
     if (form.handle != null) return;
     try form.open(owner, scale, layout.title, .{ .width = layout.width, .height = layout.height });
@@ -64,7 +65,7 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: w.Handle, sca
     for (content.notes.heads) |head| dialog.body.bold(head.start, head.end);
     showLinks(&dialog.body, content.notes.links);
 
-    const done = try form.child(arena, "BUTTON", "Close", w.control.tab_stop | w.control.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, w.id_cancel);
+    const done = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
     form.show(done);
     for ([_]*const RichEdit{ &dialog.index, &dialog.body }) |edit| {
         // Formatting selects text, which scrolls.
@@ -114,13 +115,13 @@ pub fn showNote(dialog: *const NotesDialog, note: usize) void {
 
 fn onButton(_: *Form, _: usize) void {}
 
-fn onNotify(form: *Form, notification: *const w.Notification) void {
+fn onNotify(form: *Form, notification: *const w.NMHDR) void {
     const dialog: *NotesDialog = @fieldParentPtr("form", form);
-    if (notification.code != RichEdit.link_event) return;
-    const links = if (notification.from == dialog.index.handle) dialog.index_links else dialog.body_links;
-    const touched: *const RichEdit.LinkNotification = @ptrCast(@alignCast(notification));
-    if (touched.message != w.wm.left_button_up) return;
+    if (notification.code != w.EN_LINK) return;
+    const links = if (notification.hwndFrom == dialog.index.handle) dialog.index_links else dialog.body_links;
+    const touched: *const w.ENLINK = @ptrCast(@alignCast(notification));
+    if (touched.msg != w.WM_LBUTTONUP) return;
     for (links) |link| {
-        if (link.span.start <= touched.start and touched.start < link.span.end) dialog.requested = link;
+        if (link.span.start <= touched.chrg.cpMin and touched.chrg.cpMin < link.span.end) dialog.requested = link;
     }
 }

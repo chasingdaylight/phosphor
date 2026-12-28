@@ -2,21 +2,22 @@
 //! joins its input queue to that of the operator window that they are in: if
 //! the thread that draws had them, every key would wait for the screen.
 const std = @import("std");
-const w = @import("../gui/win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("../gui/win32/extra.zig");
 
 const WindowThread = @This();
 
 const class_name = "phosphor window thread";
 
 /// What `CreateWindowExA` gets.
-pub const Wish = struct { extended: u32, class: [*:0]const u8, title: [*:0]const u8, style: u32, rect: w.Rect, parent: w.Handle };
+pub const Wish = struct { extended: w.WINDOW_EX_STYLE, class: [*:0]const u8, title: [*:0]const u8, style: w.WINDOW_STYLE, rect: w.RECT, parent: ?w.HWND };
 
-const make = w.wm.user;
-const drop = w.wm.user + 1;
-const leave = w.wm.user + 2;
+const make = w.WM_USER;
+const drop = w.WM_USER + 1;
+const leave = w.WM_USER + 2;
 
 /// Its own window, which takes the wishes; nobody sees it.
-desk: w.Handle = null,
+desk: ?w.HWND = null,
 begun: std.Io.Event = .unset,
 thread: std.Thread = undefined,
 
@@ -36,26 +37,25 @@ pub fn end(it: *WindowThread) void {
 }
 
 /// Null if the system refuses.
-pub fn create(it: *const WindowThread, wish: *const Wish) w.Handle {
+pub fn create(it: *const WindowThread, wish: *const Wish) ?w.HWND {
     return @ptrFromInt(@as(usize, @bitCast(w.SendMessageW(it.desk, make, 0, @bitCast(@intFromPtr(wish))))));
 }
 
-pub fn destroy(it: *const WindowThread, window: w.Handle) void {
+pub fn destroy(it: *const WindowThread, window: ?w.HWND) void {
     _ = w.SendMessageW(it.desk, drop, @intFromPtr(window), 0);
 }
 
 fn run(it: *WindowThread, io: std.Io) void {
     const instance = w.GetModuleHandleA(null);
-    const class: w.Class = .{ .procedure = procedure, .instance = instance, .name = class_name };
-    if (w.RegisterClassExA(&class) != 0) it.desk = w.CreateWindowExA(0, class_name, "", 0, 0, 0, 0, 0, w.message_only, null, instance, null);
+    if (extra.register(u8, class_name, procedure, null)) it.desk = w.CreateWindowExA(.{}, class_name, "", .{}, 0, 0, 0, 0, w.HWND_MESSAGE, null, instance, null);
     const ready = it.desk != null;
     it.begun.set(io);
     if (!ready) return;
-    var message: w.Message = .{};
+    var message: w.MSG = undefined;
     while (w.GetMessageW(&message, null, 0, 0) > 0) _ = w.DispatchMessageW(&message);
 }
 
-fn procedure(handle: w.Handle, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
+fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     switch (id) {
         make => {
             const wish: *const Wish = @ptrFromInt(@as(usize, @bitCast(lparam)));

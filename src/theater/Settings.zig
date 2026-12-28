@@ -1,8 +1,10 @@
-//! How the theater is built and lit, and the projector beam.
+//! How the theater is built and lit, the projector beam, and the time code.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const room_lights = @import("room_lights");
+const beam_constants = @import("../constants/beam.zig");
 const sizes = @import("../constants/theater.zig");
 const seating = @import("seating.zig");
+const Rate = @import("../show/frame_rate.zig").Rate;
 
 const Settings = @This();
 
@@ -15,11 +17,32 @@ rim: f64 = sizes.usual.rim,
 field: f64 = sizes.usual.field,
 /// Percent.
 light: f64 = sizes.usual.light,
+/// Light of the room with the house lights off and on, as on a fader: 0 is pitch
+/// black, 100 fully lit.
+dark: f64 = sizes.usual.dark,
+bright: f64 = sizes.usual.bright,
+/// How much light the seats throw back, in percent.
+reflectivity: f64 = sizes.usual.reflectivity,
+/// Color of the cove lights, as on the screen of a computer: 0 to 255.
+cove_red: f64 = sizes.usual.cove_red,
+cove_green: f64 = sizes.usual.cove_green,
+cove_blue: f64 = sizes.usual.cove_blue,
+/// Seconds in which the flash of the strobe fades to dark.
+taper: f64 = sizes.usual.taper,
 /// Thickness of the projector beam in percent.
 beam: f64 = sizes.usual.beam,
 /// Its brightness in percent.
 brightness: f64 = sizes.usual.brightness,
+/// How green it is, in percent: 0 is white.
+saturation: f64 = sizes.usual.saturation,
 seats: seating.Plan = sizes.usual.seats,
+/// Pictures per second until a show sets another rate.
+render_fps: f64 = sizes.usual.render_fps,
+/// Frames per second to expect from the time code that the show follows. The
+/// code itself does not tell.
+sync_fps: Rate = sizes.usual.sync_fps,
+/// Whether that code is drop-frame at 29.97 and 59.94.
+sync_dropframe: bool = sizes.usual.sync_dropframe,
 
 /// The numeric settings, by field name.
 pub const Number = enum {
@@ -28,8 +51,17 @@ pub const Number = enum {
     rim,
     field,
     light,
+    dark,
+    bright,
+    reflectivity,
+    cove_red,
+    cove_green,
+    cove_blue,
+    taper,
     beam,
     brightness,
+    saturation,
+    render_fps,
 
     /// Least and most. The diameter also limits the rim.
     pub fn range(number: Number) [2]f64 {
@@ -39,7 +71,12 @@ pub const Number = enum {
             .rim => .{ sizes.least.rim, highestRim(sizes.most.diameter) },
             .field => .{ sizes.least.field, sizes.most.field },
             .light, .brightness => .{ sizes.least.percent, sizes.most.percent },
-            .beam => .{ 100 * display.least_width, 100 * display.most_width },
+            .reflectivity => .{ 0, sizes.most.percent },
+            .dark, .bright, .saturation => .{ 0, sizes.most.share },
+            .cove_red, .cove_green, .cove_blue => .{ 0, sizes.most.color },
+            .taper => .{ 0, sizes.most.taper },
+            .render_fps => .{ sizes.least.render_fps, sizes.most.render_fps },
+            .beam => .{ 100 * beam_constants.least_width, 100 * beam_constants.most_width },
         };
     }
 
@@ -62,6 +99,11 @@ pub const Number = enum {
     }
 };
 
+/// See `Rate.speed`.
+pub fn syncSpeed(settings: Settings) f64 {
+    return settings.sync_fps.speed(settings.sync_dropframe);
+}
+
 pub fn highestRim(diameter: f64) f64 {
     return diameter * sizes.most.rim_share;
 }
@@ -70,13 +112,40 @@ pub fn radius(settings: Settings) f64 {
     return settings.diameter / 2;
 }
 
-/// Thickness of the beam, 1 being `display.sharp_sigma`.
+/// Thickness of the beam, 1 being `beam_constants.sharp_sigma`.
 pub fn beamWidth(settings: Settings) f32 {
     return @floatCast(settings.beam / 100);
 }
 
 pub fn beamBrightness(settings: Settings) f32 {
     return @floatCast(settings.brightness / 100);
+}
+
+/// Parts of the full light of the room that the darkness and the house lights
+/// give.
+pub fn roomLight(settings: Settings, house: bool) [2]f32 {
+    return if (house) .{ 0, faded(settings.bright) } else .{ faded(settings.dark), 0 };
+}
+
+/// Light at a place of the fader in percent.
+fn faded(place: f64) f32 {
+    return @floatCast(std.math.pow(f64, place / 100, room_lights.fader));
+}
+
+/// Light of the cove lights, `up` being their share of full light. The house
+/// lights outshine them.
+pub fn coveLight(settings: Settings, up: f32, house: bool) [3]f32 {
+    if (house) return @splat(0);
+    var light: [3]f32 = undefined;
+    for (&light, [_]f64{ settings.cove_red, settings.cove_green, settings.cove_blue }) |*part, value| {
+        part.* = up * @as(f32, @floatCast(lightOf(value / sizes.most.color)));
+    }
+    return light;
+}
+
+/// Screen value to light, by the sRGB curve.
+fn lightOf(value: f64) f64 {
+    return if (value <= 0.04045) value / 12.92 else std.math.pow(f64, (value + 0.055) / 1.055, 2.4);
 }
 
 /// Rise of the floor per meter toward the back.

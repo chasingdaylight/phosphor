@@ -186,7 +186,7 @@ fn restoredText(arena: std.mem.Allocator, text: []const u8, mine: *const Model, 
     // Only the settings and these lines.
     var piece: std.ArrayList(u8) = .empty;
     var settings: usize = 0;
-    var lines: vla.Lines = .init(text);
+    var lines: vla.LineReader = .init(text);
     var count: usize = 0;
     while (lines.next()) |each| switch (each) {
         .set => |line| {

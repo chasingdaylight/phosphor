@@ -1,6 +1,7 @@
 //! The theater without its seats: dome, wall, and floor, by casting a ray for
 //! every pixel.
 const lit = @import("theater_light");
+const reflects = @import("room_lights").reflects;
 const io = @import("io.zig");
 const hall = @import("hall.zig");
 
@@ -33,18 +34,21 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     // Sampled outside the branches: neighbors decide the level of detail.
     const picture = hall.seen(io.sample(spot.at));
 
+    const inward: Vec3 = .{ -hit[0], -hit[1], 0 };
+    const beyond = eye + io.scale(ray, far);
     var light: Vec3 = undefined;
     if (down < far) {
         const here = eye + io.scale(ray, down);
         const off = @sqrt(here[0] * here[0] + here[1] * here[1]) / radius;
-        light = io.scale(hall.fallsOn(.{ 0, 0, 1 }), lit.floor_shade * (1 - lit.floor_fall * off * off)) + @as(Vec3, @splat(lit.room_light));
+        const up: Vec3 = .{ 0, 0, 1 };
+        light = io.scale(hall.fallsOn(up), lit.floor_shade * (1 - lit.floor_fall * off * off)) + io.scale(hall.lamps(up, here), reflects.floor);
     } else if (spot.angle <= push.more[0]) {
-        light = io.scale(picture, push.more[1] * hall.past(spot)) + io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.screen_shade) + @as(Vec3, @splat(lit.room_light * lit.screen_room));
+        light = io.scale(picture, push.more[1] * hall.past(spot)) + io.scale(hall.fallsOn(inward), lit.screen_shade) + io.scale(hall.onScreen(-hit, beyond), reflects.screen);
     } else {
         // Below the rim: darker toward the floor, with a bright edge on top.
         const below = spot.angle - push.more[0];
         const rim: f32 = if (below < lit.rim_width) lit.rim_light else 1;
-        light = io.scale(io.scale(hall.fallsOn(.{ -hit[0], -hit[1], 0 }), lit.wall_shade) + @as(Vec3, @splat(lit.room_light)), rim / (1 + lit.wall_fall * below));
+        light = io.scale(io.scale(hall.fallsOn(inward), lit.wall_shade) + io.scale(hall.onWall(-hit, beyond), reflects.wall), rim / (1 + lit.wall_fall * below));
     }
     color.* = hall.shown(light);
 }

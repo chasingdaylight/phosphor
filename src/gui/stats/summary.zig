@@ -152,14 +152,14 @@ fn writeWorst(arena: std.mem.Allocator, out: *Writer, errors: *const StarErrors)
 }
 
 fn writeConstellations(out: *Writer) Error!void {
-    var chains: figures.Chains = .init;
+    var chains: figures.ChainReader = .init;
     var lines: usize = 0;
     while (chains.next()) |chain| {
         var stars = chain.stars;
         while (stars.next()) |_| lines += 1;
         lines -= 1;
     }
-    var borders: boundaries.Borders = .init;
+    var borders: boundaries.BorderReader = .init;
     var parts: usize = 0;
     while (borders.next()) |_| parts += 1;
     try out.print("\n## Constellations\n\nFigures\t{f} lines, also as figures that move with their stars\nBoundaries\tof all {d}, in {f} parts; a Digistar II has none\nNames\tLatin, English, Chinese, Japanese, and Korean\n", .{ grouped(lines), boundaries.names.len - 1, grouped(parts) });

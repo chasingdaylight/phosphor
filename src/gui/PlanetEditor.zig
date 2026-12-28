@@ -1,7 +1,8 @@
 //! The window for the operator's own asteroids and comets: one line each,
 //! with the orbit in columns.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
+const extra = @import("win32/extra.zig");
 const Form = @import("Form.zig");
 const Name = @import("../sky/Name.zig").Name;
 const Slots = @import("../sky/Slots.zig");
@@ -54,14 +55,14 @@ const parents = blk: {
 form: Form = .{ .on_button = onButton },
 /// Set while it is open.
 arena: std.mem.Allocator = undefined,
-boxes: [Slots.names.len][columns.len]w.Handle = @splat(@splat(null)),
+boxes: [Slots.names.len][columns.len]?w.HWND = @splat(@splat(null)),
 
 /// `editor` must not move while it is open.
-pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: w.Handle, scale: f64, slots: *const Slots, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
+pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64, slots: *const Slots, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
     const form = &editor.form;
     if (form.handle != null) return;
     editor.arena = arena;
-    try form.open(owner, scale, w.wide("Planet editor"), .{ .width = width, .height = height });
+    try form.open(owner, scale, w.L("Planet editor"), .{ .width = width, .height = height });
     errdefer form.close();
     var left: i32 = margin + name_width;
     for (columns) |it| {
@@ -76,12 +77,12 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: w.Handle, sc
             const id = id_box + row * columns.len + i;
             box.* = if (it.column == .parent)
                 // The height includes the open list.
-                try form.child(arena, "COMBOBOX", "", w.control.choice, .{ left, top, it.width, 12 * Form.box_height }, id)
+                try form.child(arena, "COMBOBOX", "", extra.style.choice, .{ left, top, it.width, 12 * Form.box_height }, id)
             else
-                try form.child(arena, "EDIT", "", w.control.edit, .{ left, top, it.width, Form.box_height }, id);
+                try form.child(arena, "EDIT", "", extra.style.edit, .{ left, top, it.width, Form.box_height }, id);
             if (it.column == .parent) for (parents) |parent| {
                 const words = try Form.wideOf(arena, @tagName(parent));
-                _ = w.SendMessageW(box.*, w.combo_box.add, 0, @bitCast(@intFromPtr(words.ptr)));
+                _ = w.SendMessageW(box.*, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
             };
             left += it.width + gap;
         }
@@ -95,7 +96,7 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: w.Handle, sc
     });
     form.status = try form.child(arena, "STATIC", note, 0, .{ margin, top, width - 2 * margin, note_height - 8 }, 0);
     top += note_height;
-    _ = try form.child(arena, "BUTTON", "Usual values", w.control.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_usual);
+    _ = try form.child(arena, "BUTTON", "Usual values", extra.style.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_usual);
     _ = try form.addAnswers(arena, width - margin, top, "OK");
     form.show(editor.boxes[0][0]);
 }
@@ -107,7 +108,7 @@ fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
             .notes => slot.notes,
             .parent => {
                 const index = std.mem.findScalar(Name, parents, slot.orbit.parent) orelse 0;
-                _ = w.SendMessageW(box, w.combo_box.select, index, 0);
+                _ = w.SendMessageW(box, w.CB_SETCURSEL, index, 0);
                 continue;
             },
         };
@@ -136,7 +137,7 @@ pub fn take(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) erro
                 number.in(slot).* = value;
             },
             .parent => {
-                const chosen = std.math.cast(usize, w.SendMessageW(box, w.combo_box.selected, 0, 0)) orelse 0;
+                const chosen = std.math.cast(usize, w.SendMessageW(box, w.CB_GETCURSEL, 0, 0)) orelse 0;
                 slot.orbit.parent = parents[@min(chosen, parents.len - 1)];
             },
             .notes => slot.notes = try Form.textOf(arena, box),

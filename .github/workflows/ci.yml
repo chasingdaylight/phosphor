@@ -43,6 +43,9 @@ env:
   MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
   VULKAN_LOADER_VERSION: 1.4.370.0
   VULKAN_LOADER_SHA256: c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f
+  # Of the same version as the loader; the package of conda-forge
+  VALIDATION_LAYER: vulkan-validation-layers-1.4.370.0-h18f690b_0
+  VALIDATION_LAYER_SHA256: 38f487ac734fa86b0f0a3c2917e64dce16a19b7fb047dcbab39af990fad9fec1
 
 jobs:
   version:
@@ -111,15 +114,44 @@ jobs:
           echo "$MESA_SHA256 *mesa.7z" | sha256sum -c
           echo "$VULKAN_LOADER_SHA256 *loader.zip" | sha256sum -c
           7z e -y mesa.7z x64/vulkan_lvp.dll x64/lvp_icd.x86_64.json
-          unzip -qjo loader.zip '*/x64/vulkan-1.dll' '*/x64/vulkaninfo.exe'
+          7z e -y loader.zip '*/x64/vulkan-1.dll' '*/x64/vulkaninfo.exe'
           # The loader ignores VK_DRIVER_FILES for an administrator, as here.
           MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$PWD/lvp_icd.x86_64.json")" /t REG_DWORD /d 0 /f
           cygpath -w "$PWD" >> "$GITHUB_PATH"
           ./vulkaninfo.exe --summary | tee summary.txt
           grep -q llvmpipe summary.txt
 
+      # Reports misuse of Vulkan, and what is not freed.
+      - name: Vulkan validation layer
+        run: |
+          mkdir "$RUNNER_TEMP/validation" && cd "$RUNNER_TEMP/validation"
+          curl -sSfL --retry 3 -o layer.zip "https://conda.anaconda.org/conda-forge/win-64/$VALIDATION_LAYER.conda"
+          echo "$VALIDATION_LAYER_SHA256 *layer.zip" | sha256sum -c
+          7z e -y layer.zip "pkg-$VALIDATION_LAYER.tar.zst"
+          /c/Windows/System32/tar.exe -xf "pkg-$VALIDATION_LAYER.tar.zst"
+          # The loader ignores VK_LAYER_PATH for an administrator too.
+          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\ExplicitLayers' /v "$(cygpath -w "$PWD/Library/bin/VkLayer_khronos_validation.json")" /t REG_DWORD /d 0 /f
+          cat > vk_layer_settings.txt <<END
+          khronos_validation.debug_action = VK_DBG_LAYER_ACTION_LOG_MSG
+          khronos_validation.report_flags = error,warn
+          khronos_validation.log_filename = $(cygpath -m "$PWD/log.txt")
+          khronos_validation.validate_sync = true
+          END
+          echo "VK_LAYER_SETTINGS_PATH=$(cygpath -w "$PWD")" >> "$GITHUB_ENV"
+
       - name: Unit tests
-        run: zig build test -Drequire-gpu --summary all
+        env:
+          VK_INSTANCE_LAYERS: VK_LAYER_KHRONOS_validation
+        run: |
+          zig build test -Drequire-gpu --summary all
+          # Without a log, the layer did not run.
+          log="$RUNNER_TEMP/validation/log.txt"
+          test -f "$log"
+          if [ -s "$log" ]; then
+            echo "::error::The Vulkan validation layer has complaints"
+            cat "$log"
+            exit 1
+          fi
 
       - name: The program runs
         run: |

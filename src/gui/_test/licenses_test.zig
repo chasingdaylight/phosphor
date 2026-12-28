@@ -8,13 +8,13 @@ test "licenses: the contents lead to every license, and each is whole" {
     defer arena.deinit();
     const texts = try licenses.shown(arena.allocator());
     const contents = try licenses.contents(arena.allocator(), texts);
-    try testing.expectEqualStrings("Phosphor (MIT)\rERFA (BSD 3-Clause)\rZig (MIT)\rvulkan-zig (MIT)\rVulkan registry (MIT)\rHershey Fonts (free with credit)\r" ++
+    try testing.expectEqualStrings("Phosphor (MIT)\rERFA (BSD 3-Clause)\rZig (MIT)\rvulkan-zig (MIT)\rVulkan registry (MIT)\rzigwin32 (MIT)\rHershey Fonts (free with credit)\rArchivo (SIL OFL 1.1)\r" ++
         "IAU Catalog of Star Names (CC BY)\rIAU constellations (CC BY 4.0)\rWikidata (CC0)\rNatural Earth (public domain)\r" ++
         "IANA Time Zone Database (public domain)\rNASA and USGS (public use)\rOlder works (US public domain)\r" ++
         "JPL (no terms stated)\rOther data (no terms stated)", contents.text);
     try testing.expectEqual(texts.text.len, try std.unicode.calcUtf16LeLen(texts.text));
-    try testing.expectEqual(15, contents.links.len);
-    for (contents.links[0..5], [_][]const u8{ "Randy Eckman/Chasing Daylight Technologies LLC", "NumFOCUS Foundation", "Zig contributors", "Robin Voetter", "The Khronos Group Inc." }) |link, holder| {
+    try testing.expectEqual(17, contents.links.len);
+    for (contents.links[0..6], [_][]const u8{ "Randy Eckman/Chasing Daylight Technologies LLC", "NumFOCUS Foundation", "Zig contributors", "Robin Voetter", "The Khronos Group Inc.", "Jonathan Marler" }) |link, holder| {
         const head = texts.heads[link.target.note];
         const next = if (link.target.note + 1 < texts.heads.len) texts.heads[link.target.note + 1].start else texts.text.len;
         const text = texts.text[head.start..next];

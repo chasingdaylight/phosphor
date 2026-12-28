@@ -41,15 +41,15 @@ pub const Report = struct {
 pub const Line = union(enum) { set: []const u8, data: []const u8 };
 
 /// The lines of a text that carry data or settings.
-pub const Lines = struct {
+pub const LineReader = struct {
     split: std.mem.SplitIterator(u8, .scalar),
     in_header: bool = true,
 
-    pub fn init(text: []const u8) Lines {
+    pub fn init(text: []const u8) LineReader {
         return .{ .split = std.mem.splitScalar(u8, text, '\n') };
     }
 
-    pub fn next(lines: *Lines) ?Line {
+    pub fn next(lines: *LineReader) ?Line {
         while (lines.split.next()) |full_line| {
             const line = std.mem.trim(u8, full_line, " \t\r");
             if (line.len == 0 or line[0] == ';') continue;
@@ -91,7 +91,7 @@ pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, rep
     var comments: std.ArrayList([]const u8) = .empty;
     var raw: std.ArrayList(Raw) = .empty;
     defer raw.deinit(gpa);
-    var lines: Lines = .init(text);
+    var lines: LineReader = .init(text);
     var count: usize = 0;
     while (lines.next()) |each| switch (each) {
         .set => |line| try setDirective(&model, &header, &comments, arena, line[3..]),

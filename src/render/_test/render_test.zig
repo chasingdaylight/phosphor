@@ -1,10 +1,11 @@
 const std = @import("std");
-const display = @import("../../constants/display.zig");
+const beam_constants = @import("../../constants/beam.zig");
 const Image = @import("../Image.zig");
 const View = @import("../View.zig");
 const Raster = @import("../Raster.zig");
 const beam_mod = @import("../beam.zig");
 const draw = @import("../draw.zig");
+const tone = @import("../tone.zig");
 const Model = @import("../../model/Model.zig");
 
 const testing = std.testing;
@@ -70,12 +71,24 @@ test "beam: defocus spreads a dot, with the light of its source" {
     var soft: Marks = try .init(size);
     defer soft.deinit();
     // The width at which the sharp dot has the light of the defocused source.
-    const defocus = 2.0 / (display.most_focus - 1);
-    const width = std.math.lerp(1, display.defocus.source, defocus);
+    const defocus = 2.0 / (beam_constants.most_focus - 1);
+    const width = std.math.lerp(1, beam_constants.defocus.dot_source, defocus);
     try sharp.raster.dot(.ofWidth(size, 1, width, .{}), 128, 128, 1);
     try soft.raster.dot(.init(size, 3), 128, 128, 1);
     try testing.expectApproxEqRel(total(sharp.finish()), total(soft.finish()), 0.01);
     try testing.expect(sharp.image.row(128)[128] > 5 * soft.image.row(128)[128]);
+}
+
+test "beam: a line loses light with its blur" {
+    var before: f32 = std.math.inf(f32);
+    for ([_]f32{ 1, 2, 3, beam_constants.most_focus }) |focus| {
+        const beam: beam_mod.Beam = .init(4096, focus);
+        // Of a cross section, all of it.
+        var light: f32 = 0;
+        for (beam.parts()) |part| light += beam.linePeak(part, 1) * part.sigma;
+        try testing.expect(light < 0.9 * before);
+        before = light;
+    }
 }
 
 test "beam: width thickens a line just as bright; the thinnest dims" {
@@ -103,8 +116,8 @@ test "beam: a defocused spot has a penumbra beyond its core" {
 }
 
 test "beam: defocus is as wide and as bright at any size and thickness" {
-    const one: beam_mod.Beam = .ofWidth(4096, display.most_focus, 1, .{});
-    for ([_]beam_mod.Beam{ .ofWidth(4096, display.most_focus, 0.6, .{}), .ofWidth(1024, display.most_focus, 0.6, .{}) }, [_]f32{ 1, 4 }) |other, smaller| {
+    const one: beam_mod.Beam = .ofWidth(4096, beam_constants.most_focus, 1, .{});
+    for ([_]beam_mod.Beam{ .ofWidth(4096, beam_constants.most_focus, 0.6, .{}), .ofWidth(1024, beam_constants.most_focus, 0.6, .{}) }, [_]f32{ 1, 4 }) |other, smaller| {
         for (one.parts(), other.parts()) |a, b| {
             try testing.expectApproxEqRel(a.sigma, b.sigma * smaller, 1e-5);
             try testing.expectApproxEqRel(one.linePeak(a, 0.7), other.linePeak(b, 0.7), 1e-5);
@@ -120,7 +133,7 @@ test "beam: drawn twice, a line has twice the light" {
 test "beam: the most defocus is what was asked for" {
     const most: beam_mod.Defocus = .{ .core = 5, .penumbra = 3, .share = 0.5 };
     const sharp: beam_mod.Beam = .ofWidth(4096, 1, 1, most);
-    const soft: beam_mod.Beam = .ofWidth(4096, display.most_focus, 1, most);
+    const soft: beam_mod.Beam = .ofWidth(4096, beam_constants.most_focus, 1, most);
     try testing.expectEqual(@as(f32, 0), sharp.penumbra.share);
     try testing.expectApproxEqRel(5 * sharp.core.sigma, soft.core.sigma, 1e-6);
     try testing.expectApproxEqRel(3 * soft.core.sigma, soft.penumbra.sigma, 1e-6);
@@ -159,7 +172,7 @@ test "beam: a line fades evenly, in one piece as in many" {
         for (0..steps) |i| {
             const a = @as(f32, @floatFromInt(i)) / steps;
             const b = @as(f32, @floatFromInt(i + 1)) / steps;
-            const power = 1.0 / display.response;
+            const power = 1.0 / beam_constants.response;
             try pieces.raster.line(beam, 30 + 240 * a, 150.5, 30 + 240 * b, 150.5, .{ std.math.pow(f32, 1 - a, power), std.math.pow(f32, 1 - b, power) });
         }
         try half.raster.line(beam, 30, 150.5, 270, 150.5, @splat(1));
@@ -195,4 +208,10 @@ test "draw: a line fades from point to point" {
     // Halfway, all are equally bright; rising mirrors falling.
     try testing.expectApproxEqRel(even[200], falling[200], 0.03);
     for (0..400) |x| try testing.expectApproxEqAbs(falling[x], rising[399 - x], 0.01);
+}
+
+test "tone: the phosphor goes evenly from white to green" {
+    for ([_]f64{ 0, 50, 100 }, [_][3]f32{ beam_constants.white, .{ 0.775, 1, 0.675 }, beam_constants.green }) |percent, wanted| {
+        for (wanted, tone.phosphor(percent)) |part, found| try testing.expectApproxEqAbs(part, found, 1e-6);
+    }
 }

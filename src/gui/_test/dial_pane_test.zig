@@ -131,7 +131,7 @@ test "dials: what changes with each picture is drawn apart" {
     _ = try bench.player.devices.dials.set(stage, 1, 2460000);
     try testing.expectEqual(2, (try app.draw()).?.parts.?.len);
     var buffer: show_clock.Buffer = undefined;
-    try testing.expectEqualStrings(show_clock.text(&buffer, 2460000, .computer), app.screen.?.messages.status.sky());
+    try testing.expectEqualStrings(show_clock.text(&buffer, 2460000, .computer), app.screen.?.clocks.get(.sky).text());
 }
 
 test "dials: turned from another thread" {

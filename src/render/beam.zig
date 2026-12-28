@@ -3,19 +3,19 @@
 //! wide, faint penumbra. Defocus widens both and moves energy from the core
 //! to the penumbra, as around the center of a flashlight beam.
 const std = @import("std");
-const display = @import("../constants/display.zig");
+const beam_constants = @import("../constants/beam.zig");
 const Image = @import("Image.zig");
 const gaussian = @import("gaussian.zig");
 
-/// The spot of an object fully out of focus, at focus `display.most_focus`.
+/// The spot of an object fully out of focus, at focus `beam_constants.most_focus`.
 /// In between, the core widens evenly.
 pub const Defocus = struct {
     /// Core sigma, in sharp sigmas of the usual width.
-    core: f32 = display.defocus.core,
+    core: f32 = beam_constants.defocus.core,
     /// Penumbra sigma as a multiple of the core sigma, at any focus.
-    penumbra: f32 = display.defocus.penumbra,
+    penumbra: f32 = beam_constants.defocus.penumbra,
     /// Share of the energy in the penumbra.
-    share: f32 = display.defocus.share,
+    share: f32 = beam_constants.defocus.share,
 };
 
 /// One Gaussian of the spot.
@@ -30,14 +30,16 @@ pub const Beam = struct {
     core: Part,
     penumbra: Part,
     /// Peak energy of a dot of brightness 1 with all energy in a sharp core.
-    dot_peak: f32 = display.dot_peak,
+    dot_peak: f32 = beam_constants.dot_peak,
     /// The same for a line.
-    line_peak: f32 = display.line_peak,
+    line_peak: f32 = beam_constants.line_peak,
     /// Light is the requested brightness to this power, as on the face of a tube:
     /// it keeps faint stars faint.
-    response: f32 = display.response,
-    /// The sigma in pixels at which the light would have the sharp peak.
-    reference: f32,
+    response: f32 = beam_constants.response,
+    /// The sigma in pixels at which a dot would have the sharp peak.
+    dot_reference: f32,
+    /// The same for a line.
+    line_reference: f32,
 
     /// `focus` 1 is sharp; larger is softer.
     pub fn init(size: u32, focus: f32) Beam {
@@ -46,19 +48,22 @@ pub const Beam = struct {
 
     /// `width` makes the spot thicker or thinner at the same brightness.
     pub fn ofWidth(size: u32, focus: f32, width: f32, most: Defocus) Beam {
-        const usual = display.sharp_sigma * @as(f32, @floatFromInt(size));
-        const sharp = width * @max(display.coarse_sigma, usual);
+        const usual = beam_constants.sharp_sigma * @as(f32, @floatFromInt(size));
+        const sharp = width * @max(beam_constants.coarse_sigma, usual);
         // 0 is sharp, 1 fully out of focus.
-        const defocus = @max(0, focus - 1) / (display.most_focus - 1);
+        const defocus = @max(0, focus - 1) / (beam_constants.most_focus - 1);
         // Half the energy has moved when the two terms are equal.
         const share = if (most.share > 0) defocus / (defocus + (1 - most.share) / most.share) else 0;
         // Out of focus, the size and brightness of the spot on the dome do
         // not depend on the resolution or the width of the sharp beam.
-        const core = @max(display.least_sigma, std.math.lerp(sharp, most.core * usual, defocus));
+        const core = @max(beam_constants.least_sigma, std.math.lerp(sharp, most.core * usual, defocus));
+        // The core that the same width would have in focus.
+        const narrow = std.math.lerp(@max(beam_constants.least_sigma, sharp), usual, defocus);
         return .{
             .core = .{ .sigma = core, .share = 1 - share },
             .penumbra = .{ .sigma = core * most.penumbra, .share = share },
-            .reference = std.math.lerp(sharp, display.defocus.source * usual, defocus),
+            .dot_reference = std.math.lerp(sharp, beam_constants.defocus.dot_source * usual, defocus),
+            .line_reference = std.math.lerp(sharp, usual, defocus) * std.math.pow(f32, narrow / core, beam_constants.defocus.line_loss),
         };
     }
 
@@ -78,23 +83,23 @@ pub const Beam = struct {
 
     /// Peak energy of one part of the spot at rest.
     pub fn dotPeak(beam: Beam, part: Part, brightness: f32) f32 {
-        const ratio = beam.reference / part.sigma;
+        const ratio = beam.dot_reference / part.sigma;
         return beam.light(brightness) * part.share * beam.dot_peak * ratio * ratio;
     }
 
     /// The same for a sweep.
     pub fn linePeak(beam: Beam, part: Part, brightness: f32) f32 {
-        return beam.light(brightness) * part.share * beam.line_peak * beam.reference / part.sigma;
+        return beam.light(brightness) * part.share * beam.line_peak * beam.line_reference / part.sigma;
     }
 };
 
-const reach = display.reach;
+const reach = beam_constants.reach;
 /// In pixels; a shorter line has no direction.
 const no_length = 1e-6;
 /// Below this slope, a line runs along the row.
 const level = 1e-3;
 
-const table_steps = display.spot_steps;
+const table_steps = beam_constants.spot_steps;
 
 /// exp(-x^2 / 2) and its running integral (0 to 1), for x in sigmas from
 /// -`reach` to `reach`.

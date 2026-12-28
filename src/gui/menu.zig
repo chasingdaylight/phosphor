@@ -1,7 +1,7 @@
 //! The menu bar of the window.
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
 
-pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, documentation, constellations, statistics, about, cut, copy, paste, select_all, _ };
+pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, separate_dome, separate_audience, documentation, constellations, statistics, about, cut, copy, paste, select_all, _ };
 
 /// Index of the Edit menu in the bar.
 pub const edit_place = 1;
@@ -9,7 +9,7 @@ pub const edit_place = 1;
 const Entry = struct { command: Command, text: [*:0]const u8 };
 
 /// Null if the system cannot make one.
-pub fn make() w.Handle {
+pub fn make() ?w.HMENU {
     const bar = w.CreateMenu() orelse return null;
     add(bar, "&File", &.{
         .{ .command = .settings, .text = "&Settings..." },
@@ -26,6 +26,8 @@ pub fn make() w.Handle {
         .{ .command = .theater, .text = "&Theater..." },
         .{ .command = .full_dome, .text = "Full screen, &dome master\tF11" },
         .{ .command = .full_audience, .text = "Full screen, &audience view\tShift+F11" },
+        .{ .command = .separate_dome, .text = "Separate window, dome &master" },
+        .{ .command = .separate_audience, .text = "Separate window, t&heater" },
     });
     add(bar, "&Help", &.{
         .{ .command = .documentation, .text = "&Documentation" },
@@ -36,8 +38,13 @@ pub fn make() w.Handle {
     return bar;
 }
 
-fn add(bar: w.Handle, title: [*:0]const u8, entries: []const Entry) void {
+fn add(bar: ?w.HMENU, title: [*:0]const u8, entries: []const Entry) void {
     const menu = w.CreatePopupMenu() orelse return;
-    for (entries) |entry| _ = w.AppendMenuA(menu, 0, @backingInt(entry.command), entry.text);
-    _ = w.AppendMenuA(bar, w.menu_popup, @intFromPtr(menu), title);
+    for (entries) |entry| _ = w.AppendMenuA(menu, .{}, @backingInt(entry.command), entry.text);
+    _ = w.AppendMenuA(bar, w.MF_POPUP, @intFromPtr(menu), title);
+}
+
+/// Puts a check mark beside a command, or takes it away.
+pub fn check(bar: ?w.HMENU, command: Command, on: bool) void {
+    _ = w.CheckMenuItem(bar, @backingInt(command), @as(u32, @bitCast(if (on) w.MF_CHECKED else w.MF_UNCHECKED)));
 }

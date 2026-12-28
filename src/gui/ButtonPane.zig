@@ -1,27 +1,35 @@
-//! Draws the button box, two columns at its right for the renderer and the
-//! system, and a row below for changing the level. Also tells which button
-//! is where.
+//! Draws the button box, two columns at its right for the system, the renderer,
+//! and the lights in the theater, and a row below for changing the level. Also
+//! tells which button is where.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const theme = @import("theme.zig");
-const renderer_buttons = @import("renderer_buttons.zig");
+const RendererState = @import("renderer_button.zig").State;
 const ButtonBox = @import("../show/ButtonBox.zig");
 const Player = @import("../show/Player.zig");
 const system_buttons = @import("../show/system_buttons.zig");
+const room_buttons = @import("../show/room_buttons.zig");
 const System = system_buttons.System;
-const Renderer = renderer_buttons.Renderer;
+const Room = room_buttons.Room;
 
 const ButtonPane = @This();
 
 const across = 4;
 const down = ButtonBox.count / across;
-/// One for the renderer, one for the system.
-const columns_beside = 2;
 /// Gaps between them and the box.
 const apart = 2;
 
-pub const Button = union(enum) { box: u8, renderer: Renderer, system: System, previous, next };
+pub const Button = union(enum) { box: u8, renderer, room: Room, system: System, previous, next };
+
+/// The buttons beside the box, by rows.
+const beside = [down][2]Button{
+    .{ .{ .system = .lens }, .{ .system = .beam } },
+    .{ .{ .system = .stop }, .renderer },
+    .{ .{ .system = .pause }, .{ .room = .house } },
+    .{ .{ .room = .strobe }, .{ .room = .cove } },
+};
+const columns_beside: i32 = beside[0].len;
 
 box: Box,
 gap: i32,
@@ -55,10 +63,9 @@ fn cellOf(pane: *const ButtonPane, number: u8) Box {
     return pane.cellAt(@mod(index, across), @divTrunc(index, across));
 }
 
-/// A cell in the columns beside the box, for a `Renderer` or a `System`.
-fn besideCellOf(pane: *const ButtonPane, button: anytype) Box {
-    const column: i32 = if (@TypeOf(button) == Renderer) 0 else 1;
-    var cell = pane.cellAt(across + column, @backingInt(button));
+/// A cell in the columns beside the box.
+fn besideCell(pane: *const ButtonPane, column: usize, row: usize) Box {
+    var cell = pane.cellAt(across + @as(i32, @intCast(column)), @intCast(row));
     cell.x += pane.gap * (apart - 1);
     return cell;
 }
@@ -106,20 +113,16 @@ pub fn at(pane: *const ButtonPane, x: i32, y: i32) ?Button {
     for (1..ButtonBox.count + 1) |number| {
         if (pane.cellOf(@intCast(number)).holds(x, y)) return .{ .box = @intCast(number) };
     }
-    for (std.enums.values(System)) |button| {
-        if (pane.besideCellOf(button).holds(x, y)) return .{ .system = button };
-    }
-    for (std.enums.values(Renderer)) |button| {
-        if (pane.besideCellOf(button).holds(x, y)) return .{ .renderer = button };
-    }
+    for (beside, 0..) |buttons, row| for (buttons, 0..) |button, column| {
+        if (pane.besideCell(column, row).holds(x, y)) return button;
+    };
     for (turns) |turn| if (pane.turnCell(turn.first, turn.last).holds(x, y)) return turn.button;
     return null;
 }
 
-pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, renderer: renderer_buttons.Status, pressed: ?Button) void {
+pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, renderer: RendererState, pressed: ?Button) void {
     const buttons = &player.box;
     const held: ?u8 = if (pressed) |it| if (it == .box) it.box else null else null;
-    const held_system: ?System = if (pressed) |it| if (it == .system) it.system else null else null;
     canvas.fill(pane.box, theme.panel);
     for (1..ButtonBox.count + 1) |i| {
         const number: u8 = @intCast(i);
@@ -143,17 +146,20 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, ren
             canvas.text(pane.face, left, top + @as(i32, @intCast(row)) * pane.face.height, cell, theme.on_lamp, button.row(row));
         }
     }
-    for (std.enums.values(System)) |button| {
+    for (beside, 0..) |row_of, row| for (row_of, 0..) |button, column| {
+        const cell = pane.besideCell(column, row);
+        const down_now = if (pressed) |it| std.meta.eql(it, button) else false;
         // The other buttons show the effect of a press at once.
-        const lit = button.lit(player) or (button == .stop and held_system == button);
-        pane.drawBeside(canvas, button, lit, theme.system_lamps, button.label(player));
-    }
-    for (std.enums.values(Renderer)) |button| {
-        const held_now = if (pressed) |it| std.meta.eql(it, .{ .renderer = button }) else false;
-        const lit = button.lit(renderer) or (held_now and button.wish(renderer) != null);
-        var room: renderer_buttons.Room = undefined;
-        pane.drawBeside(canvas, button, lit, if (button.warns(renderer)) theme.warning_lamps else theme.renderer_lamps, button.label(renderer, &room));
-    }
+        switch (button) {
+            .system => |it| pane.drawBeside(canvas, cell, it.lit(player) or (it == .stop and down_now), theme.system_lamps, it.label(player)),
+            .room => |it| {
+                var space: room_buttons.Space = undefined;
+                pane.drawBeside(canvas, cell, it.lit(player) or (it == .strobe and down_now), theme.room_lamps, it.label(player, &space));
+            },
+            .renderer => pane.drawBeside(canvas, cell, renderer.lit(), if (renderer.warns()) theme.warning_lamps else if (renderer == .forwards) theme.forward_lamps else theme.renderer_lamps, renderer.label()),
+            .box, .previous, .next => unreachable,
+        }
+    };
     for (turns) |turn| {
         const cell = pane.turnCell(turn.first, turn.last);
         const button = turn.button orelse {
@@ -169,8 +175,7 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, ren
     }
 }
 
-fn drawBeside(pane: *const ButtonPane, canvas: *Canvas, button: anytype, lit: bool, lamps: theme.Lamps, label: []const u8) void {
-    const cell = pane.besideCellOf(button);
+fn drawBeside(pane: *const ButtonPane, canvas: *Canvas, cell: Box, lit: bool, lamps: theme.Lamps, label: []const u8) void {
     canvas.fill(cell, if (lit) lamps.lit else lamps.dark);
     write(canvas, pane.system_face, cell, if (lit) lamps.on_lit else lamps.on_dark, label);
 }

@@ -1,6 +1,7 @@
 const std = @import("std");
 const Bench = @import("Bench.zig");
 const Stage = @import("../Stage.zig");
+const Room = @import("../room_buttons.zig").Room;
 const Record = @import("../change.zig").Record;
 
 const testing = std.testing;
@@ -89,6 +90,8 @@ fn expectSame(stage: *const Stage, other: *const Stage) !void {
     try testing.expectEqual(stage.tours.items.len, other.tours.items.len);
     try testing.expectEqual(stage.beam_on, other.beam_on);
     try testing.expectEqual(stage.cover.wanted, other.cover.wanted);
+    try testing.expectEqual(stage.house, other.house);
+    try testing.expectEqual(stage.cove.up, other.cove.up);
 }
 
 test "change: a stage that is told every change stays the same" {
@@ -106,6 +109,7 @@ test "change: a stage that is told every change stays the same" {
     for ([_][]const []const u8{ &lines, &later, &last }) |part| {
         for (part) |line| try bench.enter(line);
         _ = try player.devices.dials.turn(&player.stage, 0, 0.1, 100);
+        for (std.enums.values(Room)) |button| try button.press(player, 1);
         // Exact times, so that both take the same steps.
         for (0..24) |_| {
             try player.advance(player.time + 0.125);

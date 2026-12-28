@@ -3,7 +3,9 @@
 const std = @import("std");
 const sizes = @import("../constants/theater.zig");
 const Block = @import("../gpu/shared.zig").Block;
+const console_size = @import("../constants/console.zig");
 const seating = @import("seating.zig");
+const console = @import("console.zig");
 
 const Theater = @This();
 
@@ -66,12 +68,17 @@ pub fn configure(theater: *Theater, gpa: std.mem.Allocator, settings: Settings) 
     theater.place(theater.eye);
 }
 
-/// Back to the first place and direction.
+/// Back to the first place and direction: at the desk of the operator, if there
+/// is one.
 pub fn reset(theater: *Theater) void {
     theater.heading = 0;
     theater.pitch = sizes.first_pitch;
     theater.view = sizes.first_view;
     theater.seat = null;
+    if (theater.hasDesk()) {
+        theater.pitch = console_size.seat.pitch;
+        return theater.sit(theater.seats.items.len - 1);
+    }
     if (theater.nearest(.{ sizes.first_place.x, sizes.first_place.back * theater.settings.radius(), 0 })) |index| return theater.sit(index);
     theater.place(.{ 0, 0, sizes.standing_eye });
 }
@@ -89,6 +96,18 @@ fn nearest(theater: *const Theater, to: Vec) ?usize {
     return best;
 }
 
+/// Whether there is a desk for the operator.
+pub fn hasDesk(theater: *const Theater) bool {
+    return console.away(theater.settings) != null;
+}
+
+/// Whether the visitor is on the side of the desk where the round monitor shows
+/// the preview of the dome.
+pub fn seesPreview(theater: *const Theater) bool {
+    const desk = console.away(theater.settings) orelse return false;
+    return theater.eye[1] > desk;
+}
+
 pub fn floorAt(theater: *const Theater, y: f64) f64 {
     return theater.settings.slope() * y;
 }
@@ -101,16 +120,22 @@ pub fn sit(theater: *Theater, index: usize) void {
     theater.seat = index;
 }
 
-/// Puts the eye at a point, or at the nearest one inside the room.
+/// Puts the eye at a point. The dome and the wall stop it at its height over
+/// the floor, and the dome also limits that height.
 fn place(theater: *Theater, point: Vec) void {
     const rim = theater.settings.rim;
+    const slope = theater.settings.slope();
     const most = theater.settings.radius() - sizes.elbow_room;
-    var eye = point;
-    eye[2] = @max(eye[2], theater.floorAt(eye[1]) + sizes.elbow_room);
-    const up = eye[2] - rim;
-    const away = @sqrt(eye[0] * eye[0] + eye[1] * eye[1] + up * up);
-    if (away > most) eye = .{ eye[0] * most / away, eye[1] * most / away, rim + up * most / away };
-    theater.eye = eye;
+    const height = @max(point[2] - theater.floorAt(point[1]), sizes.elbow_room);
+    // The part of the way from the middle where it is still inside: a root of
+    // `a * part * part + b * part + c`.
+    const up = std.math.clamp(height - rim, -most, most);
+    const lift = slope * point[1];
+    const a = point[0] * point[0] + point[1] * point[1] + lift * lift;
+    const b = 2 * lift * up;
+    const c = up * up - most * most;
+    const part = if (a + b + c <= 0) 1 else (@sqrt(b * b - 4 * a * c) - b) / (2 * a);
+    theater.eye = .{ part * point[0], part * point[1], rim + up + part * lift };
 }
 
 pub const Axes = struct { ahead: Vec, right: Vec, up: Vec };
@@ -142,12 +167,37 @@ pub fn walk(theater: *Theater, seconds: f64, ahead: f64, right: f64, up: f64) vo
     const h = std.math.degreesToRadians(theater.heading);
     const step = sizes.walking_speed * seconds;
     const dy = -ahead * @cos(h) + right * @sin(h);
-    var to = theater.eye;
-    to[0] += step * (-ahead * @sin(h) - right * @cos(h));
-    to[1] += step * dy;
     // Along the floor.
-    to[2] += step * (up + dy * theater.settings.slope());
-    theater.place(to);
+    theater.go(.{ step * (-ahead * @sin(h) - right * @cos(h)), step * dy, step * dy * theater.settings.slope() });
+    theater.rise(step * up);
+}
+
+/// Goes straight on, and stops at the wall or the dome.
+fn go(theater: *Theater, by: Vec) void {
+    const most = theater.settings.radius() - sizes.elbow_room;
+    const from: Vec = .{ theater.eye[0], theater.eye[1], theater.eye[2] - theater.settings.rim };
+    // The part of the way that is inside: a root of `a * part * part + b * part
+    // + c`.
+    var a: f64 = 0;
+    var b: f64 = 0;
+    var c = -most * most;
+    for (from, by) |f, d| {
+        a += d * d;
+        b += 2 * f * d;
+        c += f * f;
+    }
+    const part = if (a + b + c <= 0) 1 else std.math.clamp((@sqrt(@max(b * b - 4 * a * c, 0)) - b) / (2 * a), 0, 1);
+    for (&theater.eye, by) |*eye, d| eye.* += part * d;
+}
+
+/// Straight up or down, as far as there is room.
+fn rise(theater: *Theater, by: f64) void {
+    const x, const y, const z = theater.eye;
+    const rim = theater.settings.rim;
+    const most = theater.settings.radius() - sizes.elbow_room;
+    const room = @sqrt(@max(most * most - x * x - y * y, 0));
+    const lowest = @max(theater.floorAt(y) + sizes.elbow_room, rim - room);
+    theater.eye[2] = @max(@min(z + by, rim + room), lowest);
 }
 
 /// The direction of a point in the picture: `x` and `y` are -1 to 1, to the

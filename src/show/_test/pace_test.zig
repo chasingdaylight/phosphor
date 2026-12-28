@@ -36,11 +36,11 @@ test "set showtime: by the clock of the file" {
         \\1:41 set showtime 1:00
         \\1:42 end
     );
-    // 25 times as fast.
-    try bench.player.advance(14.5);
+    // 50 times as fast.
+    try bench.player.advance(12.5);
     try testing.expectEqual(30, bench.get("a", .brightness)[0]);
     try testing.expectApproxEqAbs(110.5, bench.player.stage.now, 1e-6);
-    try bench.player.advance(15.5);
+    try bench.player.advance(13.5);
     try testing.expectEqualStrings("the show time is past 1:00.00 already", bench.player.messages.items[0].text);
     try testing.expectApproxEqAbs(111.5, bench.player.stage.now, 1e-6);
 }
@@ -64,6 +64,26 @@ test "pause: until the operator goes on, or for a time" {
     bench.player.holds = false;
     try bench.enter("pause");
     try testing.expect(!bench.player.paused);
+}
+
+test "play: a file that ends as another begins comes first" {
+    // Started at different times, their sums round to either side.
+    for (0..40) |i| {
+        var bench: Bench = undefined;
+        try bench.init();
+        defer bench.deinit();
+        const start = 0.1 + 0.3 * @as(f64, @floatFromInt(i));
+        try bench.player.advance(start);
+        try bench.show("one",
+            \\+0.1 declare global a
+            \\+18.4 adjust a brightness 10
+            \\+0.1 adjust a brightness 10
+            \\ end
+        );
+        try bench.show("two", "0:18.6 adjust a brightness 20\n0:18.7 end");
+        try bench.player.advance(start + 18.65);
+        try testing.expectEqual(20, bench.get("a", .brightness)[0]);
+    }
 }
 
 test "synchronize: a file waits for its time code" {

@@ -8,7 +8,7 @@ pub const Vec4 = @Vector(4, f32);
 /// linearly from end to end.
 pub const Mark = extern struct { x0: f32, y0: f32, x1: f32, y1: f32, sigma: f32, peaks: [2]f32 };
 
-/// A box in the theater: part of a seat or the projector.
+/// A box in the theater, as `../theater/Part.zig` makes it.
 pub const Block = extern struct {
     /// Meters; z is up, -y the front.
     center: [3]f32,
@@ -16,10 +16,14 @@ pub const Block = extern struct {
     yaw: f32,
     half: [3]f32,
     shade: f32,
+    /// Color, times the shade.
+    tint: [3]f32,
+    /// Turn about its own x axis before the other: the top goes to the back.
+    lean: f32,
 };
 
 /// Limit for the constants of every shader.
-pub const push_size = 112;
+pub const push_size = 128;
 
 pub const MarkPush = extern struct { side: f32 };
 
@@ -45,14 +49,17 @@ pub const PicturePush = extern struct {
     pixel: f32 = 0,
     /// 1 if the picture is read as light and must be coded again.
     light: f32,
-    /// Shown as gray glass over the picture.
+    /// Shown over the picture, as gray glass.
     lids: cover.Lids = .open,
+    /// 1 to show them black.
+    black: f32 = 0,
 };
 
 pub const TheaterPush = extern struct {
     /// Eye position; tangent of half the vertical field.
     eye: [4]f32,
-    /// Camera axes; `right` has the aspect ratio in w.
+    /// Camera axes; `right` has the aspect ratio in w, and `up` and `ahead` the
+    /// red and green light of the cove lights.
     right: [4]f32,
     up: [4]f32,
     ahead: [4]f32,
@@ -63,5 +70,7 @@ pub const TheaterPush = extern struct {
     /// the coarsest level of the picture.
     more: [4]f32,
     lids: cover.Lids = .open,
-    unused: f32 = 0,
+    /// Light of the dark room, of the house lights, and of the strobe, and the
+    /// blue light of the cove lights.
+    lamps: [4]f32,
 };

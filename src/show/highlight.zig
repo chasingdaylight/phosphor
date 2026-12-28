@@ -23,12 +23,12 @@ pub const Language = enum {
 
 const blank = " \t\r";
 
-const Spans = struct {
+const SpanList = struct {
     arena: std.mem.Allocator,
     raw: []const u8,
     list: std.ArrayList(Span) = .empty,
 
-    fn add(spans: *Spans, part: []const u8, kind: Kind) error{OutOfMemory}!void {
+    fn add(spans: *SpanList, part: []const u8, kind: Kind) error{OutOfMemory}!void {
         if (part.len == 0) return;
         const start = @intFromPtr(part.ptr) - @intFromPtr(spans.raw.ptr);
         // A string part lacks its closing quote.
@@ -40,7 +40,7 @@ const Spans = struct {
 /// The parts in no particular order, in `arena`; what is between them is
 /// plain.
 pub fn line(arena: std.mem.Allocator, language: Language, raw: []const u8) error{OutOfMemory}![]const Span {
-    var spans: Spans = .{ .arena = arena, .raw = raw };
+    var spans: SpanList = .{ .arena = arena, .raw = raw };
     switch (language) {
         .show => try show(&spans),
         .model, .animation => try listing(&spans, language == .model),
@@ -48,7 +48,7 @@ pub fn line(arena: std.mem.Allocator, language: Language, raw: []const u8) error
     return spans.list.items;
 }
 
-fn show(spans: *Spans) error{OutOfMemory}!void {
+fn show(spans: *SpanList) error{OutOfMemory}!void {
     const raw = spans.raw;
     if (lex.commentAt(raw)) |at| try spans.add(raw[at..], .comment);
     const split = try lex.split(spans.arena, raw);
@@ -81,7 +81,7 @@ fn kindOf(word: []const u8, is_number: bool) Kind {
 
 /// For a model: a letter and three or four numbers. For an animation: the
 /// name of a frame. Both can begin with `set` lines.
-fn listing(spans: *Spans, numbers: bool) error{OutOfMemory}!void {
+fn listing(spans: *SpanList, numbers: bool) error{OutOfMemory}!void {
     const text = std.mem.trim(u8, spans.raw, blank);
     if (text.len == 0) return;
     if (text[0] == ';') return spans.add(text, .comment);

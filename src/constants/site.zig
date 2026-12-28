@@ -1,6 +1,6 @@
 //! The default site settings, for `../site/Settings.zig`: the Boonshoft
 //! Museum of Discovery in Dayton, Ohio, whose user files Phosphor was made
-//! with. The beam settings are in `display.zig`, those of the theater in
+//! with. The beam settings are in `beam.zig`, those of the theater in
 //! `theater.zig`.
 const Source = @import("../sky/catalogs/source.zig").Source;
 

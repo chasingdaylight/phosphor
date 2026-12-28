@@ -13,11 +13,11 @@ pub const Point = struct { x: f64, y: f64, begins: bool };
 
 /// The points of a letter, stroke by stroke. `x` is from its middle, `y` from
 /// its foot.
-pub const Points = struct {
+pub const PointReader = struct {
     words: std.mem.TokenIterator(u8, .scalar),
     begins: bool = true,
 
-    pub fn next(points: *Points) ?Point {
+    pub fn next(points: *PointReader) ?Point {
         while (points.words.next()) |word| {
             if (std.mem.eql(u8, word, pen_up)) {
                 points.begins = true;
@@ -36,7 +36,7 @@ fn number(word: []const u8) ?f64 {
 }
 
 /// None for a space or a character missing in the font.
-pub fn pointsOf(char: u8) Points {
+pub fn pointsOf(char: u8) PointReader {
     var lines = std.mem.tokenizeAny(u8, @embedFile("../data/letters.txt"), "\r\n");
     while (lines.next()) |line| {
         const code, const strokes = std.mem.cutScalar(u8, line, ' ') orelse continue;

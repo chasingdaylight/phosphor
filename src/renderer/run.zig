@@ -3,14 +3,14 @@
 //! word, the picture gets a separate window until another takes over. The
 //! panes of the operator window are not its concern.
 const std = @import("std");
-const Output = @import("Output.zig");
-const Outputs = @import("Outputs.zig");
+const PictureWindow = @import("PictureWindow.zig");
+const WindowSet = @import("WindowSet.zig");
 const WindowThread = @import("WindowThread.zig");
 const Renderer = @import("Renderer.zig");
 const timing = @import("../constants/frames.zig");
 const Sizes = @import("../constants/link.zig").Sizes;
 const View = @import("../gui/View.zig");
-const w = @import("../gui/win32/constants.zig");
+const w = @import("win32").everything;
 const Gpu = @import("../gpu/Gpu.zig");
 const Follower = @import("../link/Follower.zig");
 const Shapes = @import("../link/Shapes.zig");
@@ -30,9 +30,11 @@ const Drawing = struct {
     /// For message contents that nothing keeps.
     brief: *std.heap.ArenaAllocator,
     theater: Theater,
-    outputs: Outputs,
-    /// The window to show the outputs in; null once they are there.
-    wanted: w.Handle = null,
+    window_set: WindowSet,
+    /// The separate windows to have.
+    separate: View.Separate = .{},
+    /// The window to show the pictures in; null once they are there.
+    wanted: ?w.HWND = null,
     /// The process in charge.
     master: win32.Handle,
     /// The master is gone.
@@ -55,12 +57,18 @@ const Drawing = struct {
                 it.view = try reader.get(View, it.shapes);
                 it.stale = true;
             },
-            .theater => try it.theater.configure(it.gpa, try reader.get(Theater.Settings, it.shapes)),
+            .theater => {
+                const settings = try reader.get(Theater.Settings, it.shapes);
+                try it.theater.configure(it.gpa, settings);
+                try it.window_set.configure(it.gpa, settings);
+            },
+            .separate => it.separate = try reader.get(View.Separate, it.shapes),
             .visitor => it.theater.follow(try reader.get(Theater.Visitor, it.shapes)),
             .adopt => {
                 const master = win32.running(it.space.header.window) orelse return;
                 _ = win32.CloseHandle(it.master);
                 it.master = master;
+                try it.answer(.{ .separate = it.separate }, null);
                 try it.answer(.state, it.follower.stageNow());
             },
             .quit => it.leaves = true,
@@ -79,11 +87,24 @@ const Drawing = struct {
         _ = it.space.to_window.send(out.items);
     }
 
+    /// Opens and closes the separate windows as wished, by the operator window
+    /// or in themselves.
+    fn arrange(it: *Drawing, gpu: *Gpu) !void {
+        if (it.window_set.dropClosed(gpu)) {
+            it.separate = it.window_set.open();
+            try it.answer(.{ .separate = it.separate }, null);
+            // Without the operator window, the last one ends the picture.
+            if (it.alone and !it.separate.any()) it.leaves = true;
+        }
+        try it.window_set.arrange(gpu, it.separate, it.theater.visitor());
+    }
+
     /// False if nothing was shown.
-    fn show(it: *Drawing, renderer: *Renderer, room: *[Gpu.most_semaphores]Renderer.Target) Output.Error!bool {
-        const targets = try it.outputs.targets(&renderer.gpu, &it.view, room);
+    fn present(it: *Drawing, renderer: *Renderer, seconds: f64, room: *WindowSet.TargetRoom) !bool {
+        try it.arrange(&renderer.gpu);
+        const targets = try it.window_set.targets(&renderer.gpu, &it.view, &it.theater, seconds, room);
         if (targets.len == 0) return false;
-        return renderer.show(&.{ .stage = it.follower.stageNow(), .view = &it.view, .theater = &it.theater, .stale = it.stale }, targets);
+        return renderer.show(&.{ .stage = it.follower.stageNow(), .view = &it.view, .stale = it.stale }, targets);
     }
 };
 
@@ -105,33 +126,35 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
     defer follower.deinit();
     var brief: std.heap.ArenaAllocator = .init(gpa);
     defer brief.deinit();
-    try Output.begin();
-    var windows: WindowThread = .{};
-    try windows.begin(io);
-    defer windows.end();
-    var it: Drawing = .{ .outputs = .{ .windows = &windows }, .gpa = gpa, .space = space, .shapes = &shapes, .follower = &follower, .brief = &brief, .theater = try .init(gpa, .{}), .master = master };
+    try PictureWindow.begin();
+    var window_thread: WindowThread = .{};
+    try window_thread.begin(io);
+    defer window_thread.end();
+    var it: Drawing = .{ .window_set = try .init(gpa, io, &window_thread), .gpa = gpa, .space = space, .shapes = &shapes, .follower = &follower, .brief = &brief, .theater = try .init(gpa, .{}), .master = master };
     defer it.theater.deinit(gpa);
+    defer it.window_set.deinit(gpa);
     defer _ = win32.CloseHandle(it.master);
 
     var renderer = Renderer.init(gpa, io, size, true) catch |err| return it.answer(.{ .refused = @errorName(err) }, null);
     defer renderer.deinit();
-    defer it.outputs.close(&renderer.gpu);
+    defer it.window_set.close(&renderer.gpu);
     var room: std.ArrayList(u8) = .empty;
     defer room.deinit(gpa);
     var asked = false;
     var shown_at = std.Io.Clock.awake.now(io);
     var rate: f64 = 0;
-    var targets: [Gpu.most_semaphores]Renderer.Target = undefined;
-    while (!it.leaves and !it.outputs.closed()) {
+    var targets: WindowSet.TargetRoom = undefined;
+    var stepped_at = shown_at;
+    while (!it.leaves and !it.window_set.closed()) {
         while (try space.to_renderer.take(gpa, &room)) |bytes| try it.hear(bytes);
         if (it.wanted) |window| {
-            it.outputs.attach(&renderer.gpu, window);
+            it.window_set.attach(&renderer.gpu, window);
             it.wanted = null;
             it.alone = false;
             it.stale = true;
             try it.answer(.{ .ready = renderer.gpu.title() }, null);
         } else if (!it.alone and win32.hasEnded(it.master, 0)) {
-            if (!try it.outputs.standAlone(&renderer.gpu, &it.view)) return;
+            if (!try it.window_set.standAlone(&renderer.gpu, &it.view)) return;
             it.alone = true;
             it.stale = true;
         }
@@ -140,7 +163,9 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
         if (follower.late and !asked) try it.answer(.late, null);
         asked = follower.late;
         _ = header.beats.fetchAdd(1, .monotonic);
-        const shown = it.show(&renderer, &targets) catch |err| {
+        const step = @as(f64, @floatFromInt(stepped_at.durationTo(now).toNanoseconds())) / std.time.ns_per_s;
+        stepped_at = now;
+        const shown = it.present(&renderer, step, &targets) catch |err| {
             // The window and its surfaces went just before its process.
             if (!it.alone and win32.hasEnded(it.master, timing.end_wait)) continue;
             try it.answer(.{ .refused = @errorName(err) }, null);

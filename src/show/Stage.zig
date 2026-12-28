@@ -10,8 +10,10 @@ const orient = @import("attitude.zig");
 const Sky = @import("../sky/Sky.zig");
 const motion = @import("motion.zig");
 const Cover = @import("Cover.zig");
+const CoveLights = @import("CoveLights.zig");
+const Strobe = @import("Strobe.zig");
 const Tour = @import("Tour.zig");
-const touring = @import("tours.zig");
+const touring = @import("touring.zig");
 const resetting = @import("reset.zig");
 const changes = @import("change.zig");
 
@@ -61,6 +63,10 @@ sky: Sky = .{},
 sky_date: ?f64 = null,
 now: f64 = 0,
 cover: Cover = .{},
+/// The white house lights, on or off. They outshine the cove lights.
+house: bool = false,
+cove: CoveLights = .{},
+strobe: Strobe = .{},
 /// The projector beam.
 beam_on: bool = true,
 date_step: ?DateStep = null,
@@ -134,6 +140,18 @@ fn remove(stage: *Stage, index: u32) void {
 /// The Julian date of the show.
 pub fn date(stage: *const Stage) f64 {
     return stage.bodies.items[observer].values.get(.date)[0];
+}
+
+/// Advances the things in the theater, which follow operator time.
+pub fn advanceRoom(stage: *Stage, seconds: f64) void {
+    stage.cover.advance(seconds);
+    stage.cove.advance(seconds);
+    stage.strobe.advance(seconds);
+}
+
+/// Whether any of them changes now.
+pub fn roomChanges(stage: *const Stage) bool {
+    return stage.cover.moving() or stage.cove.fading or stage.strobe.age != null;
 }
 
 /// Overall brightness, 0 to 1; 0 with the beam off.

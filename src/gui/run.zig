@@ -1,6 +1,6 @@
 //! Opens the window and runs it until closed.
 const std = @import("std");
-const w = @import("win32/constants.zig");
+const w = @import("win32").everything;
 const AboutDialog = @import("AboutDialog.zig");
 const App = @import("App.zig");
 const OpenEditors = @import("OpenEditors.zig");
@@ -9,11 +9,12 @@ const Form = @import("Form.zig");
 const Frames = @import("Frames.zig");
 const View = @import("View.zig");
 const Window = @import("Window.zig");
+const menu = @import("menu.zig");
 const constellation_page = @import("constellation_page.zig");
 const cli = @import("../cli/gui.zig");
 const dials = @import("../constants/dials.zig");
 const shot_step = @import("../constants/frames.zig").shot_step;
-const links = @import("../constants/links.zig");
+const web_pages = @import("../constants/web_pages.zig");
 const Rows = @import("../cli/frames.zig").Rows;
 const History = @import("../console/History.zig");
 const Buffer = @import("../gpu/Buffer.zig");
@@ -81,14 +82,16 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     const linked = options.gpu and try findRenderer(&link, &app, window.handle);
     if (!linked) {
         app.player.stage.record = null;
-        app.renderer = .{ .state = .no_gpu };
-        app.fallback = .{ .table = .init(options.look) };
+        app.renderer = .no_gpu;
+        app.fallback = .init(options.look);
     }
     if (linked) window.useGpu() catch |err| try app.console.say(.problem, try app.console.arena.allocator().print("The GPU cannot show the panes ({t}): they may lag.", .{err}));
     var frames: Frames = .init(io, &app, &window, if (linked) &link else null);
     defer frames.deinit();
     frames.goOnWaiting();
     defer window.waiting = null;
+    // As the menu shows it.
+    var marked: View.Separate = .{};
     while (true) {
         if (window.closed or app.console.ended) {
             if (try editors.leave()) break;
@@ -97,7 +100,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
             try app.console.say(.problem, "A file being edited is not saved.");
         }
         const events = window.poll();
-        app.dial_share = if (window.held[w.key.shift]) dials.fine else if (window.held[w.key.control]) dials.coarse else 1;
+        app.dial_share = if (window.held[@backingInt(w.VK_SHIFT)]) dials.fine else if (window.held[@backingInt(w.VK_CONTROL)]) dials.coarse else 1;
         for (events) |event| {
             switch (event) {
                 .cut, .copy => try copy(gpa, &window, &app, event == .cut),
@@ -113,7 +116,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .select_all => try app.handle(.select_all),
                     .full_dome => app.toggleFull(.dome),
                     .full_audience => app.toggleFull(.audience),
-                    .documentation => try Form.browse(arena, window.handle, links.documentation),
+                    .separate_dome => try toggleSeparate(&app, .dome),
+                    .separate_audience => try toggleSeparate(&app, .audience),
+                    .documentation => try Form.browse(arena, window.handle, web_pages.documentation),
                     .constellations => try constellation_page.open(arena, io, &app, window.handle),
                     .statistics => try statistics.open(window.handle, window.scale(), &.{
                         .stars = try library.starTable(),
@@ -133,24 +138,36 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         try about.update(arena);
         try statistics.update();
         if ((app.full != .none) != (window.before != null)) window.toggleFull();
+        if (!std.meta.eql(app.separate, marked)) {
+            marked = app.separate;
+            menu.check(window.bar, .separate_dome, marked.dome);
+            menu.check(window.bar, .separate_audience, marked.audience);
+        }
         try editors.update(&window, &app, frames.takePassed());
         try frames.next();
     }
 }
 
+/// Opens a window with one picture, or closes it.
+fn toggleSeparate(app: *App, picture: View.Picture) error{OutOfMemory}!void {
+    if (app.fallback != null) return app.console.say(.problem, "A separate window needs the renderer, and so Vulkan 1.3.");
+    app.separate.toggle(picture);
+}
+
 /// Finds the renderer or starts it. One that belongs to another window or is
 /// unusable is ended only if the operator agrees. False if there is none.
-fn findRenderer(link: *Link, app: *App, window: w.Handle) !bool {
+fn findRenderer(link: *Link, app: *App, window: ?w.HWND) !bool {
     const question = switch (try link.begin(app.player)) {
         .nothing => return true,
         .orphan => {
+            app.separate = link.separate orelse .{};
             try app.console.say(.answer, "The renderer was still running after its window had gone, and goes on here. `reset` clears the dome.");
             return true;
         },
-        .taken => w.wide("Another Phosphor window is using the renderer, and there can be only one.\n\nEnd it and begin a new one for this window? The other window then has no picture."),
-        .strange => w.wide("A renderer of Phosphor is running, but this window cannot connect to it.\n\nEnd it and begin a new one?"),
+        .taken => w.L("Another Phosphor window is using the renderer, and there can be only one.\n\nEnd it and begin a new one for this window? The other window then has no picture."),
+        .strange => w.L("A renderer of Phosphor is running, but this window cannot connect to it.\n\nEnd it and begin a new one?"),
     };
-    if (win32.ask(window, w.wide("Phosphor"), question)) {
+    if (win32.ask(window, w.L("Phosphor"), question)) {
         if (try link.replace()) return true;
         try app.console.say(.problem, "The renderer that is running cannot be replaced. Close the other Phosphor windows and start again.");
     }
@@ -191,8 +208,8 @@ fn leaveConsole() void {
 fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options: cli.Options) !void {
     var renderer: ?Renderer = if (options.gpu) startRenderer(gpa, io, app, options.dome) else null;
     defer if (renderer) |*it| it.deinit();
-    if (renderer == null) app.fallback = .{ .table = .init(options.look) };
-    app.renderer = if (renderer == null) .{ .state = .no_gpu } else .{ .state = .draws, .rate = @round(1.0 / shot_step) };
+    if (renderer == null) app.fallback = .init(options.look);
+    app.renderer = if (renderer == null) .no_gpu else .draws;
     try app.resize(shot.width, shot.height, 1);
     var step: usize = 0;
     while (@as(f64, @floatFromInt(step)) * shot_step < shot.at) : (step += 1) try app.advance(shot_step);
@@ -214,13 +231,14 @@ fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options:
     const canvas = try app.draw() orelse return;
     if (renderer) |*it| {
         const view = app.view();
-        var frame: Renderer.Frame = .{ .stage = &app.player.stage, .view = &view, .theater = &app.theater, .stale = true };
+        var frame: Renderer.Frame = .{ .stage = &app.player.stage, .view = &view, .stale = true };
         for (std.enums.values(View.Picture)) |picture| {
             const box = view.box(picture) orelse continue;
-            try it.shoot(&frame, picture, &back, @intCast(box.width), @intCast(box.height));
+            try it.shoot(&frame, &.{ .picture = picture, .width = @intCast(box.width), .height = @intCast(box.height), .theater = &app.theater }, &back);
             canvas.put(box, back.bytes[0..@intCast(box.width * box.height * 4)]);
             frame.stale = false;
         }
+        if (app.full == .none) app.screen.?.writeClocks();
     }
     var file = try std.Io.Dir.cwd().createFile(io, shot.file, .{});
     defer file.close(io);
