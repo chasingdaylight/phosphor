@@ -81,8 +81,8 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     var top: i32 = margin;
     for (rows) |row| {
         const field_id: usize = @backingInt(row.field);
-        const taken: i32 = if (row.kind == .folder or row.kind == .port) button_width + 8 else 0;
-        const room = width - 2 * margin - label_width - taken;
+        const button_space: i32 = if (row.kind == .folder or row.kind == .port) button_width + 8 else 0;
+        const box_width = width - 2 * margin - label_width - button_space;
         _ = try form.child(arena, "STATIC", row.label, 0, .{ margin, top + 3, label_width, box_height }, 0);
         // Values set by the command line or the environment are read-only.
         const fixed = site.overridden.contains(row.field);
@@ -90,9 +90,9 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
         const box = if (row.kind == .zone or row.kind == .port)
             // The height includes the open list.
-            try form.child(arena, "COMBOBOX", "", extra.style.editable_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
+            try form.child(arena, "COMBOBOX", "", extra.style.editable_choice | locked, .{ margin + label_width, top, box_width, 14 * box_height }, id_field + field_id)
         else
-            try form.child(arena, "EDIT", text, extra.style.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id);
+            try form.child(arena, "EDIT", text, extra.style.edit | locked, .{ margin + label_width, top, box_width, box_height }, id_field + field_id);
         dialog.boxes.set(row.field, box);
         if (row.kind == .zone) {
             try fill(arena, box, &[_][]const u8{follow_system}, "");
@@ -120,15 +120,15 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     });
     form.status = try form.child(arena, "STATIC", note, 0, .{ margin, top, width - 2 * margin, note_height }, 0);
     top += note_height + 8;
-    _ = try form.addAnswers(arena, width - margin, top, "OK");
+    _ = try form.addOkCancel(arena, width - margin, top, "OK");
     form.show(dialog.boxes.get(.site));
 }
 
 /// Lists all names and puts `text` in the field.
 fn fill(arena: std.mem.Allocator, box: ?w.HWND, names: anytype, text: []const u8) error{OutOfMemory}!void {
     for (names) |name| {
-        const words = try Form.wideOf(arena, name);
-        _ = w.SendMessageW(box, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
+        const wide_name = try Form.wideOf(arena, name);
+        _ = w.SendMessageW(box, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(wide_name.ptr)));
     }
     _ = w.SetWindowTextW(box, try Form.wideOf(arena, text));
 }
@@ -154,27 +154,27 @@ fn lock(site: *const Site, field: Field) u32 {
 
 /// Puts the input into `settings`. If something is invalid, tells the
 /// operator, changes nothing, and returns false.
-pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
+pub fn readInput(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
     var values: std.EnumArray(Field, ?[]const u8) = .initFill(null);
     for (rows) |row| {
         const box = dialog.boxes.get(row.field);
         if (w.IsWindowEnabled(box) == 0) continue;
         const entered = try Form.textOf(arena, box);
-        const system = row.field == .time_zone and (Site.followsSystem(entered) or std.ascii.eqlIgnoreCase(entered, follow_system));
-        const none = row.field == .dialbox_port and std.ascii.eqlIgnoreCase(entered, no_port_label);
-        const text = if (system) comptime Field.defaultValue(.time_zone) else if (none) "" else entered;
+        const follows_system = row.field == .time_zone and (Site.followsSystem(entered) or std.ascii.eqlIgnoreCase(entered, follow_system));
+        const no_port = row.field == .dialbox_port and std.ascii.eqlIgnoreCase(entered, no_port_label);
+        const text = if (follows_system) comptime Field.defaultValue(.time_zone) else if (no_port) "" else entered;
         values.set(row.field, text);
         if (text.len == 0) continue;
         switch (row.field) {
             .site => {},
             .defocus_core, .defocus_penumbra, .defocus_share => if (Site.readDefocus(row.field, text) == null) return dialog.form.rejectInput(box, switch (row.field) {
-                .defocus_core => comptime rangeWords(beam_constants.defocus.core_range, 1),
-                .defocus_penumbra => comptime rangeWords(beam_constants.defocus.penumbra_range, 1),
-                else => comptime rangeWords(beam_constants.defocus.share_range, 100),
+                .defocus_core => comptime rangeMessage(beam_constants.defocus.core_range, 1),
+                .defocus_penumbra => comptime rangeMessage(beam_constants.defocus.penumbra_range, 1),
+                else => comptime rangeMessage(beam_constants.defocus.share_range, 100),
             }),
-            .scrollback => if (Site.readScrollback(text) == null) return dialog.form.rejectInput(box, comptime rangeWords(scrollback.range, 1)),
+            .scrollback => if (Site.readScrollback(text) == null) return dialog.form.rejectInput(box, comptime rangeMessage(scrollback.range, 1)),
             .latitude, .longitude => if (Site.readPlace(row.field, text) == null) return dialog.form.rejectInput(box, "That is not a latitude or longitude; write 40:46:00 or -111.88."),
-            .time_zone => if (!system and try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),
+            .time_zone => if (!follows_system and try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),
             .dsuser, .ad => {
                 // The box for the user files comes first.
                 const path = if (row.field == .dsuser) text else try Site.resolvePath(arena, text, try dialog.dsuser(arena));
@@ -190,14 +190,14 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
     var list: std.ArrayList(Alias) = .empty;
     var lines = std.mem.tokenizeAny(u8, try Form.textOf(arena, dialog.aliases), "\r\n");
     while (lines.next()) |line| {
-        const words = std.mem.trim(u8, line, " \t");
-        if (words.len == 0) continue;
-        const gap = std.mem.findAny(u8, words, " \t") orelse words.len;
-        const alias: Alias = .{ .name = words[0..gap], .folder = std.mem.trim(u8, words[gap..], " \t") };
+        const trimmed = std.mem.trim(u8, line, " \t");
+        if (trimmed.len == 0) continue;
+        const gap = std.mem.findAny(u8, trimmed, " \t") orelse trimmed.len;
+        const alias: Alias = .{ .name = trimmed[0..gap], .folder = std.mem.trim(u8, trimmed[gap..], " \t") };
         if (!Settings.isAlias(alias.name, alias.folder)) return dialog.form.rejectInput(dialog.aliases, "An alias is a name and a whole path, such as obj /dsuser/shows/objects.");
         try list.append(arena, alias);
     }
-    if (!try dialog.stars.take(&dialog.form, io, settings)) return false;
+    if (!try dialog.stars.readInput(&dialog.form, io, settings)) return false;
     for (std.enums.values(Field)) |field| if (values.get(field)) |text| try settings.set(field.variable(), text);
     try settings.setAliases(list.items);
     return true;
@@ -209,7 +209,7 @@ fn dsuser(dialog: *const SettingsDialog, arena: std.mem.Allocator) error{OutOfMe
     return if (text.len > 0) text else comptime Field.defaultValue(.dsuser);
 }
 
-fn rangeWords(comptime range: anytype, comptime times: comptime_int) [:0]const u8 {
+fn rangeMessage(comptime range: anytype, comptime times: comptime_int) [:0]const u8 {
     return std.fmt.comptimePrint("That must be a number from {d} to {d}.", .{ range[0] * times, range[1] * times });
 }
 

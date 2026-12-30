@@ -15,19 +15,19 @@ pub fn deinit(editors: *OpenEditors) void {
     editors.open.deinit(editors.gpa);
 }
 
-fn start(editors: *OpenEditors, window: *const Window, app: *App, file: []const u8) error{OutOfMemory}!void {
+fn openFile(editors: *OpenEditors, window: *const Window, app: *App, file: []const u8) error{OutOfMemory}!void {
     for (editors.open.items) |editor| {
         if (std.ascii.eqlIgnoreCase(editor.document.file, file)) return editor.raise();
     }
     try editors.open.ensureUnusedCapacity(editors.gpa, 1);
     const editor = Editor.open(editors.gpa, editors.io, file, window.handle, window.scale()) catch |err| {
-        const words = switch (err) {
+        const reason = switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.FileTooBig => "the file is too big to edit",
             error.CannotRead => "the file cannot be read",
             error.WindowSystem => "the system has no window for it",
         };
-        return app.console.appendOutput(.problem, words);
+        return app.console.appendOutput(.problem, reason);
     };
     editors.open.appendAssumeCapacity(editor);
 }
@@ -36,7 +36,7 @@ fn start(editors: *OpenEditors, window: *const Window, app: *App, file: []const 
 pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: f64) error{OutOfMemory}!void {
     if (app.console.edit_file) |file| {
         app.console.edit_file = null;
-        try editors.start(window, app, file);
+        try editors.openFile(window, app, file);
     }
     var index: usize = 0;
     while (index < editors.open.items.len) {
@@ -44,9 +44,9 @@ pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: 
         if (try editor.step(app.player, seconds)) {
             try app.player.library.markEdited(editor.document.file);
             try app.console.appendOutput(.answer, try app.console.arena.allocator().print("Saved {s}; load it again to see it.", .{editor.document.file}));
-            app.touched = true;
+            app.panes_need_redraw = true;
         }
-        if (editor.done) {
+        if (editor.should_close) {
             _ = editors.open.orderedRemove(index);
             editor.deinit();
         } else index += 1;
@@ -55,10 +55,10 @@ pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: 
 
 /// Call before the program ends. False if a file is not saved; the operator
 /// is then asked about it.
-pub fn leave(editors: *OpenEditors) error{OutOfMemory}!bool {
+pub fn closeAll(editors: *OpenEditors) error{OutOfMemory}!bool {
     for (editors.open.items) |editor| {
-        try editor.leave();
-        if (!editor.done) return false;
+        try editor.requestClose();
+        if (!editor.should_close) return false;
     }
     return true;
 }

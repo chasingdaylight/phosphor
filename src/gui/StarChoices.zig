@@ -3,7 +3,7 @@
 const std = @import("std");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
-const file_dialog = @import("folder_dialog.zig");
+const folder_dialog = @import("folder_dialog.zig");
 const Form = @import("Form.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
@@ -31,8 +31,8 @@ const line_height = 30;
 pub const height = 26 + sources.len * line_height + 6;
 
 arena: std.mem.Allocator = undefined,
-marks: Handles = .initFill(null),
-boxes: Handles = .initFill(null),
+radio_buttons: Handles = .initFill(null),
+file_boxes: Handles = .initFill(null),
 /// Where each download is kept; null for nowhere.
 files: std.EnumArray(Source, ?[]const u8) = .initFill(null),
 mirrors: std.EnumArray(Source, []const []const u8) = .initFill(&.{}),
@@ -42,16 +42,16 @@ download: ?Download = null,
 pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, environ: *const std.process.Environ.Map, settings: *const Settings, site: *const Site, left: i32, first: i32, width: i32) error{ OutOfMemory, WindowSystem }!void {
     choices.* = .{ .arena = arena };
     _ = try form.child(arena, "STATIC", "The stars; those that are not built in are downloaded, each under its own terms:", 0, .{ left, first, width, Form.box_height }, 0);
-    const lines = first + 26;
+    const rows_top = first + 26;
     const locked: u32 = if (site.overridden.contains(.stars)) extra.style.disabled else 0;
     // The radio buttons come first, to be one group for the keys.
     for (sources, 0..) |source, i| {
-        const top = lines + @as(i32, @intCast(i)) * line_height;
+        const top = rows_top + @as(i32, @intCast(i)) * line_height;
         const group: u32 = if (i == 0) extra.style.group | extra.style.tab_stop else 0;
-        choices.marks.set(source, try form.child(arena, "BUTTON", "", extra.style.radio | group | locked, .{ left, top + 3, mark_width, 18 }, id_choice + i));
+        choices.radio_buttons.set(source, try form.child(arena, "BUTTON", "", extra.style.radio | group | locked, .{ left, top + 3, mark_width, 18 }, id_choice + i));
     }
     for (sources, 0..) |source, i| {
-        const top = lines + @as(i32, @intCast(i)) * line_height;
+        const top = rows_top + @as(i32, @intCast(i)) * line_height;
         const terms = source.terms();
         const label = if (terms.len > 0) try arena.print("{s} ({s})", .{ source.title(), terms }) else source.title();
         const group: u32 = if (i == 0) extra.style.group else 0;
@@ -64,13 +64,13 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
         choices.mirrors.set(source, try settings.mirrors(arena, source));
         const fixed: u32 = if (site.overridden.contains(field)) extra.style.disabled else 0;
         const text = if (fixed != 0) site.values.get(field) else settings.get(field.variable()) orelse "";
-        const box = left + mark_width + label_width;
-        const buttons = left + width - 2 * Form.button_width - gap;
-        choices.boxes.set(source, try form.child(arena, "EDIT", text, extra.style.edit | fixed, .{ box, top, buttons - gap - box, Form.box_height }, 0));
-        _ = try form.child(arena, "BUTTON", "Browse...", extra.style.tab_stop | fixed, .{ buttons, top, Form.button_width, Form.box_height }, id_browse + i);
-        _ = try form.child(arena, "BUTTON", "Download", extra.style.tab_stop | fixed, .{ buttons + Form.button_width + gap, top, Form.button_width, Form.box_height }, id_download + i);
+        const box_left = left + mark_width + label_width;
+        const buttons_left = left + width - 2 * Form.button_width - gap;
+        choices.file_boxes.set(source, try form.child(arena, "EDIT", text, extra.style.edit | fixed, .{ box_left, top, buttons_left - gap - box_left, Form.box_height }, 0));
+        _ = try form.child(arena, "BUTTON", "Browse...", extra.style.tab_stop | fixed, .{ buttons_left, top, Form.button_width, Form.box_height }, id_browse + i);
+        _ = try form.child(arena, "BUTTON", "Download", extra.style.tab_stop | fixed, .{ buttons_left + Form.button_width + gap, top, Form.button_width, Form.box_height }, id_download + i);
     }
-    choices.mark(site.stars.source);
+    choices.selectSource(site.stars.source);
 }
 
 /// Call before the form is closed.
@@ -79,29 +79,29 @@ pub fn close(choices: *StarChoices) void {
     choices.download = null;
 }
 
-fn mark(choices: *StarChoices, chosen: Source) void {
-    for (sources) |source| _ = w.SendMessageW(choices.marks.get(source), w.BM_SETCHECK, @intFromBool(source == chosen), 0);
+fn selectSource(choices: *StarChoices, chosen: Source) void {
+    for (sources) |source| _ = w.SendMessageW(choices.radio_buttons.get(source), w.BM_SETCHECK, @intFromBool(source == chosen), 0);
 }
 
-fn marked(choices: *const StarChoices) Source {
+fn selectedSource(choices: *const StarChoices) Source {
     return for (sources) |source| {
-        if (w.SendMessageW(choices.marks.get(source), w.BM_GETCHECK, 0, 0) != 0) break source;
+        if (w.SendMessageW(choices.radio_buttons.get(source), w.BM_GETCHECK, 0, 0) != 0) break source;
     } else .sao;
 }
 
 /// Puts the choice into `settings`. If a file is missing, tells the operator,
 /// changes nothing, and returns false.
-pub fn take(choices: *StarChoices, form: *Form, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
+pub fn readInput(choices: *StarChoices, form: *Form, io: std.Io, settings: *Settings) error{OutOfMemory}!bool {
     if (choices.download != null) return form.rejectInput(null, "Wait for the download, or press Cancel to give it up.");
-    const chosen = choices.marked();
-    const box = choices.boxes.get(chosen);
+    const chosen = choices.selectedSource();
+    const box = choices.file_boxes.get(chosen);
     if (box != null and w.IsWindowEnabled(box) != 0) {
         std.Io.Dir.cwd().access(io, try Form.textOf(choices.arena, box), .{}) catch return form.rejectInput(box, "There is no such file of stars; choose one, or press Download.");
     }
-    if (w.IsWindowEnabled(choices.marks.get(chosen)) != 0) try settings.set(Settings.Field.variable(.stars), @tagName(chosen));
+    if (w.IsWindowEnabled(choices.radio_buttons.get(chosen)) != 0) try settings.set(Settings.Field.variable(.stars), @tagName(chosen));
     for (sources) |source| {
         const field = Settings.starFile(source) orelse continue;
-        const it = choices.boxes.get(source);
+        const it = choices.file_boxes.get(source);
         if (w.IsWindowEnabled(it) != 0) try settings.set(field.variable(), try Form.textOf(choices.arena, it));
     }
     return true;
@@ -111,14 +111,14 @@ pub fn press(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std
     if (button < id_choice or button >= id_download + sources.len) return;
     const source = sources[@min((button - id_choice) % 20, sources.len - 1)];
     switch (button - (button - id_choice) % 20) {
-        id_label => if (w.IsWindowEnabled(choices.marks.get(source)) != 0) choices.mark(source),
-        id_browse => if (file_dialog.chooseFile(form.handle, choices.boxes.get(source))) choices.mark(source),
-        id_download => choices.begin(form, gpa, io, source),
+        id_label => if (w.IsWindowEnabled(choices.radio_buttons.get(source)) != 0) choices.selectSource(source),
+        id_browse => if (folder_dialog.chooseFile(form.handle, choices.file_boxes.get(source))) choices.selectSource(source),
+        id_download => choices.startDownload(form, gpa, io, source),
         else => {},
     }
 }
 
-fn begin(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std.Io, source: Source) void {
+fn startDownload(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io: std.Io, source: Source) void {
     if (choices.download != null) return form.setStatus("One at a time: another download is running.");
     const file = choices.files.get(source) orelse return form.setStatus("There is no place to keep it.");
     choices.download = .{ .gpa = gpa, .io = io };
@@ -134,22 +134,22 @@ pub fn update(choices: *StarChoices, form: *Form) error{OutOfMemory}!void {
     const source = download.source;
     var buffer: [400]u8 = undefined;
     const state = download.state.load(.acquire);
-    const words = switch (state) {
+    const status = switch (state) {
         .idle => return,
         .running => running: {
             const list = choices.mirrors.get(source);
-            const at = @min(download.mirror.load(.monotonic), list.len - 1);
+            const mirror_index = @min(download.mirror.load(.monotonic), list.len - 1);
             const megabytes = @as(f64, @floatFromInt(download.received.load(.monotonic))) / 1e6;
-            break :running std.mem.printSentinel(&buffer, "{s}: {d:.1} MB from {s} (server {d} of {d})", .{ source.title(), megabytes, hostOf(list[at]), at + 1, list.len }, 0);
+            break :running std.mem.printSentinel(&buffer, "{s}: {d:.1} MB from {s} (server {d} of {d})", .{ source.title(), megabytes, hostOf(list[mirror_index]), mirror_index + 1, list.len }, 0);
         },
         .done => std.mem.printSentinel(&buffer, "{s} is downloaded. Press OK to use it.", .{source.title()}, 0),
         .failed => std.mem.printSentinel(&buffer, "No server sent {s}; the last one: {s}.", .{ source.title(), if (download.problem) |problem| @errorName(problem) else "there is none" }, 0),
     } catch return;
-    form.setStatus(words);
+    form.setStatus(status);
     if (state == .running) return;
     if (state == .done) {
-        _ = w.SetWindowTextW(choices.boxes.get(source), try Form.wideOf(choices.arena, download.file));
-        if (w.IsWindowEnabled(choices.marks.get(source)) != 0) choices.mark(source);
+        _ = w.SetWindowTextW(choices.file_boxes.get(source), try Form.wideOf(choices.arena, download.file));
+        if (w.IsWindowEnabled(choices.radio_buttons.get(source)) != 0) choices.selectSource(source);
     }
     choices.close();
 }

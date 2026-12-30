@@ -12,8 +12,8 @@ arena: std.mem.Allocator,
 file: []const u8,
 /// The file as last read or written; null if there is none yet.
 bytes: ?[]const u8 = null,
-coding: enum { utf8, latin } = .utf8,
-ending: enum { lf, crlf } = .lf,
+encoding: enum { utf8, latin } = .utf8,
+line_ending: enum { lf, crlf } = .lf,
 /// The file had both kinds of line end.
 mixed: bool = false,
 
@@ -21,10 +21,10 @@ pub fn open(arena: std.mem.Allocator, io: std.Io, file: []const u8) Error!Docume
     var document: Document = .{ .arena = arena, .file = try arena.dupe(u8, file) };
     document.bytes = try document.read(io);
     const bytes = document.bytes orelse return document;
-    if (!std.unicode.utf8ValidateSlice(bytes)) document.coding = .latin;
+    if (!std.unicode.utf8ValidateSlice(bytes)) document.encoding = .latin;
     const lines = std.mem.count(u8, bytes, "\n");
     const pairs = std.mem.count(u8, bytes, "\r\n");
-    if (pairs * 2 > lines) document.ending = .crlf;
+    if (pairs * 2 > lines) document.line_ending = .crlf;
     document.mixed = (pairs > 0 and pairs < lines) or std.mem.count(u8, bytes, "\r") > pairs;
     return document;
 }
@@ -40,19 +40,19 @@ fn read(document: *const Document, io: std.Io) Error!?[]const u8 {
 }
 
 /// The text for the editor: each line ends in a CR.
-pub fn shown(document: *const Document) error{OutOfMemory}![:0]const u16 {
+pub fn editorText(document: *const Document) error{OutOfMemory}![:0]const u16 {
     const arena = document.arena;
     const bytes = document.bytes orelse "";
-    const wide = switch (document.coding) {
+    const wide = switch (document.encoding) {
         .utf8 => std.unicode.utf8ToUtf16LeAlloc(arena, bytes) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             // Checked in `open`.
             error.InvalidUtf8 => unreachable,
         },
         .latin => latin: {
-            const made = try arena.alloc(u16, bytes.len);
-            for (made, bytes) |*char, byte| char.* = byte;
-            break :latin made;
+            const converted = try arena.alloc(u16, bytes.len);
+            for (converted, bytes) |*char, byte| char.* = byte;
+            break :latin converted;
         },
     };
     var text: std.ArrayList(u16) = .empty;
@@ -72,7 +72,7 @@ pub const Save = union(enum) {
     failed: anyerror,
 };
 
-/// `text` is in the format of `shown`. Without `force`, a file that another
+/// `text` is in the format of `editorText`. Without `force`, a file that another
 /// program changed is left alone.
 pub fn save(document: *Document, io: std.Io, text: []const u16, force: bool) error{OutOfMemory}!Save {
     const arena = document.arena;
@@ -81,30 +81,30 @@ pub fn save(document: *Document, io: std.Io, text: []const u16, force: bool) err
     for (text) |char| {
         if (char == '\r') {
             line += 1;
-            if (document.ending == .crlf) try wide.append(arena, '\r');
+            if (document.line_ending == .crlf) try wide.append(arena, '\r');
             try wide.append(arena, '\n');
             continue;
         }
-        if (document.coding == .latin and char > 0xff) return .{ .foreign = line };
+        if (document.encoding == .latin and char > 0xff) return .{ .foreign = line };
         try wide.append(arena, char);
     }
-    const bytes = switch (document.coding) {
+    const bytes = switch (document.encoding) {
         .utf8 => std.unicode.utf16LeToUtf8Alloc(arena, wide.items) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return .{ .failed = error.BrokenCharacter },
         },
         .latin => latin: {
-            const made = try arena.alloc(u8, wide.items.len);
-            for (made, wide.items) |*byte, char| byte.* = @intCast(char);
-            break :latin made;
+            const converted = try arena.alloc(u8, wide.items.len);
+            for (converted, wide.items) |*byte, char| byte.* = @intCast(char);
+            break :latin converted;
         },
     };
     if (!force) {
-        const now = document.read(io) catch |err| switch (err) {
+        const on_disk = document.read(io) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return .{ .failed = err },
         };
-        const same = if (now) |it| std.mem.eql(u8, it, document.bytes orelse return .differs) else document.bytes == null;
+        const same = if (on_disk) |it| std.mem.eql(u8, it, document.bytes orelse return .differs) else document.bytes == null;
         if (!same) return .differs;
     }
     files.save(io, document.file, bytes, .expect) catch |err| return .{ .failed = err };

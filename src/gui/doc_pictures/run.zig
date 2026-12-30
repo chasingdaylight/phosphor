@@ -8,7 +8,7 @@ const Preferences = @import("../Preferences.zig");
 const Session = @import("Session.zig");
 const capture = @import("capture.zig");
 const dark = @import("../win32/dark.zig");
-const printWelcome = @import("../run.zig").greet;
+const printWelcome = @import("../run.zig").printWelcome;
 const help_pages = @import("../help_pages.zig");
 const show_window = @import("../win32/show.zig");
 const svg_file = @import("svg_file.zig");
@@ -90,7 +90,7 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     var session: Session = .{ .gpa = gpa, .arena = arena, .io = io, .app = &app, .renderer = &renderer, .preferences = &preferences, .site = &site, .environ = &environ, .owner = owner, .work = work, .work_path = work_path };
     defer session.readback.deinit(&renderer.gpu);
     try app.resize(doc_pictures_constants.window_width, doc_pictures_constants.window_height, 1);
-    _ = try app.past.submit(.{ .text = .{ .name = scene_name, .bytes = scene } });
+    _ = try app.show_history.submit(.{ .text = .{ .name = scene_name, .bytes = scene } });
     try session.playTo(doc_pictures_constants.window_at);
 
     var pictures: std.ArrayList(help_pages.Picture) = .empty;

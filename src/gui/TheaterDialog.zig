@@ -13,7 +13,7 @@ const TheaterDialog = @This();
 
 const Number = Settings.Number;
 
-const id_usual = 100;
+const id_defaults = 100;
 const id_cove = 101;
 
 /// The slider moves by `step`; the box takes any number.
@@ -61,12 +61,12 @@ const Row = struct {
     slider: ?w.HWND = null,
     box: ?w.HWND = null,
     /// As last seen, to detect changes by the operator.
-    place: isize = 0,
+    slider_position: isize = 0,
     text: [32]u16 = undefined,
     length: usize = 0,
 
     /// True if the text changed since the last call.
-    fn look(row: *Row) bool {
+    fn textChanged(row: *Row) bool {
         var text: [32]u16 = undefined;
         const length: usize = @intCast(@max(w.GetWindowTextW(row.box, @ptrCast(&text), text.len), 0));
         if (std.mem.eql(u16, text[0..length], row.text[0..row.length])) return false;
@@ -77,9 +77,9 @@ const Row = struct {
 
     fn write(row: *Row, value: f64) void {
         var buffer: [32]u8 = undefined;
-        const words = std.mem.printSentinel(&buffer, "{d}", .{value}, 0) catch return;
-        _ = w.SetWindowTextA(row.box, words);
-        _ = row.look();
+        const text = std.mem.printSentinel(&buffer, "{d}", .{value}, 0) catch return;
+        _ = w.SetWindowTextA(row.box, text);
+        _ = row.textChanged();
     }
 
     fn read(row: *const Row, number: Number) ?f64 {
@@ -88,9 +88,9 @@ const Row = struct {
         return number.read(std.mem.trim(u8, buffer[0..row.length], " \t"));
     }
 
-    fn slide(row: *Row, value: f64, step: f64) void {
-        _ = w.SendMessageW(row.slider, w.TBM_SETPOS, 1, placeOf(value, step));
-        row.place = w.SendMessageW(row.slider, extra.slider_position, 0, 0);
+    fn setSlider(row: *Row, value: f64, step: f64) void {
+        _ = w.SendMessageW(row.slider, w.TBM_SETPOS, 1, sliderPosition(value, step));
+        row.slider_position = w.SendMessageW(row.slider, extra.slider_position, 0, 0);
     }
 };
 
@@ -102,10 +102,10 @@ sync_dropframe: ?w.HWND = null,
 /// The status line about what is saved.
 note: [:0]const u8 = "",
 /// The settings when it was opened, and now.
-before: Settings = .{},
+initial: Settings = .{},
 settings: Settings = .{},
 /// The usual values were requested.
-reset: bool = false,
+reset_requested: bool = false,
 /// Chosen in the color dialog.
 picked: ?color_dialog.Color = null,
 
@@ -116,7 +116,7 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: ?w.HWND, sc
         _ = w.SetFocus(form.handle);
         return;
     }
-    dialog.* = .{ .before = settings, .settings = settings };
+    dialog.* = .{ .initial = settings, .settings = settings };
     try form.open(owner, scale, w.L("Theater"), .{ .width = width, .height = height, .place = .corner });
     errdefer form.close();
     var top: i32 = margin;
@@ -130,9 +130,9 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: ?w.HWND, sc
         _ = try form.child(arena, "STATIC", it.label, 0, .{ margin, top + 3, label_width, Form.box_height }, 0);
         row.slider = try form.child(arena, w.TRACKBAR_CLASS, "", extra.style.slider, .{ margin + label_width, top, right - box_width - 8 - margin - label_width, Form.box_height + 2 }, 0);
         row.box = try form.child(arena, "EDIT", "", extra.style.edit, .{ right - box_width, top, box_width, Form.box_height }, 0);
-        const least, const most = it.number.range();
-        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMIN, 0, placeOf(least, it.step));
-        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMAX, 0, placeOf(most, it.step));
+        const range_min, const range_max = it.number.range();
+        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMIN, 0, sliderPosition(range_min, it.step));
+        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMAX, 0, sliderPosition(range_max, it.step));
         _ = w.SendMessageW(row.slider, w.TBM_SETPAGESIZE, 0, 5);
         top += line_height;
     }
@@ -140,22 +140,22 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: ?w.HWND, sc
     // The height includes the open list.
     dialog.seats = try form.child(arena, "COMBOBOX", "", extra.style.choice, .{ margin + label_width, top, choice_width, 6 * Form.box_height }, 0);
     for (plans) |plan| {
-        const words = try Form.wideOf(arena, switch (plan) {
+        const wide_label = try Form.wideOf(arena, switch (plan) {
             .rows => "Rows",
             .rings => "Rings",
             .none => "None",
         });
-        _ = w.SendMessageW(dialog.seats, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
+        _ = w.SendMessageW(dialog.seats, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(wide_label.ptr)));
     }
     top += line_height;
     _ = try form.child(arena, "STATIC", "Sync rate (fps)", 0, .{ margin, top + 3, label_width, Form.box_height }, 0);
     dialog.sync_fps = try form.child(arena, "COMBOBOX", "", extra.style.choice, .{ margin + label_width, top, choice_width, (rates.len + 2) * Form.box_height }, 0);
     for (rates) |rate| {
-        const words = try Form.wideOf(arena, rate.title());
-        _ = w.SendMessageW(dialog.sync_fps, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
+        const wide_label = try Form.wideOf(arena, rate.title());
+        _ = w.SendMessageW(dialog.sync_fps, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(wide_label.ptr)));
     }
-    const beside = margin + label_width + choice_width + 16;
-    dialog.sync_dropframe = try form.child(arena, "BUTTON", "Drop-frame at 29.97 and 59.94", extra.style.tab_stop | extra.style.check, .{ beside, top, right - beside, Form.box_height }, 0);
+    const check_left = margin + label_width + choice_width + 16;
+    dialog.sync_dropframe = try form.child(arena, "BUTTON", "Drop-frame at 29.97 and 59.94", extra.style.tab_stop | extra.style.check, .{ check_left, top, right - check_left, Form.box_height }, 0);
     top += line_height + 4;
     _ = try form.child(arena, "STATIC", about, 0, .{ margin, top, width - 2 * margin, about_height }, 0);
     top += about_height;
@@ -165,7 +165,7 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: ?w.HWND, sc
         "There is no place to save these; they hold for this run.";
     form.status = try form.child(arena, "STATIC", dialog.note, 0, .{ margin, top, width - 2 * margin, note_height }, 0);
     top += note_height + 8;
-    _ = try form.child(arena, "BUTTON", "Usual values", extra.style.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_usual);
+    _ = try form.child(arena, "BUTTON", "Usual values", extra.style.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_defaults);
     _ = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ right - Form.button_width, top, Form.button_width, Form.box_height + 4 }, @backingInt(w.IDCANCEL));
     dialog.fill();
     form.showBeside(dialog.controls[0].slider);
@@ -175,7 +175,7 @@ fn fill(dialog: *TheaterDialog) void {
     for (rows, &dialog.controls) |it, *row| {
         const value = it.number.fieldPtr(&dialog.settings).*;
         row.write(value);
-        row.slide(value, it.step);
+        row.setSlider(value, it.step);
     }
     dialog.boundRim();
     _ = w.SendMessageW(dialog.seats, w.CB_SETCURSEL, @backingInt(dialog.settings.seats), 0);
@@ -187,8 +187,8 @@ fn fill(dialog: *TheaterDialog) void {
 /// Ends the rim slider at the highest rim the dome allows.
 fn boundRim(dialog: *TheaterDialog) void {
     for (rows, &dialog.controls) |it, *row| if (it.number == .rim) {
-        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMAX, 1, placeOf(Settings.highestRim(dialog.settings.diameter), it.step));
-        row.slide(dialog.settings.rim, it.step);
+        _ = w.SendMessageW(row.slider, w.TBM_SETRANGEMAX, 1, sliderPosition(Settings.highestRim(dialog.settings.diameter), it.step));
+        row.setSlider(dialog.settings.rim, it.step);
     };
 }
 
@@ -196,8 +196,8 @@ fn boundRim(dialog: *TheaterDialog) void {
 pub fn update(dialog: *TheaterDialog) bool {
     if (dialog.form.handle == null) return false;
     const old = dialog.settings;
-    if (dialog.reset) {
-        dialog.reset = false;
+    if (dialog.reset_requested) {
+        dialog.reset_requested = false;
         dialog.settings = .{};
         dialog.fill();
         return !std.meta.eql(old, dialog.settings);
@@ -210,21 +210,21 @@ pub fn update(dialog: *TheaterDialog) bool {
     }
     for (rows, &dialog.controls) |it, *row| {
         const value = it.number.fieldPtr(&dialog.settings);
-        const place = w.SendMessageW(row.slider, extra.slider_position, 0, 0);
-        if (place != row.place) {
-            row.place = place;
-            value.* = valueOf(place, it.step);
+        const position = w.SendMessageW(row.slider, extra.slider_position, 0, 0);
+        if (position != row.slider_position) {
+            row.slider_position = position;
+            value.* = sliderValue(position, it.step);
             row.write(value.*);
             dialog.form.setStatus(dialog.note);
-        } else if (row.look()) {
+        } else if (row.textChanged()) {
             if (row.read(it.number)) |number| {
                 value.* = number;
-                row.slide(number, it.step);
+                row.setSlider(number, it.step);
                 dialog.form.setStatus(dialog.note);
             } else {
                 var buffer: [64]u8 = undefined;
-                const least, const most = it.number.range();
-                dialog.form.setStatus(std.mem.printSentinel(&buffer, "That must be a number from {d} to {d}.", .{ least, most }, 0) catch "That cannot be.");
+                const range_min, const range_max = it.number.range();
+                dialog.form.setStatus(std.mem.printSentinel(&buffer, "That must be a number from {d} to {d}.", .{ range_min, range_max }, 0) catch "That cannot be.");
             }
         }
     }
@@ -239,19 +239,19 @@ pub fn update(dialog: *TheaterDialog) bool {
     return !std.meta.eql(old, dialog.settings);
 }
 
-pub fn placeOf(value: f64, step: f64) isize {
+pub fn sliderPosition(value: f64, step: f64) isize {
     return @intFromFloat(@round(value / step));
 }
 
 /// Rounds off the stray digits that steps below 1 leave.
-pub fn valueOf(place: isize, step: f64) f64 {
-    return @round(@as(f64, @floatFromInt(place)) * step * 100) / 100;
+pub fn sliderValue(position: isize, step: f64) f64 {
+    return @round(@as(f64, @floatFromInt(position)) * step * 100) / 100;
 }
 
 fn onButton(form: *Form, button: usize) void {
     const dialog: *TheaterDialog = @fieldParentPtr("form", form);
     switch (button) {
-        id_usual => dialog.reset = true,
+        id_defaults => dialog.reset_requested = true,
         id_cove => {
             var color: color_dialog.Color = undefined;
             for (cove, &color) |number, *part| part.* = @intFromFloat(@round(number.fieldPtr(&dialog.settings).*));

@@ -15,7 +15,7 @@ const menu = @import("menu.zig");
 const shot_picture = @import("shot.zig");
 const constellation_page = @import("constellation_page.zig");
 const cli = @import("../cli/gui.zig");
-const dials = @import("../constants/dials.zig");
+const dials_constants = @import("../constants/dials.zig");
 const shot_step = @import("../constants/frames.zig").shot_step;
 const web_pages = @import("../constants/web_pages.zig");
 const History = @import("../console/History.zig");
@@ -44,13 +44,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     var player: Player = try .init(arena, &library, preferences.site.position);
     try player.stage.change(.{ .sky = .{ .slots = preferences.slots } });
     // A shot must not depend on earlier commands or add to them.
-    const store: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
-    var app: App = try .init(gpa, io, &player, options.look, preferences.site.theater, store);
+    const history: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
+    var app: App = try .init(gpa, io, &player, options.look, preferences.site.theater, history);
     defer app.deinit();
-    try greet(&app);
+    try printWelcome(&app);
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
-    try preferences.complain(&app);
+    try preferences.reportProblems(&app);
     // Otherwise, they would be loaded in the middle of a show.
     _ = try library.starTable();
     var ahead: Ahead = try .init(&library);
@@ -58,13 +58,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     // A shot must have everything loaded in time.
     if (options.shot == null) player.ahead = &ahead;
     if (options.show) |show| {
-        if (!try app.past.submit(.{ .play = .{ .name = path.basename(show), .where = .{ .real_folder = path.dirname(show) orelse "." } } })) {
+        if (!try app.show_history.submit(.{ .play = .{ .name = path.basename(show), .where = .{ .real_folder = path.dirname(show) orelse "." } } })) {
             return out.print("cannot read {s}\n", .{show});
         }
     }
-    if (options.shot) |shot| return shoot(gpa, io, &app, shot, options);
+    if (options.shot) |shot| return takeShot(gpa, io, &app, shot, options);
     preferences.begin(&app);
-    leaveConsole();
+    detachConsole();
     var window: Window = .{};
     try window.open("Phosphor");
     defer window.close();
@@ -89,21 +89,21 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     if (linked) window.useGpu() catch |err| try app.console.appendOutput(.problem, try app.console.arena.allocator().print("The GPU cannot show the panes ({t}): they may lag.", .{err}));
     var frames: Frames = .init(io, &app, &window, if (linked) &link else null);
     defer frames.deinit();
-    frames.goOnWaiting();
-    defer window.waiting = null;
+    frames.enableModalDrawing();
+    defer window.modal_callback = null;
     // As the menu shows it.
-    var marked: View.Separate = .{};
+    var menu_separate: View.Separate = .{};
     while (true) {
         if (window.closed or app.console.exit_requested) {
-            if (try editors.leave()) break;
+            if (try editors.closeAll()) break;
             window.closed = false;
             app.console.exit_requested = false;
             try app.console.appendOutput(.problem, "A file being edited is not saved.");
         }
         const events = window.poll();
-        app.stepping.shift = window.held[@backingInt(w.VK_SHIFT)];
+        app.stepping.shift = window.keys_down[@backingInt(w.VK_SHIFT)];
         app.stepping.alt = w.GetKeyState(@backingInt(w.VK_MENU)) < 0;
-        app.dial_share = if (window.held[@backingInt(w.VK_SHIFT)]) dials.fine else if (window.held[@backingInt(w.VK_CONTROL)]) dials.coarse else 1;
+        app.dial_factor = if (window.keys_down[@backingInt(w.VK_SHIFT)]) dials_constants.fine else if (window.keys_down[@backingInt(w.VK_CONTROL)]) dials_constants.coarse else 1;
         for (events) |event| {
             switch (event) {
                 .cut, .copy => try copy(gpa, &window, &app, event == .cut),
@@ -148,19 +148,19 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                 try constellation_page.open(arena, io, &app, window.handle);
             } else try Form.browse(arena, window.handle, try help_pages.addressOf(arena, file));
         }
-        if ((app.full != .none) != (window.before != null)) window.toggleFull();
-        if (!std.meta.eql(app.separate, marked)) {
-            marked = app.separate;
-            menu.check(window.bar, .separate_dome, marked.dome);
-            menu.check(window.bar, .separate_theater, marked.theater);
+        if ((app.full != .none) != (window.full_screen != null)) window.toggleFull();
+        if (!std.meta.eql(app.separate, menu_separate)) {
+            menu_separate = app.separate;
+            menu.check(window.menu_bar, .separate_dome, menu_separate.dome);
+            menu.check(window.menu_bar, .separate_theater, menu_separate.theater);
         }
-        try editors.update(&window, &app, frames.takePassed());
+        try editors.update(&window, &app, frames.takeElapsed());
         try frames.next();
     }
 }
 
 /// What the command window says first.
-pub fn greet(app: *App) error{OutOfMemory}!void {
+pub fn printWelcome(app: *App) error{OutOfMemory}!void {
     try app.console.appendOutput(.answer, "Tab completes, Up and Down pick or recall commands, exit quits.");
     try app.console.appendOutput(.answer, "Full screen: F11 dome, Shift+F11 theater, Tab swaps, Esc ends.");
 }
@@ -178,7 +178,7 @@ fn findRenderer(link: *Link, app: *App, window: ?w.HWND) !bool {
         .nothing => return true,
         .orphan => {
             app.separate = link.separate orelse .{};
-            try app.past.startOver(.taken_over);
+            try app.show_history.startOver(.taken_over);
             try app.console.appendOutput(.answer, "The renderer was still running after its window had gone, and goes on here. `reset` clears the dome.");
             return true;
         },
@@ -196,34 +196,34 @@ fn findRenderer(link: *Link, app: *App, window: ?w.HWND) !bool {
 /// For a shot. If there is no suitable GPU, tells the operator and returns
 /// null.
 fn startRenderer(gpa: std.mem.Allocator, io: std.Io, app: *App, size: u32) ?Renderer {
-    if (Renderer.init(gpa, io, size, false)) |made| return made else |err| {
+    if (Renderer.init(gpa, io, size, false)) |renderer| return renderer else |err| {
         const arena = app.console.arena.allocator();
-        const words = arena.print("Drawing without the GPU: {t}", .{err}) catch "Drawing without the GPU.";
-        app.console.appendOutput(.problem, words) catch {};
+        const message = arena.print("Drawing without the GPU: {t}", .{err}) catch "Drawing without the GPU.";
+        app.console.appendOutput(.problem, message) catch {};
         return null;
     }
 }
 
 fn paste(gpa: std.mem.Allocator, window: *Window, app: *App) error{OutOfMemory}!void {
-    const words = try window.clipboard(gpa) orelse return;
-    defer gpa.free(words);
-    try app.paste(words);
+    const text = try window.clipboard(gpa) orelse return;
+    defer gpa.free(text);
+    try app.paste(text);
 }
 
 fn copy(gpa: std.mem.Allocator, window: *Window, app: *App, cut: bool) error{OutOfMemory}!void {
-    const words = try app.copy(gpa) orelse return;
-    defer gpa.free(words);
-    window.setClipboard(words);
+    const text = try app.copy(gpa) orelse return;
+    defer gpa.free(text);
+    window.setClipboard(text);
     if (cut) try app.cut();
 }
 
 /// Leaves a console window that was opened only for this program.
-fn leaveConsole() void {
+fn detachConsole() void {
     var list: [2]u32 = undefined;
     if (w.GetConsoleProcessList(&list, list.len) == 1) _ = w.FreeConsole();
 }
 
-fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options: cli.Options) !void {
+fn takeShot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options: cli.Options) !void {
     var renderer: ?Renderer = if (options.gpu) startRenderer(gpa, io, app, options.dome) else null;
     defer if (renderer) |*it| it.deinit();
     if (renderer == null) app.fallback = .init(options.look);
@@ -245,8 +245,8 @@ fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options:
         app.theater.pitch = std.math.clamp(look[1], -89, 89);
     }
     app.rate = @round(1.0 / shot_step);
-    var back: Buffer = .{ .use = .download };
-    defer if (renderer) |*it| back.deinit(&it.gpu);
-    const canvas = try shot_picture.draw(app, if (renderer) |*it| it else null, &back) orelse return;
+    var readback: Buffer = .{ .use = .download };
+    defer if (renderer) |*it| readback.deinit(&it.gpu);
+    const canvas = try shot_picture.draw(app, if (renderer) |*it| it else null, &readback) orelse return;
     try shot_picture.save(gpa, io, shot.file, canvas);
 }

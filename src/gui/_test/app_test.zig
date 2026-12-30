@@ -84,7 +84,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try expectCopied(app, "198\r\nline 199");
     // The bar goes to the oldest line kept.
     app.scrollback = 100;
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try app.handle(.{ .down = .{ .x = view.bar.x + 1, .y = view.bar.y } });
     try app.handle(.up);
@@ -119,12 +119,12 @@ test "app: many files playing take more lines, and give them back" {
     const row = pane.font.height;
     try testing.expectEqual(row, pane.playing.box.height);
     for (0..20) |i| try player.playText(try bench.arena.allocator().print("shows/number{d}/main", .{i}), "9:00\tend\n");
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try testing.expect(pane.playing.box.height >= 3 * row);
     try testing.expectEqual(top + pane.playing.box.height - row, pane.view.box.y);
     try player.command("stop");
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try testing.expectEqual(row, pane.playing.box.height);
     try testing.expectEqual(top, pane.view.box.y);
@@ -149,7 +149,7 @@ test "app: the line on what is playing is copied" {
     try expectCopied(app, "playing shows/long/main");
     // A new text ends the selection, even while the button is held.
     try player.command("stop");
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try app.advance(0);
     try testing.expectEqual(null, try app.copy(testing.allocator));

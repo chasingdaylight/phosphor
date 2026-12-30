@@ -45,9 +45,9 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
     } else if (screen.console.view.press(app.commands(), at.x, at.y)) {
         setDragTarget(app, .commands, at);
     } else if (screen.console.box.contains(at.x, at.y)) {
-        app.text = .line;
+        app.text_target = .line;
         if (screen.console.charAt(at.x, at.y)) |place| {
-            app.pulled = at;
+            app.drag_position = at;
             return app.console.moveCursorTo(place, false);
         }
     }
@@ -55,8 +55,8 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
 }
 
 fn setDragTarget(app: *App, target: Target, at: At) void {
-    app.text = target;
-    app.pulled = at;
+    app.text_target = target;
+    app.drag_position = at;
 }
 
 /// Begins a selection there, which ends those elsewhere.
@@ -70,7 +70,7 @@ fn beginSelection(app: *App, screen: *Screen, target: Target, at: At) void {
 
 /// The mouse moved with the button down.
 pub fn drag(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
-    switch (app.text) {
+    switch (app.text_target) {
         .messages => screen.messages.view.drag(app.messages(), at.x, at.y),
         .playing => screen.messages.playing.drag(screen.messages.playingLine(), at.x, at.y),
         .inspector => screen.inspector.view.drag(screen.inspector.source(), at.x, at.y),
@@ -80,7 +80,7 @@ pub fn drag(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
 }
 
 pub fn selectAll(app: *App, screen: *Screen) void {
-    switch (app.text) {
+    switch (app.text_target) {
         .line => app.console.selectAll(),
         .commands => screen.console.view.selectAll(app.commands()),
         .messages => screen.messages.view.selectAll(app.messages()),
@@ -91,7 +91,7 @@ pub fn selectAll(app: *App, screen: *Screen) void {
 
 /// The selection, which the caller frees; null if there is none.
 pub fn copy(app: *App, screen: *Screen, gpa: std.mem.Allocator) error{OutOfMemory}!?[]u8 {
-    return switch (app.text) {
+    return switch (app.text_target) {
         .line => if (app.console.selected()) |it| try gpa.dupe(u8, app.console.line.items[it[0]..it[1]]) else null,
         .commands => screen.console.view.copy(gpa, app.commands()),
         .messages => screen.messages.view.copy(gpa, app.messages()),
@@ -102,7 +102,7 @@ pub fn copy(app: *App, screen: *Screen, gpa: std.mem.Allocator) error{OutOfMemor
 
 /// Up is positive.
 pub fn page(app: *App, screen: *Screen, pages: i64) void {
-    switch (app.text) {
+    switch (app.text_target) {
         .messages, .playing => screen.messages.view.page(app.messages(), pages),
         .inspector => screen.inspector.view.page(screen.inspector.source(), pages),
         .line, .commands => screen.console.view.page(app.commands(), pages),

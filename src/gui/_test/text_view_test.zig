@@ -1,7 +1,7 @@
 const std = @import("std");
 const Bench = @import("Bench.zig");
 const TextView = @import("../TextView.zig");
-const greet = @import("../run.zig").greet;
+const greet = @import("../run.zig").printWelcome;
 const text_rows = @import("../text_rows.zig");
 const theme = @import("../theme.zig");
 const word_wrap = @import("../word_wrap.zig");
@@ -181,7 +181,7 @@ test "command window: the first lines take one row each, and long ones wrap" {
     const long = try bench.arena.allocator().alloc(u8, 2 * columns + 10);
     for (long, 0..) |*char, i| char.* = if (i % 6 == 5) ' ' else 'a';
     try app.console.appendOutput(.answer, long);
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try testing.expectEqual(5 * row, view.box.height);
     // Selected from the first of its rows to the last, it is one line.
@@ -195,7 +195,7 @@ test "command window: the first lines take one row each, and long ones wrap" {
 
     // Text being read stays in place when a wrapped line arrives.
     for (0..100) |_| try app.console.appendOutput(.answer, "more");
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try app.handle(.{ .key = .page_up });
     const before = view.scroll;

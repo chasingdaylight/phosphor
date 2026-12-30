@@ -27,27 +27,27 @@ start_notice_shown: bool = false,
 /// Does nothing unless the show stands paused.
 pub fn step(stepping: *Stepping, app: *App, requested: Step) error{OutOfMemory}!void {
     const seconds: f64 = if (requested.long) history_constants.long_step else app.player.pictureSeconds();
-    switch (try app.past.step(seconds, requested.forward)) {
+    switch (try app.show_history.step(seconds, requested.forward)) {
         .not_paused => return,
         .at_start => if (!stepping.start_notice_shown) {
             stepping.start_notice_shown = true;
             try app.console.appendOutput(.answer, "This is as far back as the steps go: to the last reset, or to the start of the program.");
         },
-        .moved => if (requested.forward and !stepping.wait_notice_shown and app.past.waitsForCode()) {
+        .moved => if (requested.forward and !stepping.wait_notice_shown and app.show_history.waitsForCode()) {
             stepping.wait_notice_shown = true;
             try app.console.appendOutput(.answer, "A step forward does not end the wait for a time code.");
         },
     }
-    app.stale = true;
-    app.touched = true;
+    app.dome_needs_redraw = true;
+    app.panes_need_redraw = true;
 }
 
 /// The jog wheel turned clockwise by `turns`.
 pub fn jog(stepping: *Stepping, app: *App, turns: f64) error{OutOfMemory}!void {
     _ = stepping;
-    if (!try app.past.turnWheel(turns)) return;
-    app.stale = true;
-    app.touched = true;
+    if (!try app.show_history.turnWheel(turns)) return;
+    app.dome_needs_redraw = true;
+    app.panes_need_redraw = true;
 }
 
 /// A step button went down.

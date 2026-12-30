@@ -34,7 +34,7 @@ index: RichEdit = .{},
 body: RichEdit = .{},
 index_links: []const notes.Link = &.{},
 body_links: []const notes.Link = &.{},
-heads: []const notes.Span = &.{},
+headings: []const notes.Span = &.{},
 /// The link that was clicked.
 requested: ?notes.Link = null,
 
@@ -50,7 +50,7 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: ?w.HWND, scal
     const body_top = 2 * margin + layout.index_height;
     dialog.index_links = content.links;
     dialog.body_links = content.notes.links;
-    dialog.heads = content.notes.headings;
+    dialog.headings = content.notes.headings;
 
     dialog.index = try .open(form.handle, form.font, .{ .read_only = true });
     form.put(dialog.index.handle, .{ margin, margin, inner_width, layout.index_height });
@@ -65,8 +65,8 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: ?w.HWND, scal
     for (content.notes.headings) |head| dialog.body.bold(head.start, head.end);
     showLinks(&dialog.body, content.notes.links);
 
-    const done = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
-    form.show(done);
+    const close_button = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
+    form.show(close_button);
     for ([_]*const RichEdit{ &dialog.index, &dialog.body }) |edit| {
         // Formatting selects text, which scrolls.
         edit.selectRange(0, 0);
@@ -108,7 +108,7 @@ pub fn update(dialog: *NotesDialog, arena: std.mem.Allocator) error{OutOfMemory}
 
 /// Marks the heading of a note and scrolls to it.
 pub fn showNote(dialog: *const NotesDialog, note: usize) void {
-    const head = dialog.heads[note];
+    const head = dialog.headings[note];
     dialog.body.selectRange(head.start, head.end);
     dialog.body.scrollTo(head.start);
 }
@@ -119,9 +119,9 @@ fn onNotify(form: *Form, notification: *const w.NMHDR) void {
     const dialog: *NotesDialog = @fieldParentPtr("form", form);
     if (notification.code != w.EN_LINK) return;
     const links = if (notification.hwndFrom == dialog.index.handle) dialog.index_links else dialog.body_links;
-    const touched: *const w.ENLINK = @ptrCast(@alignCast(notification));
-    if (touched.msg != w.WM_LBUTTONUP) return;
+    const link_event: *const w.ENLINK = @ptrCast(@alignCast(notification));
+    if (link_event.msg != w.WM_LBUTTONUP) return;
     for (links) |link| {
-        if (link.span.start <= touched.chrg.cpMin and touched.chrg.cpMin < link.span.end) dialog.requested = link;
+        if (link.span.start <= link_event.chrg.cpMin and link_event.chrg.cpMin < link.span.end) dialog.requested = link;
     }
 }

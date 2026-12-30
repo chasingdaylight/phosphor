@@ -4,7 +4,7 @@ const w = @import("win32").everything;
 pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_theater, separate_dome, separate_theater, documentation, constellations, statistics, about, cut, copy, paste, select_all, reference, step_back, step_forward, _ };
 
 /// Index of the Edit menu in the bar.
-pub const edit_place = 1;
+pub const edit_menu_index = 1;
 
 const Entry = struct { command: Command, text: [*:0]const u8 };
 

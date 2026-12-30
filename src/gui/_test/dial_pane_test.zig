@@ -191,7 +191,7 @@ test "dials: the window gets the same picture from the parts" {
     dials.choose(0, .diurnal, null);
     dials.choose(1, .date, null);
     try bench.click(app.screen.?.dials.menuBox(5));
-    app.touched = true;
+    app.panes_need_redraw = true;
     const canvas = (try app.draw()).?;
     const before = try testing.allocator.dupe(u32, canvas.pixels);
     defer testing.allocator.free(before);
@@ -202,7 +202,7 @@ test "dials: the window gets the same picture from the parts" {
     _ = try app.draw();
     try testing.expectEqual(3, canvas.updated_boxes.?.len);
     copyUpdatedBoxes(window_pixels, canvas);
-    app.touched = true;
+    app.panes_need_redraw = true;
     _ = try app.draw();
     try testing.expectEqual(null, canvas.updated_boxes);
     try testing.expect(!std.mem.eql(u32, before, window_pixels));

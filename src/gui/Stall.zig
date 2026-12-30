@@ -8,19 +8,19 @@ const Stall = @This();
 pub const Part = enum { show, renderer, drawing, showing };
 
 io: std.Io,
-at: std.Io.Timestamp,
+part_start: std.Io.Timestamp,
 /// Seconds spent in each part.
 spent: std.EnumArray(Part, f64) = .initFill(0),
 
 pub fn begin(io: std.Io, now: std.Io.Timestamp) Stall {
-    return .{ .io = io, .at = now };
+    return .{ .io = io, .part_start = now };
 }
 
 /// Call it when that part of the frame is done.
-pub fn done(stall: *Stall, part: Part) void {
+pub fn endPart(stall: *Stall, part: Part) void {
     const now = std.Io.Clock.awake.now(stall.io);
-    stall.spent.getPtr(part).* += @as(f64, @floatFromInt(stall.at.durationTo(now).toNanoseconds())) / std.time.ns_per_s;
-    stall.at = now;
+    stall.spent.getPtr(part).* += @as(f64, @floatFromInt(stall.part_start.durationTo(now).toNanoseconds())) / std.time.ns_per_s;
+    stall.part_start = now;
 }
 
 fn nameOf(part: Part) []const u8 {

@@ -99,9 +99,9 @@ fn clockTextBox(clock: *const DomeClock) Box {
 
 /// The row of the step buttons and the jog wheel, in a pause.
 pub fn stepping(session: *Session) Error!Sheet {
-    _ = try session.app.past.submit(.{ .system = .pause });
+    _ = try session.app.show_history.submit(.{ .system = .pause });
     const canvas = try session.window();
-    _ = try session.app.past.submit(.{ .system = .pause });
+    _ = try session.app.show_history.submit(.{ .system = .pause });
     const screen = &session.app.screen.?;
     const steps = &screen.steps;
     const messages = screen.messages.box;

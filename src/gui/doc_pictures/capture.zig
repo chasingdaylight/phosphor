@@ -23,7 +23,7 @@ pub fn processMessages() void {
     var message: w.MSG = undefined;
     while (w.PeekMessageW(&message, null, 0, 0, w.PM_REMOVE) != 0) {
         const root = w.GetAncestor(message.hwnd, w.GA_ROOT);
-        if (Form.isOne(root) and w.IsDialogMessageW(root, &message) != 0) continue;
+        if (Form.isDialog(root) and w.IsDialogMessageW(root, &message) != 0) continue;
         _ = w.TranslateMessage(&message);
         _ = w.DispatchMessageW(&message);
     }

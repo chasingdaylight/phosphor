@@ -11,7 +11,7 @@ const PlanetEditor = @This();
 
 const Number = Slots.Number;
 
-const id_usual = 100;
+const id_defaults = 100;
 const id_box = 200;
 
 /// The columns, left to right.
@@ -81,8 +81,8 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, sca
             else
                 try form.child(arena, "EDIT", "", extra.style.edit, .{ left, top, it.width, Form.box_height }, id);
             if (it.column == .parent) for (parents) |parent| {
-                const words = try Form.wideOf(arena, @tagName(parent));
-                _ = w.SendMessageW(box.*, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(words.ptr)));
+                const wide_name = try Form.wideOf(arena, @tagName(parent));
+                _ = w.SendMessageW(box.*, w.CB_ADDSTRING, 0, @bitCast(@intFromPtr(wide_name.ptr)));
             };
             left += it.width + gap;
         }
@@ -96,8 +96,8 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, sca
     });
     form.status = try form.child(arena, "STATIC", note, 0, .{ margin, top, width - 2 * margin, note_height - 8 }, 0);
     top += note_height;
-    _ = try form.child(arena, "BUTTON", "Usual values", extra.style.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_usual);
-    _ = try form.addAnswers(arena, width - margin, top, "OK");
+    _ = try form.child(arena, "BUTTON", "Usual values", extra.style.tab_stop, .{ margin, top, 110, Form.box_height + 4 }, id_defaults);
+    _ = try form.addOkCancel(arena, width - margin, top, "OK");
     form.show(editor.boxes[0][0]);
 }
 
@@ -118,22 +118,22 @@ fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
 
 /// Puts the input into `slots`. If something is invalid, tells the operator,
 /// changes nothing, and returns false.
-pub fn take(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) error{OutOfMemory}!bool {
+pub fn readInput(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) error{OutOfMemory}!bool {
     const form = &editor.form;
-    var made: Slots = .{};
-    for (Slots.names, &made.list, &editor.boxes) |name, *slot, *line| {
+    var edited: Slots = .{};
+    for (Slots.names, &edited.list, &editor.boxes) |name, *slot, *line| {
         for (columns, line) |it, box| switch (it.column) {
             .number => |number| {
                 const text = try Form.textOf(arena, box);
                 const value = std.fmt.parseFloat(f64, text) catch std.math.nan(f64);
                 if (!std.math.isFinite(value)) return form.rejectInput(box, try arena.printSentinel("{t}: \"{s}\" is not a number.", .{ name, text }, 0));
-                const wrong: ?[]const u8 = switch (number) {
+                const problem: ?[]const u8 = switch (number) {
                     .axis, .year => if (value > 0) null else "The semi-major axis and the body year must be more than 0.",
                     .eccentricity => if (value >= 0 and value < 1) null else "The eccentricity must be at least 0 and less than 1.",
                     .radius => if (value >= 0) null else "The radius cannot be less than 0.",
                     else => null,
                 };
-                if (wrong) |words| return form.rejectInput(box, try arena.printSentinel("{t}: {s}", .{ name, words }, 0));
+                if (problem) |message| return form.rejectInput(box, try arena.printSentinel("{t}: {s}", .{ name, message }, 0));
                 number.fieldPtr(slot).* = value;
             },
             .parent => {
@@ -143,11 +143,11 @@ pub fn take(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) erro
             .notes => slot.notes = try Form.textOf(arena, box),
         };
     }
-    slots.* = made;
+    slots.* = edited;
     return true;
 }
 
 fn onButton(form: *Form, button: usize) void {
     const editor: *PlanetEditor = @fieldParentPtr("form", form);
-    if (button == id_usual) editor.fill(&.{}) catch form.setStatus("There is no memory left.");
+    if (button == id_defaults) editor.fill(&.{}) catch form.setStatus("There is no memory left.");
 }

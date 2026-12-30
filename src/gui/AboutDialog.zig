@@ -57,7 +57,7 @@ sources_dialog: NotesDialog = .{},
 /// Opens over About or over the sources.
 licenses_dialog: NotesDialog = .{},
 /// The program icon.
-picture: ?w.HICON = null,
+icon: ?w.HICON = null,
 bold: ?w.HFONT = null,
 /// The button that was pressed.
 requested: ?usize = null,
@@ -77,19 +77,19 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: 
     const bottom = notice_top + notice_height + margin;
     try form.open(owner, scale, w.L("About Phosphor"), .{ .width = width, .height = bottom + button_height + margin });
     errdefer dialog.closeForm();
-    const side = form.at(icon_size);
-    dialog.picture = @ptrCast(w.LoadImageA(w.GetModuleHandleA(null), extra.program_icon, w.IMAGE_ICON, side, side, .{}));
+    const icon_pixels = form.scaled(icon_size);
+    dialog.icon = @ptrCast(w.LoadImageA(w.GetModuleHandleA(null), extra.program_icon, w.IMAGE_ICON, icon_pixels, icon_pixels, .{}));
     const frame = try form.child(arena, "STATIC", "", extra.style.icon, .{ margin, margin, icon_size, icon_size }, 0);
-    _ = w.SendMessageW(frame, w.STM_SETICON, @intFromPtr(dialog.picture), 0);
+    _ = w.SendMessageW(frame, w.STM_SETICON, @intFromPtr(dialog.icon), 0);
     for (lines, 0..) |line, row| {
         const top: i32 = @intCast(margin + row * line_height);
         if (line.len > 0) _ = try form.child(arena, "STATIC", line, 0, .{ text_left, top, width - text_left - margin, line_height }, 0);
     }
     // A single ampersand would underline the next letter.
-    const words = try std.mem.replaceOwned(u8, arena, notice, "&", "&&");
-    const told = try form.child(arena, "STATIC", words, 0, .{ text_left, notice_top, width - text_left - margin, notice_height }, 0);
-    dialog.bold = extra.newFont(form.at(12), font_files.sans, w.FW_BOLD);
-    _ = w.SendMessageW(told, w.WM_SETFONT, @intFromPtr(dialog.bold), 0);
+    const escaped_notice = try std.mem.replaceOwned(u8, arena, notice, "&", "&&");
+    const notice_label = try form.child(arena, "STATIC", escaped_notice, 0, .{ text_left, notice_top, width - text_left - margin, notice_height }, 0);
+    dialog.bold = extra.newFont(form.scaled(12), font_files.sans, w.FW_BOLD);
+    _ = w.SendMessageW(notice_label, w.WM_SETFONT, @intFromPtr(dialog.bold), 0);
     _ = try form.child(arena, "BUTTON", "Sources...", extra.style.tab_stop, .{ margin, bottom, Form.button_width + 10, button_height }, id_sources);
     _ = try form.child(arena, "BUTTON", "Licenses...", extra.style.tab_stop, .{ margin + Form.button_width + 18, bottom, Form.button_width + 10, button_height }, id_licenses);
     const close_button = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
@@ -104,22 +104,22 @@ pub fn close(dialog: *AboutDialog) void {
 
 fn closeForm(dialog: *AboutDialog) void {
     dialog.form.close();
-    if (dialog.picture != null) _ = w.DestroyIcon(dialog.picture);
-    dialog.picture = null;
+    if (dialog.icon != null) _ = w.DestroyIcon(dialog.icon);
+    dialog.icon = null;
     if (dialog.bold != null) _ = w.DeleteObject(dialog.bold);
     dialog.bold = null;
 }
 
 /// Opens requested windows and closes finished ones.
 pub fn update(dialog: *AboutDialog, arena: std.mem.Allocator) error{OutOfMemory}!void {
-    dialog.follow(arena) catch |err| switch (err) {
+    dialog.handleRequests(arena) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => {},
     };
     if (dialog.form.answer != .none) dialog.close();
 }
 
-fn follow(dialog: *AboutDialog, arena: std.mem.Allocator) error{ OutOfMemory, WindowSystem }!void {
+fn handleRequests(dialog: *AboutDialog, arena: std.mem.Allocator) error{ OutOfMemory, WindowSystem }!void {
     if (dialog.requested) |button| {
         dialog.requested = null;
         if (button == id_sources) try dialog.openSources(arena) else try dialog.openLicenses(arena, dialog.form.handle);

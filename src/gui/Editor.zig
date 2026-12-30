@@ -20,7 +20,7 @@ const Editor = @This();
 /// Seconds without a change before the file is checked.
 const check_after = 0.4;
 /// Most flaws listed at once.
-const most_listed = 500;
+const max_listed = 500;
 const id_list = 10;
 const id_save = 20;
 const id_close = 21;
@@ -32,11 +32,11 @@ io: std.Io,
 /// For what stays the same while it is open.
 arena: std.heap.ArenaAllocator,
 /// For the present text and its flaws.
-now: std.heap.ArenaAllocator,
+text_arena: std.heap.ArenaAllocator,
 document: Document,
 language: highlight.Language,
 /// Read-only: the file holds something that saving would lose.
-fixed: bool = false,
+read_only: bool = false,
 handle: ?w.HWND = null,
 edit: RichEdit = .{},
 list: ?w.HWND = null,
@@ -51,49 +51,49 @@ starts: []const usize = &.{0},
 /// Differs from the file.
 changed: bool = false,
 /// `text` differs from the window.
-stale: bool = false,
+needs_reread: bool = false,
 /// Seconds until the check; null once done.
 until_check: ?f64 = null,
 /// The lines last colored.
-colored: ?[2]usize = null,
+colored_lines: ?[2]usize = null,
 /// The next save overwrites a file that changed.
-warned: bool = false,
+overwrite_next: bool = false,
 /// Requests since the last step.
 requests: struct { save: bool = false, close: bool = false } = .{},
 question: Form = .{ .on_button = onButton },
 /// The window can be closed.
-done: bool = false,
+should_close: bool = false,
 
 /// Close it with `deinit`. `owner` gives the scale and place.
 pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND, scale: f64) (Document.Error || error{WindowSystem})!*Editor {
     const editor = try gpa.create(Editor);
     errdefer gpa.destroy(editor);
-    editor.* = .{ .gpa = gpa, .io = io, .arena = .init(gpa), .now = .init(gpa), .document = undefined, .language = .of(file), .scale = scale };
+    editor.* = .{ .gpa = gpa, .io = io, .arena = .init(gpa), .text_arena = .init(gpa), .document = undefined, .language = .of(file), .scale = scale };
     errdefer editor.arena.deinit();
-    errdefer editor.now.deinit();
+    errdefer editor.text_arena.deinit();
     const arena = editor.arena.allocator();
     editor.document = try .open(arena, io, file);
-    const shown = try editor.document.shown();
+    const display_text = try editor.document.editorText();
     try editor.makeWindow(owner);
     errdefer editor.destroyWindow();
     editor.edit = try .open(editor.handle, editor.fonts[0], .{ .recolored = true });
-    editor.edit.setText(shown);
-    const back = try editor.edit.getText(gpa);
-    defer gpa.free(back);
-    if (!std.mem.eql(u16, back, shown)) {
+    editor.edit.setText(display_text);
+    const read_back = try editor.edit.getText(gpa);
+    defer gpa.free(read_back);
+    if (!std.mem.eql(u16, read_back, display_text)) {
         editor.edit.close();
         editor.edit = try .open(editor.handle, editor.fonts[0], .{ .read_only = true, .recolored = true });
-        editor.edit.setText(shown);
-        editor.fixed = true;
+        editor.edit.setText(display_text);
+        editor.read_only = true;
     }
-    editor.stale = true;
+    editor.needs_reread = true;
     editor.until_check = 0;
     editor.arrange();
     try editor.showTitle();
     show_window.normal(editor.handle);
     editor.edit.select(0, 0);
     editor.edit.enableEvents(true);
-    editor.setStatus(if (editor.fixed)
+    editor.setStatus(if (editor.read_only)
         "Shown only: it has characters that would be lost."
     else if (editor.document.bytes == null)
         "A new file; Ctrl+S makes it."
@@ -108,40 +108,40 @@ pub fn deinit(editor: *Editor) void {
     editor.question.close();
     editor.edit.close();
     editor.destroyWindow();
-    editor.now.deinit();
+    editor.text_arena.deinit();
     editor.arena.deinit();
     editor.gpa.destroy(editor);
 }
 
-fn at(editor: *const Editor, length: i32) i32 {
+fn scaled(editor: *const Editor, length: i32) i32 {
     return @intFromFloat(@round(@as(f64, @floatFromInt(length)) * editor.scale));
 }
 
 fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
     const instance = w.GetModuleHandleA(null);
     _ = extra.register(u16, class_name, procedure, null);
-    var over: w.RECT = std.mem.zeroes(w.RECT);
-    _ = w.GetWindowRect(owner, &over);
+    var owner_rect: w.RECT = std.mem.zeroes(w.RECT);
+    _ = w.GetWindowRect(owner, &owner_rect);
     const bar = w.CreateMenu();
     const menu = w.CreatePopupMenu();
     _ = w.AppendMenuA(menu, .{}, id_save, "&Save\tCtrl+S");
     _ = w.AppendMenuA(menu, .{}, id_close, "&Close\tCtrl+W");
     _ = w.AppendMenuA(bar, w.MF_POPUP, @intFromPtr(menu), "&File");
-    editor.handle = w.CreateWindowExW(.{}, class_name, w.L(""), extra.main_window, over.left + editor.at(120), over.top + editor.at(90), editor.at(900), editor.at(640), null, bar, instance, null) orelse return error.WindowSystem;
+    editor.handle = w.CreateWindowExW(.{}, class_name, w.L(""), extra.main_window, owner_rect.left + editor.scaled(120), owner_rect.top + editor.scaled(90), editor.scaled(900), editor.scaled(640), null, bar, instance, null) orelse return error.WindowSystem;
     dark.window(editor.handle);
     user_data.set(editor.handle, editor);
     editor.fonts = .{
-        extra.newFont(editor.at(14), font_files.mono, w.FW_NORMAL),
-        extra.newFont(editor.at(12), font_files.sans, w.FW_NORMAL),
+        extra.newFont(editor.scaled(14), font_files.mono, w.FW_NORMAL),
+        extra.newFont(editor.scaled(12), font_files.sans, w.FW_NORMAL),
     };
     editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
-    const drawn: u32 = if (dark.drawsRows()) extra.style.owner_drawn_list else 0;
-    editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | drawn), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
+    const owner_draw: u32 = if (dark.drawsRows()) extra.style.owner_drawn_list else 0;
+    editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | owner_draw), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
     for ([_]?w.HWND{ editor.status, editor.list }) |it| {
         dark.control(it, .other);
         _ = w.SendMessageW(it, w.WM_SETFONT, @intFromPtr(editor.fonts[1]), 0);
     }
-    _ = w.SendMessageW(editor.list, w.LB_SETITEMHEIGHT, 0, editor.at(18));
+    _ = w.SendMessageW(editor.list, w.LB_SETITEMHEIGHT, 0, editor.scaled(18));
 }
 
 fn destroyWindow(editor: *Editor) void {
@@ -156,27 +156,27 @@ fn destroyWindow(editor: *Editor) void {
 }
 
 fn arrange(editor: *Editor) void {
-    var all: w.RECT = std.mem.zeroes(w.RECT);
-    if (w.GetClientRect(editor.handle, &all) == 0) return;
-    const line = editor.at(22);
-    const listed = if (editor.flaws.len > 0) @min(list_rows * line, @divTrunc(all.bottom, 3)) else 0;
-    const gap = editor.at(8);
-    const text_height = @max(0, all.bottom - line - listed);
-    _ = w.MoveWindow(editor.edit.handle, gap, 0, @max(0, all.right - gap), text_height, 1);
-    _ = w.MoveWindow(editor.status, gap, text_height + editor.at(3), @max(0, all.right - gap), line - editor.at(3), 1);
-    _ = w.MoveWindow(editor.list, gap, text_height + line, @max(0, all.right - gap), listed, 1);
-    editor.colored = null;
+    var client: w.RECT = std.mem.zeroes(w.RECT);
+    if (w.GetClientRect(editor.handle, &client) == 0) return;
+    const line = editor.scaled(22);
+    const list_height = if (editor.flaws.len > 0) @min(list_rows * line, @divTrunc(client.bottom, 3)) else 0;
+    const gap = editor.scaled(8);
+    const text_height = @max(0, client.bottom - line - list_height);
+    _ = w.MoveWindow(editor.edit.handle, gap, 0, @max(0, client.right - gap), text_height, 1);
+    _ = w.MoveWindow(editor.status, gap, text_height + editor.scaled(3), @max(0, client.right - gap), line - editor.scaled(3), 1);
+    _ = w.MoveWindow(editor.list, gap, text_height + line, @max(0, client.right - gap), list_height, 1);
+    editor.colored_lines = null;
 }
 
 fn showTitle(editor: *Editor) error{OutOfMemory}!void {
-    const arena = editor.now.allocator();
+    const arena = editor.text_arena.allocator();
     const name = std.Io.Dir.path.basename(editor.document.file);
-    const words = try arena.print("{s}{s} - {s}", .{ if (editor.changed) "*" else "", name, std.Io.Dir.path.dirname(editor.document.file) orelse "." });
-    _ = w.SetWindowTextW(editor.handle, try Form.wideOf(arena, words));
+    const title = try arena.print("{s}{s} - {s}", .{ if (editor.changed) "*" else "", name, std.Io.Dir.path.dirname(editor.document.file) orelse "." });
+    _ = w.SetWindowTextW(editor.handle, try Form.wideOf(arena, title));
 }
 
-fn setStatus(editor: *const Editor, words: [*:0]const u8) void {
-    _ = w.SetWindowTextA(editor.status, words);
+fn setStatus(editor: *const Editor, text: [*:0]const u8) void {
+    _ = w.SetWindowTextA(editor.status, text);
 }
 
 pub fn raise(editor: *const Editor) void {
@@ -185,35 +185,35 @@ pub fn raise(editor: *const Editor) void {
 }
 
 /// Closes, or first asks about unsaved changes.
-pub fn leave(editor: *Editor) error{OutOfMemory}!void {
+pub fn requestClose(editor: *Editor) error{OutOfMemory}!void {
     if (!editor.changed) {
-        editor.done = true;
+        editor.should_close = true;
         return;
     }
     if (editor.question.handle != null) return;
     editor.raise();
-    editor.ask() catch |err| switch (err) {
+    editor.askToSave() catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => editor.setStatus("Save it first with Ctrl+S."),
     };
 }
 
-fn ask(editor: *Editor) error{ OutOfMemory, WindowSystem }!void {
-    const arena = editor.now.allocator();
+fn askToSave(editor: *Editor) error{ OutOfMemory, WindowSystem }!void {
+    const arena = editor.text_arena.allocator();
     const form = &editor.question;
     try form.open(editor.handle, editor.scale, w.L("Not saved"), .{ .width = 380, .height = 96 });
     errdefer form.close();
-    const words = try arena.print("Save the changes to {s}?", .{std.Io.Dir.path.basename(editor.document.file)});
-    _ = try form.child(arena, "STATIC", words, 0, .{ 14, 14, 352, 24 }, 0);
+    const question_text = try arena.print("Save the changes to {s}?", .{std.Io.Dir.path.basename(editor.document.file)});
+    _ = try form.child(arena, "STATIC", question_text, 0, .{ 14, 14, 352, 24 }, 0);
     const wide = Form.button_width + 14;
     _ = try form.child(arena, "BUTTON", "Do not save", extra.style.tab_stop, .{ 14, 54, wide, Form.box_height + 4 }, id_drop);
-    const first = try form.addAnswers(arena, 366, 54, "Save");
+    const first = try form.addOkCancel(arena, 366, 54, "Save");
     form.show(first);
 }
 
 fn onButton(form: *Form, button: usize) void {
     const editor: *Editor = @fieldParentPtr("question", form);
-    if (button == id_drop) editor.done = true;
+    if (button == id_drop) editor.should_close = true;
 }
 
 /// Handles the requests and updates colors and flaws. True if the file was
@@ -223,27 +223,27 @@ pub fn step(editor: *Editor, player: *Player, seconds: f64) error{OutOfMemory}!b
     editor.requests = .{};
     var saved = false;
     if (requests.save) saved = try editor.save();
-    if (requests.close) try editor.leave();
+    if (requests.close) try editor.requestClose();
     const answer = editor.question.answer;
     editor.question.answer = .none;
     if (answer != .none) {
         editor.question.close();
         if (answer == .ok) {
             saved = try editor.save();
-            editor.done = saved;
+            editor.should_close = saved;
         }
     }
-    if (editor.done) return saved;
-    if (editor.stale) try editor.refresh();
+    if (editor.should_close) return saved;
+    if (editor.needs_reread) try editor.refresh();
     if (editor.until_check) |left| {
         editor.until_check = left - seconds;
         if (left <= seconds) {
             editor.until_check = null;
-            try editor.examine(player);
+            try editor.checkFlaws(player);
         }
     }
-    const seen = editor.edit.visible();
-    if (editor.colored == null or !std.mem.eql(usize, &editor.colored.?, &seen)) try editor.paint(seen);
+    const visible_lines = editor.edit.visible();
+    if (editor.colored_lines == null or !std.mem.eql(usize, &editor.colored_lines.?, &visible_lines)) try editor.colorLines(visible_lines);
     return saved;
 }
 
@@ -251,8 +251,8 @@ pub fn step(editor: *Editor, player: *Player, seconds: f64) error{OutOfMemory}!b
 fn refresh(editor: *Editor) error{OutOfMemory}!void {
     const wide = try editor.edit.getText(editor.gpa);
     defer editor.gpa.free(wide);
-    _ = editor.now.reset(.retain_capacity);
-    const arena = editor.now.allocator();
+    _ = editor.text_arena.reset(.retain_capacity);
+    const arena = editor.text_arena.allocator();
     // They were in the memory just freed.
     editor.flaws = &.{};
     const text = try arena.alloc(u8, wide.len);
@@ -264,8 +264,8 @@ fn refresh(editor: *Editor) error{OutOfMemory}!void {
     }
     editor.text = text;
     editor.starts = starts.items;
-    editor.stale = false;
-    editor.colored = null;
+    editor.needs_reread = false;
+    editor.colored_lines = null;
     try editor.showTitle();
 }
 
@@ -275,15 +275,15 @@ fn lineOf(editor: *const Editor, index: usize) []const u8 {
     return editor.text[start..end];
 }
 
-fn examine(editor: *Editor, player: *Player) error{OutOfMemory}!void {
+fn checkFlaws(editor: *Editor, player: *Player) error{OutOfMemory}!void {
     if (editor.language != .show) return;
-    const arena = editor.now.allocator();
-    const part = std.ascii.endsWithIgnoreCase(editor.document.file, ".inc");
-    editor.flaws = try check.check(arena, editor.text, if (part) null else player.known());
+    const arena = editor.text_arena.allocator();
+    const is_include = std.ascii.endsWithIgnoreCase(editor.document.file, ".inc");
+    editor.flaws = try check.check(arena, editor.text, if (is_include) null else player.known());
     _ = w.SendMessageW(editor.list, w.LB_RESETCONTENT, 0, 0);
-    for (editor.flaws[0..@min(editor.flaws.len, most_listed)]) |flaw| {
-        const words = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.message, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
-        const wide = try Form.wideOf(arena, words);
+    for (editor.flaws[0..@min(editor.flaws.len, max_listed)]) |flaw| {
+        const entry = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.message, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
+        const wide = try Form.wideOf(arena, entry);
         _ = w.SendMessageW(editor.list, w.LB_ADDSTRING, 0, @bitCast(@intFromPtr(wide.ptr)));
     }
     editor.arrange();
@@ -303,16 +303,16 @@ fn colorOf(kind: highlight.Kind) u32 {
     };
 }
 
-fn paint(editor: *Editor, seen: [2]usize) error{OutOfMemory}!void {
+fn colorLines(editor: *Editor, visible_lines: [2]usize) error{OutOfMemory}!void {
     var scratch: std.heap.ArenaAllocator = .init(editor.gpa);
     defer scratch.deinit();
-    const last = @min(seen[1] + 1, editor.starts.len);
-    if (seen[0] >= last) return;
+    const last = @min(visible_lines[1] + 1, editor.starts.len);
+    if (visible_lines[0] >= last) return;
     editor.edit.beginColors();
     defer editor.edit.endColors();
     const end = if (last < editor.starts.len) editor.starts[last] else editor.text.len;
-    editor.edit.color(editor.starts[seen[0]], end, theme.text, false);
-    for (seen[0]..last) |index| {
+    editor.edit.color(editor.starts[visible_lines[0]], end, theme.text, false);
+    for (visible_lines[0]..last) |index| {
         const start = editor.starts[index];
         for (try highlight.line(scratch.allocator(), editor.language, editor.lineOf(index))) |span| {
             if (span.kind == .plain or span.kind == .name) continue;
@@ -320,28 +320,28 @@ fn paint(editor: *Editor, seen: [2]usize) error{OutOfMemory}!void {
         }
     }
     for (editor.flaws) |flaw| {
-        if (flaw.line <= seen[0] or flaw.line > last) continue;
+        if (flaw.line <= visible_lines[0] or flaw.line > last) continue;
         const start = editor.starts[flaw.line - 1];
         editor.edit.color(start + flaw.start, start + flaw.end, theme.problem, true);
     }
-    editor.colored = seen;
+    editor.colored_lines = visible_lines;
 }
 
 fn save(editor: *Editor) error{OutOfMemory}!bool {
-    if (editor.fixed) return false;
+    if (editor.read_only) return false;
     const text = try editor.edit.getText(editor.gpa);
     defer editor.gpa.free(text);
-    const arena = editor.now.allocator();
-    switch (try editor.document.save(editor.io, text, editor.warned)) {
+    const arena = editor.text_arena.allocator();
+    switch (try editor.document.save(editor.io, text, editor.overwrite_next)) {
         .done => {
             editor.changed = false;
-            editor.warned = false;
+            editor.overwrite_next = false;
             editor.setStatus("Saved.");
             try editor.showTitle();
             return true;
         },
         .differs => {
-            editor.warned = true;
+            editor.overwrite_next = true;
             editor.setStatus("Another program has changed the file. Save again to write over it.");
         },
         .foreign => |line| editor.setStatus(try arena.printSentinel("Not saved: line {d} has a character that these files cannot hold.", .{line}, 0)),
@@ -375,8 +375,8 @@ fn onCommand(editor: *Editor, wparam: usize, lparam: isize) void {
     const notification = wparam >> 16 & 0xffff;
     if (from != null and from == editor.edit.handle) {
         if (notification != w.EN_CHANGE) return;
-        editor.changed = !editor.fixed;
-        editor.stale = true;
+        editor.changed = !editor.read_only;
+        editor.needs_reread = true;
         editor.until_check = check_after;
         return;
     }
@@ -391,7 +391,7 @@ fn onCommand(editor: *Editor, wparam: usize, lparam: isize) void {
 fn goToFlaw(editor: *Editor) void {
     const index = w.SendMessageW(editor.list, w.LB_GETCURSEL, 0, 0);
     // The lines may have moved since the check.
-    if (index < 0 or index >= editor.flaws.len or editor.stale) return;
+    if (index < 0 or index >= editor.flaws.len or editor.needs_reread) return;
     const flaw = editor.flaws[@intCast(index)];
     const start = editor.starts[flaw.line - 1];
     editor.edit.select(start + flaw.start, start + flaw.end);

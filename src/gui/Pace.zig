@@ -10,11 +10,11 @@ const Pace = @This();
 /// wait for it.
 const access: u32 = @bitCast(w.SYNCHRONIZATION_ACCESS_RIGHTS{ .EVENT_MODIFY_STATE = 1, .SYNCHRONIZATION_SYNCHRONIZE = 1 });
 /// Posted messages are menu commands, for example.
-const waking: w.QUEUE_STATUS_FLAGS = .{ .KEY = 1, .MOUSEBUTTON = 1, .POSTMESSAGE = 1 };
+const wake_events: w.QUEUE_STATUS_FLAGS = .{ .KEY = 1, .MOUSEBUTTON = 1, .POSTMESSAGE = 1 };
 
 /// Null if the system refuses; then nothing waits.
 timer: ?w.HANDLE = null,
-due: i96 = 0,
+next_frame: i96 = 0,
 
 pub fn init() Pace {
     // Good to under a millisecond, not the usual 16.
@@ -30,10 +30,10 @@ pub fn deinit(pace: *Pace) void {
 pub fn wait(pace: *Pace, now: i96) bool {
     // Input ends a frame early but does not move the ones after it. After a
     // delay, they start over from now.
-    if (pace.due <= now) pace.due = if (now - pace.due < period) pace.due + period else now + period;
+    if (pace.next_frame <= now) pace.next_frame = if (now - pace.next_frame < period) pace.next_frame + period else now + period;
     // Negative: from now, in units of 100 nanoseconds.
-    const left: w.LARGE_INTEGER = .{ .QuadPart = @intCast(@min(-1, @divTrunc(now - pace.due, 100))) };
-    if (pace.timer == null or w.SetWaitableTimer(pace.timer, &left, 0, null, null, 0) == 0) return false;
+    const due_time: w.LARGE_INTEGER = .{ .QuadPart = @intCast(@min(-1, @divTrunc(now - pace.next_frame, 100))) };
+    if (pace.timer == null or w.SetWaitableTimer(pace.timer, &due_time, 0, null, null, 0) == 0) return false;
     // Input that was there before the wait counts too.
-    return w.MsgWaitForMultipleObjectsEx(1, &.{pace.timer}, w.INFINITE, waking, w.MWMO_INPUTAVAILABLE) != @backingInt(w.WAIT_FAILED);
+    return w.MsgWaitForMultipleObjectsEx(1, &.{pace.timer}, w.INFINITE, wake_events, w.MWMO_INPUTAVAILABLE) != @backingInt(w.WAIT_FAILED);
 }
