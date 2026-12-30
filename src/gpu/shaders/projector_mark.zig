@@ -3,12 +3,12 @@
 const projector_mark = @import("projector_mark");
 const projector = @import("projector");
 const io = @import("io.zig");
-const hall = @import("hall.zig");
+const lighting = @import("lighting.zig");
 const letters = @import("letters.zig");
 
 const Vec2 = io.Vec2;
 const Vec3 = io.Vec3;
-const push = hall.push;
+const push = lighting.push;
 const normal_in = io.in(io.Vec4, "normal", 0);
 const from_eye = io.in(io.Vec4, "from_eye", 1);
 const color = io.out(io.Vec4, "color", 0);
@@ -39,5 +39,5 @@ export fn projector_mark_fragment() callconv(.{ .spirv_fragment = .{} }) void {
         shade = mix(shade, projector_mark.red, edgeCoverage(inside, pixel));
         shade = mix(shade, white, lettered);
     }
-    color.* = hall.encodeColor(hall.painted(.{ n[0], n[1], n[2] }, .{ push.eye[0] + from_eye.*[0], y, push.eye[2] + from_eye.*[2] }, 1) * shade);
+    color.* = lighting.encodeColor(lighting.painted(.{ n[0], n[1], n[2] }, .{ push.eye[0] + from_eye.*[0], y, push.eye[2] + from_eye.*[2] }, 1) * shade);
 }

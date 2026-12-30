@@ -4,7 +4,7 @@
 const size = @import("console").preview;
 const projector_mark = @import("projector_mark");
 const io = @import("io.zig");
-const hall = @import("hall.zig");
+const lighting = @import("lighting.zig");
 const letters = @import("letters.zig");
 
 const corner = io.in(io.Vec4, "corner", 3);
@@ -28,8 +28,8 @@ export fn preview_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     // Only the last line of the lettering.
     const named = if (at[1] > projector_mark.between) lettered else 0;
 
-    const light: io.Vec3 = io.scale(size.glass, glass) + io.scale(hall.seen(found), picture);
-    const shown = hall.encodeColor(light);
+    const light: io.Vec3 = io.scale(size.glass, glass) + io.scale(lighting.seen(found), picture);
+    const shown = lighting.encodeColor(light);
     // Only the side toward the operator.
     const alpha: f32 = if (corner.*[1] > 0.999) @max(letters.edgeCoverage(size.glass_radius + size.edge - off, pixel), named) else 0;
     color.* = .{ shown[0] * alpha, shown[1] * alpha, shown[2] * alpha, alpha };

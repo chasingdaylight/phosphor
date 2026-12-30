@@ -2,7 +2,7 @@
 //! itself is a PNG file inside it, and the labels are drawn over it as
 //! shapes, so that they stay sharp at any size.
 const std = @import("std");
-const Sheet = @import("Sheet.zig");
+const LabeledPicture = @import("LabeledPicture.zig");
 const label_constants = @import("../../constants/doc_pictures.zig").label;
 const picture_compare = @import("../../render/picture_compare.zig");
 const png = @import("../../render/png.zig");
@@ -19,7 +19,7 @@ fn writeHeader(out: *std.Io.Writer, width: u32, height: u32) std.Io.Writer.Error
 }
 
 /// The labels and their lines, and the end of the file.
-fn writeLabels(out: *std.Io.Writer, sheet: *const Sheet) std.Io.Writer.Error!void {
+fn writeLabels(out: *std.Io.Writer, sheet: *const LabeledPicture) std.Io.Writer.Error!void {
     try out.writeAll(after_picture ++ "\n<g fill=\"none\" stroke-linecap=\"round\">\n");
     for (sheet.labels[0..sheet.label_count]) |*mark| {
         for (mark.ends[0..mark.end_count]) |end| {
@@ -60,7 +60,7 @@ fn matchesFile(gpa: std.mem.Allocator, existing: []const u8, header: []const u8,
 
 /// Writes a sheet with its labels to the SVG file `path`, unless the file
 /// there already shows it.
-pub fn writeIfChanged(gpa: std.mem.Allocator, io: std.Io, folder: std.Io.Dir, path: []const u8, sheet: *Sheet, tolerance: picture_compare.Tolerance) !picture_compare.Written {
+pub fn writeIfChanged(gpa: std.mem.Allocator, io: std.Io, folder: std.Io.Dir, path: []const u8, sheet: *LabeledPicture, tolerance: picture_compare.Tolerance) !picture_compare.Written {
     const rgb = try sheet.rgb(gpa);
     defer gpa.free(rgb);
     const picture: picture_compare.Picture = .{ .width = sheet.canvas.width, .height = sheet.canvas.height, .rgb = rgb };

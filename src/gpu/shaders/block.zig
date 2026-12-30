@@ -2,10 +2,10 @@
 //! `carpet.zig`, `lens.zig`, `mouse.zig`, `projector_mark.zig`, and `preview.zig`.
 const std = @import("std");
 const io = @import("io.zig");
-const hall = @import("hall.zig");
+const lighting = @import("lighting.zig");
 
 const Vec3 = io.Vec3;
-const push = hall.push;
+const push = lighting.push;
 const center = io.in(io.Vec4, "center", 0);
 const half = io.in(io.Vec4, "half", 1);
 /// Its color, and how far it leans.
@@ -77,5 +77,5 @@ export fn block_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const n = normal_in.*;
     const tint: Vec3 = .{ tint_in.*[0], tint_in.*[1], tint_in.*[2] };
     const here = Vec3{ push.eye[0], push.eye[1], push.eye[2] } + Vec3{ from_eye_in.*[0], from_eye_in.*[1], from_eye_in.*[2] };
-    color.* = hall.encodeColor(hall.painted(.{ n[0], n[1], n[2] }, here, n[3]) * tint);
+    color.* = lighting.encodeColor(lighting.painted(.{ n[0], n[1], n[2] }, here, n[3]) * tint);
 }

@@ -2,10 +2,10 @@
 //! holds it. Its shape is in `../../constants/mouse.zig`.
 const mouse = @import("mouse");
 const io = @import("io.zig");
-const hall = @import("hall.zig");
+const lighting = @import("lighting.zig");
 
 const Vec3 = io.Vec3;
-const push = hall.push;
+const push = lighting.push;
 const normal_in = io.in(io.Vec4, "normal", 0);
 const from_eye = io.in(io.Vec4, "from_eye", 1);
 const tint_in = io.in(io.Vec4, "tint", 2);
@@ -91,6 +91,6 @@ export fn mouse_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     }
     const here = Vec3{ push.eye[0], push.eye[1], push.eye[2] } + way + turned(at - start, 1);
     const tint: Vec3 = .{ tint_in.*[0], tint_in.*[1], tint_in.*[2] };
-    const light = hall.painted(turned(n, 1), here, normal_in.*[3]) * tint;
-    color.* = hall.encodeColor(io.scale(light, mouse.gap_light + (1 - mouse.gap_light) * open));
+    const light = lighting.painted(turned(n, 1), here, normal_in.*[3]) * tint;
+    color.* = lighting.encodeColor(io.scale(light, mouse.gap_light + (1 - mouse.gap_light) * open));
 }

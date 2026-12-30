@@ -4,7 +4,7 @@ const w = @import("win32").everything;
 const std = @import("std");
 const period = @import("../constants/frames.zig").window_period;
 
-const Pace = @This();
+const FrameLimiter = @This();
 
 /// To set the timer, which zigwin32 has under the name for events, and to
 /// wait for it.
@@ -16,18 +16,18 @@ const wake_events: w.QUEUE_STATUS_FLAGS = .{ .KEY = 1, .MOUSEBUTTON = 1, .POSTME
 timer: ?w.HANDLE = null,
 next_frame: i96 = 0,
 
-pub fn init() Pace {
+pub fn init() FrameLimiter {
     // Good to under a millisecond, not the usual 16.
     return .{ .timer = w.CreateWaitableTimerExW(null, null, w.CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, access) };
 }
 
-pub fn deinit(pace: *Pace) void {
+pub fn deinit(pace: *FrameLimiter) void {
     if (pace.timer) |timer| _ = w.CloseHandle(timer);
     pace.timer = null;
 }
 
 /// `now` is in nanoseconds. False if it did not wait.
-pub fn wait(pace: *Pace, now: i96) bool {
+pub fn wait(pace: *FrameLimiter, now: i96) bool {
     // Input ends a frame early but does not move the ones after it. After a
     // delay, they start over from now.
     if (pace.next_frame <= now) pace.next_frame = if (now - pace.next_frame < period) pace.next_frame + period else now + period;

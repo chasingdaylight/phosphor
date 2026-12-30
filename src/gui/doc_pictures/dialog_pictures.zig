@@ -9,7 +9,7 @@ const SettingsDialog = @import("../SettingsDialog.zig");
 const StatsDialog = @import("../StatsDialog.zig");
 const TheaterDialog = @import("../TheaterDialog.zig");
 const Session = @import("Session.zig");
-const Sheet = @import("Sheet.zig");
+const LabeledPicture = @import("LabeledPicture.zig");
 const capture = @import("capture.zig");
 const help_pages = @import("../help_pages.zig");
 const doc_pictures_constants = @import("../../constants/doc_pictures.zig");
@@ -33,7 +33,7 @@ const editor_file = "ship.sfa";
 /// The help window opens on this page.
 const help_page = "docs/window.md";
 
-pub fn settings(session: *Session) Error!Sheet {
+pub fn settings(session: *Session) Error!LabeledPicture {
     const preferences = session.preferences;
     var dialog: SettingsDialog = .{};
     try dialog.open(session.gpa, session.arena, session.io, session.environ, session.owner, 1, &preferences.settings, session.site, &preferences.zones, &preferences.dial_box, doc_pictures_constants.settings_file);
@@ -41,14 +41,14 @@ pub fn settings(session: *Session) Error!Sheet {
     return session.captured(dialog.form.handle, .controls);
 }
 
-pub fn theater(session: *Session) Error!Sheet {
+pub fn theater(session: *Session) Error!LabeledPicture {
     var dialog: TheaterDialog = .{};
     try dialog.open(session.arena, session.owner, 1, session.app.theater.settings, doc_pictures_constants.settings_file);
     defer dialog.form.close();
     return session.captured(dialog.form.handle, .controls);
 }
 
-pub fn statistics(session: *Session) Error!Sheet {
+pub fn statistics(session: *Session) Error!LabeledPicture {
     const preferences = session.preferences;
     const library = session.app.player.library;
     var dialog: StatsDialog = .init(session.gpa);
@@ -64,7 +64,7 @@ pub fn statistics(session: *Session) Error!Sheet {
     return session.captured(dialog.dialog.form.handle, .controls);
 }
 
-pub fn about(session: *Session) Error!Sheet {
+pub fn about(session: *Session) Error!LabeledPicture {
     var dialog: AboutDialog = .{};
     try dialog.open(session.arena, session.owner, 1);
     defer dialog.close();
@@ -72,7 +72,7 @@ pub fn about(session: *Session) Error!Sheet {
 }
 
 /// The editor on a show with an error, small enough to read on a page.
-pub fn editor(session: *Session) Error!Sheet {
+pub fn editor(session: *Session) Error!LabeledPicture {
     session.work.writeFile(session.io, .{ .sub_path = editor_file, .data = editor_sample }) catch return error.CannotWrite;
     const file = try std.Io.Dir.path.join(session.arena, &.{ session.work_path, editor_file });
     const editor_window = try Editor.open(session.gpa, session.io, file, session.owner, 1);
@@ -96,7 +96,7 @@ pub fn editor(session: *Session) Error!Sheet {
 }
 
 /// The help window. It shows the pictures of this run.
-pub fn help(session: *Session) Error!Sheet {
+pub fn help(session: *Session) Error!LabeledPicture {
     const page = for (help_pages.all, 0..) |page, index| {
         if (std.mem.eql(u8, page.path, help_page)) break index;
     } else help_pages.start;

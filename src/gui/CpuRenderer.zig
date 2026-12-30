@@ -11,7 +11,7 @@ const cover = @import("../gpu/cover.zig");
 const Painter = @import("../show/paint.zig").Painter;
 const Stage = @import("../show/Stage.zig");
 
-const Fallback = @This();
+const CpuRenderer = @This();
 
 table: tone.Table,
 /// That of the table.
@@ -19,7 +19,7 @@ look: tone.Look,
 /// Fits the pane it was last drawn to.
 buffers: ?struct { raster: Raster, image: Image, painter: Painter } = null,
 
-pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
+pub fn deinit(fallback: *CpuRenderer, gpa: std.mem.Allocator) void {
     if (fallback.buffers) |*buffers| {
         buffers.image.deinit(gpa);
         buffers.raster.deinit();
@@ -28,18 +28,18 @@ pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
     fallback.buffers = null;
 }
 
-pub fn init(look: tone.Look) Fallback {
+pub fn init(look: tone.Look) CpuRenderer {
     return .{ .table = .init(look), .look = look };
 }
 
-pub fn setLook(fallback: *Fallback, look: tone.Look) void {
+pub fn setLook(fallback: *CpuRenderer, look: tone.Look) void {
     if (std.meta.eql(fallback.look, look)) return;
     fallback.look = look;
     fallback.table = .init(look);
 }
 
 /// The lids are glass within a `bezel`, and dark in the full screen.
-pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Canvas, box: Box, stage: *const Stage, beam_width: f32, defocus: Defocus, bezel: ?u32, lids: cover.Lids) error{OutOfMemory}!void {
+pub fn draw(fallback: *CpuRenderer, gpa: std.mem.Allocator, io: std.Io, canvas: *Canvas, box: Box, stage: *const Stage, beam_width: f32, defocus: Defocus, bezel: ?u32, lids: cover.Lids) error{OutOfMemory}!void {
     const size: u32 = @intCast(box.width);
     if (fallback.buffers == null or fallback.buffers.?.image.size != size) {
         fallback.deinit(gpa);

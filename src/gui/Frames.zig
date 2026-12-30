@@ -6,8 +6,8 @@ const std = @import("std");
 const App = @import("App.zig");
 const CatchUp = @import("CatchUp.zig");
 const Link = @import("Link.zig");
-const Pace = @import("Pace.zig");
-const Stall = @import("Stall.zig");
+const FrameLimiter = @import("FrameLimiter.zig");
+const FrameTimer = @import("FrameTimer.zig");
 const Surface = @import("Surface.zig");
 const Window = @import("Window.zig");
 const timing = @import("../constants/frames.zig");
@@ -22,7 +22,7 @@ window: *Window,
 /// Null if this window draws the dome.
 link: ?*Link,
 last_frame: std.Io.Timestamp,
-pace: Pace,
+pace: FrameLimiter,
 /// Since the last call of `takeElapsed`.
 elapsed: f64 = 0,
 /// A frame is in progress.
@@ -87,7 +87,7 @@ fn step(frames: *Frames) !bool {
     frames.elapsed += seconds;
     if (seconds > 0) app.rate += (1 / seconds - app.rate) * timing.rate_share;
     if (app.walking) Steering.walk(&app.theater, &window.keys_down, seconds);
-    var stall: Stall = .begin(frames.io, now);
+    var stall: FrameTimer = .begin(frames.io, now);
     try CatchUp.advance(app, seconds);
     stall.endPart(.show);
     const size = window.size() orelse {

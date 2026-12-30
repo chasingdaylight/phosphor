@@ -1,11 +1,11 @@
 const std = @import("std");
 const testing = std.testing;
-const Stall = @import("../Stall.zig");
+const FrameTimer = @import("../FrameTimer.zig");
 
 test "stall: only a slow frame is reported, with its slowest part" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    var stall: Stall = .begin(testing.io, std.Io.Clock.awake.now(testing.io));
+    var stall: FrameTimer = .begin(testing.io, std.Io.Clock.awake.now(testing.io));
     stall.endPart(.show);
     try testing.expectEqual(null, try stall.report(arena.allocator()));
     stall.spent.set(.drawing, 0.25);

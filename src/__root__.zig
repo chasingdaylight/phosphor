@@ -81,7 +81,7 @@ test {
         _ = @import("gui/_test/app_test.zig");
         _ = @import("gui/_test/text_view_test.zig");
         _ = @import("gui/_test/catch_up_test.zig");
-        _ = @import("gui/_test/stall_test.zig");
+        _ = @import("gui/_test/frame_timer_test.zig");
         _ = @import("gui/_test/inspector_lines_test.zig");
         _ = @import("gui/_test/theater_dialog_test.zig");
         _ = @import("gui/_test/dial_pane_test.zig");

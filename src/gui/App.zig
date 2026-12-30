@@ -8,7 +8,7 @@ const CatchUp = @import("CatchUp.zig");
 const text_panes = @import("text_panes.zig");
 const Canvas = @import("Canvas.zig");
 const ConsolePane = @import("ConsolePane.zig");
-const Fallback = @import("Fallback.zig");
+const CpuRenderer = @import("CpuRenderer.zig");
 const MessagePane = @import("MessagePane.zig");
 const Screen = @import("Screen.zig");
 const Stepping = @import("Stepping.zig");
@@ -56,7 +56,7 @@ defocus: Defocus = .{},
 /// Lines of text kept for scrolling back, from the settings.
 scrollback: usize = scrollback_constants.default,
 /// Draws the dome if there is no GPU.
-fallback: ?Fallback = null,
+fallback: ?CpuRenderer = null,
 screen: ?Screen = null,
 scale: f64 = 1,
 full: Full = .none,

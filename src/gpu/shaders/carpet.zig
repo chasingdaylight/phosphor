@@ -2,10 +2,10 @@
 const carpet = @import("carpet");
 const projector = @import("projector");
 const io = @import("io.zig");
-const hall = @import("hall.zig");
+const lighting = @import("lighting.zig");
 
 const Vec2 = io.Vec2;
-const push = hall.push;
+const push = lighting.push;
 const normal_in = io.in(io.Vec4, "normal", 0);
 const from_eye = io.in(io.Vec4, "from_eye", 1);
 const corner = io.in(io.Vec4, "corner", 3);
@@ -38,7 +38,7 @@ export fn carpet_fragment() callconv(.{ .spirv_fragment = .{} }) void {
         // The other corners stand out, and only there the cap does too.
         shade *= if (inward) occlusionFactor(carpet.corner, if (@abs(n[0]) > 0.5) side[1] else side[0]) else occlusionFactor(carpet.cap, (1 - corner.*[2]) * half.*[2]);
     }
-    color.* = hall.encodeColor(hall.painted(.{ n[0], n[1], n[2] }, .{ x, y, z }, shade));
+    color.* = lighting.encodeColor(lighting.painted(.{ n[0], n[1], n[2] }, .{ x, y, z }, shade));
 }
 
 /// The part of the light left at a distance from where surfaces meet.

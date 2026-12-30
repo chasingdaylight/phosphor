@@ -5,7 +5,7 @@ const w = @import("win32").everything;
 const App = @import("../App.zig");
 const Canvas = @import("../Canvas.zig");
 const Preferences = @import("../Preferences.zig");
-const Sheet = @import("Sheet.zig");
+const LabeledPicture = @import("LabeledPicture.zig");
 const capture = @import("capture.zig");
 const shot = @import("../shot.zig");
 const doc_pictures_constants = @import("../../constants/doc_pictures.zig");
@@ -78,7 +78,7 @@ pub fn eraseTyped(session: *Session, count: usize) error{OutOfMemory}!void {
 
 /// The picture of a window of this program, all of what is inside its
 /// frame.
-pub fn captured(session: *Session, handle: ?w.HWND, steady: capture.Steady) Error!Sheet {
+pub fn captured(session: *Session, handle: ?w.HWND, steady: capture.Steady) Error!LabeledPicture {
     var canvas = try capture.client(session.gpa, handle, steady);
     defer canvas.deinit();
     return .cut(&canvas, canvas.bounds(), .{});

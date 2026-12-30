@@ -4,13 +4,13 @@
 //! the others.
 const std = @import("std");
 const Session = @import("Session.zig");
-const Sheet = @import("Sheet.zig");
+const LabeledPicture = @import("LabeledPicture.zig");
 const dialog_pictures = @import("dialog_pictures.zig");
 const dome_pictures = @import("dome_pictures.zig");
 const window_pictures = @import("window_pictures.zig");
 const names = @import("../../constants/doc_pictures.zig").names;
 
-pub const Maker = *const fn (*Session) Session.Error!Sheet;
+pub const Maker = *const fn (*Session) Session.Error!LabeledPicture;
 
 pub const Entry = struct { name: []const u8, make: Maker };
 
