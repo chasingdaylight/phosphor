@@ -1,7 +1,7 @@
 const std = @import("std");
 const testing = std.testing;
 const check = @import("../../show/check.zig");
-const words = @import("../../show/words.zig");
+const keywords = @import("../../show/keywords.zig");
 const grammar = @import("../grammar.zig");
 const man = @import("../man.zig");
 const reference = @import("../reference.zig");
@@ -17,13 +17,13 @@ test "reference: every command has a section, with what it is for and its shorte
         try testing.expect(section.kind() != .topic);
         try testing.expect(std.mem.endsWith(u8, section.summary(), "."));
         try testing.expect(std.mem.find(u8, section.body, name) != null);
-        const verb = std.meta.stringToEnum(words.Verb, name) orelse continue;
+        const verb = std.meta.stringToEnum(keywords.Verb, name) orelse continue;
         try testing.expectEqualStrings(name, section.title);
         const mark = "Shortest form: ";
         const from = (std.mem.find(u8, section.body, mark) orelse return error.TestUnexpectedResult) + mark.len;
         const short = section.body[from .. std.mem.findScalarPos(u8, section.body, from, '.') orelse return error.TestUnexpectedResult];
-        try testing.expectEqual(verb, try words.match(words.Verb, short));
-        if (short.len > 1) try testing.expectError(error.AmbiguousWord, words.match(words.Verb, short[0 .. short.len - 1]));
+        try testing.expectEqual(verb, try keywords.match(keywords.Verb, short));
+        if (short.len > 1) try testing.expectError(error.AmbiguousWord, keywords.match(keywords.Verb, short[0 .. short.len - 1]));
     }
     // No section is left over.
     for (all) |section| {

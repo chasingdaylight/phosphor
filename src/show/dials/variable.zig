@@ -1,7 +1,7 @@
 //! What a single dial can turn: one number of the observer, an object, or the
 //! date.
 const std = @import("std");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const Prop = @import("../Action.zig").Prop;
 
 pub const Unit = enum { hours, degrees, hours_rate, degrees_rate, distance, percent, date, days_rate, number };
@@ -125,7 +125,7 @@ pub const Column = [4]Variable;
 /// those of `scale` is a guess.
 pub fn ofCommand(command: []const []const u8) ?Column {
     if (command.len == 0) return null;
-    const verb = words.match(words.Verb, command[0]) catch return null;
+    const verb = keywords.match(keywords.Verb, command[0]) catch return null;
     const last = command[command.len - 1];
     const rate = command.len > 1 and last.len > 0 and std.ascii.startsWithIgnoreCase("rate", last);
     const second = if (command.len > 1) command[1] else "";
@@ -133,14 +133,14 @@ pub fn ofCommand(command: []const []const u8) ?Column {
         .backaway => .{ .backaway, .none, .none, .none },
         .date => .{ if (rate) .date_rate else .date, .none, .none, .none },
         .diurnal => .{ .diurnal, .none, .none, .none },
-        .attitude => switch (words.match(enum { inertial, relative }, second) catch return null) {
+        .attitude => switch (keywords.match(enum { inertial, relative }, second) catch return null) {
             .inertial => if (rate)
                 .{ .attitude_rate_ra, .attitude_rate_dec, .attitude_rate_heading, .none }
             else
                 .{ .attitude_ra, .attitude_dec, .attitude_heading, .none },
             .relative => if (rate) .{ .turn_rate_yaw, .turn_rate_pitch, .turn_rate_roll, .none } else null,
         },
-        .goto => switch (words.match(enum { cartesian, relative, spherical }, second) catch return null) {
+        .goto => switch (keywords.match(enum { cartesian, relative, spherical }, second) catch return null) {
             .cartesian => if (rate)
                 .{ .position_rate_x, .position_rate_y, .position_rate_z, .none }
             else
@@ -148,14 +148,14 @@ pub fn ofCommand(command: []const []const u8) ?Column {
             .relative => if (rate) .{ .slide_rate_forward, .slide_rate_left, .slide_rate_up, .none } else null,
             .spherical => if (rate) null else .{ .spherical_ra, .spherical_dec, .spherical_radius, .none },
         },
-        .set => switch (words.match(enum { brightness, zenith }, second) catch return null) {
+        .set => switch (keywords.match(enum { brightness, zenith }, second) catch return null) {
             .brightness => .{ if (command.len > 2) .trails else .brightness, .none, .none, .none },
             .zenith => if (rate)
                 .{ .zenith_rate_yaw, .zenith_rate_pitch, .zenith_rate_roll, .none }
             else
                 .{ .zenith_yaw, .zenith_pitch, .zenith_roll, .none },
         },
-        .adjust => switch (words.match(enum { animate, brightness, frame, parameter, scale, vectors }, second) catch return null) {
+        .adjust => switch (keywords.match(enum { animate, brightness, frame, parameter, scale, vectors }, second) catch return null) {
             .animate => .{ .animate, .none, .none, .none },
             .brightness => .{ .brightness, .none, .none, .none },
             .frame => .{ .frame, .none, .none, .none },

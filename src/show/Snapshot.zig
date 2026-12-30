@@ -2,7 +2,7 @@
 //! copies, so dropping it frees them. Texts, scripts, and shapes are shared
 //! with the player: they never change, and they live as long as it does.
 const std = @import("std");
-const deep = @import("deep.zig");
+const deep_copy = @import("deep_copy.zig");
 const Body = @import("Body.zig");
 const Player = @import("Player.zig");
 const Script = @import("Script.zig");
@@ -71,7 +71,7 @@ const rules = struct {
     }
 };
 
-const copies = deep.Deep(rules);
+const copies = deep_copy.Deep(rules);
 
 /// The points of the trail of a body, from the oldest.
 const Trace = struct { body: u32, points: []vec.Vec };
@@ -124,7 +124,7 @@ pub fn copyStage(allocator: std.mem.Allocator, to: *Stage, from: *const Stage) e
 
 /// Whether a `T` has parts that a restore leaves as they are.
 fn hasPreserved(comptime T: type) bool {
-    if (@typeInfo(T) != .@"struct" or deep.listOf(T) != null or deep.mapOf(T) != null) return false;
+    if (@typeInfo(T) != .@"struct" or deep_copy.listOf(T) != null or deep_copy.mapOf(T) != null) return false;
     @setEvalBranchQuota(10_000);
     const info = @typeInfo(T).@"struct";
     for (info.field_names, info.field_types) |name, Part| {

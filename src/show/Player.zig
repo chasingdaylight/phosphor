@@ -2,7 +2,7 @@
 //! applied in time order.
 const std = @import("std");
 const act = @import("Action.zig");
-const Ahead = @import("Ahead.zig");
+const ShapeReader = @import("ShapeReader.zig");
 const buttons = @import("buttons.zig");
 const Journal = @import("Journal.zig");
 const dome_text = @import("dome_text.zig");
@@ -76,7 +76,7 @@ devices: Devices = .{},
 /// show time 0.
 wall: union(enum) { system, show: Moment } = .system,
 /// Reads shapes in the background; if null, the show waits for them.
-ahead: ?*Ahead = null,
+ahead: ?*ShapeReader = null,
 /// Keeps what comes in from outside, or gives it back; see `History.zig`.
 journal: ?*Journal = null,
 /// How many tours have begun.
@@ -145,10 +145,10 @@ pub fn wallDate(player: *Player, hours: ?f64) error{OutOfMemory}!f64 {
 }
 
 /// The shape that a show names, or the promise of it.
-pub fn shapeOf(player: *Player, path: []const u8, where: Library.Where, system: bool) error{OutOfMemory}!Ahead.Answer {
+pub fn shapeOf(player: *Player, path: []const u8, where: Library.Where, system: bool) error{OutOfMemory}!ShapeReader.Answer {
     if (player.journal) |journal| if (try journal.takeReplayed(player, .shape)) |answer| return answer;
     const reader = if (system) null else player.ahead;
-    const answer: Ahead.Answer = if (reader) |ahead| try ahead.requestShape(path, where, true) else .{ .known = try player.library.shape(path, where) };
+    const answer: ShapeReader.Answer = if (reader) |ahead| try ahead.requestShape(path, where, true) else .{ .known = try player.library.shape(path, where) };
     if (player.journal) |journal| try journal.record(player, .{ .shape = answer });
     return answer;
 }

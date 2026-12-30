@@ -5,13 +5,13 @@ const Model = @import("../model/Model.zig");
 const Shape = @import("../show/Body.zig").Shape;
 const Shapes = @import("Shapes.zig");
 
-const Copies = @This();
+const ShapeCopies = @This();
 
 shapes: *Shapes,
 arena: std.mem.Allocator,
 copied: std.AutoHashMapUnmanaged(u32, *const Shape) = .empty,
 
-pub fn at(copies: *Copies, number: u32) error{ BadMessage, OutOfMemory }!*const Shape {
+pub fn at(copies: *ShapeCopies, number: u32) error{ BadMessage, OutOfMemory }!*const Shape {
     if (copies.copied.get(number)) |known| return known;
     const arena = copies.arena;
     const from = try copies.shapes.at(number);

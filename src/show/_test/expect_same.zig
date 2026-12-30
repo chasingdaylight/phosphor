@@ -2,7 +2,7 @@
 //! types. Numbers must be the same bit for bit; pointers are followed, so two
 //! players on two libraries can be compared.
 const std = @import("std");
-const deep = @import("../deep.zig");
+const deep_copy = @import("../deep_copy.zig");
 const Model = @import("../../model/Model.zig");
 const Player = @import("../Player.zig");
 const Snapshot = @import("../Snapshot.zig");
@@ -37,7 +37,7 @@ fn same(comptime T: type, a: *const T, b: *const T, comptime where: []const u8) 
         }
         return;
     }
-    if (comptime deep.listOf(T)) |Child| {
+    if (comptime deep_copy.listOf(T)) |Child| {
         if (a.items.len != b.items.len) return differs(where ++ ".len");
         for (a.items, b.items, 0..) |*x, *y, i| {
             errdefer std.debug.print("at {d} of {s}\n", .{ i, where });
@@ -45,7 +45,7 @@ fn same(comptime T: type, a: *const T, b: *const T, comptime where: []const u8) 
         }
         return;
     }
-    if (comptime deep.mapOf(T)) |pair| {
+    if (comptime deep_copy.mapOf(T)) |pair| {
         if (a.count() != b.count()) return differs(where ++ ".count");
         if (pair.ordered) {
             for (a.keys(), b.keys(), a.values(), b.values()) |*key, *other, *x, *y| {

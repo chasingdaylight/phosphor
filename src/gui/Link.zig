@@ -7,13 +7,13 @@ const View = @import("View.zig");
 const link_constants = @import("../constants/link.zig");
 const cli = @import("../cli/renderer.zig");
 const Shapes = @import("../link/Shapes.zig");
-const Space = @import("../link/Space.zig");
+const SharedMemory = @import("../link/SharedMemory.zig");
 const message = @import("../link/message.zig");
 const stage_state = @import("../link/state.zig");
 const version = @import("../link/version.zig");
 const win32 = @import("../link/win32.zig");
 const wire = @import("../link/wire.zig");
-const Copies = @import("../link/Copies.zig");
+const ShapeCopies = @import("../link/ShapeCopies.zig");
 const Player = @import("../show/Player.zig");
 const Record = @import("../show/change.zig").Record;
 const Theater = @import("../theater/Theater.zig");
@@ -46,7 +46,7 @@ window: win32.Handle,
 /// Changes in the show since the renderer was last told.
 record: Record,
 mapping: ?win32.Mapping = null,
-space: Space = undefined,
+space: SharedMemory = undefined,
 shapes: Shapes = undefined,
 process: win32.Handle = null,
 started_at: std.Io.Timestamp = .zero,
@@ -114,7 +114,7 @@ fn isMine(link: *const Link) bool {
 /// `strange` nothing is held; `replace` can end that renderer.
 pub fn begin(link: *Link, player: *Player) Error!Found {
     player.stage.record = &link.record;
-    if (try win32.create(link.gpa, link.name, Space.total(.{}), Space.head(.{}))) |mapping| {
+    if (try win32.create(link.gpa, link.name, SharedMemory.total(.{}), SharedMemory.head(.{}))) |mapping| {
         link.useMapping(mapping);
         try link.start();
         return .nothing;
@@ -126,7 +126,7 @@ pub fn begin(link: *Link, player: *Player) Error!Found {
     };
     if (has_window) return .taken;
     const renderer = win32.openIfRunning(process) orelse return .strange;
-    const mapping = win32.open(link.gpa, link.name, Space.total(.{})) catch null orelse {
+    const mapping = win32.open(link.gpa, link.name, SharedMemory.total(.{})) catch null orelse {
         _ = win32.CloseHandle(renderer);
         return .strange;
     };
@@ -137,13 +137,13 @@ pub fn begin(link: *Link, player: *Player) Error!Found {
     return .strange;
 }
 
-const Probe = union(enum) { gone, strange, found: struct { renderer: Space.Process, has_window: bool } };
+const Probe = union(enum) { gone, strange, found: struct { renderer: SharedMemory.Process, has_window: bool } };
 
 /// Finds out which processes share the memory now.
 fn probe(link: *Link) Error!Probe {
-    const header_mapping = try win32.open(link.gpa, link.name, Space.page) orelse return .gone;
+    const header_mapping = try win32.open(link.gpa, link.name, SharedMemory.page) orelse return .gone;
     defer header_mapping.close();
-    const header: *const Space.Header = @ptrCast(header_mapping.memory.ptr);
+    const header: *const SharedMemory.Header = @ptrCast(header_mapping.memory.ptr);
     if (header.magic != link_constants.magic or header.build != version.buildId(link.gpa, link.io)) return .strange;
     const other = win32.openIfRunning(header.window);
     if (other) |handle| _ = win32.CloseHandle(handle);
@@ -155,9 +155,9 @@ fn probe(link: *Link) Error!Probe {
 pub fn replace(link: *Link) Error!bool {
     const wait = link_constants.timeouts.exit * std.time.ms_per_s;
     {
-        const header_mapping = try win32.open(link.gpa, link.name, Space.page) orelse return link.startAnew();
+        const header_mapping = try win32.open(link.gpa, link.name, SharedMemory.page) orelse return link.startAnew();
         defer header_mapping.close();
-        const header: *const Space.Header = @ptrCast(header_mapping.memory.ptr);
+        const header: *const SharedMemory.Header = @ptrCast(header_mapping.memory.ptr);
         if (header.magic != link_constants.magic) return false;
         if (win32.openIfRunning(header.renderer)) |process| {
             defer _ = win32.CloseHandle(process);
@@ -165,7 +165,7 @@ pub fn replace(link: *Link) Error!bool {
         }
         if (header.build == version.buildId(link.gpa, link.io)) {
             // Another window may still hold it, and will see that it lost it.
-            link.useMapping(try win32.open(link.gpa, link.name, Space.total(.{})) orelse return false);
+            link.useMapping(try win32.open(link.gpa, link.name, SharedMemory.total(.{})) orelse return false);
             try link.start();
             return true;
         }
@@ -177,7 +177,7 @@ pub fn replace(link: *Link) Error!bool {
 fn startAnew(link: *Link) Error!bool {
     const from = link.now();
     while (link.since(from) < link_constants.timeouts.reply) {
-        if (try win32.create(link.gpa, link.name, Space.total(.{}), Space.head(.{}))) |mapping| {
+        if (try win32.create(link.gpa, link.name, SharedMemory.total(.{}), SharedMemory.head(.{}))) |mapping| {
             link.useMapping(mapping);
             try link.start();
             return true;
@@ -238,7 +238,7 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
         if (tag == .separate) separate = reader.get(View.Separate, &link.shapes) catch return false;
         // Other messages are from before.
         if (tag != .state) continue;
-        var copies: Copies = .{ .shapes = &link.shapes, .arena = player.arena };
+        var copies: ShapeCopies = .{ .shapes = &link.shapes, .arena = player.arena };
         var stage = stage_state.read(&reader, &copies) catch return false;
         stage.sky = player.stage.sky;
         stage.sky_date = null;

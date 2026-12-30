@@ -61,7 +61,7 @@ pub const Change = union(enum) {
     reset: u32,
     reset_all,
     beam: bool,
-    cover: @FieldType(@import("Cover.zig"), "wanted"),
+    cover: @FieldType(@import("LensCover.zig"), "wanted"),
     house: bool,
     cove: @import("CoveLights.zig"),
     /// One flash, with a taper of so many seconds.

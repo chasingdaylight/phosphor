@@ -2,7 +2,7 @@
 //! list of all sections.
 const std = @import("std");
 const explain = @import("../show/explain.zig");
-const words = @import("../show/words.zig");
+const keywords = @import("../show/keywords.zig");
 const reference = @import("reference.zig");
 
 pub const Lookup = struct {
@@ -28,7 +28,7 @@ pub fn lookup(arena: std.mem.Allocator, name: []const u8) error{OutOfMemory}!Loo
     const all = try reference.sections(arena);
     if (name.len == 0) return .{ .lines = try list(arena, all) };
     const section = reference.find(all, name) catch |err| return .{ .found = false, .lines = try arena.dupe([]const u8, &.{switch (err) {
-        error.AmbiguousWord => try explain.fault(arena, .{ .err = err, .word = name, .expected = words.namesOf(words.Verb) }),
+        error.AmbiguousWord => try explain.fault(arena, .{ .err = err, .word = name, .expected = keywords.namesOf(keywords.Verb) }),
         error.UnknownWord => try arena.print("there is no command or topic {s}; man alone lists them", .{name}),
     }}) };
     var lines: std.ArrayList([]const u8) = .empty;

@@ -43,7 +43,7 @@ test {
     _ = @import("show/_test/room_test.zig");
     _ = @import("show/_test/report_test.zig");
     _ = @import("show/_test/library_test.zig");
-    _ = @import("show/_test/ahead_test.zig");
+    _ = @import("show/_test/shape_reader_test.zig");
     _ = @import("show/_test/glyphs_test.zig");
     _ = @import("show/_test/frame_rate_test.zig");
     _ = @import("console/_test/console_test.zig");

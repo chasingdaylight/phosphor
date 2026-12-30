@@ -6,7 +6,7 @@ const std = @import("std");
 const link_constants = @import("../constants/link.zig");
 const Ring = @import("Ring.zig");
 
-const Space = @This();
+const SharedMemory = @This();
 
 const Sizes = @import("Sizes.zig");
 
@@ -61,7 +61,7 @@ pub fn total(sizes: Sizes) usize {
 }
 
 /// Finds the parts of `memory`, which has `total` bytes. Contents stay.
-pub fn of(memory: Memory, sizes: Sizes) Space {
+pub fn of(memory: Memory, sizes: Sizes) SharedMemory {
     comptime std.debug.assert(@sizeOf(Header) <= page);
     std.debug.assert(memory.len >= total(sizes));
     const header: *Header = @ptrCast(memory.ptr);

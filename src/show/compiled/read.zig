@@ -5,7 +5,7 @@ const std = @import("std");
 const act = @import("../Action.zig");
 const compiled_show = @import("../../constants/compiled_show.zig");
 const physical = @import("../../constants/physical.zig");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const Names = @import("Names.zig");
 const Records = @import("Records.zig");
 
@@ -16,7 +16,7 @@ pub const Error = Names.Error || error{
     UnknownCommand,
 };
 
-pub const Read = struct { verb: words.Verb, action: Action, until: f32 = 0 };
+pub const Read = struct { verb: keywords.Verb, action: Action, until: f32 = 0 };
 
 const word = Records.word;
 const float = Records.float;

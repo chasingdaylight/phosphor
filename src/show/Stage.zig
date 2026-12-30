@@ -9,7 +9,7 @@ const vec = @import("../render/vec.zig");
 const attitude_mod = @import("attitude.zig");
 const Sky = @import("../sky/Sky.zig");
 const motion = @import("motion.zig");
-const Cover = @import("Cover.zig");
+const LensCover = @import("LensCover.zig");
 const CoveLights = @import("CoveLights.zig");
 const Strobe = @import("Strobe.zig");
 const Tour = @import("Tour.zig");
@@ -62,7 +62,7 @@ sky: Sky = .{},
 /// The date the solar system is placed for; null if some body is new.
 sky_date: ?f64 = null,
 now: f64 = 0,
-cover: Cover = .{},
+cover: LensCover = .{},
 /// The white house lights, on or off. They outshine the cove lights.
 house: bool = false,
 cove: CoveLights = .{},

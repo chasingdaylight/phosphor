@@ -1,9 +1,9 @@
 const std = @import("std");
-const Copies = @import("../Copies.zig");
+const ShapeCopies = @import("../ShapeCopies.zig");
 const Follower = @import("../Follower.zig");
 const Ring = @import("../Ring.zig");
 const Shapes = @import("../Shapes.zig");
-const Space = @import("../Space.zig");
+const SharedMemory = @import("../SharedMemory.zig");
 const message = @import("../message.zig");
 const state = @import("../state.zig");
 const wire = @import("../wire.zig");
@@ -17,7 +17,7 @@ const Room = @import("../../show/room_buttons.zig").Room;
 const Sizes = @import("../Sizes.zig");
 const testing = std.testing;
 
-const sizes: Sizes = .{ .table = Space.page, .ring = 1 << 20, .store = 1 << 24 };
+const sizes: Sizes = .{ .table = SharedMemory.page, .ring = 1 << 20, .store = 1 << 24 };
 
 fn always(_: []u8) bool {
     return true;
@@ -52,8 +52,8 @@ test "ring: messages come out as they went in, around its end" {
 /// A window and a renderer in one process.
 const Pair = struct {
     bench: Bench,
-    memory: Space.Memory,
-    space: Space,
+    memory: SharedMemory.Memory,
+    space: SharedMemory,
     mine: Shapes,
     theirs: Shapes,
     record: Record,
@@ -64,7 +64,7 @@ const Pair = struct {
     fn init(pair: *Pair) !void {
         const gpa = testing.allocator;
         try pair.bench.init();
-        pair.memory = try gpa.alignedAlloc(u8, .fromByteUnits(Space.page), Space.total(sizes));
+        pair.memory = try gpa.alignedAlloc(u8, .fromByteUnits(SharedMemory.page), SharedMemory.total(sizes));
         pair.space = .of(pair.memory, sizes);
         pair.space.header.* = .{};
         pair.mine = .init(gpa, pair.space, always);
@@ -214,7 +214,7 @@ test "link: a whole stage in the middle of a show goes over, and goes on alike" 
     defer arena.deinit();
     var third: Shapes = .init(testing.allocator, pair.space, always);
     defer third.deinit();
-    var copies: Copies = .{ .shapes = &third, .arena = arena.allocator() };
+    var copies: ShapeCopies = .{ .shapes = &third, .arena = arena.allocator() };
     var reader: wire.Reader = .{ .arena = arena.allocator(), .remaining = pair.out.items };
     const back = try state.read(&reader, &copies);
     try pair.expectSame(&back, 1e-9);

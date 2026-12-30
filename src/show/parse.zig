@@ -2,7 +2,7 @@
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const lex = @import("lex.zig");
-const words = @import("words.zig");
+const keywords = @import("keywords.zig");
 const value = @import("value.zig");
 const act = @import("Action.zig");
 const attitude_mod = @import("attitude.zig");
@@ -18,7 +18,7 @@ pub const Error = Cursor.Error;
 pub const Role = Cursor.Role;
 pub const Fault = Cursor.Fault;
 
-pub const Parsed = struct { verb: words.Verb, action: Action };
+pub const Parsed = struct { verb: keywords.Verb, action: Action };
 
 fn target(line: lex.Line) ?[]const u8 {
     const option = line.option(.object) orelse return null;
@@ -45,7 +45,7 @@ pub fn faultOf(line: lex.Line) ?Fault {
 }
 
 fn read(cursor: *Cursor, line: lex.Line) Error!Parsed {
-    const verb = try cursor.keyword(words.Verb);
+    const verb = try cursor.keyword(keywords.Verb);
     const action: Action = switch (verb) {
         .adjust => try adjust(cursor, line),
         .attitude => try attitude(cursor, line),

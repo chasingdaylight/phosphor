@@ -1,5 +1,5 @@
 const std = @import("std");
-const Ahead = @import("../Ahead.zig");
+const ShapeReader = @import("../ShapeReader.zig");
 const Library = @import("../Library.zig");
 const Player = @import("../Player.zig");
 const Stage = @import("../Stage.zig");
@@ -11,7 +11,7 @@ const Bench = struct {
     tmp: testing.TmpDir,
     library: Library,
     player: Player,
-    ahead: Ahead,
+    ahead: ShapeReader,
 
     fn init(bench: *Bench) !void {
         bench.state = .init(testing.allocator);

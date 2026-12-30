@@ -2,7 +2,7 @@
 //! what the settings change, and what the player reads from the clock and
 //! the files. `Journal.zig` keeps them, and `perform` does one again.
 const std = @import("std");
-const Ahead = @import("Ahead.zig");
+const ShapeReader = @import("ShapeReader.zig");
 const Dials = @import("dials/Dials.zig");
 const Library = @import("Library.zig");
 const parser = @import("parse.zig");
@@ -49,7 +49,7 @@ pub const Input = union(enum) {
     // What the player read; `perform` leaves them to the player.
     /// The Julian date for `date now` or `date today`.
     date: f64,
-    shape: Ahead.Answer,
+    shape: ShapeReader.Answer,
     script: Player.Loaded,
     remarks: Remarks,
     /// A shape that was read in the background.

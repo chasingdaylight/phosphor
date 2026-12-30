@@ -7,7 +7,7 @@ const Library = @import("Library.zig");
 const Player = @import("Player.zig");
 const Shape = @import("Stage.zig").Shape;
 
-const Ahead = @This();
+const ShapeReader = @This();
 
 const ShapeRequest = struct { number: u32, name: []const u8, where: Library.Where, key: []const u8 };
 const ReadResult = struct { shape: ?*const Shape = null, remarks: []const []const u8 = &.{} };
@@ -37,14 +37,14 @@ last_number: u32 = 0,
 stopping: std.atomic.Value(bool) = .init(false),
 work: ?std.Io.Future(void) = null,
 
-pub fn init(library: *Library) error{OutOfMemory}!Ahead {
-    var ahead: Ahead = .{ .library = library, .reader_library = .init(library.gpa, library.io, library.root, library.ad), .version = library.version };
+pub fn init(library: *Library) error{OutOfMemory}!ShapeReader {
+    var ahead: ShapeReader = .{ .library = library, .reader_library = .init(library.gpa, library.io, library.root, library.ad), .version = library.version };
     try ahead.syncWithLibrary();
     return ahead;
 }
 
 /// Nothing that was read may be used after this.
-pub fn deinit(ahead: *Ahead) void {
+pub fn deinit(ahead: *ShapeReader) void {
     ahead.stopping.store(true, .release);
     if (ahead.work) |*work| work.cancel(ahead.reader_library.io);
     ahead.queue.deinit(ahead.reader_library.gpa);
@@ -52,7 +52,7 @@ pub fn deinit(ahead: *Ahead) void {
 }
 
 /// Copies the folders and settings of the library.
-fn syncWithLibrary(ahead: *Ahead) error{OutOfMemory}!void {
+fn syncWithLibrary(ahead: *ShapeReader) error{OutOfMemory}!void {
     const from = ahead.library;
     const own = &ahead.reader_library;
     own.setFolders(from.root, if (from.onlyBuiltIn()) "" else from.ad, from.aliases);
@@ -64,7 +64,7 @@ fn syncWithLibrary(ahead: *Ahead) error{OutOfMemory}!void {
 
 /// The shape, or the promise of it. `due` shapes go before those only read
 /// ahead. From then on `ahead` must not move, and the names must stay.
-pub fn requestShape(ahead: *Ahead, name: []const u8, where: Library.Where, due: bool) error{OutOfMemory}!Answer {
+pub fn requestShape(ahead: *ShapeReader, name: []const u8, where: Library.Where, due: bool) error{OutOfMemory}!Answer {
     const key = try ahead.library.keyOf(name, where) orelse return .{ .known = null };
     if (ahead.library.shapes.get(key)) |known| return .{ .known = known };
     const gpa = ahead.reader_library.gpa;
@@ -85,7 +85,7 @@ pub fn requestShape(ahead: *Ahead, name: []const u8, where: Library.Where, due: 
 
 /// Hands on what was read and continues reading. True if an object has a new
 /// shape.
-pub fn poll(ahead: *Ahead, player: *Player) error{OutOfMemory}!bool {
+pub fn poll(ahead: *ShapeReader, player: *Player) error{OutOfMemory}!bool {
     var changed = false;
     const ready = ahead.read_count.load(.acquire);
     while (ahead.delivered_count < ready) : (ahead.delivered_count += 1) {
@@ -105,7 +105,7 @@ pub fn poll(ahead: *Ahead, player: *Player) error{OutOfMemory}!bool {
     return changed;
 }
 
-fn start(ahead: *Ahead) error{OutOfMemory}!void {
+fn start(ahead: *ShapeReader) error{OutOfMemory}!void {
     if (ahead.work) |*work| work.await(ahead.reader_library.io);
     ahead.work = null;
     ahead.delivered_count = 0;
@@ -121,7 +121,7 @@ fn start(ahead: *Ahead) error{OutOfMemory}!void {
     };
 }
 
-fn run(ahead: *Ahead) void {
+fn run(ahead: *ShapeReader) void {
     for (ahead.batch[0..ahead.size], ahead.results[0..ahead.size], 1..) |request, *result, count| {
         if (ahead.stopping.load(.acquire)) return;
         result.* = ahead.read(request) catch .{};
@@ -129,7 +129,7 @@ fn run(ahead: *Ahead) void {
     }
 }
 
-fn read(ahead: *Ahead, request: ShapeRequest) error{OutOfMemory}!ReadResult {
+fn read(ahead: *ShapeReader, request: ShapeRequest) error{OutOfMemory}!ReadResult {
     const own = &ahead.reader_library;
     const shape = try own.shape(request.name, request.where);
     defer own.remarks.clearRetainingCapacity();

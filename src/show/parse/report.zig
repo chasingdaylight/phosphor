@@ -4,7 +4,7 @@ const std = @import("std");
 const act = @import("../Action.zig");
 const lex = @import("../lex.zig");
 const value = @import("../value.zig");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const Cursor = @import("Cursor.zig");
 
 const Action = act.Action;

@@ -3,7 +3,7 @@
 const std = @import("std");
 const w = @import("win32").everything;
 const os = @import("../os.zig");
-const Space = @import("Space.zig");
+const SharedMemory = @import("SharedMemory.zig");
 
 pub const Handle = ?w.HANDLE;
 pub const CloseHandle = w.CloseHandle;
@@ -14,7 +14,7 @@ const process_rights: w.PROCESS_ACCESS_RIGHTS = .{ .SYNCHRONIZE = 1, .QUERY_LIMI
 /// Shared memory found by name.
 pub const Mapping = struct {
     handle: Handle,
-    memory: Space.Memory,
+    memory: SharedMemory.Memory,
 
     pub fn close(mapping: Mapping) void {
         _ = w.UnmapViewOfFile(mapping.memory.ptr);
@@ -62,7 +62,7 @@ pub fn open(gpa: std.mem.Allocator, name: []const u8, size: usize) error{ OutOfM
 
 fn mapView(handle: Handle, size: usize) error{WindowSystem}!Mapping {
     const start = w.MapViewOfFile(handle, w.FILE_MAP_WRITE, 0, 0, size) orelse return error.WindowSystem;
-    const memory: [*]align(Space.page) u8 = @ptrCast(@alignCast(start));
+    const memory: [*]align(SharedMemory.page) u8 = @ptrCast(@alignCast(start));
     return .{ .handle = handle, .memory = memory[0..size] };
 }
 
@@ -71,7 +71,7 @@ pub fn commit(part: []u8) bool {
     return part.len == 0 or w.VirtualAlloc(part.ptr, part.len, w.MEM_COMMIT, w.PAGE_READWRITE) != null;
 }
 
-pub fn thisProcess() Space.Process {
+pub fn thisProcess() SharedMemory.Process {
     return .{ .number = w.GetCurrentProcessId(), .began = startTimeOf(w.GetCurrentProcess()) };
 }
 
@@ -82,7 +82,7 @@ fn startTimeOf(process: Handle) u64 {
 
 /// A handle of the process if it still runs, for the caller to close; null if
 /// it is gone.
-pub fn openIfRunning(process: Space.Process) Handle {
+pub fn openIfRunning(process: SharedMemory.Process) Handle {
     if (process.number == 0) return null;
     const handle = w.OpenProcess(process_rights, 0, process.number) orelse return null;
     if (startTimeOf(handle) == process.began and !hasEnded(handle, 0)) return handle;

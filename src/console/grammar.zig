@@ -3,7 +3,7 @@
 const std = @import("std");
 const shell = @import("shell.zig");
 const Action = @import("../show/Action.zig");
-const words = @import("../show/words.zig");
+const keywords = @import("../show/keywords.zig");
 const DiscProjector = @import("../show/DiscProjector.zig");
 
 pub const Files = enum {
@@ -70,7 +70,7 @@ fn is(found: ?[]const u8, name: []const u8) bool {
 
 pub fn verbs() []const []const u8 {
     return comptime blk: {
-        const result = words.namesOf(words.Verb) ++ shell.names;
+        const result = keywords.namesOf(keywords.Verb) ++ shell.names;
         break :blk result;
     };
 }
@@ -82,7 +82,7 @@ pub fn after(before: []const []const u8) Next {
     if (shell.is(before[0], "cd") or shell.is(before[0], "ls")) return if (rest.len == 0) .{ .files = .folders } else .{};
     if (shell.is(before[0], "edit")) return if (rest.len == 0) .{ .files = .texts } else .{};
     if (shell.is(before[0], "man") or shell.is(before[0], "help")) return if (rest.len == 0) .{ .keywords = verbs(), .hint = "<command or topic>" } else .{};
-    const verb = words.match(words.Verb, before[0]) catch return .{};
+    const verb = keywords.match(keywords.Verb, before[0]) catch return .{};
     return switch (verb) {
         .adjust => adjust(rest),
         .attitude => attitude(rest),
@@ -112,7 +112,7 @@ pub fn after(before: []const []const u8) Next {
         .body => switch (rest.len) {
             0 => .{ .objects = true },
             1 => .{ .keywords = &.{ "rendering", "trail" } },
-            2 => .{ .keywords = if (is(matchKey(&.{ "rendering", "trail" }, rest[1]), "trail")) &.{ "off", "on" } else words.namesOf(Action.Rendering) },
+            2 => .{ .keywords = if (is(matchKey(&.{ "rendering", "trail" }, rest[1]), "trail")) &.{ "off", "on" } else keywords.namesOf(Action.Rendering) },
             else => .{},
         },
         .diurnal => if (rest.len == 0) .{ .hint = "<times as fast as the Earth turns>" } else .{},
@@ -165,7 +165,7 @@ fn date(rest: []const []const u8) Next {
 
 /// The projectors for the Sun and the Moon.
 fn disc(rest: []const []const u8) Next {
-    if (rest.len == 0) return .{ .keywords = comptime words.namesOf(DiscProjector.Setting) ++ .{ "autoiris", "beam", "elevator", "reset", "status" } };
+    if (rest.len == 0) return .{ .keywords = comptime keywords.namesOf(DiscProjector.Setting) ++ .{ "autoiris", "beam", "elevator", "reset", "status" } };
     if (is(rest[0], "elevator")) return .{ .keywords = &.{ "down", "up" } };
     if (is(rest[0], "autoiris") or is(rest[0], "beam")) return .{ .keywords = &.{ "off", "on" } };
     return if (is(rest[0], "reset") or is(rest[0], "status")) .{} else .{ .hint = "<number>" };
@@ -280,7 +280,7 @@ fn buttons(rest: []const []const u8) Next {
 
 /// The qualifiers of a command.
 pub fn qualifiers(first: []const u8) []const []const u8 {
-    const verb = words.match(words.Verb, first) catch return &.{};
+    const verb = keywords.match(keywords.Verb, first) catch return &.{};
     return switch (verb) {
         .adjust => &.{ "until", "relative" },
         .attitude => &.{ "until", "object", "relative" },

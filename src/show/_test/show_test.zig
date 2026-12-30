@@ -1,7 +1,7 @@
 const std = @import("std");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const value = @import("../value.zig");
 const Script = @import("../Script.zig");
 
@@ -35,12 +35,12 @@ test "lex: qualifiers, paths, strings and comments" {
 }
 
 test "words: prefixes" {
-    try testing.expectEqual(words.Verb.goto, try words.match(words.Verb, "g"));
-    try testing.expectEqual(words.Verb.attitude, try words.match(words.Verb, "AT"));
-    try testing.expectEqual(words.Verb.declare, try words.match(words.Verb, "de"));
-    try testing.expectError(error.AmbiguousWord, words.match(words.Verb, "s"));
-    try testing.expectError(error.UnknownWord, words.match(words.Verb, "xyzzy"));
-    try testing.expectEqual(words.Verb.buttons, try words.match(words.Verb, "button"));
+    try testing.expectEqual(keywords.Verb.goto, try keywords.match(keywords.Verb, "g"));
+    try testing.expectEqual(keywords.Verb.attitude, try keywords.match(keywords.Verb, "AT"));
+    try testing.expectEqual(keywords.Verb.declare, try keywords.match(keywords.Verb, "de"));
+    try testing.expectError(error.AmbiguousWord, keywords.match(keywords.Verb, "s"));
+    try testing.expectError(error.UnknownWord, keywords.match(keywords.Verb, "xyzzy"));
+    try testing.expectEqual(keywords.Verb.buttons, try keywords.match(keywords.Verb, "button"));
 }
 
 test "value: angles and distances" {

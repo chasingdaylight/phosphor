@@ -2,7 +2,7 @@
 //! or topic, for `man` and for the window of the Help menu.
 const std = @import("std");
 const notes = @import("../gui/notes.zig");
-const words = @import("../show/words.zig");
+const keywords = @import("../show/keywords.zig");
 
 pub const markdown = @embedFile("../data/reference.md");
 
@@ -30,7 +30,7 @@ pub const Section = struct {
     /// The title of a topic begins with a capital letter.
     pub fn kind(section: Section) Kind {
         if (std.ascii.isUpper(section.title[0])) return .topic;
-        return if (std.meta.stringToEnum(words.Verb, section.title) == null) .typed else .command;
+        return if (std.meta.stringToEnum(keywords.Verb, section.title) == null) .typed else .command;
     }
 };
 
@@ -53,12 +53,12 @@ pub fn sections(arena: std.mem.Allocator) error{OutOfMemory}![]const Section {
 
 /// The section that `name` means: a command, shortened as in a show, or a
 /// topic by its first letters.
-pub fn find(all: []const Section, name: []const u8) words.MatchError!Section {
+pub fn find(all: []const Section, name: []const u8) keywords.MatchError!Section {
     const wanted = for (aliases) |alias| {
         if (std.ascii.eqlIgnoreCase(alias[0], name)) break alias[1];
     } else name;
     for (all) |section| if (std.ascii.eqlIgnoreCase(section.title, wanted)) return section;
-    if (words.match(words.Verb, wanted)) |verb| {
+    if (keywords.match(keywords.Verb, wanted)) |verb| {
         for (all) |section| if (std.mem.eql(u8, section.title, @tagName(verb))) return section;
         return error.UnknownWord;
     } else |err| if (err == error.AmbiguousWord) return err;

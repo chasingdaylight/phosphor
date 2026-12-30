@@ -1,6 +1,6 @@
 //! Splits a line of a show file into its time code, words, and qualifiers.
 const std = @import("std");
-const verbs = @import("words.zig");
+const keywords = @import("keywords.zig");
 
 pub const Time = struct {
     seconds: f64,
@@ -92,7 +92,7 @@ const Span = struct { start: usize, end: usize };
 /// begins a qualifier.
 fn fileName(code: []const u8) ?Span {
     var tokens = std.mem.tokenizeAny(u8, code, blank);
-    const verb = verbs.match(verbs.Verb, tokens.next() orelse return null) catch return null;
+    const verb = keywords.match(keywords.Verb, tokens.next() orelse return null) catch return null;
     switch (verb) {
         .play, .include => {},
         .audio => {

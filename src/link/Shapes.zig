@@ -4,7 +4,7 @@
 const std = @import("std");
 const Model = @import("../model/Model.zig");
 const Shape = @import("../show/Body.zig").Shape;
-const Space = @import("Space.zig");
+const SharedMemory = @import("SharedMemory.zig");
 
 const Shapes = @This();
 
@@ -28,14 +28,14 @@ const Frame = extern struct {
 
 gpa: std.mem.Allocator,
 arena: std.heap.ArenaAllocator,
-space: Space,
+space: SharedMemory,
 /// Null for the side that only reads.
 commit: ?CommitFn,
 numbers: std.AutoHashMapUnmanaged(*const Shape, u32) = .empty,
 /// Shapes read from the store, by number.
 loaded: std.ArrayList(?*const Shape) = .empty,
 
-pub fn init(gpa: std.mem.Allocator, space: Space, commit: ?CommitFn) Shapes {
+pub fn init(gpa: std.mem.Allocator, space: SharedMemory, commit: ?CommitFn) Shapes {
     return .{ .gpa = gpa, .arena = .init(gpa), .space = space, .commit = commit };
 }
 
@@ -84,7 +84,7 @@ fn allocate(shapes: *Shapes, comptime T: type, count: usize) error{StoreFull}!st
     if (place > store.len or size > store.len - place) return error.StoreFull;
     const end = place + size;
     if (end > header.backed) {
-        const wanted = @min(store.len, std.mem.alignForward(u64, end, Space.page));
+        const wanted = @min(store.len, std.mem.alignForward(u64, end, SharedMemory.page));
         const commit = shapes.commit orelse return error.StoreFull;
         if (!commit(store[@intCast(header.backed)..@intCast(wanted)])) return error.StoreFull;
         header.backed = wanted;

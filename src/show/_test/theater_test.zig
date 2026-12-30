@@ -5,7 +5,7 @@ const act = @import("../Action.zig");
 const check = @import("../check.zig");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const cove_fade_seconds = @import("room_lights").cove.fade_seconds;
 
 const testing = std.testing;
@@ -70,11 +70,11 @@ test "lights: on, off, and a flash, and again changes nothing" {
 }
 
 test "words: the new commands leave the short forms of the others alone" {
-    for ([_]struct { []const u8, words.Verb }{ .{ "st", .stop }, .{ "at", .attitude }, .{ "adv", .advance }, .{ "au", .audio }, .{ "l", .lights } }) |case| {
-        try testing.expectEqual(case[1], try words.match(words.Verb, case[0]));
+    for ([_]struct { []const u8, keywords.Verb }{ .{ "st", .stop }, .{ "at", .attitude }, .{ "adv", .advance }, .{ "au", .audio }, .{ "l", .lights } }) |case| {
+        try testing.expectEqual(case[1], try keywords.match(keywords.Verb, case[0]));
     }
     // Two commands of the Digistar.
-    try testing.expectError(error.AmbiguousWord, words.match(words.Verb, "ad"));
+    try testing.expectError(error.AmbiguousWord, keywords.match(keywords.Verb, "ad"));
 }
 
 test "check: the Digistar did not have them" {

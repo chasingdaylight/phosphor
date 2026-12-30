@@ -4,7 +4,7 @@ const apply = @import("apply.zig").apply;
 const Player = @import("Player.zig");
 const Script = @import("Script.zig");
 const Action = @import("Action.zig").Action;
-const Verb = @import("words.zig").Verb;
+const Verb = @import("keywords.zig").Verb;
 
 /// Size limit of a label.
 pub const label_columns = 7;

@@ -24,7 +24,7 @@ const win32 = @import("../link/win32.zig");
 const Renderer = @import("../renderer/Renderer.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
-const Ahead = @import("../show/Ahead.zig");
+const ShapeReader = @import("../show/ShapeReader.zig");
 const Preferences = @import("Preferences.zig");
 const StatsDialog = @import("StatsDialog.zig");
 
@@ -53,7 +53,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     try preferences.reportProblems(&app);
     // Otherwise, they would be loaded in the middle of a show.
     _ = try library.starTable();
-    var ahead: Ahead = try .init(&library);
+    var ahead: ShapeReader = try .init(&library);
     defer ahead.deinit();
     // A shot must have everything loaded in time.
     if (options.shot == null) player.ahead = &ahead;

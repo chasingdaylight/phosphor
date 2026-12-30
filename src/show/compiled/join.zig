@@ -11,7 +11,7 @@ const file_pairs = @import("../../file_pairs.zig");
 const Compiled = @import("Compiled.zig");
 const Records = @import("Records.zig");
 const Script = @import("../Script.zig");
-const comparing = @import("same.zig");
+const compare = @import("compare.zig");
 
 pub const Input = struct {
     /// Name of the files without extension, for messages.
@@ -39,7 +39,7 @@ const Pairing = struct {
     compiled_cues: []const Script.Cue,
 
     pub fn same(pairing: Pairing, i: usize, k: usize) bool {
-        return comparing.same(pairing.text_cues[i].action, pairing.compiled_cues[k].action);
+        return compare.same(pairing.text_cues[i].action, pairing.compiled_cues[k].action);
     }
 };
 
@@ -56,7 +56,7 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
     const places = try arena.alloc(usize, input.script.cues.len + 1);
     for (input.script.cues, places[0..input.script.cues.len]) |cue, *place| {
         place.* = text_cues.items.len;
-        if (!comparing.hasNoRecord(cue.action, cue.verb)) try text_cues.append(arena, cue);
+        if (!compare.hasNoRecord(cue.action, cue.verb)) try text_cues.append(arena, cue);
     }
     places[input.script.cues.len] = text_cues.items.len;
 

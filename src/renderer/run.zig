@@ -14,7 +14,7 @@ const w = @import("win32").everything;
 const Gpu = @import("../gpu/Gpu.zig");
 const Follower = @import("../link/Follower.zig");
 const Shapes = @import("../link/Shapes.zig");
-const Space = @import("../link/Space.zig");
+const SharedMemory = @import("../link/SharedMemory.zig");
 const message = @import("../link/message.zig");
 const state = @import("../link/state.zig");
 const version = @import("../link/version.zig");
@@ -24,7 +24,7 @@ const Theater = @import("../theater/Theater.zig");
 
 const Drawing = struct {
     gpa: std.mem.Allocator,
-    space: Space,
+    space: SharedMemory,
     shapes: *Shapes,
     follower: *Follower,
     /// For message contents that nothing keeps.
@@ -112,9 +112,9 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
     const gpa = init.gpa;
     const io = init.io;
     win32.raisePriority();
-    const mapping = try win32.open(gpa, name, Space.total(.{})) orelse return error.NoLink;
+    const mapping = try win32.open(gpa, name, SharedMemory.total(.{})) orelse return error.NoLink;
     defer mapping.close();
-    const space: Space = .of(mapping.memory, Sizes{});
+    const space: SharedMemory = .of(mapping.memory, Sizes{});
     const header = space.header;
     if (header.build != version.buildId(gpa, io)) return error.OtherVersion;
     header.renderer = win32.thisProcess();

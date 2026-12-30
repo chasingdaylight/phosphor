@@ -4,7 +4,7 @@ const limits = @import("../constants/limits.zig");
 const lex = @import("lex.zig");
 const explain = @import("explain.zig");
 const parser = @import("parse.zig");
-const words = @import("words.zig");
+const keywords = @import("keywords.zig");
 const Action = @import("Action.zig").Action;
 
 const Script = @This();
@@ -14,7 +14,7 @@ pub const Cue = struct {
     time: f64,
     /// When a gradual change ends, on the same clock.
     until: ?f64,
-    verb: words.Verb,
+    verb: keywords.Verb,
     action: Action,
     line: u32,
     /// From an include file; `line` then counts in that file.

@@ -3,11 +3,11 @@ const std = @import("std");
 const physical = @import("../../constants/physical.zig");
 const lex = @import("../lex.zig");
 const value = @import("../value.zig");
-const matching = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 
 const Cursor = @This();
 
-pub const Error = matching.MatchError || error{ MissingWord, BadValue };
+pub const Error = keywords.MatchError || error{ MissingWord, BadValue };
 
 /// What a word of a line was read as.
 pub const Role = enum { keyword, number, name, unread };
@@ -51,10 +51,10 @@ pub fn consume(cursor: *Cursor, role: Role, expected: []const []const u8) Error!
 }
 
 pub fn keyword(cursor: *Cursor, comptime E: type) Error!E {
-    const word = try cursor.consume(.keyword, matching.namesOf(E));
-    const slash = std.mem.findScalar(u8, word, '/') orelse return matching.match(E, word);
+    const word = try cursor.consume(.keyword, keywords.namesOf(E));
+    const slash = std.mem.findScalar(u8, word, '/') orelse return keywords.match(E, word);
     cursor.glued = word[slash..];
-    return matching.match(E, word[0..slash]);
+    return keywords.match(E, word[0..slash]);
 }
 
 /// Consumes `word` (or a prefix of it) if it comes next.
