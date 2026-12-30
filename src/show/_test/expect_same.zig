@@ -16,7 +16,7 @@ pub fn players(a: *const Player, b: *const Player) Error!void {
 
 fn skips(comptime T: type, comptime name: []const u8) bool {
     // Each model has its own allocator.
-    return Snapshot.isOutside(T, name) or (T == Model and std.mem.eql(u8, name, "arena"));
+    return Snapshot.isExcluded(T, name) or (T == Model and std.mem.eql(u8, name, "arena"));
 }
 
 fn isEnumMap(comptime T: type) bool {

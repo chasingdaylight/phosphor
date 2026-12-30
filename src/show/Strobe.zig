@@ -27,9 +27,9 @@ pub fn advance(it: *Strobe, seconds: f64) void {
 pub fn light(it: Strobe) f32 {
     const age = it.age orelse return 0;
     if (age <= strobe.hold) return 1;
-    const way = (age - strobe.hold) / it.taper;
-    if (!(way < 1)) return 0;
+    const fade_progress = (age - strobe.hold) / it.taper;
+    if (!(fade_progress < 1)) return 0;
     // Down to nothing at the end, however long the taper is.
     const end = @exp(-@as(f64, strobe.steepness));
-    return @floatCast((@exp(-strobe.steepness * way) - end) / (1 - end));
+    return @floatCast((@exp(-strobe.steepness * fade_progress) - end) / (1 - end));
 }

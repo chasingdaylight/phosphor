@@ -10,7 +10,7 @@ const testing = std.testing;
 
 /// Parts of a turn, as `Input` keeps them.
 fn turned(input: *Input, dial: usize) i64 {
-    return input.turned[dial].load(.monotonic);
+    return input.pending_turns[dial].load(.monotonic);
 }
 
 const count = (1 << 16) / protocol.counts_per_turn;

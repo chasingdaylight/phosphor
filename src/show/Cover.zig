@@ -12,10 +12,10 @@ wanted: enum { closed, open } = .open,
 
 /// Can turn back halfway.
 pub fn advance(cover: *Cover, seconds: f64) void {
-    const way = seconds / travel_seconds;
+    const delta = seconds / travel_seconds;
     cover.opening = switch (cover.wanted) {
-        .closed => @max(0, cover.opening - way),
-        .open => @min(1, cover.opening + way),
+        .closed => @max(0, cover.opening - delta),
+        .open => @min(1, cover.opening + delta),
     };
 }
 

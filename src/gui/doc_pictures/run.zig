@@ -90,7 +90,7 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     var session: Session = .{ .gpa = gpa, .arena = arena, .io = io, .app = &app, .renderer = &renderer, .preferences = &preferences, .site = &site, .environ = &environ, .owner = owner, .work = work, .work_path = work_path };
     defer session.back.deinit(&renderer.gpu);
     try app.resize(sizes.window_width, sizes.window_height, 1);
-    _ = try app.past.give(.{ .text = .{ .name = scene_name, .bytes = scene } });
+    _ = try app.past.submit(.{ .text = .{ .name = scene_name, .bytes = scene } });
     try session.playTo(sizes.window_at);
 
     var made: std.ArrayList(help_pages.Picture) = .empty;

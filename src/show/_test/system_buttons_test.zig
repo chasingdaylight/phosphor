@@ -15,9 +15,9 @@ test "system buttons: lamps follow the commands, and a press does the same" {
     try bench.init();
     defer bench.deinit();
     try expectLit(&bench, false, true);
-    try bench.enter("projector lenscover close");
+    try bench.typeLine("projector lenscover close");
     try expectLit(&bench, true, true);
-    try bench.enter("projector beam off");
+    try bench.typeLine("projector beam off");
     try expectLit(&bench, true, false);
     try System.lens.press(&bench.player);
     try expectLit(&bench, false, false);
@@ -28,7 +28,7 @@ test "system buttons: lamps follow the commands, and a press does the same" {
     try System.beam.press(&bench.player);
     try expectLit(&bench, true, false);
     // A reset moves neither.
-    try bench.enter("reset");
+    try bench.typeLine("reset");
     try expectLit(&bench, true, false);
     try bench.expectNoNotes();
 }
@@ -39,7 +39,7 @@ test "system buttons: run and pause, stop and reset" {
     defer bench.deinit();
     const player = &bench.player;
     try testing.expect(!System.pause.lit(player));
-    try bench.enter("pause");
+    try bench.typeLine("pause");
     try testing.expect(System.pause.lit(player));
     try System.pause.press(player);
     try testing.expect(!System.pause.lit(player));
@@ -47,13 +47,13 @@ test "system buttons: run and pause, stop and reset" {
     try testing.expect(player.paused);
 
     try bench.show("x", "\tset brightness 20\n9:00\tend\n");
-    try bench.enter("continue");
+    try bench.typeLine("continue");
     try player.advance(1);
-    try testing.expectEqual(1, player.playing());
+    try testing.expectEqual(1, player.playingCount());
     try testing.expectEqual(20, bench.get("", .brightness)[0]);
     try System.pause.press(player);
     try System.stop.press(player);
-    try testing.expectEqual(0, player.playing());
+    try testing.expectEqual(0, player.playingCount());
     try testing.expect(!player.paused);
     try testing.expect(bench.get("", .brightness)[0] != 20);
     try testing.expect(!System.stop.lit(player));
@@ -65,7 +65,7 @@ test "system buttons: the labels fit" {
     try bench.init();
     defer bench.deinit();
     for ([_][]const u8{ "", "pause", "projector beam off", "projector lenscover close" }) |line| {
-        try bench.enter(line);
+        try bench.typeLine(line);
         for (std.enums.values(System)) |button| {
             var rows: usize = 0;
             var words = std.mem.splitScalar(u8, button.label(&bench.player), '\n');

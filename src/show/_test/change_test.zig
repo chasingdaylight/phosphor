@@ -82,7 +82,7 @@ fn expectSame(stage: *const Stage, other: *const Stage) !void {
         try testing.expectEqualSlices(u32, a.members.items, b.members.items);
         try testing.expectEqual(a.facing == null, b.facing == null);
         if (a.trail) |*trail| try testing.expect(trail.count > 0 and trail.count == b.trail.?.count) else try testing.expect(b.trail == null);
-        inline for (.{ "owner", "shape", "drawn", "lit", "blink", "builtin", "star", "fixed", "rendering", "rides", "focus", "sharp", "passes", "saved" }) |name| {
+        inline for (.{ "owner", "shape", "draw_frame", "own_brightness", "blink", "builtin", "sky_body", "fixed", "rendering", "attached_to", "focus", "sharp", "passes", "saved" }) |name| {
             try testing.expectEqual(@field(a, name), @field(b, name));
         }
     }
@@ -107,7 +107,7 @@ test "change: a stage that is told every change stays the same" {
     try bench.show("show", "\tdeclare local own\n\tdraw stellar own\n0:01\tend\n");
     try player.stage.change(.{ .sky = .{} });
     for ([_][]const []const u8{ &lines, &later, &last }) |part| {
-        for (part) |line| try bench.enter(line);
+        for (part) |line| try bench.typeLine(line);
         _ = try player.devices.dials.turn(&player.stage, 0, 0.1, 100);
         for (std.enums.values(Room)) |button| try button.press(player, 1);
         // Exact times, so that both take the same steps.

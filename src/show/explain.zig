@@ -3,17 +3,17 @@ const std = @import("std");
 const Fault = @import("parse.zig").Fault;
 
 /// Longer lists of keywords help nobody.
-const most_listed = 14;
+const max_listed = 14;
 
 pub fn fault(arena: std.mem.Allocator, it: Fault) error{OutOfMemory}![]const u8 {
     const word = it.word orelse "";
     return switch (it.err) {
-        error.UnknownWord => if (it.expected.len > most_listed)
+        error.UnknownWord => if (it.expected.len > max_listed)
             arena.print("'{s}' is not a command", .{word})
         else
             arena.print("'{s}' does not fit here; it can be {s}", .{ word, try list(arena, it.expected, "") }),
         error.AmbiguousWord => arena.print("'{s}' is too short; it could be {s}", .{ word, try list(arena, it.expected, word) }),
-        error.MissingWord => if (it.expected.len > 0 and it.expected.len <= most_listed)
+        error.MissingWord => if (it.expected.len > 0 and it.expected.len <= max_listed)
             arena.print("the end is missing; it can go on with {s}", .{try list(arena, it.expected, "")})
         else
             "the end is missing",

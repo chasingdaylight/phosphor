@@ -64,8 +64,8 @@ pub fn fill(list: *DisplayList, gpa: std.mem.Allocator, stage: *const Stage, lig
     const eye = &stage.bodies.items[Stage.observer];
     const walk: Walk = .{ .list = list, .gpa = gpa, .stage = stage, .light = light };
     for (stage.bodies.items[1..], 1..) |body, index| {
-        const frame = body.drawn orelse continue;
-        try walk.one(@intCast(index), null, dome_space.frameToDome(eye, frame), .{}, 0);
+        const frame = body.draw_frame orelse continue;
+        try walk.visit(@intCast(index), null, dome_space.frameToDome(eye, frame), .{}, 0);
     }
 }
 
@@ -117,11 +117,11 @@ const Walk = struct {
     stage: *const Stage,
     light: f32,
 
-    fn one(walk: Walk, index: u32, parent: ?u32, outer: mat.Affine, from: Inherited, depth: usize) error{OutOfMemory}!void {
+    fn visit(walk: Walk, index: u32, parent: ?u32, outer: mat.Affine, from: Inherited, depth: usize) error{OutOfMemory}!void {
         const stage = walk.stage;
         const item = &stage.bodies.items[index];
         var own: Inherited = .{
-            .percent = if (item.lit) item.values.get(.brightness)[0] else from.percent,
+            .percent = if (item.own_brightness) item.values.get(.brightness)[0] else from.percent,
             .phase = from.phase,
             .focus = item.focus orelse from.focus,
             .sharp = item.sharp orelse from.sharp,
@@ -139,7 +139,7 @@ const Walk = struct {
         const node: u32 = @intCast(walk.list.nodes.items.len);
         try walk.list.nodes.append(walk.gpa, .{ .body = index, .parent = parent, .local = local, .map = map });
         const brightness = walk.light * @as(f32, @floatCast(own.percent / 100));
-        if (brightness > 0) if (current(item)) |model| try walk.list.entries.append(walk.gpa, .{
+        if (brightness > 0) if (currentModel(item)) |model| try walk.list.entries.append(walk.gpa, .{
             .body = index,
             .node = node,
             .model = model,
@@ -150,12 +150,12 @@ const Walk = struct {
             .u = @floatCast(std.math.clamp(own.phase orelse item.values.get(.parameter)[0], 0, 1)),
             .depth_cue = model.depth_cue,
         });
-        for (item.members.items) |member| try walk.one(member, node, map, own, depth + 1);
+        for (item.members.items) |member| try walk.visit(member, node, map, own, depth + 1);
     }
 };
 
 /// The model of the frame that a body shows now.
-fn current(body: *const Stage.Body) ?*const Model {
+fn currentModel(body: *const Stage.Body) ?*const Model {
     const shape = body.shape orelse return null;
     if (shape.frames.len == 0) return null;
     const count: f64 = @floatFromInt(shape.frames.len);

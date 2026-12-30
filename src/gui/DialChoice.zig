@@ -77,7 +77,7 @@ fn take(choice: *DialChoice, past: *ShowHistory) error{OutOfMemory}!bool {
             choice.list.picked = 0;
         },
         .variable => |variable| {
-            _ = try past.give(.{ .choose = .{ .index = choice.index, .variable = variable, .object = choice.object } });
+            _ = try past.submit(.{ .choose = .{ .index = choice.index, .variable = variable, .object = choice.object } });
             return true;
         },
         .observer => try choice.turnTo(past, null),
@@ -91,7 +91,7 @@ fn turnTo(choice: *DialChoice, past: *ShowHistory, object: ?Dials.Object) error{
     const variable = past.player.devices.dials.dials[choice.index].variable;
     const kept = Dials.fits(variable, object == null) or Dials.fits(variable, true);
     choice.* = .{ .index = choice.index, .object = object };
-    _ = try past.give(.{ .choose = .{ .index = choice.index, .variable = if (kept) variable else .none, .object = object } });
+    _ = try past.submit(.{ .choose = .{ .index = choice.index, .variable = if (kept) variable else .none, .object = object } });
 }
 
 /// True if the list can close.

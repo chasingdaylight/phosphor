@@ -56,7 +56,7 @@ pub const Input = union(enum) {
     arrival: struct { number: u32, shape: ?*const Shape, name: []const u8 },
 
     pub const Remarks = struct {
-        words: []const []const u8,
+        texts: []const []const u8,
         /// How many messages there were, and the stage time.
         messages: usize,
         now: f64,
@@ -64,15 +64,15 @@ pub const Input = union(enum) {
 };
 
 /// The operator holds the show.
-pub fn stand(player: *Player) void {
-    if (!player.stands()) player.pauseFor(null);
+pub fn holdShow(player: *Player) void {
+    if (!player.waitsForOperator()) player.pauseFor(null);
 }
 
 /// The input with copies of the texts that may not stay.
-pub fn owned(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Input {
+pub fn withOwnedCopies(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Input {
     return switch (input) {
         .command => |line| .{ .command = try arena.dupe(u8, line) },
-        .play => |it| .{ .play = .{ .name = try arena.dupe(u8, it.name), .where = .{ .directory = try arena.dupe(u8, it.where.directory), .beside = try arena.dupe(u8, it.where.beside) }, .rate = it.rate } },
+        .play => |it| .{ .play = .{ .name = try arena.dupe(u8, it.name), .where = .{ .directory = try arena.dupe(u8, it.where.directory), .real_folder = try arena.dupe(u8, it.where.real_folder) }, .rate = it.rate } },
         .say => |it| .{ .say = .{ .problem = it.problem, .text = try arena.dupe(u8, it.text) } },
         .sky => |sky| blk: {
             const copy = try arena.create(Sky);
@@ -91,12 +91,12 @@ pub fn perform(player: *Player, input: Input) Error!bool {
         .command => |line| try player.command(line),
         .play => |it| return player.play(it.name, it.where, it.rate),
         .text => |it| try player.playText(it.name, it.bytes),
-        .enter => |name| return player.enter(name),
+        .enter => |name| return player.changeDirectory(name),
         .directory => |directory| player.runners.items[Player.live].where.directory = directory,
         .press => |number| try player.press(number),
         .system => |button| try button.press(player),
         .room => |it| try it.button.press(player, it.taper),
-        .level => |way| switch (way) {
+        .level => |direction| switch (direction) {
             .previous => player.box.previousLevel(),
             .next => player.box.nextLevel(),
         },
@@ -104,15 +104,15 @@ pub fn perform(player: *Player, input: Input) Error!bool {
         .set => |it| return dials.set(&player.stage, it.index, it.value),
         .choose => |it| dials.choose(it.index, it.variable, it.object),
         .dials_on => |on| dials.on = on,
-        .stand => stand(player),
-        .say => |it| try player.say(if (it.problem) .problem else .message, it.text),
+        .stand => holdShow(player),
+        .say => |it| try player.addMessage(if (it.problem) .problem else .message, it.text),
         .pictures_per_second => |rate| player.setPicturesPerSecond(rate),
         .taper => |seconds| player.taper = seconds,
         .speed => |speed| player.code.setSpeed(speed, player.stage.now),
         .sky => |sky| try player.stage.change(.{ .sky = sky.* }),
-        .site => |site| player.resettle(site),
-        .remarks => |it| for (it.words) |words| try player.note("{s}", .{words}),
-        .arrival => |it| return player.arrive(it.number, it.shape, it.name),
+        .site => |site| player.updateLocation(site),
+        .remarks => |it| for (it.texts) |words| try player.note("{s}", .{words}),
+        .arrival => |it| return player.receiveShape(it.number, it.shape, it.name),
         .date, .shape, .script => return false,
     }
     return true;

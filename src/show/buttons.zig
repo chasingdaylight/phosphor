@@ -17,16 +17,16 @@ pub fn press(player: *Player, number: u8) error{OutOfMemory}!void {
     switch (player.box.get(number).job) {
         .none => {},
         .level => |level| player.box.level = @max(1, level),
-        .pause => if (player.paused) player.goOn() else player.pauseFor(null),
+        .pause => if (player.paused) player.resumeShow() else player.pauseFor(null),
         .play => |name| if (!try player.play(name, player.whereLive(), 1)) try player.note("show not found: {s}", .{name}),
         .object => |it| {
             var action = cue;
             const index = try names.object(player, it.name) orelse return;
-            action.action = if (player.stage.bodies.items[index].drawn != null) .{ .erase = it } else .{ .draw = it };
+            action.action = if (player.stage.bodies.items[index].draw_frame != null) .{ .erase = it } else .{ .draw = it };
             try apply(player, Player.live, action);
         },
         .body => |it| {
-            const index = try names.starOf(player, it.name) orelse return;
+            const index = try names.skyBodyOf(player, it.name) orelse return;
             const body = &player.stage.bodies.items[index];
             var action = cue;
             action.action = switch (it.show) {

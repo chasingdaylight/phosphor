@@ -12,7 +12,7 @@ test "show: about objects and the observer" {
         "goto cartesian 10 0 0 /o ship",  "goto cartesian 0 2 0 /o crew",          "attitude inertial 6 0 0 /o ship",
         "adjust ship scale vector 1 3 1", "adjust crew definition characters 'l'", "date 2451545",
         "draw stellar crew",              "set blink 2 1 0.5 0",
-    }) |line| try bench.enter(line);
+    }) |line| try bench.typeLine(line);
     for ([_][2][]const u8{
         .{ "show cartesian ship", "ship cartesian 10 0 0 ly" },
         .{ "sh car /object crew", "crew cartesian 0 2 0 ly" },
@@ -34,12 +34,12 @@ test "show: about objects and the observer" {
         .{ "show showtime", "show time 0:00.00" },
         .{ "show directory", "directory of the user files" },
         .{ "show info", "2 objects, 1 drawn; 0 show files playing; beam on, lens cover open" },
-    }) |case| try bench.expectSaid(case[0], case[1]);
+    }) |case| try bench.expectReply(case[0], case[1]);
     // The crew is turned and stretched with the ship.
-    try testing.expect(std.mem.startsWith(u8, try bench.ask("show resultant crew"), "crew resultant 4 "));
-    try testing.expect(std.mem.endsWith(u8, try bench.ask("show cartesian km crew"), " km"));
+    try testing.expect(std.mem.startsWith(u8, try bench.typeLineReply("show resultant crew"), "crew resultant 4 "));
+    try testing.expect(std.mem.endsWith(u8, try bench.typeLineReply("show cartesian km crew"), " km"));
     for ([_][]const u8{ "show all", "show all ship", "show bodies", "show trails", "show locals", "show obstinate", "show galactic", "show precess", "show zenith", "show backaway", "show celestial" }) |line| {
-        _ = try bench.ask(line);
+        _ = try bench.typeLineReply(line);
     }
     try bench.expectNoNotes();
 }
@@ -56,11 +56,11 @@ test "show star: what the table has" {
         .{ "show bayer star vega", "vega bayer alpha Lyr" },
         .{ "show flamsteed star bs 7001", "bs 7001 flamsteed 3 Lyr" },
         .{ "show english star bs 7001", "bs 7001 english Vega" },
-    }) |case| try bench.expectSaid(case[0], case[1]);
+    }) |case| try bench.expectReply(case[0], case[1]);
     for ([_][]const u8{ "declination", "distance", "gc", "parallax", "ra", "sao", "spectral", "starnumber" }) |what| {
-        const said = try bench.ask(try bench.arena.allocator().print("show {s} star vega /terminal 2", .{what}));
+        const said = try bench.typeLineReply(try bench.arena.allocator().print("show {s} star vega /terminal 2", .{what}));
         try testing.expect(!std.mem.endsWith(u8, said, "unknown"));
     }
-    try bench.enter("show vmag star vega/dome 2");
+    try bench.typeLine("show vmag star vega/dome 2");
     try testing.expect(bench.player.stage.find("dome2") != null);
 }

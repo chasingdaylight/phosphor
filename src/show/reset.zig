@@ -12,13 +12,13 @@ pub fn resetBody(stage: *Stage, index: u32) void {
     body.focus = null;
     body.sharp = null;
     body.passes = null;
-    body.lit = false;
+    body.own_brightness = false;
     body.facing = null;
     body.blink = null;
-    body.rides = null;
+    body.attached_to = null;
     body.spun_at = -std.math.inf(f64);
     body.moved_at = -std.math.inf(f64);
-    if (body.star) |star| body.values.set(.position, stage.sky.position(star, stage.date()));
+    if (body.sky_body) |star| body.values.set(.position, stage.sky.position(star, stage.date()));
     if (body.fixed) |place| body.values.set(.position, place);
     if (index == Stage.observer) body.values.set(.date, .{ Stage.default_date, 0, 0 });
 }
@@ -35,11 +35,11 @@ pub fn resetAll(stage: *Stage) void {
         }
         if (saved) continue;
         resetBody(stage, @intCast(index));
-        body.drawn = null;
+        body.draw_frame = null;
         body.rendering = .off;
         body.trail = null;
     }
-    stage.orbit();
+    stage.updateSolarSystem();
 }
 
 /// Resets what is stored with the observer other than place and view. That
@@ -53,9 +53,9 @@ fn resetSettings(stage: *Stage) void {
 
 /// Removes the shapes and members of the solar system bodies.
 pub fn initBodies(stage: *Stage) void {
-    for (stage.bodies.items) |*body| if (body.star != null) {
+    for (stage.bodies.items) |*body| if (body.sky_body != null) {
         body.members.clearRetainingCapacity();
-        body.give(null);
+        body.setShape(null);
     };
 }
 
@@ -64,6 +64,6 @@ pub fn initBodies(stage: *Stage) void {
 pub fn initialize(stage: *Stage, definitions: bool, memberships: bool) void {
     for (stage.bodies.items) |*body| {
         if (memberships) body.members.clearRetainingCapacity();
-        if (definitions and !body.builtin) body.give(null);
+        if (definitions and !body.builtin) body.setShape(null);
     }
 }

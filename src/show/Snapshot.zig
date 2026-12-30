@@ -14,7 +14,7 @@ const Snapshot = @This();
 const Field = struct { of: type, name: []const u8 };
 
 /// Not part of a snapshot: a restore leaves these as they are.
-pub const outside = [_]Field{
+pub const excluded = [_]Field{
     // The allocators: a restore allocates from them.
     .{ .of = Player, .name = "arena" },
     .{ .of = Stage, .name = "arena" },
@@ -44,7 +44,7 @@ const by_hand = [_]Field{
 const shared = [_]type{ []const u8, *const Body.Shape, Script };
 
 comptime {
-    for (outside ++ by_hand) |field| {
+    for (excluded ++ by_hand) |field| {
         if (!@hasField(field.of, field.name)) @compileError("no such field: " ++ @typeName(field.of) ++ "." ++ field.name);
     }
 }
@@ -56,13 +56,13 @@ fn listed(comptime fields: []const Field, comptime T: type, comptime name: []con
 }
 
 /// Whether a field is not part of a snapshot.
-pub fn isOutside(comptime T: type, comptime name: []const u8) bool {
-    return listed(&outside, T, name);
+pub fn isExcluded(comptime T: type, comptime name: []const u8) bool {
+    return listed(&excluded, T, name);
 }
 
 const rules = struct {
     pub fn skips(comptime T: type, comptime name: []const u8) bool {
-        return isOutside(T, name) or listed(&by_hand, T, name);
+        return isExcluded(T, name) or listed(&by_hand, T, name);
     }
 
     pub fn shares(comptime T: type) bool {
@@ -123,38 +123,38 @@ pub fn copyStage(allocator: std.mem.Allocator, to: *Stage, from: *const Stage) e
 }
 
 /// Whether a `T` has parts that a restore leaves as they are.
-fn hasKept(comptime T: type) bool {
+fn hasPreserved(comptime T: type) bool {
     if (@typeInfo(T) != .@"struct" or deep.listOf(T) != null or deep.mapOf(T) != null) return false;
     @setEvalBranchQuota(10_000);
     const info = @typeInfo(T).@"struct";
     for (info.field_names, info.field_types) |name, Part| {
-        if (keeps(T, name) or hasKept(Part)) return true;
+        if (isPreserved(T, name) or hasPreserved(Part)) return true;
     }
     return false;
 }
 
-fn keeps(comptime T: type, comptime name: []const u8) bool {
-    return isOutside(T, name) or (T == Player and std.mem.eql(u8, name, "messages"));
+fn isPreserved(comptime T: type, comptime name: []const u8) bool {
+    return isExcluded(T, name) or (T == Player and std.mem.eql(u8, name, "messages"));
 }
 
 /// Swaps all that a snapshot covers.
 fn exchange(comptime T: type, a: *T, b: *T) void {
-    if (comptime !hasKept(T)) return std.mem.swap(T, a, b);
+    if (comptime !hasPreserved(T)) return std.mem.swap(T, a, b);
     inline for (@typeInfo(T).@"struct".field_names) |name| {
-        if (comptime !keeps(T, name)) exchange(@FieldType(T, name), &@field(a, name), &@field(b, name));
+        if (comptime !isPreserved(T, name)) exchange(@FieldType(T, name), &@field(a, name), &@field(b, name));
     }
 }
 
 /// Returns the player it was taken from to that moment. The new state is
-/// built in `spare`, from the arena of the player, and then changes places
+/// built in `restore_buffer`, from the arena of the player, and then changes places
 /// with the old one, whose memory the next restore uses again. So the
 /// snapshot may be dropped after this, and after an error the player is as
 /// it was. `MessagesGone` if the player has fewer messages than it had then.
-pub fn restore(snapshot: *const Snapshot, player: *Player, spare: *Player) error{ OutOfMemory, MessagesGone }!void {
+pub fn restore(snapshot: *const Snapshot, player: *Player, restore_buffer: *Player) error{ OutOfMemory, MessagesGone }!void {
     if (player.messages.items.len < snapshot.messages) return error.MessagesGone;
-    try copies.assign(player.arena, Player, spare, &snapshot.state);
+    try copies.assign(player.arena, Player, restore_buffer, &snapshot.state);
     var next: usize = 0;
-    for (spare.stage.bodies.items, 0..) |*body, index| {
+    for (restore_buffer.stage.bodies.items, 0..) |*body, index| {
         const traces = snapshot.trails.items;
         if (next == traces.len or traces[next].body != index) {
             body.trail = null;
@@ -164,10 +164,10 @@ pub fn restore(snapshot: *const Snapshot, player: *Player, spare: *Player) error
         body.trail.?.refill(traces[next].points);
         next += 1;
     }
-    exchange(Player, player, spare);
+    exchange(Player, player, restore_buffer);
     player.messages.shrinkRetainingCapacity(snapshot.messages);
     // The folder of live commands follows the library, as in `resettle`.
-    player.runners.items[Player.live].where.beside = player.library.root;
+    player.runners.items[Player.live].where.real_folder = player.library.root;
 }
 
 /// About how much memory it takes.

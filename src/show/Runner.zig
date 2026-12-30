@@ -16,15 +16,15 @@ where: Library.Where,
 /// operator did.
 parent: ?u32 = null,
 /// The current tour, by its number on the stage; 0 if none.
-touring: u32 = 0,
+tour_number: u32 = 0,
 /// Not a file, but a Digistar system show built into Phosphor.
 system: bool = false,
 /// It has the `main` command.
 main: bool = false,
 /// Stage time until which it waits for a time code.
-held: ?f64 = null,
+wait_until: ?f64 = null,
 /// Stage time at which the last change it began is complete.
-settled: f64 = 0,
+last_change_end: f64 = 0,
 /// Its own objects are gone.
 cleared: bool = false,
 
@@ -34,7 +34,7 @@ pub fn done(runner: Runner) bool {
 
 pub fn finish(runner: *Runner) void {
     runner.next = runner.script.cues.len;
-    runner.held = null;
+    runner.wait_until = null;
 }
 
 pub fn stageTime(runner: Runner, time: f64) f64 {
@@ -42,19 +42,19 @@ pub fn stageTime(runner: Runner, time: f64) f64 {
 }
 
 /// Stage time of its next command, if any is left.
-pub fn due(runner: *const Runner) ?f64 {
+pub fn nextCueTime(runner: *const Runner) ?f64 {
     return if (runner.done()) null else runner.stageTime(runner.script.cues[runner.next].time);
 }
 
 /// Delays what comes next by `seconds` of stage time.
-pub fn hold(runner: *Runner, now: f64, seconds: f64) void {
+pub fn delay(runner: *Runner, now: f64, seconds: f64) void {
     runner.start += seconds;
-    runner.held = now + seconds;
+    runner.wait_until = now + seconds;
 }
 
 /// Ends the waiting early.
-pub fn release(runner: *Runner, now: f64) void {
-    const held = runner.held orelse return;
-    if (held > now) runner.start -= held - now;
-    runner.held = null;
+pub fn endWait(runner: *Runner, now: f64) void {
+    const wait_until = runner.wait_until orelse return;
+    if (wait_until > now) runner.start -= wait_until - now;
+    runner.wait_until = null;
 }

@@ -1,5 +1,5 @@
 const std = @import("std");
-const count = @import("../../constants/time_code.zig");
+const time_code = @import("../../constants/time_code.zig");
 const Rate = @import("../frame_rate.zig").Rate;
 
 const testing = std.testing;
@@ -43,7 +43,7 @@ test "frame rate: that of the show, whole or not" {
 }
 
 test "frame rate: drop-frame leaves out two numbers a minute, but not every tenth" {
-    const frame = 1.0 / count.ntsc;
+    const frame = 1.0 / time_code.ntsc;
     try expectCode("00:00:59;29", .@"29.97", 1799 * frame);
     try expectCode("00:01:00;02", .@"29.97", 1800 * frame);
     try expectCode("00:01:59;29", .@"29.97", 3597 * frame);
@@ -81,7 +81,7 @@ test "frame rate: without drop-frame, the code has all numbers and falls behind"
 }
 
 test "frame rate: a code is read back as it was written" {
-    const frame = 1.0 / count.ntsc;
+    const frame = 1.0 / time_code.ntsc;
     const near = 1e-9;
     try testing.expectApproxEqAbs(3725.5, Rate.@"30".read("01:02:05:15", true, 50).?, near);
     try testing.expectApproxEqAbs(1.98, Rate.render.read("00:00:01:49", true, 50).?, near);

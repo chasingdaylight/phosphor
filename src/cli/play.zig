@@ -122,11 +122,11 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const slots = try Slots.loadBesideProgram(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
-    player.heed(&site.theater);
+    player.applySettings(&site.theater);
     try player.stage.change(.{ .sky = .{ .slots = slots } });
     player.wall = .{ .show = .now(io, site.position.zone) };
     const show = args[0];
-    if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
+    if (!try player.play(path.basename(show), .{ .real_folder = path.dirname(show) orelse "." }, 1)) {
         return out.print("cannot read {s}\n", .{show});
     }
 

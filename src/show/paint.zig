@@ -41,20 +41,20 @@ pub const Painter = struct {
 
     pub fn paint(painter: *Painter, raster: *Raster, stage: *const Stage) error{OutOfMemory}!void {
         const eye = &stage.bodies.items[Stage.observer];
-        const everything = stage.light();
+        const overall = stage.light();
         const sky = skyToDome(eye);
-        try painter.list.fill(painter.gpa, stage, everything);
+        try painter.list.fill(painter.gpa, stage, overall);
         for (painter.list.entries.items) |entry| {
             const beam = painter.beams[entry.focus];
             try draw.model(raster, &painter.view, beam, entry.model, entry.u, .{ .map = entry.map, .gain = entry.brightness * beam.repeated(entry.passes), .depth = entry.depth_cue });
         }
         for (stage.bodies.items[1..]) |*body| if (body.trail) |*trail| {
             const level: f32 = @floatCast(body.values.get(.brightness)[0] / 100);
-            try painter.path(raster, trail, sky, eye.values.get(.position), everything * level * stage.trailLight());
+            try painter.drawTrail(raster, trail, sky, eye.values.get(.position), overall * level * stage.trailLight());
         };
     }
 
-    fn path(painter: *const Painter, raster: *Raster, trail: *const Trail, sky: mat.Affine, eye: vec.Vec, level: f32) error{OutOfMemory}!void {
+    fn drawTrail(painter: *const Painter, raster: *Raster, trail: *const Trail, sky: mat.Affine, eye: vec.Vec, level: f32) error{OutOfMemory}!void {
         if (level <= 0 or trail.count < 2) return;
         var records: [2]Model.Record = undefined;
         const line: Model = .{ .arena = undefined, .records = &records };

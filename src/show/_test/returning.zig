@@ -60,8 +60,8 @@ const detour = [_]Step{
 fn begin(bench: *Bench, case: Case) !void {
     try bench.init();
     const root = case.root orelse return;
-    bench.library.move(root, root, &.{});
-    bench.player.resettle(bench.player.site);
+    bench.library.setFolders(root, root, &.{});
+    bench.player.updateLocation(bench.player.site);
 }
 
 pub fn run(bench: *Bench, steps: []const Step) !void {
@@ -71,11 +71,11 @@ pub fn run(bench: *Bench, steps: []const Step) !void {
             const to = player.time + seconds;
             while (player.time < to) try player.advance(@min(to, player.time + picture));
         },
-        .enter => |line| try bench.enter(line),
+        .enter => |line| try bench.typeLine(line),
         .show => |it| {
             try bench.show(it.name, it.text);
             const problems = player.runners.items[player.runners.items.len - 1].script.problems;
-            for (problems) |problem| std.debug.print("{s}, line {d}: {s}\n", .{ it.name, problem.line, problem.words });
+            for (problems) |problem| std.debug.print("{s}, line {d}: {s}\n", .{ it.name, problem.line, problem.message });
             try testing.expectEqual(0, problems.len);
         },
         .play => |name| try testing.expect(try player.play(name, player.whereLive(), 1)),

@@ -3,7 +3,7 @@
 //! not the words.
 const std = @import("std");
 const act = @import("../Action.zig");
-const codes = @import("../../constants/compiled_show.zig");
+const compiled_show = @import("../../constants/compiled_show.zig");
 const physical = @import("../../constants/physical.zig");
 const words = @import("../words.zig");
 const Names = @import("Names.zig");
@@ -56,11 +56,11 @@ fn angles(record: []const u8, at: usize) [3]f64 {
     return degrees;
 }
 
-fn place(record: []const u8, at: usize) [3]f64 {
+fn doubleVector(record: []const u8, at: usize) [3]f64 {
     return .{ lightYears(double(record, at)), lightYears(double(record, at + 8)), lightYears(double(record, at + 16)) };
 }
 
-fn way(record: []const u8, at: usize) [3]f64 {
+fn floatVector(record: []const u8, at: usize) [3]f64 {
     return .{ lightYears(float(record, at)), lightYears(float(record, at + 4)), lightYears(float(record, at + 8)) };
 }
 
@@ -69,7 +69,7 @@ fn one(value: f64) [3]f64 {
 }
 
 fn frame(number: u32) Error!act.Frame {
-    return switch (std.enums.fromInt(codes.Frame, number) orelse return error.UnknownCommand) {
+    return switch (std.enums.fromInt(compiled_show.Frame, number) orelse return error.UnknownCommand) {
         .stellar => .stellar,
         .galactic => .galactic,
         .precess => .precess,
@@ -84,7 +84,7 @@ fn star(arena: std.mem.Allocator, number: u32) error{OutOfMemory}!act.Star {
 
 /// `names` has the declarations so far, and receives that of this record.
 pub fn read(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
-    return switch (try formAt(codes.Command, record, codes.at.command)) {
+    return switch (try formAt(compiled_show.Command, record, compiled_show.at.command)) {
         .adjust => adjust(names, record),
         .attitude => attitude(names, record),
         .backaway => .{ .verb = .backaway, .until = float(record, 24), .action = .{ .set = .{ .prop = .backaway, .value = one(lightYears(double(record, 16))) } } },
@@ -101,14 +101,14 @@ pub fn read(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!R
         .dials => dials(arena, names, record),
         .draw => .{ .verb = .draw, .action = .{ .draw = .{ .frame = try frame(word(record, 16)), .name = try names.object(record, 20) } } },
         .end => .{ .verb = .end, .action = .end },
-        .erase => .{ .verb = .erase, .action = if (word(record, 16) == codes.erase_all) .erase_all else .{ .erase = .{ .frame = try frame(word(record, 16)), .name = try names.object(record, 20) } } },
+        .erase => .{ .verb = .erase, .action = if (word(record, 16) == compiled_show.erase_all) .erase_all else .{ .erase = .{ .frame = try frame(word(record, 16)), .name = try names.object(record, 20) } } },
         .face => face(arena, names, record),
         .goto => goto(arena, names, record),
         .initialize => .{ .verb = .initialize, .action = .{ .initialize = .{ .definitions = true, .memberships = true } } },
         .main => .{ .verb = .main, .action = .main },
         .pause => .{ .verb = .pause, .action = .{ .pause = null } },
         .play => .{ .verb = .play, .action = .{ .play = .{ .path = text(record, 20), .clock = float(record, 16) } } },
-        .projector => .{ .verb = .projector, .action = switch (try formAt(codes.Projector, record, 16)) {
+        .projector => .{ .verb = .projector, .action = switch (try formAt(compiled_show.Projector, record, 16)) {
             .beam_on, .beam_off => |beam| .{ .beam = beam == .beam_on },
             .cover_closed, .cover_open => |cover| .{ .lens_cover = cover == .cover_closed },
         } },
@@ -116,13 +116,13 @@ pub fn read(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!R
         .set => set(record),
         .show => show(arena, names, record),
         .stop => .{ .verb = .stop, .action = .stop },
-        .synchronize => .{ .verb = .synchronize, .action = .{ .synchronize = switch (try formAt(codes.Synchronize, record, 16)) {
+        .synchronize => .{ .verb = .synchronize, .action = .{ .synchronize = switch (try formAt(compiled_show.Synchronize, record, 16)) {
             .follow => .{ .mode = .follow },
             .ignore => .{ .mode = .ignore },
             .lock => .{ .mode = .lock },
             .at => .{ .at = .{ .code = float(record, 20), .wait = word(record, 24) != 0 } },
         } } },
-        .tour => .{ .verb = .tour, .action = if (word(record, 16) == codes.tour_begin) .tour_begin else .tour_end },
+        .tour => .{ .verb = .tour, .action = if (word(record, 16) == compiled_show.tour_begin) .tour_begin else .tour_end },
         .save => .{ .verb = .save, .action = .{ .save = try names.target(record, 16) } },
         .initialize_bodies => .{ .verb = .initialize, .action = .init_bodies },
         .initialize_memberships => .{ .verb = .initialize, .action = .{ .initialize = .{ .definitions = false, .memberships = true } } },
@@ -132,7 +132,7 @@ pub fn read(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!R
 fn adjust(names: *Names, record: []const u8) Error!Read {
     const name = try names.object(record, 16);
     const value: f64 = @floatFromInt(integer(record, 28));
-    const form = try formAt(codes.Adjust, record, 24);
+    const form = try formAt(compiled_show.Adjust, record, 24);
     const change: struct { act.Prop, [3]f64, f32 } = switch (form) {
         .brightness => .{ .brightness, one(value), float(record, 32) },
         .animate => .{ .animate, one(value), float(record, 32) },
@@ -160,7 +160,7 @@ fn adjust(names: *Names, record: []const u8) Error!Read {
 fn attitude(names: *Names, record: []const u8) Error!Read {
     const target = try names.target(record, 20);
     const turn = angles(record, 36);
-    const action: Action = switch (try formAt(codes.Attitude, record, 28)) {
+    const action: Action = switch (try formAt(compiled_show.Attitude, record, 28)) {
         .celestial => .{ .celestial = .{ .target = target, .prop = .attitude, .value = turn } },
         .inertial => .{ .set = .{ .target = target, .prop = .attitude, .value = turn } },
         .celestial_rate, .inertial_rate => .{ .set = .{ .target = target, .prop = .attitude_rate, .value = turn } },
@@ -176,11 +176,11 @@ fn attitude(names: *Names, record: []const u8) Error!Read {
 
 fn goto(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
     const target = try names.target(record, 20);
-    const action: Action = switch (try formAt(codes.Goto, record, 28)) {
-        .position => .{ .set = .{ .target = target, .prop = .position, .value = place(record, 40) } },
-        .rate => .{ .set = .{ .target = target, .prop = .position_rate, .value = way(record, 36) } },
-        .relative => .{ .slide = .{ .target = target, .by = way(record, 36) } },
-        .relative_rate => .{ .set = .{ .target = target, .prop = .slide_rate, .value = way(record, 36) } },
+    const action: Action = switch (try formAt(compiled_show.Goto, record, 28)) {
+        .position => .{ .set = .{ .target = target, .prop = .position, .value = doubleVector(record, 40) } },
+        .rate => .{ .set = .{ .target = target, .prop = .position_rate, .value = floatVector(record, 36) } },
+        .relative => .{ .slide = .{ .target = target, .by = floatVector(record, 36) } },
+        .relative_rate => .{ .set = .{ .target = target, .prop = .slide_rate, .value = floatVector(record, 36) } },
         .object => switch (try names.at(record, 32)) {
             .name => |name| .{ .goto_object = .{ .target = target, .name = name } },
             .star => |number| .{ .goto_star = .{ .target = target, .star = try star(arena, number) } },
@@ -193,8 +193,8 @@ fn goto(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read 
 
 fn face(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
     const target = try names.target(record, 20);
-    const goal: act.Goal = switch (try formAt(codes.Face, record, 40)) {
-        .point => .{ .point = place(record, 56) },
+    const goal: act.Goal = switch (try formAt(compiled_show.Face, record, 40)) {
+        .point => .{ .point = doubleVector(record, 56) },
         .object => switch (try names.at(record, 48)) {
             .observer, .none => .observer,
             .name => |name| .{ .object = name },
@@ -203,7 +203,7 @@ fn face(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read 
         .stop => return .{ .verb = .face, .until = float(record, 16), .action = .{ .face_stop = target } },
         .attitude => .{ .attitude = angles(record, 52) },
     };
-    const roll: ?act.Roll = if (std.enums.fromInt(codes.Roll, word(record, 28))) |kind|
+    const roll: ?act.Roll = if (std.enums.fromInt(compiled_show.Roll, word(record, 28))) |kind|
         .{ .angle = angles(record, 36)[0], .rate = kind == .rate }
     else
         null;
@@ -212,7 +212,7 @@ fn face(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read 
 
 fn body(names: *Names, record: []const u8) Error!Read {
     const name = try names.object(record, 16);
-    return .{ .verb = .body, .action = switch (try formAt(codes.Body, record, 24)) {
+    return .{ .verb = .body, .action = switch (try formAt(compiled_show.Body, record, 24)) {
         .disk => .{ .body = .{ .name = name, .rendering = .disk } },
         .phased => .{ .body = .{ .name = name, .rendering = .phased } },
         .dot => .{ .body = .{ .name = name, .rendering = .dot } },
@@ -224,14 +224,14 @@ fn body(names: *Names, record: []const u8) Error!Read {
 fn buttons(names: *Names, record: []const u8) Error!Read {
     const level = small(record, 20);
     const number = small(record, 24);
-    const job: act.Job = switch (try formAt(codes.Buttons, record, 16)) {
+    const job: act.Job = switch (try formAt(compiled_show.Buttons, record, 16)) {
         .clear => return .{ .verb = .buttons, .action = .{ .buttons = if (number == 0) .clear_all else .{ .clear = .{ .level = level, .number = number } } } },
         .pause => .pause,
         .level_button => .{ .level = small(record, 28) },
         .on => return .{ .verb = .buttons, .action = .{ .buttons = .on } },
         .off => return .{ .verb = .buttons, .action = .{ .buttons = .off } },
         .object => .{ .object = .{ .name = try names.object(record, 28), .frame = try frame(word(record, 36)) } },
-        .body => .{ .body = .{ .name = try names.object(record, 28), .show = switch (try formAt(codes.ButtonBody, record, 36)) {
+        .body => .{ .body = .{ .name = try names.object(record, 28), .show = switch (try formAt(compiled_show.ButtonBody, record, 36)) {
             .dot => .dot,
             .orrery => .orrery,
             .trail => .trail,
@@ -244,11 +244,11 @@ fn buttons(names: *Names, record: []const u8) Error!Read {
 }
 
 fn dials(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
-    const change: act.Dials = switch (try formAt(codes.DialsForm, record, 16)) {
+    const change: act.Dials = switch (try formAt(compiled_show.DialsForm, record, 16)) {
         .on => .on,
         .off => .off,
         .column => column: {
-            const command: []const []const u8 = switch (try formAt(codes.Dial, record, 24)) {
+            const command: []const []const u8 = switch (try formAt(compiled_show.Dial, record, 24)) {
                 .scale => &.{ "scale", try arena.print("{d}", .{float(record, 36)}) },
                 .nothing => &.{},
                 .goto_cartesian => &.{ "goto", "cartesian" },
@@ -267,7 +267,7 @@ fn dials(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read
 
 fn date(record: []const u8) Error!Read {
     const day = physical.seconds_per_day;
-    const form = try formAt(codes.Date, record, 20);
+    const form = try formAt(compiled_show.Date, record, 20);
     const action: Action = switch (form) {
         .date => .{ .set = .{ .prop = .date, .value = one(double(record, 24) / day) } },
         .rate, .rate_change => .{ .set = .{ .prop = .date_rate, .value = one(float(record, 24) / day), .relative = form == .rate_change } },
@@ -280,12 +280,12 @@ fn date(record: []const u8) Error!Read {
 }
 
 fn set(record: []const u8) Error!Read {
-    const form = try formAt(codes.Set, record, 16);
+    const form = try formAt(compiled_show.Set, record, 16);
     const percent: f64 = @floatFromInt(integer(record, 20));
     return switch (form) {
         .showtime => {
             const to: act.Forward = .{ .seconds = float(record, 24), .hold = false };
-            return if (word(record, 20) == codes.advance) .{ .verb = .advance, .action = .{ .advance = to } } else .{ .verb = .set, .action = .{ .showtime = to } };
+            return if (word(record, 20) == compiled_show.advance) .{ .verb = .advance, .action = .{ .advance = to } } else .{ .verb = .set, .action = .{ .showtime = to } };
         },
         .zenith, .zenith_rate => .{ .verb = .set, .until = float(record, 36), .action = .{ .set = .{ .prop = if (form == .zenith_rate) .zenith_rate else .zenith, .value = angles(record, 24) } } },
         .most_advance => .{ .verb = .set, .action = .{ .most_advance = float(record, 20) } },
@@ -304,7 +304,7 @@ fn slot(record: []const u8) ?u8 {
 fn show(arena: std.mem.Allocator, names: *Names, record: []const u8) Error!Read {
     const dome = slot(record);
     // The others do not affect the picture.
-    const form = std.enums.fromInt(codes.Show, word(record, 24)) orelse return .{ .verb = .show, .action = .ignored };
+    const form = std.enums.fromInt(compiled_show.Show, word(record, 24)) orelse return .{ .verb = .show, .action = .ignored };
     if (form == .message) {
         // The oldest compiler puts the text 12 bytes later, after zeros.
         const old = record.len > 40 and std.mem.allEqual(u8, record[28..40], 0);

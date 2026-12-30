@@ -10,7 +10,7 @@ const Journal = @This();
 
 pub const Entry = struct {
     /// How many pictures came before it.
-    before: usize,
+    pictures_before: usize,
     /// Operator time.
     at: f64,
     input: Input,
@@ -58,7 +58,7 @@ pub fn end(journal: *const Journal) Place {
 /// The place after so many pictures and the inputs that followed them.
 pub fn placeAfter(journal: *const Journal, pictures: usize) Place {
     var count = journal.entries.items.len;
-    while (count > 0 and journal.entries.items[count - 1].before > pictures) count -= 1;
+    while (count > 0 and journal.entries.items[count - 1].pictures_before > pictures) count -= 1;
     return .{ .pictures = pictures, .entries = count };
 }
 
@@ -67,7 +67,7 @@ pub fn isStep(journal: *const Journal, picture: usize) bool {
 }
 
 /// Drops all after `place`.
-pub fn cut(journal: *Journal, place: Place) void {
+pub fn truncate(journal: *Journal, place: Place) void {
     journal.times.shrinkRetainingCapacity(place.pictures);
     journal.entries.shrinkRetainingCapacity(place.entries);
     while (journal.steps.getLastOrNull()) |last| {
@@ -82,7 +82,7 @@ pub fn bytes(journal: *const Journal) usize {
 }
 
 /// Call before the player advances or steps to operator time `to`.
-pub fn pass(journal: *Journal, to: f64, step: bool) error{OutOfMemory}!void {
+pub fn recordTime(journal: *Journal, to: f64, step: bool) error{OutOfMemory}!void {
     if (journal.replay != null) return;
     if (step) try journal.steps.append(journal.gpa, journal.times.items.len);
     errdefer if (step) {
@@ -92,14 +92,14 @@ pub fn pass(journal: *Journal, to: f64, step: bool) error{OutOfMemory}!void {
 }
 
 /// Adds an input, unless it replays. What it refers to must stay.
-pub fn keep(journal: *Journal, player: *const Player, input: Input) error{OutOfMemory}!void {
+pub fn record(journal: *Journal, player: *const Player, input: Input) error{OutOfMemory}!void {
     if (journal.replay != null) return;
-    try journal.entries.append(journal.gpa, .{ .before = journal.times.items.len, .at = player.time, .input = input });
+    try journal.entries.append(journal.gpa, .{ .pictures_before = journal.times.items.len, .at = player.time, .input = input });
 }
 
 /// While it replays: what the player read then, if that is next. Remarks in
 /// the way are made now.
-pub fn take(journal: *Journal, player: *Player, comptime tag: std.meta.Tag(Input)) error{OutOfMemory}!?@FieldType(Input, @tagName(tag)) {
+pub fn takeReplayed(journal: *Journal, player: *Player, comptime tag: std.meta.Tag(Input)) error{OutOfMemory}!?@FieldType(Input, @tagName(tag)) {
     const replay = if (journal.replay) |*it| it else return null;
     while (replay.next < replay.end) {
         const input = journal.entries.items[replay.next].input;
@@ -109,7 +109,7 @@ pub fn take(journal: *Journal, player: *Player, comptime tag: std.meta.Tag(Input
         }
         if (input != .remarks) return null;
         replay.next += 1;
-        for (input.remarks.words) |words| try player.note("{s}", .{words});
+        for (input.remarks.texts) |words| try player.note("{s}", .{words});
     }
     return null;
 }
@@ -122,12 +122,12 @@ pub fn remarks(journal: *Journal, player: *Player) error{OutOfMemory}![]const []
         const input = journal.entries.items[replay.next].input;
         if (input != .remarks or input.remarks.messages != player.messages.items.len or input.remarks.now != player.stage.now) return &.{};
         replay.next += 1;
-        return input.remarks.words;
+        return input.remarks.texts;
     }
-    const said = &player.library.remarks;
-    if (said.items.len == 0) return &.{};
-    const words = try journal.arena.allocator().dupe([]const u8, said.items);
-    try journal.keep(player, .{ .remarks = .{ .words = words, .messages = player.messages.items.len, .now = player.stage.now } });
-    said.clearRetainingCapacity();
+    const library_remarks = &player.library.remarks;
+    if (library_remarks.items.len == 0) return &.{};
+    const words = try journal.arena.allocator().dupe([]const u8, library_remarks.items);
+    try journal.record(player, .{ .remarks = .{ .texts = words, .messages = player.messages.items.len, .now = player.stage.now } });
+    library_remarks.clearRetainingCapacity();
     return words;
 }

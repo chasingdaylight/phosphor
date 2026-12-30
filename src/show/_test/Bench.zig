@@ -29,22 +29,22 @@ pub fn deinit(bench: *Bench) void {
     bench.arena.deinit();
 }
 
-pub fn enter(bench: *Bench, line: []const u8) !void {
+pub fn typeLine(bench: *Bench, line: []const u8) !void {
     errdefer std.debug.print("{s}\n", .{line});
     try bench.player.command(line);
 }
 
 /// Types the line and returns the last message.
-pub fn ask(bench: *Bench, line: []const u8) ![]const u8 {
+pub fn typeLineReply(bench: *Bench, line: []const u8) ![]const u8 {
     const before = bench.player.messages.items.len;
-    try bench.enter(line);
+    try bench.typeLine(line);
     const messages = bench.player.messages.items;
     try testing.expect(messages.len > before);
     return messages[messages.len - 1].text;
 }
 
-pub fn expectSaid(bench: *Bench, line: []const u8, wanted: []const u8) !void {
-    try testing.expectEqualStrings(wanted, try bench.ask(line));
+pub fn expectReply(bench: *Bench, line: []const u8, wanted: []const u8) !void {
+    try testing.expectEqualStrings(wanted, try bench.typeLineReply(line));
 }
 
 /// Starts a show with a tab before each command that has no time.

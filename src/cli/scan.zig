@@ -96,7 +96,7 @@ fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const compiled: Compiled = try .parse(arena.allocator(), bytes);
-            if (!compiled.whole) try countFailure(gpa, tally, "damaged");
+            if (!compiled.complete) try countFailure(gpa, tally, "damaged");
             return compiled.cues.len;
         },
         .sfa, .inc => {

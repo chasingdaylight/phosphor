@@ -38,7 +38,7 @@ fn isValid(stage: *const Stage) bool {
     if (count == 0) return false;
     for (stage.bodies.items) |*body| {
         for (body.members.items) |member| if (member >= count) return false;
-        if (body.rides) |other| if (other >= count) return false;
+        if (body.attached_to) |other| if (other >= count) return false;
         if (body.facing) |facing| if (facing.goal == .body and facing.goal.body >= count) return false;
     }
     for (stage.tweens.items) |tween| if (tween.body >= count) return false;

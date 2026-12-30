@@ -3,7 +3,7 @@
 //! and runs along +x with +z up, one meter per character, which centers a
 //! digit in a sign made for it.
 const std = @import("std");
-const measures = @import("../constants/show_text.zig");
+const show_text = @import("../constants/show_text.zig");
 const physical = @import("../constants/physical.zig");
 const letters = @import("../objects/letters.zig");
 const Model = @import("../model/Model.zig");
@@ -12,7 +12,7 @@ const Model = @import("../model/Model.zig");
 /// the font are blank.
 pub fn model(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Model {
     var records: std.ArrayList(Model.Record) = .empty;
-    const unit = measures.capital / @as(f64, letters.height);
+    const unit = show_text.capital / @as(f64, letters.height);
     for (text, 0..) |char, column| {
         const middle = @as(f64, @floatFromInt(column)) + 0.5;
         var points = letters.pointsOf(char);

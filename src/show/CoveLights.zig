@@ -26,8 +26,8 @@ pub fn fade(lights: *CoveLights, up: bool) void {
 /// At the same rate wherever the fade began.
 pub fn advance(lights: *CoveLights, seconds: f64) void {
     if (!lights.fading) return;
-    const way = seconds / cove.fade_seconds;
-    lights.level = std.math.clamp(if (lights.up) lights.level + way else lights.level - way, 0, 1);
+    const delta = seconds / cove.fade_seconds;
+    lights.level = std.math.clamp(if (lights.up) lights.level + delta else lights.level - delta, 0, 1);
     if (lights.level == @as(f64, if (lights.up) 1 else 0)) lights.fading = false;
 }
 

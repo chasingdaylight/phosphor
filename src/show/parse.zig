@@ -5,7 +5,7 @@ const lex = @import("lex.zig");
 const words = @import("words.zig");
 const value = @import("value.zig");
 const act = @import("Action.zig");
-const orient = @import("attitude.zig");
+const attitude_mod = @import("attitude.zig");
 const Cursor = @import("parse/Cursor.zig");
 const devices = @import("parse/devices.zig");
 const theater = @import("parse/theater.zig");
@@ -96,7 +96,7 @@ fn read(cursor: *Cursor, line: lex.Line) Error!Parsed {
         },
         // None of it is read, not even the name.
         .make => blk: {
-            _ = cursor.rest(.name);
+            _ = cursor.remaining(.name);
             break :blk .ignored;
         },
         .save => .{ .save = if (cursor.atEnd()) null else try cursor.next() },
@@ -147,7 +147,7 @@ fn adjust(cursor: *Cursor, line: lex.Line) Error!Action {
         .parameter => .parameter,
         .depth => {
             // The depth cue of a model is in its file; this does not change it.
-            _ = try cursor.whole();
+            _ = try cursor.integer();
             return .{ .depth = name };
         },
         .blink => {
@@ -188,7 +188,7 @@ fn adjust(cursor: *Cursor, line: lex.Line) Error!Action {
     return .{ .set = .{
         .target = name,
         .prop = prop,
-        .value = .{ if (prop == .parameter) try cursor.number() else try cursor.whole(), 0, 0 },
+        .value = .{ if (prop == .parameter) try cursor.number() else try cursor.integer(), 0, 0 },
         .relative = line.option(.relative) != null,
     } };
 }
@@ -250,7 +250,7 @@ fn face(cursor: *Cursor, line: lex.Line) Error!Action {
 
 /// Right ascension, declination, and distance as a position.
 fn spherical(cursor: *Cursor) Error![3]f64 {
-    return orient.away(physical.degrees_per_hour * try cursor.angle(), try cursor.angle(), try cursor.distance());
+    return attitude_mod.fromRaDec(physical.degrees_per_hour * try cursor.angle(), try cursor.angle(), try cursor.distance());
 }
 
 fn goto(cursor: *Cursor, line: lex.Line) Error!Action {
@@ -298,7 +298,7 @@ fn set(cursor: *Cursor, line: lex.Line) Error!Action {
         } },
         .brightness => {
             const trails = cursor.accept("trails");
-            return .{ .set = .{ .prop = if (trails) .trails else .brightness, .value = .{ try cursor.whole(), 0, 0 } } };
+            return .{ .set = .{ .prop = if (trails) .trails else .brightness, .value = .{ try cursor.integer(), 0, 0 } } };
         },
         .directory => return .{ .directory = try cursor.next() },
         .zenith => {

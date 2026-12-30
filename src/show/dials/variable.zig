@@ -18,7 +18,7 @@ pub const Info = struct {
     /// The position as right ascension, declination, and distance.
     polar: bool = false,
     /// All three axes at once.
-    whole: bool = false,
+    all_axes: bool = false,
 };
 
 pub const Variable = enum {
@@ -101,7 +101,7 @@ pub const Variable = enum {
             .diurnal => .{ .label = "diurnal", .prop = .diurnal, .unit = .number, .of = .observer },
             .brightness => .{ .label = "brightness", .prop = .brightness, .unit = .percent },
             .trails => .{ .label = "trails", .prop = .trails, .unit = .percent, .of = .observer },
-            .scale => .{ .label = "scale", .prop = .scale, .unit = .number, .of = .object, .whole = true },
+            .scale => .{ .label = "scale", .prop = .scale, .unit = .number, .of = .object, .all_axes = true },
             .scale_x => .{ .label = "scale x", .prop = .scale, .unit = .number, .of = .object },
             .scale_y => .{ .label = "scale y", .prop = .scale, .axis = 1, .unit = .number, .of = .object },
             .scale_z => .{ .label = "scale z", .prop = .scale, .axis = 2, .unit = .number, .of = .object },

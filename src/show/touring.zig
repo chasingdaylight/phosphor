@@ -21,7 +21,7 @@ pub fn tourTo(stage: *Stage, body: u32, number: u32, value: [3]f64, relative: bo
         stage.dropTweens(body, .position);
         try stage.tours.append(stage.arena, tour);
     }
-    if (!relative) item.rides = null;
+    if (!relative) item.attached_to = null;
     const tour = &stage.tours.items[tourOf(stage, body).?];
     try tour.add(stage.arena, until orelse stage.now, if (relative) vec.add(tour.last().place, value) else value);
 }

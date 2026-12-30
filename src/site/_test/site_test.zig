@@ -190,13 +190,13 @@ test "library: aliases of folders" {
     const join = std.Io.Dir.path.join;
     const wanted = try join(testing.allocator, &.{ "copy", "shows/objects/ship" });
     defer testing.allocator.free(wanted);
-    try testing.expectEqualStrings(wanted, (try library.real("OBJ:ship")).?);
-    try testing.expectEqualStrings("/mnt/own/ship", (try library.real("own:ship")).?);
-    try testing.expect(try library.real("other:ship") == null);
+    try testing.expectEqualStrings(wanted, (try library.realPath("OBJ:ship")).?);
+    try testing.expectEqualStrings("/mnt/own/ship", (try library.realPath("own:ship")).?);
+    try testing.expect(try library.realPath("other:ship") == null);
     // The top of the user files, as shows name it.
     const show = try join(testing.allocator, &.{ "copy", "astro/ship" });
     defer testing.allocator.free(show);
-    try testing.expectEqualStrings(show, (try library.real("/digistar/shows/astro/ship")).?);
+    try testing.expectEqualStrings(show, (try library.realPath("/digistar/shows/astro/ship")).?);
 }
 
 test "site: the lines kept to scroll back to" {

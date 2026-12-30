@@ -15,7 +15,7 @@ const Stars = @import("../sky/Stars.zig");
 /// declaration.
 pub fn object(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
     if (player.stage.findIn(name, player.scope)) |index| return index;
-    if (try standard(player, name)) |index| return index;
+    if (try standardObject(player, name)) |index| return index;
     try player.note("unknown object: {s}", .{name});
     return null;
 }
@@ -24,7 +24,7 @@ pub fn object(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
 pub fn goalOf(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
     if ((try player.library.starTable()).find(name)) |star| return try fixedStar(player, name, star);
     if (player.stage.findIn(name, player.scope)) |index| return index;
-    return if (Sky.Name.find(name)) |body| try heavenly(player, name, body) else null;
+    return if (Sky.Name.find(name)) |body| try declareSkyBody(player, name, body) else null;
 }
 
 /// A star in two words; adds a note and returns null if unknown.
@@ -38,32 +38,32 @@ pub fn starBy(player: *Player, words: act.Star) error{OutOfMemory}!?u32 {
 
 /// A star as something to go to or face. No show object can have its name.
 fn fixedStar(player: *Player, name: []const u8, star: *const Stars.Star) error{OutOfMemory}!u32 {
-    const index = try declared(player, try player.arena.print("star {s}", .{name}), null);
+    const index = try declareObject(player, try player.arena.print("star {s}", .{name}), null);
     try player.stage.change(.{ .fixed = .{ .body = index, .place = star.place } });
     return index;
 }
 
 /// A body of the solar system by its name.
-pub fn starOf(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
+pub fn skyBodyOf(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
     const index = try goalOf(player, name);
-    if (index != null and player.stage.bodies.items[index.?].star != null) return index;
+    if (index != null and player.stage.bodies.items[index.?].sky_body != null) return index;
     try player.note("unknown body: {s}", .{name});
     return null;
 }
 
 /// Creates the standard Digistar object of that name, if there is one.
-fn standard(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
-    if (Sky.Name.find(name)) |which| return try heavenly(player, name, which);
+fn standardObject(player: *Player, name: []const u8) error{OutOfMemory}!?u32 {
+    if (Sky.Name.find(name)) |which| return try declareSkyBody(player, name, which);
     const shape = try standardShape(player, name);
     if (shape == null and !reserved.has(name)) return null;
-    const index = try declared(player, name, null);
+    const index = try declareObject(player, name, null);
     try player.stage.change(.{ .shape = .{ .body = index, .shape = shape } });
     try player.stage.change(.{ .builtin = index });
     return index;
 }
 
 fn standardShape(player: *Player, name: []const u8) error{OutOfMemory}!?*const Stage.Shape {
-    return player.library.shape(try player.arena.print("ad:{s}", .{reserved.modelOf(name)}), .{ .beside = "." });
+    return player.library.shape(try player.arena.print("ad:{s}", .{reserved.modelOf(name)}), .{ .real_folder = "." });
 }
 
 /// Declaring a standard object does not empty it. An object that a file
@@ -71,15 +71,15 @@ fn standardShape(player: *Player, name: []const u8) error{OutOfMemory}!?*const S
 /// there is only one of each solar system body.
 pub fn declare(player: *Player, name: []const u8, global: bool) error{OutOfMemory}!void {
     if (global or Sky.Name.find(name) != null) {
-        if (player.stage.find(name) == null and try standard(player, name) == null) _ = try declared(player, name, null);
+        if (player.stage.find(name) == null and try standardObject(player, name) == null) _ = try declareObject(player, name, null);
         return;
     }
     if (player.stage.findOf(name, player.scope) != null) return;
-    const index = try declared(player, name, player.scope);
+    const index = try declareObject(player, name, player.scope);
     try player.stage.change(.{ .shape = .{ .body = index, .shape = try standardShape(player, name) } });
 }
 
-fn declared(player: *Player, name: []const u8, owner: ?u32) error{OutOfMemory}!u32 {
+fn declareObject(player: *Player, name: []const u8, owner: ?u32) error{OutOfMemory}!u32 {
     try player.stage.change(.{ .declare = .{ .name = try player.arena.dupe(u8, name), .owner = owner } });
     return player.stage.findOf(name, owner).?;
 }
@@ -97,10 +97,10 @@ fn isKnown(context: *anyopaque, name: []const u8, star: bool) error{OutOfMemory}
 
 /// A body of the solar system. What the Digistar showed for it is unknown; a
 /// dot, until the show says otherwise.
-fn heavenly(player: *Player, name: []const u8, which: Sky.Name) error{OutOfMemory}!u32 {
-    const index = try declared(player, name, null);
+fn declareSkyBody(player: *Player, name: []const u8, which: Sky.Name) error{OutOfMemory}!u32 {
+    const index = try declareObject(player, name, null);
     try player.stage.change(.{ .star = .{ .body = index, .which = which } });
-    try player.stage.change(.{ .shape = .{ .body = index, .shape = try player.library.shape("ad:dot", .{ .beside = "." }) } });
+    try player.stage.change(.{ .shape = .{ .body = index, .shape = try player.library.shape("ad:dot", .{ .real_folder = "." }) } });
     return index;
 }
 

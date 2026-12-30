@@ -197,11 +197,11 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
             };
             preferences.zones.origin = .kept;
             try preferences.site.resolveTimeZone(arena, &preferences.zones);
-            _ = try app.past.give(.{ .site = preferences.site.position });
+            _ = try app.past.submit(.{ .site = preferences.site.position });
             break :blk try arena.print("Time zone data: release {s} is downloaded.", .{preferences.zones.version});
         },
     };
-    _ = try app.past.give(.{ .say = .{ .problem = false, .text = words } });
+    _ = try app.past.submit(.{ .say = .{ .problem = false, .text = words } });
 }
 
 /// Reports a change in the status of the dial box port.
@@ -263,7 +263,7 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
     const kept = if (preferences.slots.problem) |problem| problem == .not_read else false;
     const before = preferences.slots.problem;
     if (!try preferences.editor.take(preferences.arena, &preferences.slots)) return false;
-    _ = try app.past.give(.{ .sky = &.{ .slots = preferences.slots } });
+    _ = try app.past.submit(.{ .sky = &.{ .slots = preferences.slots } });
     app.touched = true;
     try app.console.appendOutput(.answer, "The asteroids and comets are changed.");
     const file = preferences.slots_file orelse return true;
@@ -279,9 +279,9 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
 fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemory}!void {
     preferences.site = try .of(preferences.arena, &preferences.settings, preferences.environ, preferences.given);
     try preferences.site.resolveTimeZone(preferences.arena, &preferences.zones);
-    app.player.library.move(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
+    app.player.library.setFolders(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
     app.player.library.chooseStars(preferences.site.stars);
-    app.player.resettle(preferences.site.position);
+    app.player.updateLocation(preferences.site.position);
     // The files may be others now: nothing before this can be played again.
     try app.past.startOver(.settings);
     app.defocus = preferences.site.defocus;

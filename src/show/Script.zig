@@ -41,9 +41,9 @@ pub const Problem = struct {
     file: []const u8,
     err: ProblemError,
     /// What is wrong, in readable words.
-    words: []const u8,
+    message: []const u8,
     /// How many cues come before it.
-    before: usize = 0,
+    cues_before: usize = 0,
 };
 
 /// Supplies the text of include files.
@@ -82,12 +82,12 @@ const Builder = struct {
             if (line.words.len == 0) continue;
             const parsed = parser.parse(line) catch |err| {
                 const reason = if (parser.faultOf(line)) |fault| try explain.fault(builder.arena, fault) else @errorName(err);
-                try builder.problems.append(builder.arena, .{ .line = number, .file = file, .err = err, .words = reason, .before = builder.cues.items.len });
+                try builder.problems.append(builder.arena, .{ .line = number, .file = file, .err = err, .message = reason, .cues_before = builder.cues.items.len });
                 continue;
             };
             if (parsed.action == .include) {
                 if (builder.source) |source| {
-                    try builder.include(source, parsed.action.include, .{ .line = number, .file = file, .err = error.IncludeNotFound, .words = "", .before = builder.cues.items.len }, depth, index);
+                    try builder.include(source, parsed.action.include, .{ .line = number, .file = file, .err = error.IncludeNotFound, .message = "", .cues_before = builder.cues.items.len }, depth, index);
                     continue;
                 }
             }
@@ -116,11 +116,11 @@ const Builder = struct {
         const many = builder.files.items.len >= limits.include_files;
         if (many or depth >= limits.include_nesting) {
             problem.err = error.IncludeTooDeep;
-            problem.words = if (many) "the show has too many include files" else "include files name each other too deeply";
+            problem.message = if (many) "the show has too many include files" else "include files name each other too deeply";
             return builder.problems.append(builder.arena, problem);
         }
         const text = try source.read(source.context, builder.arena, name) orelse {
-            problem.words = try builder.arena.print("no include file {s}", .{name});
+            problem.message = try builder.arena.print("no include file {s}", .{name});
             return builder.problems.append(builder.arena, problem);
         };
         const before = builder.cues.items.len;

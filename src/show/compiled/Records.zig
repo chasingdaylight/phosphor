@@ -3,11 +3,11 @@
 //! begins with its length in bytes (a multiple of 8), the start time, and the
 //! command number.
 const std = @import("std");
-const codes = @import("../../constants/compiled_show.zig");
+const compiled_show = @import("../../constants/compiled_show.zig");
 
 const Records = @This();
 
-const most_command = @backingInt(codes.Command.initialize_memberships);
+const max_command = @backingInt(compiled_show.Command.initialize_memberships);
 
 pub const Error = error{
     OutOfMemory,
@@ -18,7 +18,7 @@ pub const Error = error{
 
 list: []const []const u8,
 /// The sizes and counts agree, and the records follow without gaps.
-whole: bool,
+complete: bool,
 /// Places where bytes had to be skipped.
 gaps: usize = 0,
 
@@ -33,51 +33,51 @@ pub fn float(bytes: []const u8, at: usize) f32 {
 /// The records point into `bytes`. From a damaged file, returns those that
 /// can still be told apart.
 pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
-    if (bytes.len < codes.file.header_size + codes.file.trailer_size) return error.TooShort;
-    if (word(bytes, 0) != codes.file.magic) return error.WrongMagic;
+    if (bytes.len < compiled_show.file.header_size + compiled_show.file.trailer_size) return error.TooShort;
+    if (word(bytes, 0) != compiled_show.file.magic) return error.WrongMagic;
     var list: std.ArrayList([]const u8) = .empty;
     var gaps: usize = 0;
     var last: f32 = 0;
-    var at: usize = codes.file.header_size;
-    while (at + codes.size.min <= bytes.len) {
+    var at: usize = compiled_show.file.header_size;
+    while (at + compiled_show.size.min <= bytes.len) {
         if (recordAt(bytes, at, last)) |record| {
             try list.append(arena, record);
-            last = float(record, codes.at.time);
+            last = float(record, compiled_show.at.time);
             at += record.len;
             continue;
         }
         gaps += 1;
         at += 1;
-        while (at + codes.size.min <= bytes.len and !(recordAt(bytes, at, last) != null and follows(bytes, at, last))) at += 1;
+        while (at + compiled_show.size.min <= bytes.len and !(recordAt(bytes, at, last) != null and follows(bytes, at, last))) at += 1;
     }
-    const whole = gaps == 0 and word(bytes, codes.file.size_at) == bytes.len and word(bytes, codes.file.count_at) == list.items.len and at + codes.file.trailer_size == bytes.len;
-    return .{ .list = list.items, .whole = whole, .gaps = gaps };
+    const complete = gaps == 0 and word(bytes, compiled_show.file.size_at) == bytes.len and word(bytes, compiled_show.file.count_at) == list.items.len and at + compiled_show.file.trailer_size == bytes.len;
+    return .{ .list = list.items, .complete = complete, .gaps = gaps };
 }
 
 /// The record that begins at `at`, if one can.
 fn recordAt(bytes: []const u8, at: usize, last: f32) ?[]const u8 {
-    if (at + codes.size.min > bytes.len) return null;
+    if (at + compiled_show.size.min > bytes.len) return null;
     const rest = bytes[at..];
-    const size = word(rest, codes.at.size);
-    if (size < codes.size.min or size > codes.size.max or size % codes.size.multiple != 0 or size > rest.len) return null;
-    const time = float(rest, codes.at.time);
+    const size = word(rest, compiled_show.at.size);
+    if (size < compiled_show.size.min or size > compiled_show.size.max or size % compiled_show.size.multiple != 0 or size > rest.len) return null;
+    const time = float(rest, compiled_show.at.time);
     if (!(time >= last) or !std.math.isFinite(time)) return null;
-    if (word(rest, codes.at.command) > most_command or word(rest, codes.at.zero) != 0) return null;
+    if (word(rest, compiled_show.at.command) > max_command or word(rest, compiled_show.at.zero) != 0) return null;
     return if (size == rest.len or isStart(rest[size..], time)) rest[0..size] else null;
 }
 
 /// Whether a record, or the zeros at the end, can begin there.
 fn isStart(rest: []const u8, last: f32) bool {
-    if (rest.len <= codes.file.trailer_size) return std.mem.allEqual(u8, rest, 0);
-    if (rest.len < codes.size.min) return false;
-    const size = word(rest, codes.at.size);
-    return size >= codes.size.min and size <= codes.size.max and size % codes.size.multiple == 0 and
-        float(rest, codes.at.time) >= last and word(rest, codes.at.command) <= most_command and word(rest, codes.at.zero) == 0;
+    if (rest.len <= compiled_show.file.trailer_size) return std.mem.allEqual(u8, rest, 0);
+    if (rest.len < compiled_show.size.min) return false;
+    const size = word(rest, compiled_show.at.size);
+    return size >= compiled_show.size.min and size <= compiled_show.size.max and size % compiled_show.size.multiple == 0 and
+        float(rest, compiled_show.at.time) >= last and word(rest, compiled_show.at.command) <= max_command and word(rest, compiled_show.at.zero) == 0;
 }
 
 /// After a gap, a single record is not trusted.
 fn follows(bytes: []const u8, at: usize, last: f32) bool {
     const first = recordAt(bytes, at, last) orelse return false;
     const next = at + first.len;
-    return next + codes.file.trailer_size >= bytes.len or recordAt(bytes, next, float(first, codes.at.time)) != null;
+    return next + compiled_show.file.trailer_size >= bytes.len or recordAt(bytes, next, float(first, compiled_show.at.time)) != null;
 }

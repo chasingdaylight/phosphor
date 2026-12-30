@@ -95,7 +95,7 @@ const Seen = struct { tenths: i64 = -1, rate: i64 = 0, messages: usize = 0, play
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, player: *Player, look: tone.Look, room: Theater.Settings, history: History) error{OutOfMemory}!App {
     player.holds = true;
-    player.heed(&room);
+    player.applySettings(&room);
     var theater: Theater = try .init(gpa, room);
     errdefer theater.deinit(gpa);
     const past: *ShowHistory = try .create(gpa, player);
@@ -279,7 +279,7 @@ fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
             .previous => .{ .level = .previous },
             .next => .{ .level = .next },
         };
-        _ = try app.past.give(input);
+        _ = try app.past.submit(input);
         return;
     }
     app.walking = false;
@@ -352,9 +352,9 @@ pub fn paste(app: *App, words: []const u8) error{OutOfMemory}!void {
 pub fn setTheater(app: *App, settings: Theater.Settings) error{OutOfMemory}!void {
     app.touched = true;
     app.stale = true;
-    if (settings.render_fps != app.theater.settings.render_fps) _ = try app.past.give(.{ .pictures_per_second = settings.render_fps });
-    if (settings.taper != app.player.taper) _ = try app.past.give(.{ .taper = settings.taper });
-    if (settings.syncSpeed() != app.player.code.speed) _ = try app.past.give(.{ .speed = settings.syncSpeed() });
+    if (settings.render_fps != app.theater.settings.render_fps) _ = try app.past.submit(.{ .pictures_per_second = settings.render_fps });
+    if (settings.taper != app.player.taper) _ = try app.past.submit(.{ .taper = settings.taper });
+    if (settings.syncSpeed() != app.player.code.speed) _ = try app.past.submit(.{ .speed = settings.syncSpeed() });
     return app.theater.configure(app.gpa, settings);
 }
 
@@ -428,7 +428,7 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
     try app.stepping.pass(app, seconds);
     if (try app.past.poll()) app.stale = true;
     if (try app.dial_input.apply(app.past, seconds)) app.stale = true;
-    if (app.player.stands() and !app.player.stage.roomChanges()) return;
+    if (app.player.waitsForOperator() and !app.player.stage.roomChanges()) return;
     try app.past.advance(app.player.time + seconds);
     app.stale = true;
 }
@@ -438,18 +438,18 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
 pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
     const screen = if (app.screen) |*it| it else return null;
     screen.clocks.getPtr(.sync).expect(&app.theater.settings);
-    screen.steps.angle = @mod(-@as(f64, @floatFromInt(app.past.back())) * app.player.pictureSeconds(), 1);
+    screen.steps.angle = @mod(-@as(f64, @floatFromInt(app.past.picturesBehind())) * app.player.pictureSeconds(), 1);
     const blink = @mod(app.idle, cursor_period) < cursor_period / 2.0;
     const seen: Seen = .{
         .tenths = @intFromFloat(app.player.stage.now * 10),
         .rate = if (app.full == .theater) @intFromFloat(@round(app.rate)) else 0,
         .messages = app.player.messages.items.len,
-        .playing = app.player.playing(),
+        .playing = app.player.playingCount(),
         .blink = blink and !app.walking and !screen.dials.busy(),
         .beam = app.player.stage.beam_on,
         .lens_closed = app.player.stage.cover.wanted == .closed,
         .paused = app.player.paused,
-        .steps = app.full == .none and app.player.stands(),
+        .steps = app.full == .none and app.player.waitsForOperator(),
         .strobe = app.player.stage.strobe.age != null,
         .house = app.player.stage.house,
         .cove = room_buttons.percent(app.player),

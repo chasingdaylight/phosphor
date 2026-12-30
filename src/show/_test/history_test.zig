@@ -93,7 +93,7 @@ test "history: a file that plays another, which is changed on disk afterward" {
     try run.init(root, true);
     defer run.deinit();
     try run.play(&.{ .{ .pass = 1 }, .{ .play = "main" }, .{ .pass = 3 } });
-    try run.hold();
+    try run.holdShow();
     const history = run.history.?;
     const player = &run.bench.player;
     const runners = player.runners.items.len;
@@ -102,7 +102,7 @@ test "history: a file that plays another, which is changed on disk afterward" {
     try tmp.dir.deleteFile(testing.io, "main.sfa");
     for (0..100) |_| _ = try history.step(picture, false);
     try testing.expectEqual(1, player.runners.items.len);
-    while (history.behind()) _ = try history.step(1, true);
+    while (history.isSteppedBack()) _ = try history.step(1, true);
     try testing.expectEqual(runners, player.runners.items.len);
     try testing.expect(player.stage.find("other") == null);
     try testing.expect(player.stage.findOf("leaf", 4) != null);
@@ -187,7 +187,7 @@ test "history: a reset is as far back as it goes" {
     try atAnchor(history);
     try run.play(&.{ .{ .pass = 1 }, .{ .play = "/digistar/bin/reset" }, .{ .pass = 1 } });
     try testing.expect(history.journal.times.items.len >= 60);
-    try run.give(.{ .system = .stop });
+    try run.submit(.{ .system = .stop });
     try atAnchor(history);
     try run.play(&.{ .{ .show = .{ .name = "resets", .text = "0:01 reset\n0:02 end" } }, .{ .pass = 1.5 } });
     try testing.expectEqual(History.Why.reset, history.why);
@@ -212,17 +212,17 @@ test "history: an input while stepped back discards what came after" {
         .{ .pass = 2 },
     });
     try testing.expectEqual(.not_paused, try history.step(picture, false));
-    try run.hold();
+    try run.holdShow();
     const messages = player.messages.items.len;
     for (0..90) |_| try testing.expectEqual(.moved, try history.step(picture, false));
     try testing.expectEqual(90, history.place.pictures);
     try testing.expectEqual(messages - 1, player.messages.items.len);
-    try testing.expect(history.behind() and player.stands());
+    try testing.expect(history.isSteppedBack() and player.waitsForOperator());
     // Time stands still there.
     try history.advance(player.time + 1);
     try testing.expectApproxEqAbs(3, player.time, 1e-9);
-    try run.give(.{ .command = "show message 'instead'" });
-    try testing.expect(!history.behind() and player.stands());
+    try run.submit(.{ .command = "show message 'instead'" });
+    try testing.expect(!history.isSteppedBack() and player.waitsForOperator());
     try testing.expectEqual(90, history.journal.times.items.len);
     try testing.expectEqualStrings("instead", player.messages.items[player.messages.items.len - 1].text);
     for (history.marks.items) |mark| try testing.expect(mark.place.pictures <= 90);
@@ -236,7 +236,7 @@ test "history: an input while stepped back discards what came after" {
     var straight: Run = undefined;
     try straight.init(null, false);
     defer straight.deinit();
-    straight.most = 90;
+    straight.max_pictures = 90;
     try straight.play(&.{
         .{ .enter = "declare global ship" },
         .{ .enter = "adjust ship brightness 0" },
@@ -244,11 +244,11 @@ test "history: an input while stepped back discards what came after" {
         .{ .pass = 4 },
     });
     straight.stopped = false;
-    try straight.give(.stand);
-    try straight.give(.{ .command = "show message 'instead'" });
+    try straight.submit(.stand);
+    try straight.submit(.{ .command = "show message 'instead'" });
     try expect_same.players(&straight.bench.player, player);
     // Going on from there plays the show.
-    try run.give(.{ .system = .pause });
+    try run.submit(.{ .system = .pause });
     try run.play(&.{.{ .pass = 1 }});
     try testing.expect(!player.paused);
     try testing.expectApproxEqAbs(4, player.stage.now, 1e-9);
@@ -260,7 +260,7 @@ test "history: old snapshots are thinned, under a limit of memory" {
     defer run.deinit();
     const history = run.history.?;
     const player = &run.bench.player;
-    try run.give(.{ .command = "body mars trail on" });
+    try run.submit(.{ .command = "body mars trail on" });
     for (0..400) |_| try history.advance(player.time + 0.5);
     const marks = history.marks.items;
     try testing.expectEqual(0, marks[0].at);
@@ -281,7 +281,7 @@ test "history: old snapshots are thinned, under a limit of memory" {
     try testing.expect(history.snapshotBytes() <= history.rules.snapshot_bytes);
     try testing.expectEqual(0, history.marks.items[0].at);
     // Still every moment can be reached.
-    try run.hold();
+    try run.holdShow();
     try testing.expectEqual(.moved, try history.step(150, false));
     try testing.expectApproxEqAbs(54, player.time, 1e-9);
     try testing.expectEqual(.moved, try history.step(1000, false));
@@ -289,7 +289,7 @@ test "history: old snapshots are thinned, under a limit of memory" {
     try testing.expectEqual(.at_start, try history.step(1, false));
     // No room at all: only the anchor is left.
     history.rules.snapshot_bytes = 0;
-    while (history.behind()) _ = try history.step(50, true);
+    while (history.isSteppedBack()) _ = try history.step(50, true);
     try testing.expectEqual(.moved, try history.step(3, true));
     try testing.expectEqual(1, history.marks.items.len);
 }
@@ -306,7 +306,7 @@ test "history: date now gives the moment that was read" {
     const player = &run.bench.player;
     player.wall = .system;
     try run.play(&.{ .{ .pass = 1 }, .{ .enter = "date now" }, .{ .pass = 0.5 }, .{ .enter = "date today 12:00" }, .{ .pass = 0.5 } });
-    try run.hold();
+    try run.holdShow();
     const noon = dateOf(player);
     try testing.expectEqual(.moved, try history.step(0.75, false));
     const read = dateOf(player);
@@ -319,5 +319,5 @@ test "history: date now gives the moment that was read" {
     try testing.expectEqual(read, dateOf(player));
     try testing.expectEqual(.moved, try history.step(1, true));
     try testing.expectEqual(noon, dateOf(player));
-    try testing.expect(!history.behind());
+    try testing.expect(!history.isSteppedBack());
 }

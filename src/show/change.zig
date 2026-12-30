@@ -87,18 +87,18 @@ pub fn change(stage: *Stage, what: Change) error{OutOfMemory}!void {
         .remove_owned => |owner| stage.removeOwned(owner),
         .builtin => |body| bodies[body].builtin = true,
         .star => |it| {
-            bodies[it.body].star = it.which;
+            bodies[it.body].sky_body = it.which;
             bodies[it.body].values.set(.position, stage.sky.position(it.which, stage.date()));
         },
         .fixed => |it| {
             bodies[it.body].fixed = it.place;
             bodies[it.body].values.set(.position, it.place);
         },
-        .shape => |it| bodies[it.body].give(it.shape),
-        .awaited => |it| bodies[it.body].awaited = it.number,
+        .shape => |it| bodies[it.body].setShape(it.shape),
+        .awaited => |it| bodies[it.body].pending_shape = it.number,
         .ibid => |it| {
             bodies[it.body].shape = bodies[it.other].shape;
-            bodies[it.body].awaited = bodies[it.other].awaited;
+            bodies[it.body].pending_shape = bodies[it.other].pending_shape;
         },
         .initialize => |it| stage.initialize(it.definitions, it.memberships),
         .init_bodies => stage.initBodies(),
@@ -115,13 +115,13 @@ pub fn change(stage: *Stage, what: Change) error{OutOfMemory}!void {
         .face => |it| stage.face(it.body, it.facing),
         .face_stop => |body| bodies[body].facing = null,
         .date_step => |it| stage.date_step = .{ .days = it.days, .every = it.every, .next = stage.now + it.every },
-        .draw => |it| bodies[it.body].drawn = it.frame,
+        .draw => |it| bodies[it.body].draw_frame = it.frame,
         .erase_all => for (bodies) |*body| {
-            body.drawn = null;
+            body.draw_frame = null;
         },
         .rendering => |it| {
             bodies[it.body].rendering = it.rendering;
-            bodies[it.body].drawn = if (it.rendering == .off) null else .stellar;
+            bodies[it.body].draw_frame = if (it.rendering == .off) null else .stellar;
         },
         .trail => |it| bodies[it.body].trail = if (it.on) try .init(stage.arena) else null,
         .focus => |it| bodies[it.body].focus = it.level,

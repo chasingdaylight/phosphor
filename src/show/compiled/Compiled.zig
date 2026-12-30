@@ -13,7 +13,7 @@ pub const Error = Records.Error;
 /// The line of a cue is its record number.
 cues: []const Script.Cue,
 /// Nothing is damaged, and every record is understood.
-whole: bool,
+complete: bool,
 /// Records that could not be read, as far as can be told.
 lost: usize,
 
@@ -44,7 +44,7 @@ pub fn of(arena: std.mem.Allocator, records: Records) error{OutOfMemory}!Compile
             .line = @intCast(number),
         });
     }
-    return .{ .cues = cues.items, .whole = records.whole and lost == 0, .lost = lost };
+    return .{ .cues = cues.items, .complete = records.complete and lost == 0, .lost = lost };
 }
 
 /// As a show without a text.

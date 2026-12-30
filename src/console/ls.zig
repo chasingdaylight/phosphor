@@ -16,8 +16,8 @@ pub fn listFolder(arena: std.mem.Allocator, library: *Library, name: []const u8,
     }
     const real = if (name.len == 0)
         try library.folder(where)
-    else if (try library.enter(name, where)) |found|
-        try library.real(try arena.print("{s}/", .{found}))
+    else if (try library.resolveDirectory(name, where)) |found|
+        try library.realPath(try arena.print("{s}/", .{found}))
     else
         null;
     var folder = std.Io.Dir.cwd().openDir(library.io, real orelse return null, .{ .iterate = true }) catch return null;

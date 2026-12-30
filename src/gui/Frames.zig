@@ -70,7 +70,7 @@ pub fn takePassed(frames: *Frames) f64 {
 /// Hands input to the panes. If nothing was playing, a show it starts begins
 /// once loaded.
 pub fn handle(frames: *Frames, event: Event) error{OutOfMemory}!void {
-    const idle = frames.app.player.playing() == 0;
+    const idle = frames.app.player.playingCount() == 0;
     const before = std.Io.Clock.awake.now(frames.io);
     try frames.app.handle(event);
     if (idle) frames.last = frames.last.addDuration(before.durationTo(std.Io.Clock.awake.now(frames.io)));

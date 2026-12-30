@@ -38,7 +38,7 @@ const Bench = struct {
     /// Checks the text and what was said of it; null means nothing.
     fn expect(bench: *Bench, text: []const u8, bytes: []const u8, said: ?[]const u8, cues: usize) !Script {
         const joined = try bench.join(text, bytes, false);
-        if (said) |words| try testing.expectEqualStrings(words, joined.said orelse "nothing") else try testing.expectEqual(null, joined.said);
+        if (said) |words| try testing.expectEqualStrings(words, joined.message orelse "nothing") else try testing.expectEqual(null, joined.message);
         try testing.expectEqual(cues, joined.script.cues.len);
         return joined.script;
     }
@@ -126,7 +126,7 @@ test "nothing is put into an edited text" {
     defer bench.arena.deinit();
     const text = park[0..std.mem.find(u8, park, "5.0").?];
     const joined = try bench.join(text, try bench.compiled(), true);
-    try testing.expectEqual(null, joined.said);
+    try testing.expectEqual(null, joined.message);
     try testing.expectEqual(3, joined.script.cues.len);
 }
 
@@ -135,8 +135,8 @@ test "a show that is there only compiled" {
     defer bench.arena.deinit();
     const bytes = try bench.compiled();
     const joined = try bench.join(null, bytes, false);
-    try testing.expectEqual(null, joined.said);
+    try testing.expectEqual(null, joined.message);
     try testing.expectEqual(5, joined.script.cues.len);
     const cut = try bench.join(null, bytes[0 .. bytes.len - 40], false);
-    try testing.expect(std.mem.startsWith(u8, cut.said.?, "park.sf is damaged, and there is no text"));
+    try testing.expect(std.mem.startsWith(u8, cut.message.?, "park.sf is damaged, and there is no text"));
 }

@@ -24,11 +24,11 @@ pub fn share(it: *const CatchUp) f64 {
 /// pause of the show stops this too, and what is left waits.
 pub fn pass(app: *App, seconds: f64) error{OutOfMemory}!void {
     const it = &app.catch_up;
-    if (app.player.stands() or (!it.runs() and seconds <= timing.longest_step)) return app.advance(seconds);
+    if (app.player.waitsForOperator() or (!it.runs() and seconds <= timing.longest_step)) return app.advance(seconds);
     it.left += seconds;
     const idle = app.idle;
     const begun = std.Io.Clock.awake.now(app.io);
-    while (it.runs() and !app.player.stands()) {
+    while (it.runs() and !app.player.waitsForOperator()) {
         const step = @min(it.left, timing.catch_up_step);
         try app.advance(step);
         it.done += step;

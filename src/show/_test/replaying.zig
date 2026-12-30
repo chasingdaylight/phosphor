@@ -19,7 +19,7 @@ pub const Run = struct {
     history: ?*History = null,
     /// Pictures so far, and after how many it stops.
     pictures: usize = 0,
-    most: usize = std.math.maxInt(usize),
+    max_pictures: usize = std.math.maxInt(usize),
     stopped: bool = false,
 
     /// `run` must not move after this.
@@ -27,8 +27,8 @@ pub const Run = struct {
         run.* = .{ .bench = undefined };
         try run.bench.init();
         if (root) |folder| {
-            run.bench.library.move(folder, folder, &.{});
-            run.bench.player.resettle(run.bench.player.site);
+            run.bench.library.setFolders(folder, folder, &.{});
+            run.bench.player.updateLocation(run.bench.player.site);
         }
         if (with_history) run.history = try .create(testing.allocator, &run.bench.player);
     }
@@ -38,9 +38,9 @@ pub const Run = struct {
         run.bench.deinit();
     }
 
-    pub fn give(run: *Run, input: inputs.Input) !void {
+    pub fn submit(run: *Run, input: inputs.Input) !void {
         if (run.stopped) return;
-        _ = (if (run.history) |history| history.do(input) else inputs.perform(&run.bench.player, input)) catch |err| switch (err) {
+        _ = (if (run.history) |history| history.handleInput(input) else inputs.perform(&run.bench.player, input)) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             // A line that the player refuses.
             else => false,
@@ -48,8 +48,8 @@ pub const Run = struct {
     }
 
     /// One picture, or one step of a paused show.
-    fn pass(run: *Run, to: f64, step: bool) !void {
-        if (run.pictures == run.most) run.stopped = true;
+    fn advancePicture(run: *Run, to: f64, step: bool) !void {
+        if (run.pictures == run.max_pictures) run.stopped = true;
         if (run.stopped) return;
         run.pictures += 1;
         const player = &run.bench.player;
@@ -64,22 +64,22 @@ pub const Run = struct {
         for (steps) |step| switch (step) {
             .pass => |seconds| {
                 const to = player.time + seconds;
-                while (player.time < to and !run.stopped) try run.pass(@min(to, player.time + picture), false);
+                while (player.time < to and !run.stopped) try run.advancePicture(@min(to, player.time + picture), false);
             },
-            .enter => |line| try run.give(.{ .command = line }),
-            .show => |it| try run.give(.{ .text = .{ .name = it.name, .bytes = it.text } }),
-            .play => |name| try run.give(.{ .play = .{ .name = name, .where = player.whereLive() } }),
-            .press => |number| try run.give(.{ .press = number }),
-            .room => |button| try run.give(.{ .room = .{ .button = button, .taper = player.taper } }),
-            .dial => |it| try run.give(.{ .turn = .{ .index = it.index, .turns = it.turns, .per_turn = 100 } }),
-            .step => try run.pass(player.time + picture, true),
+            .enter => |line| try run.submit(.{ .command = line }),
+            .show => |it| try run.submit(.{ .text = .{ .name = it.name, .bytes = it.text } }),
+            .play => |name| try run.submit(.{ .play = .{ .name = name, .where = player.whereLive() } }),
+            .press => |number| try run.submit(.{ .press = number }),
+            .room => |button| try run.submit(.{ .room = .{ .button = button, .taper = player.taper } }),
+            .dial => |it| try run.submit(.{ .turn = .{ .index = it.index, .turns = it.turns, .per_turn = 100 } }),
+            .step => try run.advancePicture(player.time + picture, true),
             .expect => |check| if (!run.stopped) try check(player),
         };
     }
 
     /// The operator holds the show, so that it can step.
-    pub fn hold(run: *Run) !void {
-        if (!run.bench.player.stands()) try run.give(.{ .system = .pause });
+    pub fn holdShow(run: *Run) !void {
+        if (!run.bench.player.waitsForOperator()) try run.submit(.{ .system = .pause });
     }
 };
 
@@ -96,12 +96,12 @@ pub const Case = struct {
 fn expectSame(wanted: *const Run, got: *Run) !void {
     const history = got.history.?;
     const player = &got.bench.player;
-    const shown = .{ player.paused, player.nap };
-    if (history.behind()) {
-        player.paused = history.pace.paused;
-        player.nap = history.pace.nap;
+    const shown = .{ player.paused, player.pause_left };
+    if (history.isSteppedBack()) {
+        player.paused = history.saved_pace.paused;
+        player.pause_left = history.saved_pace.pause_left;
     }
-    defer player.paused, player.nap = shown;
+    defer player.paused, player.pause_left = shown;
     try expect_same.players(&wanted.bench.player, player);
 }
 
@@ -111,12 +111,12 @@ pub fn expectSteps(case: Case) !void {
     try straight.init(case.root, false);
     defer straight.deinit();
     try straight.play(case.steps);
-    try straight.hold();
+    try straight.holdShow();
     var stepped: Run = undefined;
     try stepped.init(case.root, true);
     defer stepped.deinit();
     try stepped.play(case.steps);
-    try stepped.hold();
+    try stepped.holdShow();
     try expect_same.players(&straight.bench.player, &stepped.bench.player);
     const history = stepped.history.?;
     const kept = history.journal.times.items.len;
@@ -134,13 +134,13 @@ pub fn expectSteps(case: Case) !void {
         var fresh: Run = undefined;
         try fresh.init(case.root, false);
         defer fresh.deinit();
-        fresh.most = stepped.pictures - count;
+        fresh.max_pictures = stepped.pictures - count;
         try fresh.play(case.steps);
-        try fresh.hold();
+        try fresh.holdShow();
         try expectSame(&fresh, &stepped);
         // Forward again through the journal, not beyond it.
         for (0..count) |_| {
-            if (history.behind()) try testing.expectEqual(.moved, try history.step(picture, true));
+            if (history.isSteppedBack()) try testing.expectEqual(.moved, try history.step(picture, true));
         }
         try testing.expectEqual(end, history.place);
         try testing.expectEqual(end, history.journal.end());

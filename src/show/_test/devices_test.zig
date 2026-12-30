@@ -23,15 +23,15 @@ test "devices: every form is taken" {
         "synchronize lock",              "synchronize follow",        "clear",                    "clear /terminal 2",
         "buttons 1, 2 body mars orrery", "buttons 3 pause",           "buttons all clear",        "buttons level 2",
         "save",                          "initialize",                "initialize bodies",        "show message 'x' /terminal 2",
-    }) |line| try bench.enter(line);
+    }) |line| try bench.typeLine(line);
     try bench.expectNoNotes();
     const devices = &bench.player.devices;
     try testing.expectEqualStrings("sun", devices.dials.dials[0].object.?.name);
     try testing.expectEqual(5, devices.dials.scales[1].?);
     try testing.expect(!devices.dials.on and devices.output == null);
     try testing.expectEqualStrings("sun", devices.target.?);
-    try bench.expectSaid("psun", "sun projector: beam on, automatic iris off, elevator down, attitude 1 2 3, attitude_rate 1 2 3, picture 4");
-    try bench.expectSaid("pmoon status", "moon projector: beam off, automatic iris off, elevator up, color 10 20 30");
+    try bench.expectReply("psun", "sun projector: beam on, automatic iris off, elevator down, attitude 1 2 3, attitude_rate 1 2 3, picture 4");
+    try bench.expectReply("pmoon status", "moon projector: beam off, automatic iris off, elevator up, color 10 20 30");
 }
 
 test "buttons: the orbit of a body, on and off" {
@@ -39,11 +39,11 @@ test "buttons: the orbit of a body, on and off" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("buttons 1 5 body mars orrery");
-    try bench.enter("buttons 1 6 body moon orrery");
+    try bench.typeLine("buttons 1 5 body mars orrery");
+    try bench.typeLine("buttons 1 6 body moon orrery");
     try bench.player.press(5);
     const orbit = stage.find("orbit of mars").?;
-    try testing.expect(stage.bodies.items[orbit].drawn == .stellar);
+    try testing.expect(stage.bodies.items[orbit].draw_frame == .stellar);
     const records = stage.bodies.items[orbit].shape.?.frames[0].?.records;
     try testing.expect(records.len > 170 and records.len < 200);
     const unit = physical.astronomical_unit / physical.light_year;
@@ -52,10 +52,10 @@ test "buttons: the orbit of a body, on and off" {
         try testing.expect(distance > 1.36 and distance < 1.69);
     }
     try bench.player.press(5);
-    try testing.expect(stage.bodies.items[orbit].drawn == null);
+    try testing.expect(stage.bodies.items[orbit].draw_frame == null);
     // The orbit of the Moon goes along with the Earth.
     try bench.player.press(6);
-    try bench.enter("date rate 10");
+    try bench.typeLine("date rate 10");
     try bench.player.advance(3);
     try testing.expectEqual(bench.get("earth", .position), bench.get("orbit of moon", .position));
 }
@@ -65,12 +65,12 @@ test "show /dome: text for the audience" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("show message 'welcome' /dome 1");
-    try bench.enter("show date /dome 2");
-    try bench.enter("show message 'nowhere' /dome 9");
+    try bench.typeLine("show message 'welcome' /dome 1");
+    try bench.typeLine("show date /dome 2");
+    try bench.typeLine("show message 'nowhere' /dome 9");
     try testing.expectEqual(0, bench.player.messages.items.len);
     const first = &stage.bodies.items[stage.find("dome1").?];
-    try testing.expect(first.drawn == .obstinate);
+    try testing.expect(first.draw_frame == .obstinate);
     // Upright at the front, from left to right.
     const map = paint.frameToDome(&stage.bodies.items[Stage.observer], .obstinate).after(stage.placement(first));
     const meter = 1.0 / physical.light_year;
@@ -80,16 +80,16 @@ test "show /dome: text for the audience" {
     try testing.expect(left[1] < -0.7 and left[2] > 0.6);
     // The +x of the dome is on the left when looking to the front.
     try testing.expect(left[0] > 0 and right[0] < 0 and top[2] > left[2]);
-    try bench.enter("clear /dome 1");
-    try testing.expect(first.drawn == null);
-    try testing.expect(stage.bodies.items[stage.find("dome2").?].drawn != null);
+    try bench.typeLine("clear /dome 1");
+    try testing.expect(first.draw_frame == null);
+    try testing.expect(stage.bodies.items[stage.find("dome2").?].draw_frame != null);
 }
 
 test "obstinate: +x to the right, +y up, -z to the front" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.enter("attitude inertial 5 40 20");
+    try bench.typeLine("attitude inertial 5 40 20");
     const map = paint.frameToDome(&bench.player.stage.bodies.items[Stage.observer], .obstinate);
     try testing.expectEqual([3]f64{ 0, -10, 0 }, map.apply(.{ 0, 0, -10 }));
     try testing.expectEqual([3]f64{ 0, 0, 10 }, map.apply(.{ 0, 10, 0 }));

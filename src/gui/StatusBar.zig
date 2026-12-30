@@ -113,7 +113,7 @@ fn writeRate(out: *std.Io.Writer, rate: f64) std.Io.Writer.Error!void {
 
 fn writeState(out: *std.Io.Writer, player: *const Player, rate: f64) std.Io.Writer.Error!void {
     try writeRate(out, rate);
-    try out.writeAll(if (player.paused) "Paused" else if (player.rush != null) "Fast" else if (player.playing() > 0) "Playing" else "Ready");
+    try out.writeAll(if (player.paused) "Paused" else if (player.fast_run != null) "Fast" else if (player.playingCount() > 0) "Playing" else "Ready");
     if (!player.stage.beam_on) try out.writeAll("  Beam off");
     if (player.stage.cover.wanted == .closed) try out.writeAll("  Lens closed");
 }

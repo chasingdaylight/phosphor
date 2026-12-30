@@ -1,6 +1,6 @@
 //! Makes small compiled shows for tests.
 const std = @import("std");
-const codes = @import("../../../constants/compiled_show.zig");
+const compiled_show = @import("../../../constants/compiled_show.zig");
 
 const Maker = @This();
 
@@ -14,7 +14,7 @@ const Operand = union(enum) { word: u32, float: f32, text: []const u8 };
 
 pub fn init(arena: std.mem.Allocator) !Maker {
     var maker: Maker = .{ .arena = arena };
-    try maker.bytes.appendNTimes(arena, 0, codes.file.header_size);
+    try maker.bytes.appendNTimes(arena, 0, compiled_show.file.header_size);
     return maker;
 }
 
@@ -38,7 +38,7 @@ pub fn record(maker: *Maker, time: f32, command: u32, operands: []const Operand)
             try maker.bytes.append(maker.arena, 0);
         },
     };
-    while ((maker.bytes.items.len - start) % 8 != 0 or maker.bytes.items.len - start < codes.size.min) try maker.bytes.append(maker.arena, 0);
+    while ((maker.bytes.items.len - start) % 8 != 0 or maker.bytes.items.len - start < compiled_show.size.min) try maker.bytes.append(maker.arena, 0);
     std.mem.writeInt(u32, maker.bytes.items[start..][0..4], @intCast(maker.bytes.items.len - start), .big);
     maker.count += 1;
 }
@@ -65,7 +65,7 @@ pub fn end(maker: *Maker, time: f32) !void {
 pub fn finish(maker: *Maker) ![]u8 {
     try maker.bytes.appendNTimes(maker.arena, 0, 8);
     const bytes = maker.bytes.items;
-    std.mem.writeInt(u32, bytes[0..4], codes.file.magic, .big);
+    std.mem.writeInt(u32, bytes[0..4], compiled_show.file.magic, .big);
     std.mem.writeInt(u32, bytes[4..8], @intCast(bytes.len), .big);
     std.mem.writeInt(u32, bytes[8..12], maker.count, .big);
     return bytes;

@@ -45,18 +45,18 @@ pub const System = enum {
     pub fn press(button: System, player: *Player) error{OutOfMemory}!void {
         const lit_now = button.lit(player);
         switch (button) {
-            .lens => try give(player, .projector, .{ .lens_cover = lit_now }),
-            .beam => try give(player, .projector, .{ .beam = !lit_now }),
-            .pause => if (lit_now) player.goOn() else player.pauseFor(null),
+            .lens => try applyCommand(player, .projector, .{ .lens_cover = lit_now }),
+            .beam => try applyCommand(player, .projector, .{ .beam = !lit_now }),
+            .pause => if (lit_now) player.resumeShow() else player.pauseFor(null),
             .stop => {
-                try give(player, .stop, .stop);
-                try give(player, .reset, .{ .reset = null });
+                try applyCommand(player, .stop, .stop);
+                try applyCommand(player, .reset, .{ .reset = null });
             },
         }
     }
 };
 
-fn give(player: *Player, verb: Verb, action: Action) error{OutOfMemory}!void {
+fn applyCommand(player: *Player, verb: Verb, action: Action) error{OutOfMemory}!void {
     player.scope = Player.live;
     const cue: Script.Cue = .{ .time = player.stage.now, .until = null, .verb = verb, .action = action, .line = 0 };
     try apply(player, Player.live, cue);

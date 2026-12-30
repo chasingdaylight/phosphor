@@ -58,7 +58,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     // A shot must have everything loaded in time.
     if (options.shot == null) player.ahead = &ahead;
     if (options.show) |show| {
-        if (!try app.past.give(.{ .play = .{ .name = path.basename(show), .where = .{ .beside = path.dirname(show) orelse "." } } })) {
+        if (!try app.past.submit(.{ .play = .{ .name = path.basename(show), .where = .{ .real_folder = path.dirname(show) orelse "." } } })) {
             return out.print("cannot read {s}\n", .{show});
         }
     }

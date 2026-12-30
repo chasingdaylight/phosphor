@@ -9,16 +9,16 @@ test "advance: the show runs fast up to a time" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.enter("set update 100");
-    try bench.enter("set advance 1");
+    try bench.typeLine("set update 100");
+    try bench.typeLine("set advance 1");
     // Ten times as fast, then stop there.
-    try bench.enter("advance 1:00 /pause");
+    try bench.typeLine("advance 1:00 /pause");
     try bench.player.advance(3);
     try testing.expectApproxEqAbs(30, bench.player.stage.now, 1e-9);
     try bench.player.advance(7);
     try testing.expectApproxEqAbs(60, bench.player.stage.now, 1e-9);
     try testing.expect(bench.player.paused);
-    try bench.enter("continue");
+    try bench.typeLine("continue");
     try bench.player.advance(8);
     try testing.expectApproxEqAbs(61, bench.player.stage.now, 1e-9);
     try testing.expectEqual(8, bench.player.time);
@@ -49,20 +49,20 @@ test "pause: until the operator goes on, or for a time" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.enter("pause 2");
+    try bench.typeLine("pause 2");
     try bench.player.advance(1.5);
     try testing.expectEqual(0, bench.player.stage.now);
     try bench.player.advance(3);
     try testing.expectApproxEqAbs(1, bench.player.stage.now, 1e-9);
-    try bench.enter("pause");
+    try bench.typeLine("pause");
     try bench.player.advance(100);
     try testing.expectApproxEqAbs(1, bench.player.stage.now, 1e-9);
-    try bench.enter("continue");
+    try bench.typeLine("continue");
     try bench.player.advance(101);
     try testing.expectApproxEqAbs(2, bench.player.stage.now, 1e-9);
     // Without an operator, nobody could go on.
     bench.player.holds = false;
-    try bench.enter("pause");
+    try bench.typeLine("pause");
     try testing.expect(!bench.player.paused);
 }
 
@@ -90,7 +90,7 @@ test "synchronize: a file waits for its time code" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.expectSaid("show synchronize", "no time code yet, follow");
+    try bench.expectReply("show synchronize", "no time code yet, follow");
     try bench.show("sync",
         \\0:00 declare global a
         \\ synchronize 10:00 /wait
@@ -108,7 +108,7 @@ test "synchronize: a file waits for its time code" {
     // The others go on.
     _ = bench.get("b", .brightness);
     try testing.expectEqualStrings("sync waits 4.0 s for time code 10:05.00", bench.player.messages.items[1].text);
-    try bench.expectSaid("show synchronize", "time code 10:04.90, follow");
+    try bench.expectReply("show synchronize", "time code 10:04.90, follow");
     try bench.player.advance(5.1);
     try testing.expectEqual(10, bench.get("a", .brightness)[0]);
     // That code is past.
@@ -116,14 +116,14 @@ test "synchronize: a file waits for its time code" {
     try testing.expectEqual(20, bench.get("a", .brightness)[0]);
     try bench.player.advance(100);
     try testing.expectEqual(20, bench.get("a", .brightness)[0]);
-    try bench.enter("continue");
+    try bench.typeLine("continue");
     try bench.player.advance(100.1);
     try testing.expectEqual(30, bench.get("a", .brightness)[0]);
     // The file goes on from there by its own clock.
-    try testing.expectEqual(1, bench.player.playing());
+    try testing.expectEqual(1, bench.player.playingCount());
     try bench.player.advance(101.1);
-    try testing.expectEqual(0, bench.player.playing());
-    try bench.enter("synchronize ignore");
+    try testing.expectEqual(0, bench.player.playingCount());
+    try bench.typeLine("synchronize ignore");
     try bench.show("free", "0:00 synchronize 30:00 /wait\n0:01 adjust a brightness 40\n");
     try bench.player.advance(103);
     try testing.expectEqual(40, bench.get("a", .brightness)[0]);
@@ -137,7 +137,7 @@ test "main: another main file ends the first" {
     try bench.player.advance(1);
     try bench.show("two", "0:00 main\n9:00 end\n");
     try bench.player.advance(2);
-    try testing.expectEqual(1, bench.player.playing());
+    try testing.expectEqual(1, bench.player.playingCount());
     try testing.expectEqualStrings("one ended: another main file has begun", bench.player.messages.items[0].text);
 }
 
@@ -146,7 +146,7 @@ test "projector: the cover travels on while the show is paused or runs fast" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("projector lenscover close");
+    try bench.typeLine("projector lenscover close");
     try bench.player.advance(1);
     bench.player.pauseFor(null);
     const now = stage.now;
@@ -154,12 +154,12 @@ test "projector: the cover travels on while the show is paused or runs fast" {
     try testing.expectApproxEqAbs(1 - 3.0 / travel_seconds, stage.cover.opening, 1e-9);
     try testing.expectEqual(now, stage.now);
     // A command during the pause turns it back.
-    try bench.enter("projector lenscover open");
+    try bench.typeLine("projector lenscover open");
     try bench.player.advance(4);
     try testing.expect(bench.player.paused);
     try testing.expectApproxEqAbs(1 - 2.0 / travel_seconds, stage.cover.opening, 1e-9);
-    bench.player.goOn();
-    try bench.enter("projector lenscover close");
+    bench.player.resumeShow();
+    try bench.typeLine("projector lenscover close");
     bench.player.runFast(stage.now + 1000, true);
     try bench.player.advance(5);
     try testing.expect(stage.now > now + 10);
@@ -172,22 +172,22 @@ test "projector: the cover travels, and only the beam is the light" {
     defer bench.deinit();
     const stage = &bench.player.stage;
     try testing.expectEqual(1, stage.cover.opening);
-    try bench.enter("projector lenscover close");
+    try bench.typeLine("projector lenscover close");
     try bench.player.advance(travel_seconds / 2.0);
     try testing.expectApproxEqAbs(0.5, stage.cover.opening, 1e-9);
-    try bench.enter("proj lens open");
+    try bench.typeLine("proj lens open");
     try bench.player.advance(travel_seconds);
     try testing.expectApproxEqAbs(1, stage.cover.opening, 1e-9);
     try testing.expectEqual(1, stage.light());
-    try bench.enter("projector beam off");
+    try bench.typeLine("projector beam off");
     try testing.expectEqual(0, stage.light());
     // A reset moves neither.
-    try bench.enter("proj lens close");
-    try bench.enter("reset");
+    try bench.typeLine("proj lens close");
+    try bench.typeLine("reset");
     try bench.player.advance(20);
     try testing.expectEqual(0, stage.cover.opening);
     try testing.expectEqual(0, stage.light());
-    try bench.enter("projector beam on");
+    try bench.typeLine("projector beam on");
     try testing.expectEqual(1, stage.light());
 }
 
@@ -196,7 +196,7 @@ test "stepPaused: a paused show goes on by one picture and stays paused" {
     try bench.init();
     defer bench.deinit();
     const player = &bench.player;
-    try bench.enter("set update 25");
+    try bench.typeLine("set update 25");
     try bench.show("steps",
         \\0:00 declare global a
         \\ adjust a brightness 0
@@ -209,25 +209,25 @@ test "stepPaused: a paused show goes on by one picture and stays paused" {
     // Not paused: nothing to do.
     try player.stepPaused(1);
     try testing.expectEqual(0.5, player.stage.now);
-    try bench.enter("pause");
+    try bench.typeLine("pause");
     try player.advance(4);
     try testing.expectEqual(0.5, player.stage.now);
     const picture = player.pictureSeconds();
     try testing.expectEqual(0.025, picture);
     try player.stepPaused(picture);
-    try testing.expect(player.stands());
+    try testing.expect(player.waitsForOperator());
     try testing.expectApproxEqAbs(0.5 + picture, player.stage.now, 1e-12);
     try testing.expectApproxEqAbs(60 * (0.5 + picture), bench.get("a", .brightness)[0], 1e-9);
     try testing.expectApproxEqAbs(4 + picture, player.time, 1e-12);
     // The commands of the show do not end the pause of the operator.
     try player.stepPaused(3);
-    try testing.expect(player.stands());
+    try testing.expect(player.waitsForOperator());
     try testing.expectApproxEqAbs(3, player.stage.now, 1e-9);
     try player.advance(20);
     try testing.expectApproxEqAbs(3, player.stage.now, 1e-9);
     // A pause for a time is kept through a step.
-    try bench.enter("pause 2");
+    try bench.typeLine("pause 2");
     try player.stepPaused(picture);
-    try testing.expectEqual(2, player.nap.?);
+    try testing.expectEqual(2, player.pause_left.?);
     try testing.expectApproxEqAbs(3 + picture, player.stage.now, 1e-9);
 }

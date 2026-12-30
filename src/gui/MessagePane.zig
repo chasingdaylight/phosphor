@@ -79,7 +79,7 @@ fn setPlaying(pane: *MessagePane, text: []const u8) void {
 
 /// The files playing, newest first.
 fn writePlaying(out: *std.Io.Writer, player: *const Player) std.Io.Writer.Error!void {
-    if (player.playing() == 0) return out.writeAll("nothing playing");
+    if (player.playingCount() == 0) return out.writeAll("nothing playing");
     try out.writeAll("playing");
     var i = player.runners.items.len;
     while (i > 0) {

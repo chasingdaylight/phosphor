@@ -32,10 +32,10 @@ expected: []const []const u8 = &.{},
 roles: []Role = &.{},
 
 pub fn next(cursor: *Cursor) Error![]const u8 {
-    return cursor.take(.name, &.{});
+    return cursor.consume(.name, &.{});
 }
 
-pub fn take(cursor: *Cursor, role: Role, expected: []const []const u8) Error![]const u8 {
+pub fn consume(cursor: *Cursor, role: Role, expected: []const []const u8) Error![]const u8 {
     cursor.expected = expected;
     cursor.last = null;
     if (cursor.glued) |path| {
@@ -51,7 +51,7 @@ pub fn take(cursor: *Cursor, role: Role, expected: []const []const u8) Error![]c
 }
 
 pub fn keyword(cursor: *Cursor, comptime E: type) Error!E {
-    const word = try cursor.take(.keyword, matching.namesOf(E));
+    const word = try cursor.consume(.keyword, matching.namesOf(E));
     const slash = std.mem.findScalar(u8, word, '/') orelse return matching.match(E, word);
     cursor.glued = word[slash..];
     return matching.match(E, word[0..slash]);
@@ -68,15 +68,15 @@ pub fn accept(cursor: *Cursor, comptime word: []const u8) bool {
 }
 
 pub fn number(cursor: *Cursor) Error!f64 {
-    return value.number(try cursor.take(.number, &.{})) orelse error.BadValue;
+    return value.number(try cursor.consume(.number, &.{})) orelse error.BadValue;
 }
 
 pub fn angle(cursor: *Cursor) Error!f64 {
-    return value.angle(try cursor.take(.number, &.{})) orelse error.BadValue;
+    return value.angle(try cursor.consume(.number, &.{})) orelse error.BadValue;
 }
 
 /// The fraction is dropped.
-pub fn whole(cursor: *Cursor) Error!f64 {
+pub fn integer(cursor: *Cursor) Error!f64 {
     return @trunc(try cursor.number());
 }
 
@@ -93,7 +93,7 @@ pub fn angles(cursor: *Cursor, hours: bool, rate: bool) Error![3]f64 {
 
 pub fn distance(cursor: *Cursor) Error!f64 {
     const first = cursor.at;
-    _ = try cursor.take(.number, &.{});
+    _ = try cursor.consume(.number, &.{});
     cursor.at = first;
     defer if (cursor.roles.len > 0) @memset(cursor.roles[first..cursor.at], .number);
     return value.distance(cursor.words, &cursor.at) orelse error.BadValue;
@@ -111,11 +111,11 @@ pub fn atEnd(cursor: *const Cursor) bool {
 
 /// Seconds, from `[m:]s`.
 pub fn seconds(cursor: *Cursor) Error!f64 {
-    return (lex.parseTime(try cursor.take(.number, &.{})) orelse return error.BadValue).seconds;
+    return (lex.parseTime(try cursor.consume(.number, &.{})) orelse return error.BadValue).seconds;
 }
 
 /// The remaining words.
-pub fn rest(cursor: *Cursor, role: Role) []const []const u8 {
+pub fn remaining(cursor: *Cursor, role: Role) []const []const u8 {
     const left = cursor.words[cursor.at..];
     if (cursor.roles.len > 0) @memset(cursor.roles[cursor.at..], role);
     cursor.at = cursor.words.len;

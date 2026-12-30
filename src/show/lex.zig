@@ -82,7 +82,7 @@ pub fn qualifierNamed(word: []const u8) ?Qualifier {
 
 const blank = " \t,";
 
-fn begins(word: []const u8, keyword: []const u8) bool {
+fn abbreviates(word: []const u8, keyword: []const u8) bool {
     return word.len > 0 and std.ascii.startsWithIgnoreCase(keyword, word);
 }
 
@@ -98,16 +98,16 @@ fn fileName(code: []const u8) ?Span {
         .audio => {
             // `p` alone could be `pause`.
             const word = tokens.next() orelse return null;
-            if (word.len < 2 or !begins(word, "play")) return null;
+            if (word.len < 2 or !abbreviates(word, "play")) return null;
         },
-        .set => if (!begins(tokens.next() orelse return null, "directory")) return null,
+        .set => if (!abbreviates(tokens.next() orelse return null, "directory")) return null,
         .adjust => {
             _ = tokens.next();
-            if (!begins(tokens.next() orelse return null, "definition")) return null;
-            if (!begins(tokens.next() orelse return null, "picture")) return null;
+            if (!abbreviates(tokens.next() orelse return null, "definition")) return null;
+            if (!abbreviates(tokens.next() orelse return null, "picture")) return null;
         },
         .buttons => while (tokens.next()) |word| {
-            if (word.len > 1 and begins(word, "play")) break;
+            if (word.len > 1 and abbreviates(word, "play")) break;
         } else return null,
         else => return null,
     }
@@ -118,11 +118,11 @@ fn fileName(code: []const u8) ?Span {
     return .{ .start = start, .end = start + name.len };
 }
 
-const Cut = struct { start: usize, end: usize, kind: Qualifier };
+const QualifierSpan = struct { start: usize, end: usize, kind: Qualifier };
 
 /// A `/` starts a qualifier if the letters after it abbreviate one and no
 /// path character follows them.
-fn nextQualifier(code: []const u8, from: usize, name: ?Span) ?Cut {
+fn nextQualifier(code: []const u8, from: usize, name: ?Span) ?QualifierSpan {
     var quoted = false;
     var i = from;
     while (i < code.len) : (i += 1) {
@@ -193,9 +193,9 @@ pub fn split(arena: std.mem.Allocator, raw: []const u8) error{OutOfMemory}!Line 
         next = nextQualifier(code, cut.end, name);
         const end = if (next) |following| following.start else code.len;
         const args = try tokenize(arena, code[cut.end..end]);
-        const own = @min(argsOf(cut.kind, args), args.len);
-        try options.append(arena, .{ .kind = cut.kind, .text = code[cut.start..cut.end], .args = args[0..own] });
-        try words.appendSlice(arena, args[own..]);
+        const arg_count = @min(argsOf(cut.kind, args), args.len);
+        try options.append(arena, .{ .kind = cut.kind, .text = code[cut.start..cut.end], .args = args[0..arg_count] });
+        try words.appendSlice(arena, args[arg_count..]);
     }
     result.words = try words.toOwnedSlice(arena);
     result.options = try options.toOwnedSlice(arena);

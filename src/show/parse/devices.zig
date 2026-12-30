@@ -12,16 +12,16 @@ const Action = act.Action;
 const Error = Cursor.Error;
 const Switch = enum { off, on };
 
-fn switched(cursor: *Cursor) Error!bool {
+fn readOnOff(cursor: *Cursor) Error!bool {
     return try cursor.keyword(Switch) == .on;
 }
 
-fn numberNext(cursor: *const Cursor) bool {
+fn nextIsNumber(cursor: *const Cursor) bool {
     return !cursor.atEnd() and value.number(cursor.words[cursor.at]) != null;
 }
 
 pub fn buttons(cursor: *Cursor) Error!act.Buttons {
-    if (!cursor.atEnd() and !numberNext(cursor)) {
+    if (!cursor.atEnd() and !nextIsNumber(cursor)) {
         return switch (try cursor.keyword(enum { all, level, off, on })) {
             // Only `clear` can follow.
             .all => blk: {
@@ -35,7 +35,7 @@ pub fn buttons(cursor: *Cursor) Error!act.Buttons {
     }
     var level: u8 = 1;
     var number = try cursor.small();
-    if (numberNext(cursor)) {
+    if (nextIsNumber(cursor)) {
         level = number;
         number = try cursor.small();
     }
@@ -61,16 +61,16 @@ pub fn buttons(cursor: *Cursor) Error!act.Buttons {
 }
 
 pub fn dials(cursor: *Cursor, object: ?[]const u8) Error!act.Dials {
-    if (!numberNext(cursor)) return switch (try cursor.keyword(Switch)) {
+    if (!nextIsNumber(cursor)) return switch (try cursor.keyword(Switch)) {
         .on => .on,
         .off => .off,
     };
-    return .{ .column = .{ .number = try cursor.small(), .command = cursor.rest(.name), .object = object } };
+    return .{ .column = .{ .number = try cursor.small(), .command = cursor.remaining(.name), .object = object } };
 }
 
 pub fn projector(cursor: *Cursor) Error!Action {
     return switch (try cursor.keyword(enum { beam, lenscover })) {
-        .beam => .{ .beam = try switched(cursor) },
+        .beam => .{ .beam = try readOnOff(cursor) },
         .lenscover => .{ .lens_cover = try cursor.keyword(enum { close, open }) == .open },
     };
 }
@@ -115,8 +115,8 @@ fn discChange(cursor: *Cursor) Error!DiscProjector.Change {
     const setting: DiscProjector.Setting = switch (word) {
         .status => return .status,
         .reset => return .reset,
-        .autoiris => return .{ .autoiris = try switched(cursor) },
-        .beam => return .{ .beam = try switched(cursor) },
+        .autoiris => return .{ .autoiris = try readOnOff(cursor) },
+        .beam => return .{ .beam = try readOnOff(cursor) },
         .elevator => return .{ .raised = try cursor.keyword(enum { down, up }) == .up },
         .attitude => if (cursor.accept("rate")) .attitude_rate else .attitude,
         inline else => |tag| @field(DiscProjector.Setting, @tagName(tag)),

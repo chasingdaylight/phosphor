@@ -137,7 +137,7 @@ const Pair = struct {
                 try testing.expectApproxEqAbs(x, y, within * @max(1, @abs(x)));
             };
             try testing.expectEqualSlices(u32, a.members.items, b.members.items);
-            try testing.expectEqual(a.drawn, b.drawn);
+            try testing.expectEqual(a.draw_frame, b.draw_frame);
             try testing.expectEqual(a.shape == null, b.shape == null);
             if (a.shape) |shape| for (shape.frames, b.shape.?.frames) |one, two| {
                 try testing.expectEqual(one.?.records.len, two.?.records.len);
@@ -190,7 +190,7 @@ test "link: a whole stage in the middle of a show goes over, and goes on alike" 
     var pair: Pair = undefined;
     try pair.init();
     defer pair.deinit();
-    for (lines) |line| try pair.bench.enter(line);
+    for (lines) |line| try pair.bench.typeLine(line);
     try pair.bench.player.advance(1);
     try pair.sendWhole();
     try pair.sendTick(1, 1);
@@ -235,7 +235,7 @@ test "link: changes happen in their time, however the messages come" {
     var theirs: f64 = 0;
     for (0..240) |i| {
         const clock = @as(f64, @floatFromInt(i + 1)) / 60;
-        if (i == 30) for (lines) |line| try pair.bench.enter(line);
+        if (i == 30) for (lines) |line| try pair.bench.typeLine(line);
         if (i == 30) for (std.enums.values(Room)) |button| try button.press(player, 1);
         try player.advance(clock);
         try pair.sendChanges();
@@ -257,8 +257,8 @@ test "link: a silent window does not stop the show, and what is late is set righ
     try pair.init();
     defer pair.deinit();
     const player = &pair.bench.player;
-    try pair.bench.enter("declare global ship");
-    try pair.bench.enter("goto cartesian rate 1 0 0 /object ship");
+    try pair.bench.typeLine("declare global ship");
+    try pair.bench.typeLine("goto cartesian rate 1 0 0 /object ship");
     try pair.sendWhole();
     try pair.sendTick(0, 1);
     try pair.hear();
@@ -270,7 +270,7 @@ test "link: a silent window does not stop the show, and what is late is set righ
     try testing.expect(!pair.follower.late);
     // The window had stopped the ship a second ago.
     try player.advance(1);
-    try pair.bench.enter("goto stop /object ship");
+    try pair.bench.typeLine("goto stop /object ship");
     try player.advance(2);
     try pair.sendChanges();
     try pair.sendTick(2, 1);
@@ -336,7 +336,7 @@ test "wire: what is cut off or no message is refused" {
     var pair: Pair = undefined;
     try pair.init();
     defer pair.deinit();
-    for (lines) |line| try pair.bench.enter(line);
+    for (lines) |line| try pair.bench.typeLine(line);
     try state.write(pair.writer(), &pair.bench.player.stage, &pair.mine);
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

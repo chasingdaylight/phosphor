@@ -46,9 +46,9 @@ pub const Room = enum {
     }
 };
 
-pub fn obey(player: *Player, wish: Lights) error{OutOfMemory}!void {
+pub fn applyLights(player: *Player, command: Lights) error{OutOfMemory}!void {
     const stage = &player.stage;
-    switch (wish) {
+    switch (command) {
         .house => |on| try stage.change(.{ .house = on }),
         .cove => |up| {
             var lights = stage.cove;
@@ -56,7 +56,7 @@ pub fn obey(player: *Player, wish: Lights) error{OutOfMemory}!void {
             try stage.change(.{ .cove = lights });
         },
         .strobe => try stage.change(.{ .strobe = player.taper }),
-        .status => try player.say(.message, try player.arena.print("house lights {s}, cove lights {d} %", .{ if (stage.house) "on" else "off", percent(player) })),
+        .status => try player.addMessage(.message, try player.arena.print("house lights {s}, cove lights {d} %", .{ if (stage.house) "on" else "off", percent(player) })),
     }
 }
 

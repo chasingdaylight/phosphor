@@ -56,12 +56,12 @@ test "tour: a long straight piece beside short ones hardly bulges" {
     const times = [_]f64{ 1, 2, 6, 7, 8 };
     for (places, times) |place, time| try stage.tourTo(Stage.observer, 1, place, false, time);
     // A plain cubic spline bulges by 42.
-    var most: f64 = 0;
+    var max_offset: f64 = 0;
     for (2 * 60..6 * 60) |i| {
         stage.advance(@as(f64, @floatFromInt(i)) / 60);
-        most = @max(most, @abs(stage.bodies.items[Stage.observer].values.get(.position)[1]));
+        max_offset = @max(max_offset, @abs(stage.bodies.items[Stage.observer].values.get(.position)[1]));
     }
-    try testing.expectApproxEqAbs(9.18, most, 0.01);
+    try testing.expectApproxEqAbs(9.18, max_offset, 0.01);
 }
 
 test "tour: a goto ends it, and the next tour goes on from there" {

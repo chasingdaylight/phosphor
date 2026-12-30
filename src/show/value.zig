@@ -54,9 +54,9 @@ pub fn hours(degrees: f64) f64 {
     return @mod(degrees, 360) / physical.degrees_per_hour;
 }
 
-/// 0 for less than `least`, to avoid showing a zero with a sign.
-pub fn plain(degrees: f64, least: f64) f64 {
-    return if (@abs(degrees) < least) 0 else degrees;
+/// 0 for less than `threshold`, to avoid showing a zero with a sign.
+pub fn snapToZero(degrees: f64, threshold: f64) f64 {
+    return if (@abs(degrees) < threshold) 0 else degrees;
 }
 
 /// A distance in light years at `words[at.*]`, with its unit glued on or in

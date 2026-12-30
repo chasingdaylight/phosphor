@@ -282,7 +282,7 @@ fn examine(editor: *Editor, player: *Player) error{OutOfMemory}!void {
     editor.flaws = try check.check(arena, editor.text, if (part) null else player.known());
     _ = w.SendMessageW(editor.list, w.LB_RESETCONTENT, 0, 0);
     for (editor.flaws[0..@min(editor.flaws.len, most_listed)]) |flaw| {
-        const words = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.words, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
+        const words = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.message, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
         const wide = try Form.wideOf(arena, words);
         _ = w.SendMessageW(editor.list, w.LB_ADDSTRING, 0, @bitCast(@intFromPtr(wide.ptr)));
     }

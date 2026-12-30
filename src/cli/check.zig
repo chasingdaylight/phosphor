@@ -42,7 +42,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         };
         const flaws = try check.check(arena, text, if (std.ascii.endsWithIgnoreCase(name, ".inc")) null else player.known());
         for (flaws) |flaw| {
-            try out.print("{s}:{d}:{d}: {s}: {s}\n", .{ name, flaw.line, flaw.start + 1, if (flaw.refused) "refused" else "not on the Digistar", flaw.words });
+            try out.print("{s}:{d}:{d}: {s}: {s}\n", .{ name, flaw.line, flaw.start + 1, if (flaw.refused) "refused" else "not on the Digistar", flaw.message });
         }
         count += flaws.len;
         for (flaws) |flaw| refused += @intFromBool(flaw.refused);
@@ -56,7 +56,7 @@ fn reportPair(player: *Player, out: *std.Io.Writer, name: []const u8) !void {
     const library = player.library;
     const found = try library.at(name) orelse return;
     if (found.compiled == null) return;
-    const script = try player.scriptOf(found, .{ .beside = found.beside() });
+    const script = try player.scriptOf(found, .{ .real_folder = found.realFolder() });
     for (library.remarks.items) |remark| try out.print("{s}: {s}\n", .{ name, remark });
     library.remarks.clearRetainingCapacity();
     if (found.text == null or script == null) try out.print("{s}: {d} commands, compiled\n", .{ name, if (script) |it| it.cues.len else 0 });

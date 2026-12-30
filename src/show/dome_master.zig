@@ -36,23 +36,23 @@ pub fn ofModel(gpa: std.mem.Allocator, list: *std.ArrayList(Piece), model: *cons
 }
 
 /// Adds the lines of all that a display list shows.
-pub fn ofList(gpa: std.mem.Allocator, list: *std.ArrayList(Piece), shown: *const DisplayList) error{OutOfMemory}!void {
-    for (shown.entries.items) |entry| try ofModel(gpa, list, entry.model, entry.map);
+pub fn ofList(gpa: std.mem.Allocator, list: *std.ArrayList(Piece), display_list: *const DisplayList) error{OutOfMemory}!void {
+    for (display_list.entries.items) |entry| try ofModel(gpa, list, entry.model, entry.map);
 }
 
 /// Adds the dots of a model, which `map` takes to the space of the dome.
 /// What is below the springline is left out, and so are dots that the model
-/// has dimmer than `least`.
-pub fn dotsOfModel(gpa: std.mem.Allocator, list: *std.ArrayList(Dot), model: *const Model, map: mat.Affine, least: f32) error{OutOfMemory}!void {
+/// has dimmer than `min_brightness`.
+pub fn dotsOfModel(gpa: std.mem.Allocator, list: *std.ArrayList(Dot), model: *const Model, map: mat.Affine, min_brightness: f32) error{OutOfMemory}!void {
     for (model.records) |record| {
-        if (record.kind != .dot or record.point.brightness < least) continue;
+        if (record.kind != .dot or record.point.brightness < min_brightness) continue;
         if (spot(map.apply(record.point.pos))) |at| try list.append(gpa, .{ .at = at, .brightness = record.point.brightness });
     }
 }
 
 /// Adds the dots of all that a display list shows, as `dotsOfModel` does.
-pub fn dotsOfList(gpa: std.mem.Allocator, list: *std.ArrayList(Dot), shown: *const DisplayList, least: f32) error{OutOfMemory}!void {
-    for (shown.entries.items) |entry| try dotsOfModel(gpa, list, entry.model, entry.map, least);
+pub fn dotsOfList(gpa: std.mem.Allocator, list: *std.ArrayList(Dot), display_list: *const DisplayList, min_brightness: f32) error{OutOfMemory}!void {
+    for (display_list.entries.items) |entry| try dotsOfModel(gpa, list, entry.model, entry.map, min_brightness);
 }
 
 /// Adds the pieces of one line. What is below the springline is left out.
@@ -72,6 +72,6 @@ fn stroke(gpa: std.mem.Allocator, list: *std.ArrayList(Piece), from: vec.Vec, to
 
 /// Null below the springline.
 fn spot(point: vec.Vec) ?Spot {
-    const seen = view.project(point) orelse return null;
-    return if (view.inField(seen)) .{ seen.x - 1, seen.y - 1 } else null;
+    const projected = view.project(point) orelse return null;
+    return if (view.inField(projected)) .{ projected.x - 1, projected.y - 1 } else null;
 }

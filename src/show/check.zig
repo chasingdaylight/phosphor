@@ -14,7 +14,7 @@ pub const Flaw = struct {
     end: usize,
     /// Phosphor also refuses it.
     refused: bool,
-    words: []const u8,
+    message: []const u8,
 };
 
 /// Tells whether a name needs no declaration; `star` also allows the names of
@@ -30,12 +30,12 @@ const Checker = struct {
     flaws: std.ArrayList(Flaw) = .empty,
     /// Lower case.
     declared: std.StringHashMapUnmanaged(void) = .empty,
-    touring: bool = false,
+    in_tour: bool = false,
     raw: []const u8 = "",
     number: u32 = 0,
 
     /// `part` is a slice of the line, or null for its end.
-    fn add(checker: *Checker, part: ?[]const u8, refused: bool, words: []const u8) error{OutOfMemory}!void {
+    fn add(checker: *Checker, part: ?[]const u8, refused: bool, message: []const u8) error{OutOfMemory}!void {
         const code = lex.stripComment(checker.raw);
         const end = if (code.len > 0) offsetIn(checker.raw, code) + code.len else 0;
         const start = if (part) |it| offsetIn(checker.raw, it) else end -| 1;
@@ -44,7 +44,7 @@ const Checker = struct {
             .start = start,
             .end = if (part) |it| start + it.len else end,
             .refused = refused,
-            .words = words,
+            .message = message,
         });
     }
 
@@ -65,7 +65,7 @@ const Checker = struct {
         if (line.option(.until)) |until| if (until.args.len == 0 or lex.parseTime(until.args[0]) == null) {
             try checker.add(if (until.args.len > 0) until.args[0] else until.text, false, "/until needs a time, as +2 or 1:30");
         };
-        if (checker.touring) switch (action) {
+        if (checker.in_tour) switch (action) {
             .set, .slide => if (!isGoto(action)) try checker.add(line.words[0], false, only_goto),
             .goto_object, .goto_star, .goto_stop, .tour_begin, .tour_end, .end => {},
             else => try checker.add(line.words[0], false, only_goto),
@@ -76,12 +76,12 @@ const Checker = struct {
         }
         switch (action) {
             .tour_begin => {
-                if (checker.touring) try checker.add(line.words[0], false, "a tour is under way already");
-                checker.touring = true;
+                if (checker.in_tour) try checker.add(line.words[0], false, "a tour is under way already");
+                checker.in_tour = true;
             },
             .tour_end => {
-                if (!checker.touring) try checker.add(line.words[0], false, "no tour has begun");
-                checker.touring = false;
+                if (!checker.in_tour) try checker.add(line.words[0], false, "no tour has begun");
+                checker.in_tour = false;
             },
             .declare => |it| {
                 const name = try std.ascii.allocLowerString(checker.arena, it.name);
@@ -101,36 +101,36 @@ const Checker = struct {
 
     fn names(checker: *Checker, line: lex.Line, action: Action) error{OutOfMemory}!void {
         switch (action) {
-            .picture => |it| try checker.object(it.name),
-            .characters => |it| try checker.object(it.name),
-            .blink => |it| try checker.object(it.name),
-            .focus => |it| try checker.object(it.name),
-            .sharp => |it| try checker.object(it.name),
-            .passes => |it| try checker.object(it.name),
-            .depth => |name| try checker.object(name),
-            .body => |it| try checker.object(it.name),
-            .trail => |it| try checker.object(it.name),
-            .face => |it| if (it.goal == .object) try checker.need(it.goal.object, true),
+            .picture => |it| try checker.requireObject(it.name),
+            .characters => |it| try checker.requireObject(it.name),
+            .blink => |it| try checker.requireObject(it.name),
+            .focus => |it| try checker.requireObject(it.name),
+            .sharp => |it| try checker.requireObject(it.name),
+            .passes => |it| try checker.requireObject(it.name),
+            .depth => |name| try checker.requireObject(name),
+            .body => |it| try checker.requireObject(it.name),
+            .trail => |it| try checker.requireObject(it.name),
+            .face => |it| if (it.goal == .object) try checker.requireName(it.goal.object, true),
             .buttons => |it| if (it == .job) switch (it.job.job) {
-                .object => |drawn| try checker.object(drawn.name),
-                .body => |shown| try checker.object(shown.name),
+                .object => |drawn| try checker.requireObject(drawn.name),
+                .body => |shown| try checker.requireObject(shown.name),
                 .none, .play, .level, .pause => {},
             },
-            .draw, .erase => |it| try checker.object(it.name),
-            .undefine, .member_none => |name| try checker.object(name),
+            .draw, .erase => |it| try checker.requireObject(it.name),
+            .undefine, .member_none => |name| try checker.requireObject(name),
             .ibid, .member_add, .member_remove => |it| {
-                try checker.object(it.name);
-                try checker.object(it.other);
+                try checker.requireObject(it.name);
+                try checker.requireObject(it.other);
             },
-            .set => |it| if (it.target) |name| try checker.object(name),
-            .goto_object => |it| try checker.need(it.name, true),
-            .save => |name| if (name) |it| try checker.object(it),
+            .set => |it| if (it.target) |name| try checker.requireObject(name),
+            .goto_object => |it| try checker.requireName(it.name, true),
+            .save => |name| if (name) |it| try checker.requireObject(it),
             else => {},
         }
         // The target of `set` was checked above.
         if (action == .set) return;
         const target = line.option(.object) orelse return;
-        if (target.args.len > 0) try checker.object(target.args[0]);
+        if (target.args.len > 0) try checker.requireObject(target.args[0]);
     }
 
     /// Finds what no command takes: words after its end, and a qualifier
@@ -156,11 +156,11 @@ const Checker = struct {
         };
     }
 
-    fn object(checker: *Checker, name: []const u8) error{OutOfMemory}!void {
-        return checker.need(name, false);
+    fn requireObject(checker: *Checker, name: []const u8) error{OutOfMemory}!void {
+        return checker.requireName(name, false);
     }
 
-    fn need(checker: *Checker, name: []const u8, star: bool) error{OutOfMemory}!void {
+    fn requireName(checker: *Checker, name: []const u8, star: bool) error{OutOfMemory}!void {
         const known = checker.known orelse return;
         const lower = try std.ascii.allocLowerString(checker.arena, name);
         if (checker.declared.contains(lower) or try known.has(known.context, lower, star)) return;
@@ -181,9 +181,9 @@ fn isGoto(action: Action) bool {
     };
 }
 
-/// The offset of `part`, a slice of `whole`.
-fn offsetIn(whole: []const u8, part: []const u8) usize {
-    return @intFromPtr(part.ptr) - @intFromPtr(whole.ptr);
+/// The offset of `part`, a slice of `text`.
+fn offsetIn(text: []const u8, part: []const u8) usize {
+    return @intFromPtr(part.ptr) - @intFromPtr(text.ptr);
 }
 
 /// The flaws in line order, in `arena`. A null `known` skips the search for

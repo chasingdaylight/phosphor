@@ -146,7 +146,7 @@ test "bodies: the space of a dot is its orbit" {
         try it.run(&.{ "date 2451545", try it.arena.allocator().print("body {s} render dot", .{name}) });
         try it.player.advance(stage.now + 1);
         const body = try it.body(name);
-        const star = body.star.?;
+        const star = body.sky_body.?;
         const parent = stage.sky.position(stage.sky.parentOf(star), start);
         const map = stage.placement(body);
         const place = body.values.get(.position);

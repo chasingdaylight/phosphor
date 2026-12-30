@@ -143,7 +143,7 @@ pub fn leave(pane: *DialPane, past: *ShowHistory) error{OutOfMemory}!bool {
     pane.edit = null;
     if (std.mem.eql(u8, edit.field.text(), edit.before.text())) return false;
     const value = wanted(player, &edit) orelse return false;
-    return past.give(.{ .set = .{ .index = edit.index, .value = value } });
+    return past.submit(.{ .set = .{ .index = edit.index, .value = value } });
 }
 
 /// The mouse button went down anywhere in the window. False if the press was
@@ -170,7 +170,7 @@ pub fn press(pane: *DialPane, past: *ShowHistory, x: i32, y: i32) error{OutOfMem
         _ = try pane.leave(past);
     }
     if (!pane.box.holds(x, y)) return false;
-    if (pane.switchBox().holds(x, y)) _ = try past.give(.{ .dials_on = !dials.on });
+    if (pane.switchBox().holds(x, y)) _ = try past.submit(.{ .dials_on = !dials.on });
     for (0..usual.count) |index| {
         const dial = pane.knobBox(index);
         if (dial.holds(x, y)) {

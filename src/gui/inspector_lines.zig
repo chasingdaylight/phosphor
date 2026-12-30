@@ -182,7 +182,7 @@ pub const Lines = struct {
                 if (depth <= rails.len) rails[depth - 1] = next != null;
             }
             const kind: []const u8 = if (runner.system) "(sys show)" else if (runner.main) "(main)" else "";
-            const waits: []const u8 = if (runner.held != null) ", waits for the time code" else "";
+            const waits: []const u8 = if (runner.wait_until != null) ", waits for the time code" else "";
             if (runner.done()) {
                 try lines.add(out, "{s}: ended", .{runner.name});
             } else {
@@ -218,7 +218,7 @@ pub const Lines = struct {
     fn writeFrame(lines: *Lines, out: *std.Io.Writer, player: *const Player, frame: Frame, indent: []const u8) std.Io.Writer.Error!void {
         var any = false;
         for (player.stage.bodies.items) |body| {
-            if (body.drawn != frame or body.name.len == 0) continue;
+            if (body.draw_frame != frame or body.name.len == 0) continue;
             any = true;
             try lines.addBody(out, body, indent);
         }
@@ -259,10 +259,10 @@ pub const Lines = struct {
         const stage = &player.stage;
         try lines.add(out, "Show time: {d:.1} s", .{stage.now});
         try lines.add(out, "Date: {d:.5} JED", .{stage.date()});
-        try lines.add(out, "Show: {s}", .{if (player.paused) "paused" else if (player.rush != null) "runs fast" else if (player.playing() > 0) "playing" else "ready"});
+        try lines.add(out, "Show: {s}", .{if (player.paused) "paused" else if (player.fast_run != null) "runs fast" else if (player.playingCount() > 0) "playing" else "ready"});
         try lines.add(out, "Speed: {d:.3}", .{if (player.paused) 0 else player.speedOf()});
         try lines.add(out, "Update: {d:.0} ms", .{player.update});
-        try lines.add(out, "Files playing: {d}", .{player.playing()});
+        try lines.add(out, "Files playing: {d}", .{player.playingCount()});
         try lines.add(out, "Objects: {d}", .{stage.bodies.items.len});
         try lines.add(out, "Gradual changes: {d}", .{stage.tweens.items.len});
         try lines.add(out, "Beam: {s}", .{if (stage.beam_on) "on" else "off"});

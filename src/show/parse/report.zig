@@ -10,7 +10,7 @@ const Cursor = @import("Cursor.zig");
 const Action = act.Action;
 const Error = Cursor.Error;
 
-const Shown = enum {
+const ShowKeyword = enum {
     all,
     backaway,
     bayer,
@@ -79,20 +79,20 @@ pub fn show(cursor: *Cursor, line: lex.Line) Error!Action {
     }
     // A quote may be glued to nothing. An unknown form is no error, since none
     // of them changes the picture.
-    const kind = cursor.keyword(Shown) catch return .ignored;
+    const kind = cursor.keyword(ShowKeyword) catch return .ignored;
     if (kind == .message) {
         const quoted = try cursor.next();
         return .{ .message = .{ .text = if (quoted[0] == '\'') quoted[1..] else quoted, .dome = try slot(cursor, line) } };
     }
     const dome = try slot(cursor, line);
-    const plain = std.meta.stringToEnum(act.Report, @tagName(kind)) orelse {
+    const stage_report = std.meta.stringToEnum(act.Report, @tagName(kind)) orelse {
         const what = std.meta.stringToEnum(act.StarReport, @tagName(kind)).?;
         return .{ .star_report = .{ .what = what, .star = try starOf(cursor), .dome = dome } };
     };
-    const what: act.Report = if (plain == .date and cursor.accept("rate")) .date_rate else plain;
+    const what: act.Report = if (stage_report == .date and cursor.accept("rate")) .date_rate else stage_report;
     const unit: ?[]const u8 = switch (what) {
         .backaway, .cartesian, .resultant, .spherical => if (!cursor.atEnd() and value.unitSize(cursor.words[cursor.at]) != null)
-            try cursor.take(.keyword, &.{})
+            try cursor.consume(.keyword, &.{})
         else
             null,
         else => null,

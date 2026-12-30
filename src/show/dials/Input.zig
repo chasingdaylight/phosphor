@@ -4,28 +4,28 @@
 //! that reports positions must pass differences and drop the first after
 //! connecting.
 const std = @import("std");
-const usual = @import("../../constants/dials.zig");
+const dials_constants = @import("../../constants/dials.zig");
 const History = @import("../History.zig");
 
 const Input = @This();
 
 /// Resolution: parts per turn.
-const whole = 1 << 16;
+const parts_per_turn = 1 << 16;
 
 /// Clockwise turns since the last `apply`. Sums, so that a slow picture loses
 /// nothing, and no queue can overflow.
-turned: [usual.count]std.atomic.Value(i64) = @splat(.init(0)),
+pending_turns: [dials_constants.count]std.atomic.Value(i64) = @splat(.init(0)),
 /// How much one turn changes, fixed from the first movement until the dial
 /// rests, so that turning back undoes it. Only for `apply`.
-per_turn: [usual.count]f64 = @splat(0),
-still: [usual.count]f64 = @splat(std.math.inf(f64)),
+per_turn: [dials_constants.count]f64 = @splat(0),
+idle_seconds: [dials_constants.count]f64 = @splat(std.math.inf(f64)),
 
 /// Dial `index` (from 0, down the first column, then the second) was turned
-/// by `counts`, clockwise if positive; `a_turn` counts make one turn. Unknown
+/// by `counts`, clockwise if positive; `counts_per_turn` counts make one turn. Unknown
 /// dials are ignored.
-pub fn add(input: *Input, index: usize, counts: i32, a_turn: u16) void {
-    if (index >= usual.count or a_turn == 0) return;
-    _ = input.turned[index].fetchAdd(@divTrunc(@as(i64, counts) * whole, a_turn), .monotonic);
+pub fn add(input: *Input, index: usize, counts: i32, counts_per_turn: u16) void {
+    if (index >= dials_constants.count or counts_per_turn == 0) return;
+    _ = input.pending_turns[index].fetchAdd(@divTrunc(@as(i64, counts) * parts_per_turn, counts_per_turn), .monotonic);
 }
 
 /// Turns the dials of the player by what came in; `seconds` have passed
@@ -33,15 +33,15 @@ pub fn add(input: *Input, index: usize, counts: i32, a_turn: u16) void {
 /// are off is dropped.
 pub fn apply(input: *Input, history: *History, seconds: f64) error{OutOfMemory}!bool {
     const dials = &history.player.devices.dials;
-    var any = false;
-    for (0..usual.count) |index| {
-        input.still[index] += seconds;
-        const moved = input.turned[index].swap(0, .monotonic);
+    var changed = false;
+    for (0..dials_constants.count) |index| {
+        input.idle_seconds[index] += seconds;
+        const moved = input.pending_turns[index].swap(0, .monotonic);
         if (moved == 0) continue;
-        if (input.still[index] > usual.idle_timeout) input.per_turn[index] = dials.perTurn(&history.player.stage, index);
-        input.still[index] = 0;
-        const turns = @as(f64, @floatFromInt(moved)) / whole;
-        if (try history.turn(index, turns, input.per_turn[index])) any = true;
+        if (input.idle_seconds[index] > dials_constants.idle_timeout) input.per_turn[index] = dials.perTurn(&history.player.stage, index);
+        input.idle_seconds[index] = 0;
+        const turns = @as(f64, @floatFromInt(moved)) / parts_per_turn;
+        if (try history.turn(index, turns, input.per_turn[index])) changed = true;
     }
-    return any;
+    return changed;
 }

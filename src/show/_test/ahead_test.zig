@@ -70,11 +70,11 @@ test "ahead: a show goes on while its shapes are read" {
     try testing.expect(try bench.player.play("show", bench.player.whereLive(), 1));
     try bench.player.advance(1);
     try testing.expectEqual(1, bench.player.stage.now);
-    try testing.expect(bench.body("a").shape == null and bench.body("a").awaited != null);
+    try testing.expect(bench.body("a").shape == null and bench.body("a").pending_shape != null);
     try bench.wait();
     try testing.expectEqual(2, bench.body("a").shape.?.frames[0].?.records.len);
     try testing.expectEqual(bench.body("a").shape, bench.body("b").shape);
-    try testing.expect(bench.body("c").shape == null and bench.body("c").awaited == null);
+    try testing.expect(bench.body("c").shape == null and bench.body("c").pending_shape == null);
     try testing.expect(bench.player.notes.contains("file not found: nothing"));
     // Later shapes were read as well, and are there at once.
     try bench.player.advance(6);
@@ -90,11 +90,11 @@ test "ahead: what was asked for before the files changed is read again" {
     try bench.player.command("adjust a definition picture one");
     _ = try bench.ahead.poll(&bench.player);
     try bench.write("one.vla", "P 1 0 0 1\nL 0 1 0 1\n");
-    try bench.library.changed("one.vla");
+    try bench.library.markEdited("one.vla");
     try bench.wait();
     try testing.expectEqual(2, bench.body("a").shape.?.frames[0].?.records.len);
     // A change in the meantime counts.
-    try bench.library.changed("one.vla");
+    try bench.library.markEdited("one.vla");
     try bench.player.command("adjust a definition picture one");
     try bench.player.command("adjust a definition null");
     try bench.wait();

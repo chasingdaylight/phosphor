@@ -17,7 +17,7 @@ test "complete: dates, time and devices" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.enter("declare global ship");
+    try bench.typeLine("declare global ship");
     for ([_]struct { []const u8, []const u8, bool }{
         .{ "date no", "now", true },
         .{ "date to", "today", true },
@@ -85,6 +85,6 @@ test "check: the new forms have no flaw, and wrong ones are told" {
     for (bad) |case| {
         const flaws = try check.check(arena, case[0], bench.player.known());
         try testing.expectEqual(1, flaws.len);
-        try testing.expectEqualStrings(case[1], flaws[0].words);
+        try testing.expectEqualStrings(case[1], flaws[0].message);
     }
 }

@@ -36,7 +36,7 @@ pub const Tally = struct {
         if (found.text == null) tally.compiled_only += 1 else tally.pairs += 1;
         if (std.mem.eql(u8, found.kind.text, Library.show_kind.text)) {
             var player: Player = try .init(arena, &library, tally.site.position);
-            _ = try player.scriptOf(found, .{ .beside = found.beside() });
+            _ = try player.scriptOf(found, .{ .real_folder = found.realFolder() });
             for (library.remarks.items) |remark| try tally.printRemark(name, remark);
         } else if (std.mem.eql(u8, found.kind.text, Library.model_kind.text)) {
             const joined = try model_join.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);

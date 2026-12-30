@@ -76,7 +76,7 @@ test "a text that was edited here stands alone" {
     try bench.write("park.sfa", text);
     try bench.write("park.sf", try compiled(bench.state.allocator()));
     const file = (try bench.library.textFile("park", bench.player.whereLive())).?;
-    try bench.library.changed(file);
+    try bench.library.markEdited(file);
     try testing.expectEqual(30, try bench.brightness("park"));
     try testing.expectEqual(0, bench.player.notes.count());
 }

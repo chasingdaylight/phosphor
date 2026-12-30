@@ -110,16 +110,16 @@ test "snapshot: a file that plays other files" {
     } });
 }
 
-fn asleep(player: *const Player) !void {
-    try testing.expect(player.paused and player.nap != null);
+fn pausedForTime(player: *const Player) !void {
+    try testing.expect(player.paused and player.pause_left != null);
 }
 
 fn waiting(player: *const Player) !void {
-    try testing.expect(player.runners.items[1].held != null);
+    try testing.expect(player.runners.items[1].wait_until != null);
 }
 
-fn standing(player: *const Player) !void {
-    try testing.expect(player.stands());
+fn heldPaused(player: *const Player) !void {
+    try testing.expect(player.waitsForOperator());
 }
 
 test "snapshot: pauses, waiting for a time code, and steps while paused" {
@@ -136,11 +136,11 @@ test "snapshot: pauses, waiting for a time code, and steps while paused" {
         \\0:09 end
         } },
         .{ .pass = 1.5 },
-        .{ .expect = asleep },
+        .{ .expect = pausedForTime },
         .{ .pass = 5 },
         .{ .expect = waiting },
         .{ .pass = 7 },
-        .{ .expect = standing },
+        .{ .expect = heldPaused },
         .step,
         .step,
         .{ .enter = "continue" },
@@ -272,8 +272,8 @@ test "snapshot: buttons and dials that a show sets" {
     } });
 }
 
-fn rushing(player: *const Player) !void {
-    try testing.expect(player.rush != null);
+fn runningFast(player: *const Player) !void {
+    try testing.expect(player.fast_run != null);
 }
 
 test "snapshot: a show run fast, and the built-in show file" {
@@ -285,7 +285,7 @@ test "snapshot: a show run fast, and the built-in show file" {
         .{ .enter = "adjust milkyway brightness 5 /until +40" },
         .{ .enter = "advance 0:30 /pause" },
         .{ .pass = 1 },
-        .{ .expect = rushing },
+        .{ .expect = runningFast },
         .{ .pass = 3 },
         .{ .enter = "continue" },
         .{ .pass = 1 },
@@ -306,7 +306,7 @@ test "snapshot: it owns its copies, and a failed one leaves nothing behind" {
         "declare global group", "declare global part",    "adjust group membership add part",        "body mars trail on",
         "buttons 1 2 pause",    "set blink 2 1 0.5 0",    "goto cartesian 1 2 3 /until +4",          "tour begin",
         "adjust nobody draw 1", "show message 'welcome'", "goto cartesian 0 0 5 /object part /u +3", "tour end",
-    }) |line| try bench.enter(line);
+    }) |line| try bench.typeLine(line);
     try player.advance(1);
     try testing.checkAllAllocationFailures(testing.allocator, takeAndDrop, .{player});
     var snapshot: Snapshot = try .take(testing.allocator, player);
@@ -316,10 +316,10 @@ test "snapshot: it owns its copies, and a failed one leaves nothing behind" {
     const place = stage.bodies.items[part].values.get(.position);
     const messages = player.messages.items.len;
     // The player goes on in its own memory.
-    try bench.enter("reset");
-    try bench.enter("adjust group membership none");
-    try bench.enter("body mars trail off");
-    try bench.enter("show message 'later'");
+    try bench.typeLine("reset");
+    try bench.typeLine("adjust group membership none");
+    try bench.typeLine("body mars trail off");
+    try bench.typeLine("show message 'later'");
     try player.advance(9);
     var spare = Snapshot.blank();
     try snapshot.restore(player, &spare);
@@ -343,7 +343,7 @@ test "snapshot: a copy of the stage alone goes on as the stage does" {
         "declare global group",                        "declare global part",            "adjust group membership add part", "tour begin",
         "goto cartesian 1 2 3 /until +4",              "goto cartesian 0 0 5 /until +6", "tour end",                         "set blink 2 1 0.5 0",
         "goto cartesian 3 0 0 /object part /until +5",
-    }) |line| try bench.enter(line);
+    }) |line| try bench.typeLine(line);
     try player.advance(1);
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();

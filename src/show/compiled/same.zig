@@ -8,7 +8,7 @@ const file_pairs = @import("../../file_pairs.zig");
 const Action = act.Action;
 
 /// Accepted by the compiler but left out: there is no record of it.
-pub fn leftOut(action: Action, verb: anytype) bool {
+pub fn hasNoRecord(action: Action, verb: anytype) bool {
     return switch (action) {
         .depth => true,
         // The 16th button changes the level and cannot be programmed.

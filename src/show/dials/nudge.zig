@@ -3,23 +3,23 @@
 const std = @import("std");
 const Stage = @import("../Stage.zig");
 const mat = @import("../../render/mat.zig");
-const orient = @import("../attitude.zig");
+const attitude_mod = @import("../attitude.zig");
 const vec = @import("../../render/vec.zig");
 
-fn limited(prop: Stage.Prop, value: [3]f64) [3]f64 {
-    const most: f64 = switch (prop) {
+fn clampValue(prop: Stage.Prop, value: [3]f64) [3]f64 {
+    const max_value: f64 = switch (prop) {
         .brightness, .trails => 100,
         .parameter => 1,
         else => return value,
     };
-    return .{ std.math.clamp(value[0], 0, most), value[1], value[2] };
+    return .{ std.math.clamp(value[0], 0, max_value), value[1], value[2] };
 }
 
 pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
     const body = &stage.bodies.items[index];
     switch (prop) {
         .brightness => stage.ownBrightness(index),
-        .attitude => hold(body, by),
+        .attitude => adjustFacing(body, by),
         .attitude_rate => stage.halt(index, .turn_rate),
         .turn_rate => stage.halt(index, .attitude_rate),
         .position_rate => stage.halt(index, .slide_rate),
@@ -27,27 +27,27 @@ pub fn nudge(stage: *Stage, index: u32, prop: Stage.Prop, by: [3]f64) void {
         .date_rate => stage.date_step = null,
         else => {},
     }
-    const value = limited(prop, vec.add(body.values.get(prop), by));
+    const value = clampValue(prop, vec.add(body.values.get(prop), by));
     body.values.set(prop, value);
     for (stage.tweens.items) |*tween| {
         if (tween.body != index) continue;
         if (tween.prop == prop) {
-            tween.from = limited(prop, vec.add(tween.from, by));
-            tween.to = limited(prop, vec.add(tween.to, by));
+            tween.from = clampValue(prop, vec.add(tween.from, by));
+            tween.to = clampValue(prop, vec.add(tween.to, by));
         } else if (prop == .attitude and tween.prop == .turn) {
             // Shift the start of the turn, so that the current attitude is `value`.
-            const turned = orient.toMatrix(body.values.get(.turn));
-            body.turn_base = orient.fromMatrix(mat.mul(orient.toMatrix(value), mat.transpose(turned)));
+            const turned = attitude_mod.toMatrix(body.values.get(.turn));
+            body.turn_base = attitude_mod.fromMatrix(mat.mul(attitude_mod.toMatrix(value), mat.transpose(turned)));
         }
     }
     if (prop == .position) for (stage.tours.items) |*tour| {
         if (tour.body == index) tour.shift(by);
     };
-    if (prop == .date) stage.orbit();
+    if (prop == .date) stage.updateSolarSystem();
 }
 
 /// A body that faces something can only be rolled; otherwise it lets go.
-fn hold(body: *Stage.Body, by: [3]f64) void {
+fn adjustFacing(body: *Stage.Body, by: [3]f64) void {
     const facing = if (body.facing) |*it| it else return;
     if (by[0] != 0 or by[1] != 0) {
         body.facing = null;

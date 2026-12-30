@@ -2,17 +2,17 @@
 const std = @import("std");
 const act = @import("Action.zig");
 const physical = @import("../constants/physical.zig");
-const letters = @import("../constants/stars.zig");
+const stars_constants = @import("../constants/stars.zig");
 const Stars = @import("../sky/Stars.zig");
 const vec = @import("../render/vec.zig");
 const attitude = @import("attitude.zig");
 const value = @import("value.zig");
 
 pub fn text(arena: std.mem.Allocator, stars: *const Stars, what: act.StarReport, name: []const u8, star: *const Stars.Star) error{OutOfMemory}![]const u8 {
-    const way = attitude.toward(star.place) orelse .{ 0, 0 };
+    const ra_dec = attitude.toRaDec(star.place) orelse .{ 0, 0 };
     const words: []const u8 = switch (what) {
         .bayer => if (star.bayer > 0)
-            try arena.print("{s} {s}", .{ letters.greek[star.bayer - 1], star.constellation })
+            try arena.print("{s} {s}", .{ stars_constants.greek[star.bayer - 1], star.constellation })
         else
             "",
         .flamsteed => if (star.flamsteed > 0) try arena.print("{d} {s}", .{ star.flamsteed, star.constellation }) else "",
@@ -32,8 +32,8 @@ pub fn text(arena: std.mem.Allocator, stars: *const Stars, what: act.StarReport,
         .spectral => star.spectral,
         .distance => try arena.print("{d:.1} ly", .{vec.length(star.place)}),
         .parallax => try arena.print("{d:.4}\"", .{physical.light_year_parallax / vec.length(star.place)}),
-        .ra => try arena.print("{d:.4} h", .{value.hours(way[0])}),
-        .declination => try arena.print("{d:.4}", .{way[1]}),
+        .ra => try arena.print("{d:.4} h", .{value.hours(ra_dec[0])}),
+        .declination => try arena.print("{d:.4}", .{ra_dec[1]}),
         .vmag => try arena.print("{d:.2}", .{star.magnitude}),
     };
     return arena.print("{s} {t} {s}", .{ name, what, if (words.len > 0) words else "unknown" });

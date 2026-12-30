@@ -6,7 +6,7 @@ const check = @import("../check.zig");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
 const words = @import("../words.zig");
-const fade = @import("room_lights").cove.fade_seconds;
+const cove_fade_seconds = @import("room_lights").cove.fade_seconds;
 
 const testing = std.testing;
 
@@ -43,7 +43,7 @@ test "audio: it says that there is no sound yet" {
     var bench: Bench = undefined;
     try bench.init();
     defer bench.deinit();
-    try bench.expectSaid("audio play space.wav", "Phosphor has no sound yet; audio commands do nothing");
+    try bench.expectReply("audio play space.wav", "Phosphor has no sound yet; audio commands do nothing");
 }
 
 test "lights: on, off, and a flash, and again changes nothing" {
@@ -54,18 +54,18 @@ test "lights: on, off, and a flash, and again changes nothing" {
     const stage = &player.stage;
     player.taper = 2;
     for (0..2) |_| {
-        try bench.enter("lights house on");
-        try bench.enter("lights cove on");
+        try bench.typeLine("lights house on");
+        try bench.typeLine("lights cove on");
         try testing.expect(stage.house and stage.cove.up);
     }
-    try bench.enter("lights strobe");
+    try bench.typeLine("lights strobe");
     try testing.expectEqual(2, stage.strobe.taper);
-    try player.advance(0.5 * fade);
-    try bench.expectSaid("lights", "house lights on, cove lights 50 %");
-    try bench.enter("lights cove off");
-    try player.advance(1.1 * fade);
-    try bench.enter("lights house off");
-    try bench.expectSaid("lights status", "house lights off, cove lights 0 %");
+    try player.advance(0.5 * cove_fade_seconds);
+    try bench.expectReply("lights", "house lights on, cove lights 50 %");
+    try bench.typeLine("lights cove off");
+    try player.advance(1.1 * cove_fade_seconds);
+    try bench.typeLine("lights house off");
+    try bench.expectReply("lights status", "house lights off, cove lights 0 %");
     try bench.expectNoNotes();
 }
 

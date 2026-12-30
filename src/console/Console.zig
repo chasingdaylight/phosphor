@@ -335,7 +335,7 @@ fn runShellCommand(console: *Console, command: shell.Command) error{OutOfMemory}
 
 /// Into the player, through its history if there is one.
 fn submit(console: *Console, input: inputs.Input) inputs.Error!bool {
-    return if (console.show_history) |past| past.do(input) else inputs.perform(console.player, input);
+    return if (console.show_history) |past| past.handleInput(input) else inputs.perform(console.player, input);
 }
 
 /// The same for what is no typed line.

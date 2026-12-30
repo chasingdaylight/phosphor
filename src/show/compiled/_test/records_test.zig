@@ -1,5 +1,5 @@
 const std = @import("std");
-const codes = @import("../../../constants/compiled_show.zig");
+const compiled_show = @import("../../../constants/compiled_show.zig");
 const Compiled = @import("../Compiled.zig");
 const Maker = @import("Maker.zig");
 
@@ -19,7 +19,7 @@ test "a compiled show gives timed actions" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const compiled: Compiled = try .parse(arena.allocator(), try sample(arena.allocator()));
-    try testing.expect(compiled.whole);
+    try testing.expect(compiled.complete);
     try testing.expectEqual(5, compiled.cues.len);
     try testing.expectEqualStrings("tree", compiled.cues[0].action.declare.name);
     try testing.expectEqualStrings("tree", compiled.cues[1].action.draw.name);
@@ -35,10 +35,10 @@ test "after a lost byte the records are found again" {
     defer arena.deinit();
     const bytes = try sample(arena.allocator());
     // In the draw, the second record.
-    const at = codes.file.header_size + 32 + 20;
+    const at = compiled_show.file.header_size + 32 + 20;
     const damaged = try std.mem.concat(arena.allocator(), u8, &.{ bytes[0..at], bytes[at + 1 ..] });
     const compiled: Compiled = try .parse(arena.allocator(), damaged);
-    try testing.expect(!compiled.whole);
+    try testing.expect(!compiled.complete);
     try testing.expectEqual(4, compiled.cues.len);
     try testing.expectEqual(1, compiled.lost);
 }

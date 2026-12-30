@@ -13,23 +13,23 @@ const Stage = @import("Stage.zig");
 const Error = error{OutOfMemory};
 
 fn hours(degrees: f64) f64 {
-    return value.hours(plain(degrees));
+    return value.hours(snapAngle(degrees));
 }
 
 /// Smaller than the last digit shown of an angle.
 const no_angle = 5e-5;
 
 /// Avoids a signed zero.
-fn plain(degrees: f64) f64 {
-    return value.plain(degrees, no_angle);
+fn snapAngle(degrees: f64) f64 {
+    return value.snapToZero(degrees, no_angle);
 }
 
 const Time = struct {
     seconds: f64,
 
     pub fn format(time: Time, out: *std.Io.Writer) std.Io.Writer.Error!void {
-        const whole = @max(time.seconds, 0);
-        try out.print("{d}:{d:0>5.2}", .{ std.math.lossyCast(u64, whole / 60), @mod(whole, 60) });
+        const clamped = @max(time.seconds, 0);
+        try out.print("{d}:{d:0>5.2}", .{ std.math.lossyCast(u64, clamped / 60), @mod(clamped, 60) });
     }
 };
 
@@ -52,7 +52,7 @@ pub fn text(player: *const Player, what: act.Report, index: u32, unit: ?[]const 
     const date = eye.get(.date)[0];
     const zenith = eye.get(.zenith);
     const size = if (unit) |it| value.unitSize(it).? else 1;
-    const in = unit orelse "ly";
+    const unit_name = unit orelse "ly";
     return switch (what) {
         .all => try all(player, index),
         .showtime => arena.print("show time {f}", .{fmtTime(stage.now)}),
@@ -62,24 +62,24 @@ pub fn text(player: *const Player, what: act.Report, index: u32, unit: ?[]const 
             arena.print("date step {d} days every {d} s", .{ step.days, step.every })
         else
             arena.print("date rate {d} days per second", .{eye.get(.date_rate)[0]}),
-        .zenith => arena.print("zenith {d:.3} {d:.3} {d:.3}", .{ plain(zenith[0]), plain(zenith[1]), plain(zenith[2]) }),
-        .backaway => arena.print("backaway {d} {s}", .{ eye.get(.backaway)[0] / size, in }),
+        .zenith => arena.print("zenith {d:.3} {d:.3} {d:.3}", .{ snapAngle(zenith[0]), snapAngle(zenith[1]), snapAngle(zenith[2]) }),
+        .backaway => arena.print("backaway {d} {s}", .{ eye.get(.backaway)[0] / size, unit_name }),
         .cartesian => blk: {
             const point = vec.scale(position, 1 / size);
-            break :blk arena.print("{s} cartesian {d} {d} {d} {s}", .{ name, point[0], point[1], point[2], in });
+            break :blk arena.print("{s} cartesian {d} {d} {d} {s}", .{ name, point[0], point[1], point[2], unit_name });
         },
         .spherical => blk: {
-            const way = attitude_mod.toward(position) orelse .{ 0, 0 };
-            break :blk arena.print("{s} spherical {d:.4}h {d:.4} {d} {s}", .{ name, hours(way[0]), plain(way[1]), vec.length(position) / size, in });
+            const ra_dec = attitude_mod.toRaDec(position) orelse .{ 0, 0 };
+            break :blk arena.print("{s} spherical {d:.4}h {d:.4} {d} {s}", .{ name, hours(ra_dec[0]), snapAngle(ra_dec[1]), vec.length(position) / size, unit_name });
         },
         .resultant => blk: {
             const point = vec.scale(resultant(stage, index), 1 / size);
-            break :blk arena.print("{s} resultant {d} {d} {d} {s}", .{ name, point[0], point[1], point[2], in });
+            break :blk arena.print("{s} resultant {d} {d} {d} {s}", .{ name, point[0], point[1], point[2], unit_name });
         },
-        .inertial => arena.print("{s} inertial {d:.4}h {d:.4} {d:.4}", .{ name, hours(attitude[0]), plain(attitude[1]), plain(attitude[2]) }),
+        .inertial => arena.print("{s} inertial {d:.4}h {d:.4} {d:.4}", .{ name, hours(attitude[0]), snapAngle(attitude[1]), snapAngle(attitude[2]) }),
         .celestial => blk: {
             const angles = attitude_mod.toDate(attitude, date);
-            break :blk arena.print("{s} celestial {d:.4}h {d:.4} {d:.4}", .{ name, hours(angles[0]), plain(angles[1]), plain(angles[2]) });
+            break :blk arena.print("{s} celestial {d:.4}h {d:.4} {d:.4}", .{ name, hours(angles[0]), snapAngle(angles[1]), snapAngle(angles[2]) });
         },
         .brightness => arena.print("{s} brightness {d:.1}", .{ name, body.values.get(.brightness)[0] }),
         .scale => arena.print("{s} scale {d} {d} {d}", .{ name, scale[0], scale[1], scale[2] }),
@@ -107,7 +107,7 @@ pub fn text(player: *const Player, what: act.Report, index: u32, unit: ?[]const 
             arena.print("time code {f}, {t}", .{ fmtTime(code), player.code.mode })
         else
             arena.print("no time code yet, {t}", .{player.code.mode}),
-        .update => arena.print("update {d} ms, advance {d} s", .{ player.update, player.most_advance }),
+        .update => arena.print("update {d} ms, advance {d} s", .{ player.update, player.max_advance }),
         .bodies, .trails, .globals, .locals, .draw, .stellar, .obstinate, .galactic, .precess => list(arena, stage, what),
         .info => info(arena, player),
     };
@@ -143,7 +143,7 @@ fn resultant(stage: *const Stage, index: u32) vec.Vec {
 }
 
 fn definition(arena: std.mem.Allocator, name: []const u8, body: *const Stage.Body) Error![]const u8 {
-    if (body.awaited != null) return arena.print("{s} is still being read", .{name});
+    if (body.pending_shape != null) return arena.print("{s} is still being read", .{name});
     const shape = body.shape orelse return arena.print("{s} has no definition", .{name});
     if (shape.frames.len != 1) return arena.print("{s} is an animation of {d} frames", .{ name, shape.frames.len });
     const model = shape.frames[0] orelse return arena.print("{s} has no definition", .{name});
@@ -168,10 +168,10 @@ fn info(arena: std.mem.Allocator, player: *const Player) Error![]const u8 {
     var objects: usize = 0;
     for (stage.bodies.items[1..]) |body| {
         objects += @intFromBool(body.name.len > 0 and body.fixed == null);
-        drawn += @intFromBool(body.drawn != null);
+        drawn += @intFromBool(body.draw_frame != null);
     }
     return arena.print("{d} objects, {d} drawn; {d} show files playing; beam {s}, lens cover {t}", .{
-        objects, drawn, player.playing(), if (stage.beam_on) "on" else "off", stage.cover.wanted,
+        objects, drawn, player.playingCount(), if (stage.beam_on) "on" else "off", stage.cover.wanted,
     });
 }
 
@@ -181,14 +181,14 @@ fn list(arena: std.mem.Allocator, stage: *const Stage, what: act.Report) Error![
     try out.print(arena, "{t}:", .{what});
     for (stage.bodies.items[1..]) |body| {
         if (body.fixed != null or body.name.len == 0) continue;
-        const told = if (frame) |one| body.drawn == one else switch (what) {
-            .draw => body.drawn != null,
-            .bodies => body.star != null,
+        const listed = if (frame) |one| body.draw_frame == one else switch (what) {
+            .draw => body.draw_frame != null,
+            .bodies => body.sky_body != null,
             .trails => body.trail != null,
             .locals => body.owner != null,
             else => body.owner == null,
         };
-        if (told) try out.print(arena, " {s}", .{body.name});
+        if (listed) try out.print(arena, " {s}", .{body.name});
     }
     return out.items;
 }

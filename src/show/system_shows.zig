@@ -2,9 +2,9 @@
 //! known.
 const std = @import("std");
 
-const System = struct { path: []const u8, text: []const u8 };
+const SystemShow = struct { path: []const u8, text: []const u8 };
 
-const all = [_]System{.{ .path = "/digistar/bin/reset", .text = reset }};
+const all = [_]SystemShow{.{ .path = "/digistar/bin/reset", .text = reset }};
 
 /// Prepares the Milky Way and the deep sky objects. It neither resets nor
 /// draws; the files that play it do.

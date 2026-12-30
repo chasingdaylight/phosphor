@@ -24,7 +24,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
     const runner = player.runners.items[index];
     const until: ?f64 = if (cue.until) |time| runner.stageTime(time) else null;
     player.scope = @intCast(index);
-    if (until) |end| player.runners.items[index].settled = @max(runner.settled, end);
+    if (until) |end| player.runners.items[index].last_change_end = @max(runner.last_change_end, end);
     switch (cue.action) {
         .declare => |it| try names.declare(player, it.name, it.global),
         .picture => |it| {
@@ -48,8 +48,8 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         },
         .set => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            if (runner.touring != 0 and it.prop == .position) {
-                return stage.change(.{ .tour = .{ .body = body, .tour = runner.touring, .value = it.value, .relative = it.relative, .until = until } });
+            if (runner.tour_number != 0 and it.prop == .position) {
+                return stage.change(.{ .tour = .{ .body = body, .tour = runner.tour_number, .value = it.value, .relative = it.relative, .until = until } });
             }
             try stage.change(.{ .set = .{ .body = body, .prop = it.prop, .value = it.value, .relative = it.relative, .until = until } });
         },
@@ -73,18 +73,18 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .goto_object => |it| {
             const body = try names.actor(player, it.target) orelse return;
             const goal = try names.goalOf(player, it.name) orelse return player.note("goto object: {s}", .{it.name});
-            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.touring } });
+            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.tour_number } });
         },
         .goto_star => |it| {
             const body = try names.actor(player, it.target) orelse return;
             const goal = try names.starBy(player, it.star) orelse return;
-            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.touring } });
+            try stage.change(.{ .go = .{ .body = body, .goal = goal, .until = until, .tour = runner.tour_number } });
         },
         .turn => |it| if (try names.actor(player, it.target)) |body| {
             try stage.change(.{ .turn = .{ .body = body, .by = it.by, .until = until } });
         },
         .slide => |it| if (try names.actor(player, it.target)) |body| {
-            try stage.change(.{ .slide = .{ .body = body, .by = it.by, .until = until, .tour = runner.touring } });
+            try stage.change(.{ .slide = .{ .body = body, .by = it.by, .until = until, .tour = runner.tour_number } });
         },
         .goto_stop => |target| if (try names.actor(player, target)) |body| {
             try stage.change(.{ .stop = .{ .body = body, .what = .motion, .until = until } });
@@ -117,10 +117,10 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         },
         .blink_group => |it| try stage.change(.{ .blink_group = .{ .group = it.group, .blink = .{ .period = it.period, .on = it.on, .offset = it.offset } } }),
         .init_bodies => try stage.change(.init_bodies),
-        .body => |it| if (try names.starOf(player, it.name)) |body| {
+        .body => |it| if (try names.skyBodyOf(player, it.name)) |body| {
             try stage.change(.{ .rendering = .{ .body = body, .rendering = it.rendering } });
         },
-        .trail => |it| if (try names.starOf(player, it.name)) |body| {
+        .trail => |it| if (try names.skyBodyOf(player, it.name)) |body| {
             try stage.change(.{ .trail = .{ .body = body, .on = it.on } });
         },
         .initialize => |it| try stage.change(.{ .initialize = .{ .definitions = it.definitions, .memberships = it.memberships } }),
@@ -170,27 +170,27 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             if (!try player.play(it.path, runner.where, it.clock * runner.rate)) try player.note("show not found: {s}", .{it.path});
         },
         .include => |name| try player.note("include not read: {s}", .{name}),
-        .message => |it| try player.tell(it.text, it.dome),
+        .message => |it| try player.showText(it.text, it.dome),
         .report => |it| {
             const body = try names.actor(player, it.target) orelse return;
-            try player.tell(try report.text(player, it.what, body, it.unit), it.dome);
+            try player.showText(try report.text(player, it.what, body, it.unit), it.dome);
         },
         .star_report => |it| {
             const name = std.mem.trimEnd(u8, try player.arena.print("{s} {s}", .{ it.star[0], it.star[1] }), " ");
             const star = (try player.library.starTable()).find(name) orelse return player.note("unknown star: {s}", .{name});
-            try player.tell(try star_report.text(player.arena, try player.library.starTable(), it.what, name, star), it.dome);
+            try player.showText(try star_report.text(player.arena, try player.library.starTable(), it.what, name, star), it.dome);
         },
         .clear => |slot| if (slot) |number| try dome_text.clear(stage, number),
         .buttons => |change| try buttons.program(player, change, runner.where),
         .dials => |change| try Dials.apply(player, change),
         .beam => |on| try stage.change(.{ .beam = on }),
         .lens_cover => |open| try stage.change(.{ .cover = if (open) .open else .closed }),
-        .lights => |it| try room_buttons.obey(player, it),
+        .lights => |it| try room_buttons.applyLights(player, it),
         .audio => try player.note("Phosphor has no sound yet; audio commands do nothing", .{}),
         .disc => |it| {
             const disc = player.devices.discs.getPtr(it.which);
             disc.apply(it.change);
-            if (it.change == .status) try player.say(.message, try disc.text(player.arena, it.which));
+            if (it.change == .status) try player.addMessage(.message, try disc.text(player.arena, it.which));
         },
         .output => |change| player.devices.output = switch (change) {
             .stop => null,
@@ -211,29 +211,29 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
                 if (!at.wait or index == Player.live) return player.code.set(at.code, stage.now);
                 const left = player.code.wait(at.code, stage.now);
                 if (left <= 0) return;
-                player.runners.items[index].hold(stage.now, left);
-                try player.say(.message, try player.arena.print("{s} waits {d:.1} s for time code {f}", .{ runner.name, left, report.fmtTime(at.code) }));
+                player.runners.items[index].delay(stage.now, left);
+                try player.addMessage(.message, try player.arena.print("{s} waits {d:.1} s for time code {f}", .{ runner.name, left, report.fmtTime(at.code) }));
             },
         },
         // That the time counts from now is a guess.
         .advance => |it| player.runFast(stage.now + it.seconds / runner.rate, it.hold),
         .showtime => |it| {
             const goal = runner.stageTime(it.seconds);
-            if (goal < stage.now) return player.say(.message, try player.arena.print("the show time is past {f} already", .{report.fmtTime(it.seconds)}));
+            if (goal < stage.now) return player.addMessage(.message, try player.arena.print("the show time is past {f} already", .{report.fmtTime(it.seconds)}));
             player.runFast(goal, it.hold);
         },
-        .most_advance => |seconds| player.most_advance = seconds,
+        .most_advance => |seconds| player.max_advance = seconds,
         .update => |milliseconds| player.update = milliseconds,
         .target => |name| player.devices.target = name,
         .main => try player.becomeMain(index),
         .pause => |seconds| player.pauseFor(seconds),
-        .@"continue" => player.goOn(),
+        .@"continue" => player.resumeShow(),
         .stop => try player.stopFiles(index),
         .tour_begin => {
-            player.tours += 1;
-            player.runners.items[index].touring = player.tours;
+            player.tour_count += 1;
+            player.runners.items[index].tour_number = player.tour_count;
         },
-        .tour_end => player.runners.items[index].touring = 0,
+        .tour_end => player.runners.items[index].tour_number = 0,
         .end => player.runners.items[index].finish(),
         .depth, .ignored => {},
     }

@@ -10,9 +10,9 @@ pub const slots = 4;
 /// Distance of the object, in light years.
 const distance = 10.0 / physical.light_year;
 /// Width of a character, relative to the distance.
-const usual_width = 0.04;
+const default_width = 0.04;
 /// Width limit of a line, likewise; longer lines get smaller characters.
-const most_width = 1.2;
+const max_width = 1.2;
 /// Height of the first line above the springline, and the step down to each
 /// next line, in degrees.
 const first_height = 40.0;
@@ -33,7 +33,7 @@ pub fn put(stage: *Stage, slot: u8, text: []const u8) error{OutOfMemory}!void {
     const body = stage.find(name).?;
     const line = std.mem.trimEnd(u8, text, " ");
     const count: f64 = @floatFromInt(@max(line.len, 1));
-    const width = @min(usual_width, most_width / count);
+    const width = @min(default_width, max_width / count);
     const up = std.math.degreesToRadians(first_height - line_height * @as(f64, @floatFromInt(slot - 1)));
     try stage.change(.{ .builtin = body });
     try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(stage.arena, line) } });

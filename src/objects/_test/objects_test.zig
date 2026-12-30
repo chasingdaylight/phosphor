@@ -105,7 +105,7 @@ test "objects: they stand in for what the library lacks" {
     const root = try arena.allocator().print(".zig-cache/tmp/{s}", .{tmp.sub_path});
     var library: Library = .init(testing.allocator, io, root, try arena.allocator().print("{s}/ad", .{root}));
     defer library.deinit();
-    const where: Library.Where = .{ .beside = "." };
+    const where: Library.Where = .{ .real_folder = "." };
     try testing.expect(try library.shape("ad:sphere", where) != null);
     try testing.expect(try library.shape("ad:nosuch", where) == null);
     // Only the library folder has them.

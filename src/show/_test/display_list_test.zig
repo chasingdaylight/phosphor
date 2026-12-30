@@ -36,7 +36,7 @@ const Fixture = struct {
         stage.bodies.items[index].shape = &shape;
         if (parent) |it| {
             try stage.bodies.items[it].members.append(stage.arena, index);
-        } else stage.bodies.items[index].drawn = .stellar;
+        } else stage.bodies.items[index].draw_frame = .stellar;
         return index;
     }
 
@@ -62,11 +62,11 @@ test "display list: a member takes brightness, focus, and passes from its group"
     const plain = try it.add("plain", group);
     const own = try it.add("own", group);
     it.body(group).shape = null;
-    it.body(group).lit = true;
+    it.body(group).own_brightness = true;
     it.body(group).values.set(.brightness, .{ 40, 0, 0 });
     it.body(group).focus = 1;
     it.body(group).passes = 3;
-    it.body(own).lit = true;
+    it.body(own).own_brightness = true;
     it.body(own).values.set(.brightness, .{ 80, 0, 0 });
     it.body(own).sharp = true;
     it.body(own).passes = 0;
@@ -120,7 +120,7 @@ test "display list: members are followed to the nesting limit" {
     try testing.expectEqual(limits.nesting + 1, it.list.nodes.items.len);
     // A body that has itself as a member ends there too.
     try it.body(last.?).members.append(it.stage.arena, last.?);
-    it.body(last.?).drawn = .stellar;
+    it.body(last.?).draw_frame = .stellar;
     try testing.expectEqual(2 * (limits.nesting + 1), (try it.fill(1)).len);
 }
 

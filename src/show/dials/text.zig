@@ -16,17 +16,17 @@ pub const Form = enum { short, exact };
 /// Angles below this, in degrees, are shown without a sign.
 const no_angle = 5e-6;
 /// Plain numbers between these are shown without a power of ten.
-const least_plain = 1e-4;
-const most_plain = 1e9;
+const min_plain = 1e-4;
+const max_plain = 1e9;
 
 const Length = struct { name: []const u8, size: f64 };
 
 /// The most readable unit for a distance in light years.
 fn lengthOf(light_years: f64) Length {
     const au = physical.astronomical_unit / physical.light_year;
-    const away = @abs(light_years);
-    if (away == 0 or away >= 0.1) return .{ .name = "ly", .size = 1 };
-    if (away >= 0.01 * au) return .{ .name = "au", .size = au };
+    const magnitude = @abs(light_years);
+    if (magnitude == 0 or magnitude >= 0.1) return .{ .name = "ly", .size = 1 };
+    if (magnitude >= 0.01 * au) return .{ .name = "au", .size = au };
     return .{ .name = "km", .size = 1000.0 / physical.light_year };
 }
 
@@ -39,15 +39,15 @@ pub fn write(buffer: *Buffer, unit: Unit, number: f64, form: Form) []const u8 {
 
 fn put(out: *std.Io.Writer, unit: Unit, number: f64, form: Form) std.Io.Writer.Error!void {
     const shown = switch (unit) {
-        .hours => value.hours(plain(number)),
-        .degrees => value.wrapped(plain(number)),
-        .hours_rate => plain(number) / physical.degrees_per_hour,
-        .degrees_rate => plain(number),
+        .hours => value.hours(snapAngle(number)),
+        .degrees => value.wrapped(snapAngle(number)),
+        .hours_rate => snapAngle(number) / physical.degrees_per_hour,
+        .degrees_rate => snapAngle(number),
         .distance => number / lengthOf(number).size,
         .percent, .date, .days_rate, .number => number,
     };
-    const away = @abs(shown);
-    if (away != 0 and (away < least_plain or away >= most_plain)) {
+    const magnitude = @abs(shown);
+    if (magnitude != 0 and (magnitude < min_plain or magnitude >= max_plain)) {
         if (form == .exact) try out.print("{e}", .{shown}) else try out.print("{e:.6}", .{shown});
     } else if (form == .exact) try out.print("{d}", .{shown}) else switch (unit) {
         .hours, .hours_rate => try out.print("{d:.6}", .{shown}),
@@ -58,8 +58,8 @@ fn put(out: *std.Io.Writer, unit: Unit, number: f64, form: Form) std.Io.Writer.E
     if (unit == .distance) try out.print(" {s}", .{lengthOf(number).name});
 }
 
-fn plain(degrees: f64) f64 {
-    return value.plain(degrees, no_angle);
+fn snapAngle(degrees: f64) f64 {
+    return value.snapToZero(degrees, no_angle);
 }
 
 /// The unit to show after a number that does not include it.

@@ -4,10 +4,10 @@ const std = @import("std");
 const limits = @import("../constants/limits.zig");
 const physical = @import("../constants/physical.zig");
 const value = @import("value.zig");
-const count = physical.calendar_count;
+const calendar_count = physical.calendar_count;
 
 /// Subtracted from a sum of years, months, and days to get the day number.
-const days_before = count.days_before_julian_date + count.days_at_march;
+const days_before = calendar_count.days_before_julian_date + calendar_count.days_at_march;
 
 pub const Month = enum { january, february, march, april, may, june, july, august, september, october, november, december };
 
@@ -48,10 +48,10 @@ pub fn julianDate(words: []const []const u8) ?f64 {
 
 /// The Julian date at the start of a day. The year is astronomical.
 pub fn midnight(year: f64, month: u8, day: f64) f64 {
-    const early = month <= 2;
-    const y = if (early) year - 1 else year;
-    const m: f64 = @floatFromInt(if (early) month + 12 else month);
-    const julian = @floor(physical.days_per_julian_year * (y + count.years_before_zero)) + @floor(count.days_per_month * (m + 1)) + day - days_before - 0.5;
+    const before_march = month <= 2;
+    const y = if (before_march) year - 1 else year;
+    const m: f64 = @floatFromInt(if (before_march) month + 12 else month);
+    const julian = @floor(physical.days_per_julian_year * (y + calendar_count.years_before_zero)) + @floor(calendar_count.days_per_month * (m + 1)) + day - days_before - 0.5;
     const century = @floor(y / 100);
     const gregorian = julian + 2 - century + @floor(century / 4);
     return if (gregorian >= physical.gregorian_calendar) gregorian else julian;
@@ -63,21 +63,21 @@ pub fn text(arena: std.mem.Allocator, jd: f64) error{OutOfMemory}![]const u8 {
     const seconds = @round((jd + 0.5) * physical.seconds_per_day);
     const day_number = @floor(seconds / physical.seconds_per_day);
     const time: u32 = @intFromFloat(@mod(seconds, physical.seconds_per_day));
-    const century = @floor((day_number - count.gregorian_centuries_from) / physical.days_per_gregorian_century);
+    const century = @floor((day_number - calendar_count.gregorian_centuries_from) / physical.days_per_gregorian_century);
     const shifted = if (day_number - 0.5 < physical.gregorian_calendar) day_number else day_number + 1 + century - @floor(century / 4);
     const b = shifted + days_before;
     // Without the 0.1, February 29 would fall in the next year: it ends a whole
     // number of years of 365.25 days.
-    const c = @floor((b - count.days_at_march - 0.1) / physical.days_per_julian_year);
+    const c = @floor((b - calendar_count.days_at_march - 0.1) / physical.days_per_julian_year);
     const d = @floor(physical.days_per_julian_year * c);
-    const e = @floor((b - d) / count.days_per_month);
+    const e = @floor((b - d) / calendar_count.days_per_month);
     const month = if (e < 14) e - 1 else e - 13;
-    const year = if (month > 2) c - count.years_before_zero else c - count.years_before_zero + 1;
+    const year = if (month > 2) c - calendar_count.years_before_zero else c - calendar_count.years_before_zero + 1;
     const month_name = @tagName(std.enums.values(Month)[@intFromFloat(month - 1)]);
     return arena.print("{c}{s} {d}, {d}{s} {d:0>2}:{d:0>2}:{d:0>2}", .{
-        std.ascii.toUpper(month_name[0]),         month_name[1..],
-        b - d - @floor(count.days_per_month * e), if (year > 0) year else 1 - year,
-        if (year > 0) "" else " BC",              time / std.time.s_per_hour,
-        time / std.time.s_per_min % 60,           time % 60,
+        std.ascii.toUpper(month_name[0]),                  month_name[1..],
+        b - d - @floor(calendar_count.days_per_month * e), if (year > 0) year else 1 - year,
+        if (year > 0) "" else " BC",                       time / std.time.s_per_hour,
+        time / std.time.s_per_min % 60,                    time % 60,
     });
 }

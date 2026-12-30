@@ -45,14 +45,14 @@ pub fn toDate(angles: [3]f64, jed: f64) [3]f64 {
 }
 
 /// The same angles, each within half a turn of the wanted one.
-pub fn near(angles: [3]f64, wanted: [3]f64) [3]f64 {
+pub fn closestTo(angles: [3]f64, reference: [3]f64) [3]f64 {
     var moved = angles;
-    for (&moved, wanted) |*angle, goal| angle.* += 360 * @round((goal - angle.*) / 360);
+    for (&moved, reference) |*angle, goal| angle.* += 360 * @round((goal - angle.*) / 360);
     return moved;
 }
 
 /// Right ascension and declination of a direction; null for zero.
-pub fn toward(direction: vec.Vec) ?[2]f64 {
+pub fn toRaDec(direction: vec.Vec) ?[2]f64 {
     const d = vec.normalize(direction) orelse return null;
     return .{
         std.math.radiansToDegrees(std.math.atan2(d[1], d[0])),
@@ -60,8 +60,8 @@ pub fn toward(direction: vec.Vec) ?[2]f64 {
     };
 }
 
-/// The inverse of `toward`: `distance` along right ascension and declination.
-pub fn away(ra: f64, dec: f64, distance: f64) vec.Vec {
+/// The inverse of `toRaDec`: `distance` along right ascension and declination.
+pub fn fromRaDec(ra: f64, dec: f64, distance: f64) vec.Vec {
     return vec.scale(vec.direction(radians(ra), radians(dec)), distance);
 }
 
@@ -70,15 +70,15 @@ pub fn blend(a: [3]f64, b: [3]f64, t: f64) [3]f64 {
     if (t <= 0) return a;
     if (t >= 1) return b;
     const from = toMatrix(a);
-    const way = mat.mul(mat.transpose(from), toMatrix(b));
-    const trace = way[0][0] + way[1][1] + way[2][2];
+    const delta = mat.mul(mat.transpose(from), toMatrix(b));
+    const trace = delta[0][0] + delta[1][1] + delta[2][2];
     const angle = std.math.acos(std.math.clamp((trace - 1) / 2, -1, 1));
     if (angle < 1e-9) return b;
     const axis = vec.normalize(.{
-        way[2][1] - way[1][2],
-        way[0][2] - way[2][0],
-        way[1][0] - way[0][1],
-    }) orelse halfTurnAxis(way);
+        delta[2][1] - delta[1][2],
+        delta[0][2] - delta[2][0],
+        delta[1][0] - delta[0][1],
+    }) orelse halfTurnAxis(delta);
     return fromMatrix(mat.mul(from, mat.about(axis, angle * t)));
 }
 

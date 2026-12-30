@@ -6,7 +6,7 @@ const physical = @import("../constants/physical.zig");
 const act = @import("Action.zig");
 const mat = @import("../render/mat.zig");
 const vec = @import("../render/vec.zig");
-const orient = @import("attitude.zig");
+const attitude_mod = @import("attitude.zig");
 const Sky = @import("../sky/Sky.zig");
 const motion = @import("motion.zig");
 const Cover = @import("Cover.zig");
@@ -126,7 +126,7 @@ fn remove(stage: *Stage, index: u32) void {
     stage.dropTweens(index, null);
     for (stage.bodies.items, 0..) |*body, other| {
         stage.removeMember(@intCast(other), index);
-        if (body.rides == index) body.rides = null;
+        if (body.attached_to == index) body.attached_to = null;
         if (body.facing) |facing| switch (facing.goal) {
             .body => |goal| if (goal == index) {
                 body.facing = null;
@@ -184,7 +184,7 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
     switch (prop) {
         .brightness => stage.ownBrightness(body),
         .position => if (!relative) {
-            item.rides = null;
+            item.attached_to = null;
             // As for a spin, below.
             if (item.moved_at < stage.now) for ([_]Prop{ .position_rate, .slide_rate }) |drift| stage.halt(body, drift);
         },
@@ -219,7 +219,7 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
     }
     // Each angle goes the short way. A guess, but needed by shows that follow
     // the sky past 12 hours in small steps.
-    if (!relative and (prop == .attitude or prop == .zenith)) to = orient.near(to, from);
+    if (!relative and (prop == .attitude or prop == .zenith)) to = attitude_mod.closestTo(to, from);
     const end = until orelse stage.now;
     if (end <= stage.now) {
         stage.bodies.items[body].values.set(prop, to);
@@ -237,16 +237,16 @@ pub fn halt(stage: *Stage, body: u32, prop: Prop) void {
 /// Gives a body its own brightness, starting from what it has as a member.
 pub fn ownBrightness(stage: *Stage, index: u32) void {
     const body = &stage.bodies.items[index];
-    if (index == observer or body.lit) return;
+    if (index == observer or body.own_brightness) return;
     body.values.set(.brightness, .{ stage.brightness(index, 0), 0, 0 });
-    body.lit = true;
+    body.own_brightness = true;
 }
 
 /// Percent. A body without its own brightness has that of the first body it
 /// is a member of.
 fn brightness(stage: *const Stage, index: u32, depth: usize) f64 {
     const body = &stage.bodies.items[index];
-    if (!body.lit and depth < limits.nesting) {
+    if (!body.own_brightness and depth < limits.nesting) {
         for (stage.bodies.items[1..], 1..) |*parent, at| {
             if (std.mem.findScalar(u32, parent.members.items, index) != null) return stage.brightness(@intCast(at), depth + 1);
         }
@@ -258,7 +258,7 @@ fn brightness(stage: *const Stage, index: u32, depth: usize) f64 {
 pub fn turn(stage: *Stage, index: u32, by: [3]f64, until: ?f64) error{OutOfMemory}!void {
     const body = &stage.bodies.items[index];
     const base = body.values.get(.attitude);
-    if (until == null or until.? <= stage.now) return stage.set(index, .attitude, orient.turned(base, by), false, null);
+    if (until == null or until.? <= stage.now) return stage.set(index, .attitude, attitude_mod.turned(base, by), false, null);
     stage.dropTweens(index, .attitude);
     body.facing = null;
     body.turn_base = base;
@@ -270,9 +270,9 @@ pub fn turn(stage: *Stage, index: u32, by: [3]f64, until: ?f64) error{OutOfMemor
 /// a tour.
 pub fn slide(stage: *Stage, index: u32, by: [3]f64, until: ?f64, tour: u32) error{OutOfMemory}!void {
     const attitude = stage.bodies.items[index].values.get(.attitude);
-    const way = mat.apply(orient.toMatrix(attitude), by);
-    if (tour != 0) return stage.tourTo(index, tour, way, true, until);
-    try stage.set(index, .position, way, true, until);
+    const offset = mat.apply(attitude_mod.toMatrix(attitude), by);
+    if (tour != 0) return stage.tourTo(index, tour, offset, true, until);
+    try stage.set(index, .position, offset, true, until);
 }
 
 /// Ends the motions of `props`, slowing down by `until` if given.
@@ -293,10 +293,10 @@ pub fn face(stage: *Stage, index: u32, facing: Facing) void {
     body.facing = facing;
     body.facing.?.from = body.values.get(.attitude);
     body.facing.?.start = stage.now;
-    stage.follow(body);
+    stage.updateFacing(body);
 }
 
-fn follow(stage: *const Stage, body: *Body) void {
+fn updateFacing(stage: *const Stage, body: *Body) void {
     const facing = body.facing orelse return;
     const now = body.values.get(.attitude);
     const goal: [3]f64 = switch (facing.goal) {
@@ -305,19 +305,19 @@ fn follow(stage: *const Stage, body: *Body) void {
             const point = switch (facing.goal) {
                 .point => |point| point,
                 // For objects in dome space, the observer is at the origin.
-                .body => |other| if (other == observer and body.drawn == .obstinate)
+                .body => |other| if (other == observer and body.draw_frame == .obstinate)
                     vec.Vec{ 0, 0, 0 }
                 else
                     stage.bodies.items[other].values.get(.position),
                 .attitude => unreachable,
             };
-            const way = orient.toward(vec.sub(point, body.values.get(.position))) orelse return;
-            break :blk .{ way[0], way[1], stage.rollOf(facing, now[2]) };
+            const ra_dec = attitude_mod.toRaDec(vec.sub(point, body.values.get(.position))) orelse return;
+            break :blk .{ ra_dec[0], ra_dec[1], stage.rollOf(facing, now[2]) };
         },
     };
     const span = facing.end - facing.start;
     const t = if (span <= 0) 1 else (stage.now - facing.start) / span;
-    body.values.set(.attitude, orient.blend(facing.from, goal, t));
+    body.values.set(.attitude, attitude_mod.blend(facing.from, goal, t));
     if (t >= 1 and facing.goal == .attitude) body.facing = null;
 }
 
@@ -366,7 +366,7 @@ fn move(stage: *Stage, to: f64) void {
         for (&value, tween.from, tween.to) |*slot, a, b| slot.* = a + (b - a) * t;
         const body = &stage.bodies.items[tween.body];
         body.values.set(tween.prop, value);
-        if (tween.prop == .turn) body.values.set(.attitude, orient.turned(body.turn_base, value));
+        if (tween.prop == .turn) body.values.set(.attitude, attitude_mod.turned(body.turn_base, value));
         if (to >= tween.end) _ = stage.tweens.swapRemove(i) else i += 1;
     }
     i = 0;
@@ -375,9 +375,9 @@ fn move(stage: *Stage, to: f64) void {
         stage.bodies.items[tour.body].values.set(.position, tour.at(to));
         if (to >= tour.last().time) _ = stage.tours.swapRemove(i) else i += 1;
     }
-    stage.orbit();
-    for (stage.bodies.items) |*body| stage.follow(body);
-    stage.leaveTrails();
+    stage.updateSolarSystem();
+    for (stage.bodies.items) |*body| stage.updateFacing(body);
+    stage.extendTrails();
 }
 
 /// Changes the solar system. Riders keep their place by their body.
@@ -387,33 +387,33 @@ pub fn setSky(stage: *Stage, sky: Sky) void {
 }
 
 /// Moves the solar system to its places for the date, with all riders.
-pub fn orbit(stage: *Stage) void {
+pub fn updateSolarSystem(stage: *Stage) void {
     const jed = stage.date();
     if (stage.sky_date == jed) return;
     for (stage.bodies.items, 0..) |*body, index| {
-        const place = stage.sky.position(body.star orelse continue, jed);
-        const way = vec.sub(place, body.values.get(.position));
+        const place = stage.sky.position(body.sky_body orelse continue, jed);
+        const offset = vec.sub(place, body.values.get(.position));
         body.values.set(.position, place);
-        stage.carry(@intCast(index), way);
+        stage.moveAttached(@intCast(index), offset);
     }
     stage.sky_date = jed;
 }
 
-fn carry(stage: *Stage, carrier: u32, way: vec.Vec) void {
+fn moveAttached(stage: *Stage, carrier: u32, offset: vec.Vec) void {
     for (stage.bodies.items, 0..) |*body, index| {
-        if (body.rides != carrier or body.star != null) continue;
-        body.values.set(.position, vec.add(body.values.get(.position), way));
+        if (body.attached_to != carrier or body.sky_body != null) continue;
+        body.values.set(.position, vec.add(body.values.get(.position), offset));
         for (stage.tweens.items) |*tween| {
             if (tween.body != index or tween.prop != .position) continue;
-            tween.from = vec.add(tween.from, way);
-            tween.to = vec.add(tween.to, way);
+            tween.from = vec.add(tween.from, offset);
+            tween.to = vec.add(tween.to, offset);
         }
     }
 }
 
 /// Trails show what the observer sees a body do, so they are kept relative to
 /// the observer.
-fn leaveTrails(stage: *Stage) void {
+fn extendTrails(stage: *Stage) void {
     const eye = stage.bodies.items[observer].values.get(.position);
     for (stage.bodies.items) |*body| {
         if (body.trail) |*trail| trail.add(vec.sub(body.values.get(.position), eye));
@@ -425,13 +425,13 @@ fn leaveTrails(stage: *Stage) void {
 pub fn goTo(stage: *Stage, index: u32, goal: u32, until: ?f64, tour: u32) error{OutOfMemory}!void {
     const place = stage.bodies.items[goal].values.get(.position);
     if (tour != 0) try stage.tourTo(index, tour, place, false, until) else try stage.set(index, .position, place, false, until);
-    if (index != goal and stage.bodies.items[goal].star != null) stage.bodies.items[index].rides = goal;
+    if (index != goal and stage.bodies.items[goal].sky_body != null) stage.bodies.items[index].attached_to = goal;
 }
 
 /// The viewpoint: the place of the observer, backed away from.
-fn eyePlace(stage: *const Stage) vec.Vec {
+fn viewpoint(stage: *const Stage) vec.Vec {
     const values = &stage.bodies.items[observer].values;
-    const away = mat.apply(orient.toMatrix(values.get(.attitude)), .{ values.get(.backaway)[0], 0, 0 });
+    const away = mat.apply(attitude_mod.toMatrix(values.get(.attitude)), .{ values.get(.backaway)[0], 0, 0 });
     return vec.sub(values.get(.position), away);
 }
 
@@ -439,9 +439,9 @@ fn eyePlace(stage: *const Stage) vec.Vec {
 /// shown as a dot this space is its orbit, as on the Digistar: a circle of
 /// one meter around the origin is its path, and one meter on +x is the body.
 pub fn placement(stage: *const Stage, body: *const Body) mat.Affine {
-    const own = mat.scaled(orient.toMatrix(body.values.get(.attitude)), body.values.get(.scale));
+    const own = mat.scaled(attitude_mod.toMatrix(body.values.get(.attitude)), body.values.get(.scale));
     const place = body.values.get(.position);
-    if (body.rendering == .dot) if (body.star) |star| {
+    if (body.rendering == .dot) if (body.sky_body) |star| {
         const jed = stage.date();
         if (stage.sky.orbit(star, jed)) |way| if (way.stretch()) |stretch| {
             const toward = vec.scale(way.to_body, 1.0 / physical.light_year);
@@ -456,7 +456,7 @@ pub fn placement(stage: *const Stage, body: *const Body) mat.Affine {
 pub fn shown(stage: *const Stage, body: *const Body) ?struct { turn: mat.Mat, lit: f64 } {
     if (body.rendering != .disk and body.rendering != .phased) return null;
     const place = body.values.get(.position);
-    const sight = vec.normalize(vec.sub(stage.eyePlace(), place)) orelse return null;
+    const sight = vec.normalize(vec.sub(stage.viewpoint(), place)) orelse return null;
     const sun = if (vec.normalize(vec.scale(place, -1))) |way| way else sight;
     // Raster disks lie in their x-z plane; phased ones are lit from -x.
     const across = vec.sub(vec.scale(sight, vec.dot(sun, sight)), sun);

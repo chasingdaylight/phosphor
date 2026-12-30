@@ -162,7 +162,7 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
     const inside = if (std.mem.findScalarLast(u8, typed, '/')) |slash| slash + 1 else 0;
     const written = typed[0..inside];
     const where = player.whereLive();
-    const base = if (try library.real(written)) |absolute|
+    const base = if (try library.realPath(written)) |absolute|
         absolute
     else if (std.mem.startsWith(u8, written, "/"))
         null

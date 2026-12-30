@@ -4,7 +4,7 @@ const Dials = @import("../Dials.zig");
 const text = @import("../text.zig");
 const variables = @import("../variable.zig");
 const physical = @import("../../../constants/physical.zig");
-const usual = @import("../../../constants/dials.zig");
+const dials_constants = @import("../../../constants/dials.zig");
 
 const testing = std.testing;
 
@@ -38,11 +38,11 @@ test "dials: a column keeps its command for another object, and its scale" {
     try bench.init();
     defer bench.deinit();
     const dials = dialsOf(&bench);
-    try bench.enter("declare global one");
-    try bench.enter("dials 1 scale 20");
-    try bench.enter("dials 1 goto cartesian");
+    try bench.typeLine("declare global one");
+    try bench.typeLine("dials 1 scale 20");
+    try bench.typeLine("dials 1 goto cartesian");
     try testing.expectEqual(null, dials.dials[1].object);
-    try bench.enter("dials 1 /o one");
+    try bench.typeLine("dials 1 /o one");
     try testing.expectEqual(.position_y, dials.dials[1].variable);
     try testing.expectEqualStrings("one", dials.dials[1].object.?.name);
     try testing.expectEqual(.attitude_rate_dec, dials.dials[5].variable);
@@ -51,10 +51,10 @@ test "dials: a column keeps its command for another object, and its scale" {
     try bench.expectNoNotes();
     // It is about the observer again, and home.
     try testing.expect(dials.dials[1].angle == 0.5);
-    try bench.enter("dials 1");
+    try bench.typeLine("dials 1");
     try testing.expectEqual(null, dials.dials[1].object);
     try testing.expectEqual(0, dials.dials[1].angle);
-    try bench.enter("dials 3 at in");
+    try bench.typeLine("dials 3 at in");
     try testing.expectEqual(1, bench.player.notes.count());
 }
 
@@ -63,8 +63,8 @@ test "dials: turning moves a change in progress over" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("dials 1 at in");
-    try bench.enter("attitude inertial 2 0 0 /until +10");
+    try bench.typeLine("dials 1 at in");
+    try bench.typeLine("attitude inertial 2 0 0 /until +10");
     try bench.player.advance(5);
     try testing.expectApproxEqAbs(15, bench.get("", .attitude)[0], 1e-9);
     try testing.expect(try dialsOf(&bench).turn(stage, 0, 0.1, 100));
@@ -80,9 +80,9 @@ test "dials: turning during a relative turn, and while facing" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("dials 1 at in");
-    try bench.enter("attitude inertial 1 10 5");
-    try bench.enter("attitude relative 0 0 40 /until +10");
+    try bench.typeLine("dials 1 at in");
+    try bench.typeLine("attitude inertial 1 10 5");
+    try bench.typeLine("attitude relative 0 0 40 /until +10");
     try bench.player.advance(5);
     const before = bench.get("", .attitude);
     try testing.expect(try dialsOf(&bench).turn(stage, 1, 0.1, 100));
@@ -90,7 +90,7 @@ test "dials: turning during a relative turn, and while facing" {
     try testing.expectApproxEqAbs(before[1] + 10, bench.get("", .attitude)[1], 1e-3);
     try testing.expectApproxEqAbs(before[2], bench.get("", .attitude)[2], 1e-3);
 
-    try bench.enter("face cartesian 0 1 0");
+    try bench.typeLine("face cartesian 0 1 0");
     try testing.expect(try dialsOf(&bench).turn(stage, 2, 0.1, 100));
     try testing.expect(stage.bodies.items[0].facing != null);
     try testing.expect(try dialsOf(&bench).turn(stage, 0, 0.1, 100));
@@ -102,13 +102,13 @@ test "dials: the date moves the planets, also in a pause" {
     try bench.init();
     defer bench.deinit();
     const stage = &bench.player.stage;
-    try bench.enter("dials 2 date");
-    try bench.enter("body mars rendering dot");
-    try bench.enter("pause");
+    try bench.typeLine("dials 2 date");
+    try bench.typeLine("body mars rendering dot");
+    try bench.typeLine("pause");
     const before = bench.get("mars", .position);
     const date = bench.date();
     try turn(&bench, 4, 2);
-    try testing.expectEqual(date + 2 * usual.days, bench.date());
+    try testing.expectEqual(date + 2 * dials_constants.days, bench.date());
     try testing.expect(before[0] != bench.get("mars", .position)[0]);
     try testing.expect(try dialsOf(&bench).set(stage, 4, 2451545));
     try testing.expectEqual(2451545, bench.date());
@@ -120,12 +120,12 @@ test "dials: off, without an object, home at a reset" {
     defer bench.deinit();
     const dials = dialsOf(&bench);
     const stage = &bench.player.stage;
-    try bench.enter("dials off");
+    try bench.typeLine("dials off");
     try testing.expect(!try dials.turn(stage, 0, 1, 90));
-    try bench.enter("dials on");
+    try bench.typeLine("dials on");
     try turn(&bench, 0, 0.25);
     try testing.expectEqual(0.25, dials.dials[0].angle);
-    try bench.enter("reset");
+    try bench.typeLine("reset");
     try testing.expectEqual(0, dials.dials[0].angle);
     dials.choose(0, .scale, .{ .name = "gone", .scope = 0 });
     try testing.expectEqual(null, dials.read(stage, 0));
@@ -144,8 +144,8 @@ test "dials: a position by its direction" {
     defer bench.deinit();
     const dials = dialsOf(&bench);
     const stage = &bench.player.stage;
-    try bench.enter("goto cartesian 10 0 0");
-    try bench.enter("dials 1 goto spherical");
+    try bench.typeLine("goto cartesian 10 0 0");
+    try bench.typeLine("dials 1 goto spherical");
     try testing.expect(try dials.set(stage, 0, 90));
     try testing.expectApproxEqAbs(10, bench.get("", .position)[1], 1e-9);
     try testing.expect(try dials.set(stage, 2, 4));

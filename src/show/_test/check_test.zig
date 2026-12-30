@@ -51,7 +51,7 @@ test "check: what is refused, and what only the Digistar refused" {
         for (1..flaw.line) |_| _ = lines.next();
         try testing.expectEqualStrings(want[1], lines.next().?[flaw.start..flaw.end]);
         try testing.expectEqual(want[2], flaw.refused);
-        try testing.expectEqualStrings(want[3], flaw.words);
+        try testing.expectEqualStrings(want[3], flaw.message);
     }
     try testing.expectEqual(wanted.len, flaws.len);
 }

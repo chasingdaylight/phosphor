@@ -34,19 +34,19 @@ pub fn mapOf(comptime T: type) ?Pair {
 pub fn Deep(comptime rules: type) type {
     return struct {
         /// Whether a plain assignment copies all of a `T`.
-        pub fn whole(comptime T: type) bool {
+        pub fn isPlainCopy(comptime T: type) bool {
             if (rules.shares(T)) return true;
             return switch (@typeInfo(T)) {
                 .void, .bool, .int, .float, .@"enum", .error_set => true,
-                .optional => |it| whole(it.child),
-                .array => |it| whole(it.child),
+                .optional => |it| isPlainCopy(it.child),
+                .array => |it| isPlainCopy(it.child),
                 .@"union" => |it| {
-                    for (it.field_types) |Field| if (!whole(Field)) @compileError("no deep copy of a union that owns memory: " ++ @typeName(T));
+                    for (it.field_types) |Field| if (!isPlainCopy(Field)) @compileError("no deep copy of a union that owns memory: " ++ @typeName(T));
                     return true;
                 },
                 .@"struct" => |it| {
                     if (listOf(T) != null or mapOf(T) != null) return false;
-                    for (it.field_names, it.field_types) |name, Field| if (rules.skips(T, name) or !whole(Field)) return false;
+                    for (it.field_names, it.field_types) |name, Field| if (rules.skips(T, name) or !isPlainCopy(Field)) return false;
                     return true;
                 },
                 else => @compileError("decide how a deep copy treats " ++ @typeName(T)),
@@ -54,10 +54,10 @@ pub fn Deep(comptime rules: type) type {
         }
 
         fn kindOf(comptime T: type) Kind {
-            if (whole(T)) return .whole;
+            if (isPlainCopy(T)) return .whole;
             if (listOf(T) != null) return .list;
             if (mapOf(T)) |pair| {
-                if (!whole(pair.key) or !whole(pair.value)) @compileError("no deep copy of a map that owns memory: " ++ @typeName(T));
+                if (!isPlainCopy(pair.key) or !isPlainCopy(pair.value)) @compileError("no deep copy of a map that owns memory: " ++ @typeName(T));
                 return if (pair.ordered) .ordered else .map;
             }
             return switch (@typeInfo(T)) {
@@ -82,7 +82,7 @@ pub fn Deep(comptime rules: type) type {
                     const info = @typeInfo(T).@"struct";
                     inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attrs| {
                         if (comptime rules.skips(T, name)) {
-                            if (comptime attrs.defaultValue(Field)) |usual| @field(made, name) = usual;
+                            if (comptime attrs.defaultValue(Field)) |default_value| @field(made, name) = default_value;
                         } else @field(made, name) = blank(Field);
                     }
                     return made;
@@ -99,7 +99,7 @@ pub fn Deep(comptime rules: type) type {
                 .list => {
                     const Child = listOf(T).?;
                     const wanted = from.items;
-                    if (comptime whole(Child)) {
+                    if (comptime isPlainCopy(Child)) {
                         to.clearRetainingCapacity();
                         if (to.capacity < wanted.len) try to.ensureTotalCapacityPrecise(allocator, wanted.len);
                         return to.appendSliceAssumeCapacity(wanted);
@@ -150,7 +150,7 @@ pub fn Deep(comptime rules: type) type {
                 .whole => {},
                 .list => {
                     const Child = listOf(T).?;
-                    if (comptime !whole(Child)) for (it.items) |*each| free(allocator, Child, each);
+                    if (comptime !isPlainCopy(Child)) for (it.items) |*each| free(allocator, Child, each);
                     it.deinit(allocator);
                     it.* = .empty;
                 },
@@ -176,7 +176,7 @@ pub fn Deep(comptime rules: type) type {
                 .list => {
                     const Child = listOf(T).?;
                     var sum: usize = it.capacity * @sizeOf(Child);
-                    if (comptime !whole(Child)) for (it.items) |*each| {
+                    if (comptime !isPlainCopy(Child)) for (it.items) |*each| {
                         sum += size(Child, each);
                     };
                     return sum;

@@ -25,7 +25,7 @@ test "catch up: a long gap is made up in parts, a short one at once" {
     const left = app.catch_up.left;
     try CatchUp.pass(app, 1);
     try testing.expectEqual(left, app.catch_up.left);
-    app.player.goOn();
+    app.player.resumeShow();
     app.catch_up.left = 0.1;
     try CatchUp.pass(app, 0.01);
     try testing.expect(!app.catch_up.runs());

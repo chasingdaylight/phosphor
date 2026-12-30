@@ -29,13 +29,13 @@ pub const Facing = struct {
 };
 
 /// Brightness of the trails themselves, in percent. A guess.
-const usual_trails = 50;
+const default_trails = 50;
 
 pub const defaults: Values = blk: {
     var values: Values = .initFill(.{ 0, 0, 0 });
     values.set(.scale, .{ 1, 1, 1 });
     values.set(.brightness, .{ 100, 0, 0 });
-    values.set(.trails, .{ usual_trails, 0, 0 });
+    values.set(.trails, .{ default_trails, 0, 0 });
     break :blk values;
 };
 
@@ -45,11 +45,11 @@ name: []const u8,
 owner: ?u32 = null,
 values: Values = defaults,
 shape: ?*const Shape = null,
-drawn: ?act.Frame = null,
+draw_frame: ?act.Frame = null,
 /// Brightness was set for this body, so that of the parent does not matter;
 /// otherwise a member takes it from the parent. A guess: shows fade a parent
 /// out and go on with members they then light.
-lit: bool = false,
+own_brightness: bool = false,
 facing: ?Facing = null,
 /// Show time at which a spin was last set. An attitude given later ends the
 /// spin; one given at the same time does not.
@@ -60,10 +60,10 @@ moved_at: f64 = -std.math.inf(f64),
 turn_base: [3]f64 = .{ 0, 0, 0 },
 blink: ?u8 = null,
 /// The number of the shape being read for it.
-awaited: ?u32 = null,
+pending_shape: ?u32 = null,
 builtin: bool = false,
 /// Set for a body of the solar system: the date moves it.
-star: ?Sky.Name = null,
+sky_body: ?Sky.Name = null,
 /// Set for a star of the star table: it stands here and is not drawn.
 fixed: ?vec.Vec = null,
 rendering: act.Rendering = .off,
@@ -71,7 +71,7 @@ trail: ?Trail = null,
 /// The body it went to with `goto object` and moves along with. Needed by
 /// shows that go to the Earth, back away, and let the date run to see the
 /// loops of the planets.
-rides: ?u32 = null,
+attached_to: ?u32 = null,
 /// 3 is sharp, 0 the most defocused. Like brightness, this and the next two
 /// come from the parent until set for the member: shows set them for groups
 /// that have no picture of their own.
@@ -84,7 +84,7 @@ saved: bool = false,
 members: std.ArrayList(u32) = .empty,
 
 /// Shows another shape from now on, whatever is still being read.
-pub fn give(body: *Body, shape: ?*const Shape) void {
+pub fn setShape(body: *Body, shape: ?*const Shape) void {
     body.shape = shape;
-    body.awaited = null;
+    body.pending_shape = null;
 }

@@ -68,7 +68,7 @@ test "console: play lists shows and folders, filters, and goes into folders" {
     try setup.console.press(.enter);
     try testing.expectEqualStrings("play park/main ", setup.console.line.items);
     try setup.console.press(.enter);
-    try testing.expectEqual(@as(usize, 1), setup.player.playing());
+    try testing.expectEqual(@as(usize, 1), setup.player.playingCount());
     try setup.player.advance(2);
     try testing.expectEqualStrings("hello", setup.player.messages.items[0].text);
     try setup.enter("adjust cu");
@@ -150,7 +150,7 @@ test "player: pause holds the show only with an operator; buttons play" {
     try testing.expectEqual(@as(f64, 0), player.stage.now);
     try player.command("continue");
     try player.advance(3);
-    try testing.expectEqual(@as(usize, 0), player.playing());
+    try testing.expectEqual(@as(usize, 0), player.playingCount());
     try player.press(16);
     try testing.expectEqual(@as(u8, 2), player.box.level);
 }
@@ -233,7 +233,7 @@ test "console: cd changes where names start, edit names a file" {
     try console.press(.escape);
     try console.press(.escape);
     try say(&setup, "play main");
-    try testing.expectEqual(@as(usize, 1), setup.player.playing());
+    try testing.expectEqual(@as(usize, 1), setup.player.playingCount());
     try say(&setup, "cd");
     try testing.expectEqualStrings("/dsuser", setup.player.whereLive().directory);
     // Nothing is above the user files or the library.
@@ -265,7 +265,7 @@ test "console: ls lists a folder, and the built-in objects" {
     _ = try answer(&setup, "cd park/rides");
     try testing.expectEqualStrings("wheel.sfa", try answer(&setup, "ls"));
     try testing.expectEqualStrings("there is no folder nowhere", try answer(&setup, "ls nowhere"));
-    setup.library.move(setup.library.root, "", &.{});
+    setup.library.setFolders(setup.library.root, "", &.{});
     const before = console.output.items.len;
     _ = try answer(&setup, "ls ad:");
     try testing.expect(console.output.items.len > before + 5);
@@ -288,12 +288,12 @@ test "console: fade darkens in a second, then stops and resets" {
     try testing.expectApproxEqAbs(@as(f64, 50), observer.values.get(.brightness)[0], 1e-9);
     try player.advance(1.499);
     try testing.expect(observer.values.get(.brightness)[0] < 1);
-    try testing.expect(stage.bodies.items[ship].drawn != null);
-    try testing.expectEqual(@as(usize, 2), player.playing());
+    try testing.expect(stage.bodies.items[ship].draw_frame != null);
+    try testing.expectEqual(@as(usize, 2), player.playingCount());
     try player.advance(1.6);
     try testing.expectEqual(@as(f64, 100), observer.values.get(.brightness)[0]);
-    try testing.expectEqual(null, stage.bodies.items[ship].drawn);
-    try testing.expectEqual(@as(usize, 0), player.playing());
+    try testing.expectEqual(null, stage.bodies.items[ship].draw_frame);
+    try testing.expectEqual(@as(usize, 0), player.playingCount());
     try player.advance(6);
     try testing.expectEqual(@as(f64, 100), stage.bodies.items[ship].values.get(.brightness)[0]);
     const messages = player.messages.items;

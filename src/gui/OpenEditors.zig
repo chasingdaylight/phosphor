@@ -42,7 +42,7 @@ pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: 
     while (index < editors.open.items.len) {
         const editor = editors.open.items[index];
         if (try editor.step(app.player, seconds)) {
-            try app.player.library.changed(editor.document.file);
+            try app.player.library.markEdited(editor.document.file);
             try app.console.appendOutput(.answer, try app.console.arena.allocator().print("Saved {s}; load it again to see it.", .{editor.document.file}));
             app.touched = true;
         }

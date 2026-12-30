@@ -40,9 +40,9 @@ pub fn load(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!?join.Joi
         error.TooShort, error.WrongMagic => return null,
     };
     if (compiled.cues.len == 0) return null;
-    return .{ .script = compiled.script(), .said = if (input.text != null)
+    return .{ .script = compiled.script(), .message = if (input.text != null)
         try arena.print("{s}: the text cannot be read; {s}.sf is used", .{ input.name, input.name })
-    else if (!compiled.whole)
+    else if (!compiled.complete)
         try arena.print("{s}.sf is damaged, and there is no text; {d} place{s} in it could not be read", .{ input.name, compiled.lost, if (compiled.lost == 1) "" else "s" })
     else
         null };

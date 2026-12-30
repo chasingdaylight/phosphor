@@ -13,7 +13,7 @@ const Error = Cursor.Error;
 /// A number of days, or of years if followed by `y` or a longer prefix of
 /// `years`.
 fn days(cursor: *Cursor) Error!f64 {
-    const word = try cursor.take(.number, &.{});
+    const word = try cursor.consume(.number, &.{});
     const digits = std.mem.trimEnd(u8, word, std.ascii.letters);
     const count = value.number(digits) orelse return error.BadValue;
     const unit = word[digits.len..];
@@ -41,7 +41,7 @@ pub fn date(cursor: *Cursor, line: lex.Line) Error!Action {
     if (cursor.accept("now")) return .date_now;
     // Midnight if no time is given.
     if (cursor.accept("today")) return .{ .date_today = if (cursor.atEnd()) 0 else try cursor.angle() };
-    const written = cursor.rest(.number);
+    const written = cursor.remaining(.number);
     if (written.len == 1) {
         if (value.number(written[0])) |jed| return .{ .set = .{ .prop = .date, .value = .{ jed, 0, 0 } } };
     }
