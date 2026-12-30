@@ -1,10 +1,10 @@
 //! Reader for the ASCII model format (`.vla`).
 const std = @import("std");
-const words = @import("../constants/vla.zig");
+const vla_constants = @import("../constants/vla.zig");
 const Model = @import("Model.zig");
 const Scanner = @import("numbers.zig").Scanner;
 
-const Key = words.Key;
+const Key = vla_constants.Key;
 
 /// The code is 0 if the line has none.
 const Raw = struct { code: u8, values: [4]f64, count: u8 };
@@ -35,7 +35,7 @@ pub const Report = struct {
     /// Which of them are unreadable.
     unreadable: std.ArrayList(usize) = .empty,
     /// The text states its coordinate system.
-    says_coordinates: bool = false,
+    has_coordsys: bool = false,
 };
 
 pub const Line = union(enum) { set: []const u8, data: []const u8 };
@@ -107,7 +107,7 @@ pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, rep
     };
     if (report) |to| {
         to.lines = count;
-        to.says_coordinates = header.left != null;
+        to.has_coordsys = header.left != null;
     }
     if (header.left == null) header.left = options.left;
     model.comments = try comments.toOwnedSlice(arena);
@@ -131,26 +131,26 @@ fn setDirective(
     const split = std.mem.findAny(u8, body, " \t") orelse body.len;
     const word = body[0..split];
     const value = std.mem.trim(u8, body[split..], " \t");
-    const key = for (words.keys) |entry| {
+    const key = for (vla_constants.keys) |entry| {
         if (std.ascii.findIgnoreCase(word, entry[0]) != null) break entry[1];
     } else return;
     switch (key) {
-        .intensity => header.full_intensity = has(value, "f") and !has(value, "e"),
+        .intensity => header.full_intensity = containsIgnoreCase(value, "f") and !containsIgnoreCase(value, "e"),
         .parametric => {
-            header.paired = !has(value, "n") and (has(value, "p") or has(value, "s"));
-            header.trails = has(value, "trail");
+            header.paired = !containsIgnoreCase(value, "n") and (containsIgnoreCase(value, "p") or containsIgnoreCase(value, "s"));
+            header.trails = containsIgnoreCase(value, "trail");
         },
-        .coordsys => header.left = has(value, "l"),
+        .coordsys => header.left = containsIgnoreCase(value, "l"),
         .depth_cue => model.depth_cue = switch (if (value.len > 0) value[0] else '0') {
             '1' => 1,
             '2' => 2,
             else => 0,
         },
-        .default_draw => model.frame = if (has(value, "gal"))
+        .default_draw => model.frame = if (containsIgnoreCase(value, "gal"))
             .galactic
-        else if (has(value, "obst"))
+        else if (containsIgnoreCase(value, "obst"))
             .obstinate
-        else if (has(value, "pr"))
+        else if (containsIgnoreCase(value, "pr"))
             .precess
         else
             .stellar,
@@ -158,12 +158,12 @@ fn setDirective(
         .site => model.site = try arena.dupe(u8, value),
         .library_id => model.library_id = try arena.dupe(u8, value),
         .comment => try comments.append(arena, try arena.dupe(u8, value)),
-        .filetype => header.old = has(value, "old"),
-        .content => header.lines = has(value, "line"),
+        .filetype => header.old = containsIgnoreCase(value, "old"),
+        .content => header.lines = containsIgnoreCase(value, "line"),
     }
 }
 
-fn has(haystack: []const u8, needle: []const u8) bool {
+fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {
     return std.ascii.findIgnoreCase(haystack, needle) != null;
 }
 

@@ -11,11 +11,11 @@ const star_fields = @import("star_fields.zig");
 const Error = error{OutOfMemory};
 
 const prefix = "const";
-const moving = "p";
-const together = "88";
+const moving_suffix = "p";
+const all_suffix = "88";
 
 /// Figures that are not constellations, so not in `const88`.
-pub const others = [_][]const u8{ "dip", "ldp", "str", "wtr", "wcr" };
+pub const non_constellations = [_][]const u8{ "dip", "ldp", "str", "wtr", "wcr" };
 
 /// Without their prefix, in the order of the file.
 pub const list = figures: {
@@ -33,7 +33,7 @@ pub const list = figures: {
 pub const names = all: {
     @setEvalBranchQuota(10_000);
     var made: []const []const u8 = &.{};
-    for (list ++ .{together}) |figure| made = made ++ .{ prefix ++ figure, prefix ++ figure ++ moving };
+    for (list ++ .{all_suffix}) |figure| made = made ++ .{ prefix ++ figure, prefix ++ figure ++ moving_suffix };
     break :all made;
 };
 
@@ -72,29 +72,29 @@ pub fn make(gpa: std.mem.Allocator, stars: *const Stars, name: []const u8) Error
 /// All constellations if `figure` is null.
 fn draw(gpa: std.mem.Allocator, stars: *const Stars, figure: ?[]const u8, moves: bool) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     pen.model.parametric = moves;
     var chains: ChainReader = .init;
     while (chains.next()) |chain| {
-        if (if (figure) |one| !std.mem.eql(u8, one, chain.figure) else isOther(chain.figure)) continue;
-        var words = chain.stars;
+        if (if (figure) |one| !std.mem.eql(u8, one, chain.figure) else isNonConstellation(chain.figure)) continue;
+        var star_names = chain.stars;
         var begins = true;
-        while (words.next()) |word| {
+        while (star_names.next()) |star_name| {
             // A star missing in the table breaks the chain.
-            const star = stars.find(word) orelse {
+            const star = stars.find(star_name) orelse {
                 begins = true;
                 continue;
             };
             try if (begins) pen.move(star.place) else pen.draw(star.place);
             begins = false;
-            if (moves) pen.records.items[pen.records.items.len - 1].delta = .{ .pos = star_fields.drifted(star), .brightness = 0 };
+            if (moves) pen.records.items[pen.records.items.len - 1].delta = .{ .pos = star_fields.driftOffset(star), .brightness = 0 };
         }
     }
     return pen.finish();
 }
 
-fn isOther(figure: []const u8) bool {
-    return for (others) |it| {
+fn isNonConstellation(figure: []const u8) bool {
+    return for (non_constellations) |it| {
         if (std.mem.eql(u8, it, figure)) break true;
     } else false;
 }

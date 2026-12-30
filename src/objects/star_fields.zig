@@ -2,9 +2,9 @@
 //! for places far from here. The real stars are from `sky/Stars.zig`, which
 //! names their sources.
 const std = @import("std");
-const kinds = @import("../constants/star_fields.zig");
-const brightness = @import("../constants/stars.zig");
-const counts = @import("../constants/star_counts.zig");
+const star_fields_constants = @import("../constants/star_fields.zig");
+const stars_constants = @import("../constants/stars.zig");
+const star_counts = @import("../constants/star_counts.zig");
 const Model = @import("../model/Model.zig");
 const depth = @import("../render/depth.zig");
 const vec = @import("../render/vec.zig");
@@ -18,8 +18,8 @@ const Error = error{OutOfMemory};
 /// `full`, and linear between.
 pub const Field = struct {
     faintest: f64 = std.math.inf(f64),
-    dark: f64 = brightness.darkest,
-    full: f64 = brightness.brightest,
+    dark: f64 = stars_constants.darkest,
+    full: f64 = stars_constants.brightest,
     /// The stars get brighter as one comes near. From the Sun they look the
     /// same as the others.
     in_space: bool = false,
@@ -31,7 +31,7 @@ pub const Field = struct {
 
 pub fn field(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     for (stars.list) |star| {
         if (star.magnitude > it.faintest) continue;
         const level = it.level(star.magnitude);
@@ -46,8 +46,8 @@ pub fn field(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Model
 const cue = 2;
 
 /// How far a star goes while the parameter goes to 1.
-pub fn drifted(star: *const Stars.Star) vec.Vec {
-    return vec.scale(star.velocity, kinds.moving.millennia);
+pub fn driftOffset(star: *const Stars.Star) vec.Vec {
+    return vec.scale(star.velocity, star_fields_constants.moving.millennia);
 }
 
 /// The parameter moves the stars a million years on.
@@ -62,22 +62,22 @@ pub fn trails(gpa: std.mem.Allocator, stars: *const Stars, it: Field) Error!Mode
 
 fn drift(gpa: std.mem.Allocator, stars: *const Stars, it: Field, lines: bool) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const sorted = try gpa.dupe(Stars.Star, stars.list);
     defer gpa.free(sorted);
     std.mem.sort(Stars.Star, sorted, {}, brighter);
-    for (sorted[0..@min(sorted.len, kinds.moving.count)]) |star| {
-        const way = drifted(&star);
+    for (sorted[0..@min(sorted.len, star_fields_constants.moving.count)]) |star| {
+        const offset = driftOffset(&star);
         pen.brightness = it.level(star.magnitude);
         if (lines) {
-            try pen.growing(star.place, vec.add(star.place, way));
+            try pen.growing(star.place, vec.add(star.place, offset));
             // Dark where it began.
             pen.records.items[pen.records.items.len - 2].point.brightness = 0;
             continue;
         }
         pen.model.parametric = true;
         try pen.dot(star.place);
-        pen.records.items[pen.records.items.len - 1].delta = .{ .pos = way, .brightness = 0 };
+        pen.records.items[pen.records.items.len - 1].delta = .{ .pos = offset, .brightness = 0 };
     }
     return pen.finish();
 }
@@ -86,21 +86,21 @@ fn brighter(_: void, a: Stars.Star, b: Stars.Star) bool {
     return a.magnitude < b.magnitude;
 }
 
-pub const Chance = struct { seed: u64, dots: u32, full: f64 = brightness.brightest };
+pub const RandomField = struct { seed: u64, dots: u32, full: f64 = stars_constants.brightest };
 
 /// Random stars around the origin, with the ratio of faint to bright ones of
 /// the real sky.
-pub fn random(gpa: std.mem.Allocator, it: Chance) Error!Model {
+pub fn random(gpa: std.mem.Allocator, it: RandomField) Error!Model {
     const levels: Field = .{ .full = it.full };
-    var source: std.Random.DefaultPrng = .init(it.seed);
-    const chance = source.random();
+    var prng: std.Random.DefaultPrng = .init(it.seed);
+    const rng = prng.random();
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     for (0..it.dots) |_| {
-        const distance = kinds.random_radius * std.math.cbrt(@max(chance.float(f64), 1e-3));
-        const magnitude = kinds.random_faintest + std.math.log10(1 - chance.float(f64)) / counts.growth;
+        const distance = star_fields_constants.random_radius * std.math.cbrt(@max(rng.float(f64), 1e-3));
+        const magnitude = star_fields_constants.random_faintest + std.math.log10(1 - rng.float(f64)) / star_counts.growth;
         pen.brightness = levels.level(magnitude);
-        try pen.dot(vec.scale(galaxies.anyWay(chance), distance));
+        try pen.dot(vec.scale(galaxies.randomDirection(rng), distance));
     }
     return pen.finish();
 }

@@ -44,14 +44,14 @@ pub const Tally = struct {
                 var model = it;
                 model.deinit();
             }
-            if (joined.said) |words| try tally.tell(name, words);
+            if (joined.message) |words| try tally.tell(name, words);
         } else {
             const joined = try lists.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);
             if (joined.animation) |it| {
                 var animation = it;
                 animation.deinit();
             }
-            if (joined.said) |words| try tally.tell(name, words);
+            if (joined.message) |words| try tally.tell(name, words);
         }
     }
 

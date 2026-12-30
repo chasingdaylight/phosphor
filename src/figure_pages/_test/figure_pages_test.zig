@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const tunable = @import("../../constants/figure_pages.zig");
+const figure_pages_constants = @import("../../constants/figure_pages.zig");
 const figures = @import("../../objects/figures.zig");
 const html = @import("../html.zig");
 const json = @import("../json.zig");
@@ -47,13 +47,13 @@ test "figure pages: code and addresses of a Markdown line" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var text: std.Io.Writer.Allocating = .init(arena.allocator());
-    try html.line(&text.writer, "`a.csv` is from <https://example.org/?a=1&b=2>, if x < y & \"so\".");
+    try html.writeMarkdownLine(&text.writer, "`a.csv` is from <https://example.org/?a=1&b=2>, if x < y & \"so\".");
     try testing.expectEqualStrings("<code>a.csv</code> is from <a href=\"https://example.org/?a=1&amp;b=2\">https://example.org/?a=1&amp;b=2</a>, if x &lt; y &amp; \"so\".", text.written());
 }
 
 test "figure pages: the asterisms are those of the standard objects" {
-    try testing.expectEqual(figures.others.len, tunable.asterisms.len);
-    for (figures.others, tunable.asterisms) |key, asterism| try testing.expectEqualStrings(key, asterism.key);
+    try testing.expectEqual(figures.non_constellations.len, figure_pages_constants.asterisms.len);
+    for (figures.non_constellations, figure_pages_constants.asterisms) |key, asterism| try testing.expectEqualStrings(key, asterism.key);
 }
 
 test "figure pages: 88 regions, and the brightest stars of each are labeled" {
@@ -69,7 +69,7 @@ test "figure pages: 88 regions, and the brightest stars of each are labeled" {
     const labeled = try regions.labels(arena.allocator(), &stars, borders, &.{.{ .name = "pair", .stars = &.{ 2061, 1713 } }});
     try testing.expectEqual(89, labeled.len);
     for (labeled) |it| {
-        try testing.expect(it.stars.len >= tunable.least_labels or std.mem.eql(u8, it.name, "pair"));
+        try testing.expect(it.stars.len >= figure_pages_constants.least_labels or std.mem.eql(u8, it.name, "pair"));
         const first = if (std.mem.eql(u8, it.name, "cma")) "sirius" else if (std.mem.eql(u8, it.name, "pair")) "rigel" else continue;
         try testing.expectEqual(stars.find(first).?, it.stars[0]);
     }
@@ -84,6 +84,6 @@ test "figure pages: a set of places becomes lines between the stars there" {
     const text = try arena.allocator().print(
         \\{{"features":[{{"id":"Ori","geometry":{{"coordinates":[[[{d},{d}],[{d},{d}],[{d},{d}]]]}}}}]}}
     , .{ rigel.ra - 360.01, rigel.dec, betelgeuse.ra, betelgeuse.dec + 0.01, rigel.ra, rigel.dec });
-    const lines = try sets.tidy(arena.allocator(), &stars, try outside.iauOf(arena.allocator(), &stars, text), false);
+    const lines = try sets.linesOfChains(arena.allocator(), &stars, try outside.iauOf(arena.allocator(), &stars, text), false);
     try testing.expectEqualSlices(sets.Line, &.{.{ rigel.hr, betelgeuse.hr }}, lines.get("ori").?);
 }

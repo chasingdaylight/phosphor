@@ -2,7 +2,7 @@
 //! nobody gets nearer to them. The places and distances of the marks and
 //! labels are as on the Digistar; the letters are of the same font.
 const std = @import("std");
-const constants = @import("../constants/grids.zig");
+const grids_constants = @import("../constants/grids.zig");
 const physical = @import("../constants/physical.zig");
 const sun = @import("../constants/sun.zig");
 const Model = @import("../model/Model.zig");
@@ -14,9 +14,9 @@ const Pen = @import("Pen.zig");
 
 const Error = error{OutOfMemory};
 const radians = std.math.degreesToRadians;
-const distance = constants.distance;
-const tick = constants.tick;
-const letter = constants.letter;
+const distance = grids_constants.distance;
+const tick = grids_constants.tick;
+const letter = grids_constants.letter;
 
 /// A grid of longitude and latitude, seen from inside, in degrees. `to_sky`
 /// turns it to its place in the sky.
@@ -24,7 +24,7 @@ const Grid = struct {
     pen: *Pen,
     to_sky: mat.Mat = mat.identity,
     distance: f64 = distance.lines,
-    letters: f64 = distance.letters,
+    letter_distance: f64 = distance.letters,
     letter_width: f64 = letter.width,
 
     fn at(grid: Grid, longitude: f64, latitude: f64) vec.Vec {
@@ -60,11 +60,11 @@ const Grid = struct {
     /// Upright for a viewer with the grid north up, where longitudes grow to the
     /// left.
     fn label(grid: Grid, text: []const u8, longitude: f64, latitude: f64) Error!void {
-        const center = vec.scale(grid.at(longitude, latitude), grid.letters / grid.distance);
+        const center = vec.scale(grid.at(longitude, latitude), grid.letter_distance / grid.distance);
         const angle = radians(longitude);
         const right = mat.apply(grid.to_sky, .{ @sin(angle), -@cos(angle), 0 });
         const up = mat.apply(grid.to_sky, .{ -@sin(radians(latitude)) * @cos(angle), -@sin(radians(latitude)) * @sin(angle), @cos(radians(latitude)) });
-        try grid.pen.write(text, center, vec.scale(right, grid.letters * radians(grid.letter_width)), vec.scale(up, grid.letters * radians(letter.height)));
+        try grid.pen.write(text, center, vec.scale(right, grid.letter_distance * radians(grid.letter_width)), vec.scale(up, grid.letter_distance * radians(letter.height)));
     }
 
     fn number(grid: Grid, comptime form: []const u8, value: i64, longitude: f64, latitude: f64) Error!void {
@@ -78,7 +78,7 @@ const Grid = struct {
 /// declinations, without a sign.
 pub fn celestial(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const grid: Grid = .{ .pen = &pen };
     // From a line to the first letter of its label.
     const gap = 0.9;
@@ -109,7 +109,7 @@ pub fn celestial(gpa: std.mem.Allocator) Error!Model {
 /// the theater, where +y is up and -z is south.
 pub fn meridian(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     try pen.circle(.{ 0, 0, 0 }, .{ 0, 0, distance.lines }, .{ 0, distance.lines, 0 }, 120);
     for (0..120) |i| {
         const angle = radians(3 * @as(f64, @floatFromInt(i)));
@@ -126,7 +126,7 @@ pub fn meridian(gpa: std.mem.Allocator) Error!Model {
 /// turned until that half is the upper one.
 pub fn cardinal(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const aside = radians(2.7);
     for ([_]struct { []const u8, [2]f64, f64 }{
         .{ "N", .{ 0, 1 }, 9 }, .{ "S", .{ 0, -1 }, 9 }, .{ "E", .{ -1, 0 }, 9.9 }, .{ "W", .{ 1, 0 }, 9.9 },
@@ -167,24 +167,24 @@ const months = names: {
 };
 
 /// Where the Sun is on the ecliptic, in degrees, as many days after J2000.
-fn sunAt(days: f64) f64 {
+fn sunLongitude(days: f64) f64 {
     const anomaly = radians(sun.anomaly + sun.anomaly_per_day * days);
     return sun.mean_longitude + sun.mean_longitude_per_day * days + sun.center[0] * @sin(anomaly) + sun.center[1] * @sin(2 * anomaly);
 }
 
 /// The yearly path of the Sun: a mark for each day, a longer one at the start
 /// of a month, and the names of the months. The marks alone show the line.
-pub fn sunsWay(gpa: std.mem.Allocator) Error!Model {
+pub fn eclipticPath(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const grid: Grid = .{ .pen = &pen, .to_sky = fromEcliptic(), .letter_width = letter.wide };
     var day: f64 = 0;
     for (&months, physical.days_in_month) |*month, days| {
         const count: f64 = @floatFromInt(days);
         for (0..days) |i| {
-            try grid.tickAcrossParallel(sunAt(day + @as(f64, @floatFromInt(i))), 0, if (i == 0) tick.large else tick.day);
+            try grid.tickAcrossParallel(sunLongitude(day + @as(f64, @floatFromInt(i))), 0, if (i == 0) tick.large else tick.day);
         }
-        try grid.label(month, sunAt(day + count / 2), letter.month_off);
+        try grid.label(month, sunLongitude(day + count / 2), letter.month_off);
         day += count;
     }
     return pen.finish();
@@ -194,10 +194,10 @@ pub fn sunsWay(gpa: std.mem.Allocator) Error!Model {
 /// a number every 30. The marks alone show the line.
 pub fn galacticEquator(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const pole = vec.direction(radians(physical.galaxy.pole_ra), radians(physical.galaxy.pole_dec));
     const center = vec.direction(radians(physical.galaxy.center_ra), radians(physical.galaxy.center_dec));
-    const grid: Grid = .{ .pen = &pen, .to_sky = mat.transpose(.{ center, vec.cross(pole, center), pole }), .distance = distance.galaxy, .letters = distance.galaxy };
+    const grid: Grid = .{ .pen = &pen, .to_sky = mat.transpose(.{ center, vec.cross(pole, center), pole }), .distance = distance.galaxy, .letter_distance = distance.galaxy };
     for (0..360) |i| {
         const longitude: f64 = @floatFromInt(i);
         try grid.tickAcrossParallel(longitude, 0, if (i % 30 == 0) tick.large else tick.small);
@@ -210,7 +210,7 @@ pub fn galacticEquator(gpa: std.mem.Allocator) Error!Model {
 /// before and after 2000: 0, 5000, and 10000.
 pub fn precessionCircles(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const grid: Grid = .{ .pen = &pen, .to_sky = fromEcliptic(), .letter_width = letter.wide };
     const latitude = 90 - std.math.radiansToDegrees(physical.obliquity);
     for ([_]f64{ 1, -1 }) |side| {

@@ -1,6 +1,6 @@
 //! Reader for the compiled model format (`.vl`).
 const std = @import("std");
-const codes = @import("../constants/compiled_model.zig");
+const compiled_model = @import("../constants/compiled_model.zig");
 const Model = @import("Model.zig");
 const header = @import("header.zig");
 const depth = @import("../render/depth.zig");
@@ -50,10 +50,10 @@ pub const Counts = struct {
     /// Reads the counts from the file header or that of a packed frame.
     pub fn read(bytes: []const u8) error{NegativeCount}!Counts {
         return .{
-            .dots = try header.count(bytes, codes.at.dots),
-            .parametric_dots = try header.count(bytes, codes.at.parametric_dots),
-            .lines = try header.count(bytes, codes.at.lines),
-            .parametric_lines = try header.count(bytes, codes.at.parametric_lines),
+            .dots = try header.count(bytes, compiled_model.at.dots),
+            .parametric_dots = try header.count(bytes, compiled_model.at.parametric_dots),
+            .lines = try header.count(bytes, compiled_model.at.lines),
+            .parametric_lines = try header.count(bytes, compiled_model.at.parametric_lines),
         };
     }
 
@@ -63,22 +63,22 @@ pub const Counts = struct {
 
     /// The size of the records; null if over `limit` bytes.
     pub fn byteSize(counts: Counts, limit: usize) ?usize {
-        if (counts.total() > limit / codes.record_size.dot) return null;
-        const bytes = codes.record_size.dot * counts.dots + codes.record_size.parametric_dot * counts.parametric_dots +
-            codes.record_size.line * counts.lines + codes.record_size.parametric_line * counts.parametric_lines;
+        if (counts.total() > limit / compiled_model.record_size.dot) return null;
+        const bytes = compiled_model.record_size.dot * counts.dots + compiled_model.record_size.parametric_dot * counts.parametric_dots +
+            compiled_model.record_size.line * counts.lines + compiled_model.record_size.parametric_line * counts.parametric_lines;
         return if (bytes > limit) null else bytes;
     }
 };
 
 /// The model settings in the header.
 pub fn readSettings(model: *Model, bytes: []const u8) void {
-    model.parametric = header.word(bytes, codes.at.parametric) != 0;
-    model.depth_cue = switch (header.word(bytes, codes.at.depth_cue)) {
+    model.parametric = header.word(bytes, compiled_model.at.parametric) != 0;
+    model.depth_cue = switch (header.word(bytes, compiled_model.at.depth_cue)) {
         1 => 1,
         2 => 2,
         else => 0,
     };
-    model.frame = if (std.enums.fromInt(codes.Frame, header.word(bytes, codes.at.frame))) |frame| switch (frame) {
+    model.frame = if (std.enums.fromInt(compiled_model.Frame, header.word(bytes, compiled_model.at.frame))) |frame| switch (frame) {
         .stellar => .stellar,
         .galactic => .galactic,
         .precess => .precess,
@@ -106,9 +106,9 @@ pub fn readRecords(
     }
     for (0..counts.lines + counts.parametric_lines) |i| {
         const kind: Model.Kind = switch (reader.word()) {
-            codes.kind.dot[0], codes.kind.dot[1] => .dot,
-            codes.kind.draw[0], codes.kind.draw[1] => .draw,
-            codes.kind.move[0], codes.kind.move[1] => .move,
+            compiled_model.kind.dot[0], compiled_model.kind.dot[1] => .dot,
+            compiled_model.kind.draw[0], compiled_model.kind.draw[1] => .draw,
+            compiled_model.kind.move[0], compiled_model.kind.move[1] => .move,
             else => return error.UnknownTypeCode,
         };
         records[next] = .{ .kind = kind, .point = reader.point() };
@@ -127,8 +127,8 @@ pub fn decodeDepth(model: *Model) void {
 /// Parses the bytes of a `.vl` file.
 pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Model {
     if (bytes.len > 0 and bytes[0] != 0) return error.IsText;
-    if (bytes.len < codes.header_size) return error.TooShort;
-    if (header.word(bytes, codes.at.magic) != codes.magic.model) return error.WrongMagic;
+    if (bytes.len < compiled_model.header_size) return error.TooShort;
+    if (header.word(bytes, compiled_model.at.magic) != compiled_model.magic.model) return error.WrongMagic;
     const data = try header.dataOffset(bytes);
     const counts: Counts = try .read(bytes);
     const size = counts.byteSize(bytes.len) orelse return error.SizeMismatch;
@@ -138,11 +138,11 @@ pub fn parse(gpa: std.mem.Allocator, bytes: []const u8) Error!Model {
     errdefer model.deinit();
     const arena = model.arena.allocator();
     readSettings(&model, bytes);
-    model.author = try header.string(arena, bytes, codes.at.author, data);
-    model.site = try header.string(arena, bytes, codes.at.site, data);
-    model.library_id = try header.string(arena, bytes, codes.at.library_id, data);
+    model.author = try header.string(arena, bytes, compiled_model.at.author, data);
+    model.site = try header.string(arena, bytes, compiled_model.at.site, data);
+    model.library_id = try header.string(arena, bytes, compiled_model.at.library_id, data);
     var comments: std.ArrayList([]const u8) = .empty;
-    var comment_lines = std.mem.splitScalar(u8, try header.string(arena, bytes, codes.at.comments, data), '\n');
+    var comment_lines = std.mem.splitScalar(u8, try header.string(arena, bytes, compiled_model.at.comments, data), '\n');
     while (comment_lines.next()) |line| {
         const comment = std.mem.trim(u8, line, " \r");
         if (comment.len > 0) try comments.append(arena, comment);

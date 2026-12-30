@@ -1,7 +1,7 @@
 //! The sets of figures that are not in the repository: those of the IAU and
 //! of Stellarium, which the editor shows beside the built-in ones.
 const std = @import("std");
-const tunable = @import("../constants/figure_pages.zig");
+const figure_pages_constants = @import("../constants/figure_pages.zig");
 const Csv = @import("../sky/Csv.zig");
 const Cache = @import("Cache.zig");
 const sets = @import("sets.zig");
@@ -10,12 +10,12 @@ const StarTable = @import("StarTable.zig");
 const Star = StarTable.Star;
 
 /// Wikidata answers with a table.
-const as_table = [_]std.http.Header{.{ .name = "Accept", .value = "text/csv, */*" }};
+const csv_accept_headers = [_]std.http.Header{.{ .name = "Accept", .value = "text/csv, */*" }};
 
 /// The figures of the IAU and Sky & Telescope, as traced by O. Frohn. Each
 /// corner is a place, for which the table must have a star.
 pub fn iau(arena: std.mem.Allocator, stars: *const StarTable, cache: Cache) !sets.Chains {
-    return iauOf(arena, stars, try cache.text(arena, tunable.cache.iau_lines, tunable.iau_lines, &.{}));
+    return iauOf(arena, stars, try cache.text(arena, figure_pages_constants.cache.iau_lines, figure_pages_constants.iau_lines, &.{}));
 }
 
 pub fn iauOf(arena: std.mem.Allocator, stars: *const StarTable, text: []const u8) !sets.Chains {
@@ -51,7 +51,7 @@ pub fn iauOf(arena: std.mem.Allocator, stars: *const StarTable, text: []const u8
 pub fn stellarium(arena: std.mem.Allocator, stars: *const StarTable, cache: Cache) !sets.Chains {
     var rows: std.ArrayList([]const []const u8) = .empty;
     var wanted: std.ArrayList([]const u8) = .empty;
-    var lines = std.mem.tokenizeAny(u8, try cache.text(arena, tunable.cache.stellarium_lines, tunable.stellarium_lines, &.{}), "\r\n");
+    var lines = std.mem.tokenizeAny(u8, try cache.text(arena, figure_pages_constants.cache.stellarium_lines, figure_pages_constants.stellarium_lines, &.{}), "\r\n");
     while (lines.next()) |line| {
         var words: std.ArrayList([]const u8) = .empty;
         var each = std.mem.tokenizeAny(u8, line, " \t");
@@ -61,19 +61,19 @@ pub fn stellarium(arena: std.mem.Allocator, stars: *const StarTable, cache: Cach
         try rows.append(arena, words.items);
         for (words.items[2..]) |hip| {
             _ = std.fmt.parseInt(u32, hip, 10) catch return error.BadHipparcosNumber;
-            if (!among(wanted.items, hip)) try wanted.append(arena, hip);
+            if (!containsString(wanted.items, hip)) try wanted.append(arena, hip);
         }
     }
     std.mem.sort([]const u8, wanted.items, {}, lowerNumber);
 
     var by_hip: std.StringHashMapUnmanaged(u32) = .empty;
-    var question: usize = 0;
-    while (question * tunable.stars_at_once < wanted.items.len) : (question += 1) {
-        const first = question * tunable.stars_at_once;
-        const some = wanted.items[first..@min(first + tunable.stars_at_once, wanted.items.len)];
-        var csv: Csv = .init(try answered(arena, cache, question, some));
+    var batch: usize = 0;
+    while (batch * figure_pages_constants.stars_at_once < wanted.items.len) : (batch += 1) {
+        const first = batch * figure_pages_constants.stars_at_once;
+        const batch_numbers = wanted.items[first..@min(first + figure_pages_constants.stars_at_once, wanted.items.len)];
+        var csv: Csv = .init(try fetchWikidataRows(arena, cache, batch, batch_numbers));
         while (csv.next()) {
-            const star = try numbered(stars, &csv) orelse continue;
+            const star = try starOfRow(stars, &csv) orelse continue;
             var words = std.mem.tokenizeAny(u8, csv.text("hip"), " \t");
             _ = words.next();
             const entry = try by_hip.getOrPut(arena, words.next() orelse return error.BadAnswer);
@@ -97,7 +97,7 @@ pub fn stellarium(arena: std.mem.Allocator, stars: *const StarTable, cache: Cach
     return chains;
 }
 
-fn among(list: []const []const u8, word: []const u8) bool {
+fn containsString(list: []const []const u8, word: []const u8) bool {
     return for (list) |it| {
         if (std.mem.eql(u8, it, word)) break true;
     } else false;
@@ -108,22 +108,22 @@ fn lowerNumber(_: void, a: []const u8, b: []const u8) bool {
 }
 
 /// What Wikidata says of these Hipparcos numbers, as a table.
-fn answered(arena: std.mem.Allocator, cache: Cache, question: usize, some: []const []const u8) ![]const u8 {
+fn fetchWikidataRows(arena: std.mem.Allocator, cache: Cache, batch: usize, batch_numbers: []const []const u8) ![]const u8 {
     var list: std.ArrayList(u8) = .empty;
-    for (some, 0..) |hip, i| try list.print(arena, "{s}\"HIP {s}\"", .{ if (i > 0) " " else "", hip });
+    for (batch_numbers, 0..) |hip, i| try list.print(arena, "{s}\"HIP {s}\"", .{ if (i > 0) " " else "", hip });
     var address: std.Io.Writer.Allocating = .init(arena);
-    try address.writer.writeAll(tunable.wikidata ++ "?query=");
-    try std.Uri.Component.percentEncode(&address.writer, try arena.print(tunable.hipparcos_question, .{list.items}), isPlain);
-    return cache.text(arena, try arena.print(tunable.cache.hipparcos, .{question}), address.written(), &as_table);
+    try address.writer.writeAll(figure_pages_constants.wikidata ++ "?query=");
+    try std.Uri.Component.percentEncode(&address.writer, try arena.print(figure_pages_constants.hipparcos_question, .{list.items}), isUnreserved);
+    return cache.text(arena, try arena.print(figure_pages_constants.cache.hipparcos, .{batch}), address.written(), &csv_accept_headers);
 }
 
-fn isPlain(byte: u8) bool {
+fn isUnreserved(byte: u8) bool {
     return std.ascii.isAlphanumeric(byte) or byte == '-' or byte == '.' or byte == '_' or byte == '~';
 }
 
 /// The star of a row of an answer: by its HR number, its HD number, or its
 /// place.
-fn numbered(stars: *const StarTable, csv: *const Csv) error{BadAnswer}!?*const Star {
+fn starOfRow(stars: *const StarTable, csv: *const Csv) error{BadAnswer}!?*const Star {
     inline for (.{ "hr", "hd" }, .{ &stars.by_hr, &stars.by_hd }) |column, those| {
         if (numberOf(csv.text(column))) |number| {
             if (those.get(number)) |star| return star;

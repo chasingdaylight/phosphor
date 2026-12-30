@@ -15,12 +15,12 @@ model: Model,
 records: std.ArrayList(Model.Record) = .empty,
 brightness: f32 = 1,
 
-/// End with `finish`, or with `drop` after an error.
+/// End with `finish`, or with `deinit` after an error.
 pub fn init(gpa: std.mem.Allocator) Pen {
     return .{ .model = .init(gpa) };
 }
 
-pub fn drop(pen: *Pen) void {
+pub fn deinit(pen: *Pen) void {
     pen.model.deinit();
 }
 

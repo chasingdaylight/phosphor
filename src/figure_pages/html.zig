@@ -15,14 +15,14 @@ pub fn escape(writer: *std.Io.Writer, text: []const u8, quotes: bool) std.Io.Wri
 
 /// A line of Markdown: its marks for code become elements, and so do the
 /// addresses in angle brackets.
-pub fn line(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
+pub fn writeMarkdownLine(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
     var rest = text;
     while (rest.len > 0) {
         if (rest[0] == '`') {
             if (std.mem.findScalarPos(u8, rest, 1, '`')) |end| {
                 if (end > 1) {
                     try writer.writeAll("<code>");
-                    try plain(writer, rest[1..end]);
+                    try writeLinkedText(writer, rest[1..end]);
                     try writer.writeAll("</code>");
                     rest = rest[end + 1 ..];
                     continue;
@@ -30,13 +30,13 @@ pub fn line(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
             }
         }
         const next = std.mem.findScalarPos(u8, rest, 1, '`') orelse rest.len;
-        try plain(writer, rest[0..next]);
+        try writeLinkedText(writer, rest[0..next]);
         rest = rest[next..];
     }
 }
 
 /// Text outside code marks, or between them.
-fn plain(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
+fn writeLinkedText(writer: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
     var rest = text;
     while (std.mem.findScalar(u8, rest, '<')) |open| {
         const address = addressAt(rest[open + 1 ..]) orelse {

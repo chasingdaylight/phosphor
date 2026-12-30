@@ -1,7 +1,7 @@
 //! Galaxies in dots, about a meter in size, to be scaled. The dots are random
 //! but always the same, in the shapes of `../constants/galaxies.zig`.
 const std = @import("std");
-const shapes = @import("../constants/galaxies.zig");
+const galaxies_constants = @import("../constants/galaxies.zig");
 const Model = @import("../model/Model.zig");
 const vec = @import("../render/vec.zig");
 const Pen = @import("Pen.zig");
@@ -65,22 +65,22 @@ pub const Spiral = struct {
 };
 
 pub fn spiral(gpa: std.mem.Allocator) Error!Model {
-    return make(gpa, shapes.spiral);
+    return make(gpa, galaxies_constants.spiral);
 }
 
 pub fn barred(gpa: std.mem.Allocator) Error!Model {
-    return make(gpa, shapes.barred);
+    return make(gpa, galaxies_constants.barred);
 }
 
 pub fn milkyWay(gpa: std.mem.Allocator) Error!Model {
-    return make(gpa, shapes.milky_way);
+    return make(gpa, galaxies_constants.milky_way);
 }
 
 fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
-    var source: std.Random.DefaultPrng = .init(it.seed);
-    const random = source.random();
+    var prng: std.Random.DefaultPrng = .init(it.seed);
+    const random = prng.random();
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const heading = std.math.tau * it.heading;
     const bar_heading = std.math.tau * it.bar_heading;
     for (0..it.dots) |_| {
@@ -102,12 +102,12 @@ fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
             const count: f64 = @floatFromInt(it.arm_count);
             // A logarithmic spiral, looser toward the outside.
             const radius = it.arm_start * std.math.pow(f64, it.radius / it.arm_start, t);
-            const angle = heading + std.math.tau * (arm / count + it.turns * t) + (it.arm_width + it.arm_widening * t) * near(random);
-            const spread = radius * (1 + it.arm_spread * near(random));
+            const angle = heading + std.math.tau * (arm / count + it.turns * t) + (it.arm_width + it.arm_widening * t) * truncatedNormal(random);
+            const spread = radius * (1 + it.arm_spread * truncatedNormal(random));
             try pen.dot(vec.scale(it.place(spread * @cos(angle), spread * @sin(angle), off), meter));
             continue;
         }
-        const radius = @min(it.radius, -shapes.disk_fall * it.radius * @log(1 - random.float(f64)));
+        const radius = @min(it.radius, -galaxies_constants.disk_fall * it.radius * @log(1 - random.float(f64)));
         const angle = std.math.tau * random.float(f64);
         try pen.dot(vec.scale(it.place(radius * @cos(angle), radius * @sin(angle), off), meter));
     }
@@ -115,17 +115,17 @@ fn make(gpa: std.mem.Allocator, it: Spiral) Error!Model {
 }
 
 pub fn elliptical(gpa: std.mem.Allocator) Error!Model {
-    const it = shapes.elliptical;
-    var source: std.Random.DefaultPrng = .init(it.seed);
-    const random = source.random();
+    const it = galaxies_constants.elliptical;
+    var prng: std.Random.DefaultPrng = .init(it.seed);
+    const random = prng.random();
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     for (0..it.dots) |_| {
         pen.brightness = it.dimmest + (1 - it.dimmest) * random.float(f32);
         // Dense in the middle, thin at the edge.
         const radius = std.math.pow(f64, random.float(f64), it.density);
-        const way = anyWay(random);
-        try pen.dot(.{ meter * radius * it.axes[0] * way[0], meter * radius * it.axes[1] * way[1], meter * radius * it.axes[2] * way[2] });
+        const direction = randomDirection(random);
+        try pen.dot(.{ meter * radius * it.axes[0] * direction[0], meter * radius * it.axes[1] * direction[1], meter * radius * it.axes[2] * direction[2] });
     }
     return pen.finish();
 }
@@ -133,20 +133,20 @@ pub fn elliptical(gpa: std.mem.Allocator) Error!Model {
 pub const Knot = struct { dots: u32, center: vec.Vec, size: vec.Vec };
 
 pub fn irregular(gpa: std.mem.Allocator) Error!Model {
-    var source: std.Random.DefaultPrng = .init(shapes.irregular_seed);
-    const random = source.random();
+    var prng: std.Random.DefaultPrng = .init(galaxies_constants.irregular_seed);
+    const random = prng.random();
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
-    for (shapes.irregular) |knot| for (0..knot.dots) |_| {
+    errdefer pen.deinit();
+    for (galaxies_constants.irregular) |knot| for (0..knot.dots) |_| {
         var place: vec.Vec = undefined;
-        for (&place, knot.center, knot.size) |*part, middle, size| part.* = meter * (middle + size * near(random));
+        for (&place, knot.center, knot.size) |*part, middle, size| part.* = meter * (middle + size * truncatedNormal(random));
         try pen.dot(place);
     };
     return pen.finish();
 }
 
 /// A bell curve, but never far off.
-fn near(random: std.Random) f64 {
+fn truncatedNormal(random: std.Random) f64 {
     while (true) {
         const off = random.floatNorm(f64);
         if (@abs(off) < 2.5) return off;
@@ -154,7 +154,7 @@ fn near(random: std.Random) f64 {
 }
 
 /// A unit vector, all directions equally likely.
-pub fn anyWay(random: std.Random) vec.Vec {
+pub fn randomDirection(random: std.Random) vec.Vec {
     const height = 2 * random.float(f64) - 1;
     return vec.direction(std.math.tau * random.float(f64), std.math.asin(height));
 }

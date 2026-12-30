@@ -15,7 +15,7 @@ pub const Value = union(enum) {
 };
 
 /// Every whole number below this is one that a number of the script can be.
-const whole_below = 1 << 53;
+const safe_integer_limit = 1 << 53;
 
 /// A list being made.
 pub const List = std.ArrayList(Value);
@@ -54,7 +54,7 @@ pub fn write(arena: std.mem.Allocator, writer: *std.Io.Writer, value: Value) Err
 /// A whole number has no point; others have the fewest digits that give the
 /// same number, never with an exponent.
 fn writeNumber(writer: *std.Io.Writer, number: f64) std.Io.Writer.Error!void {
-    if (@trunc(number) == number and @abs(number) < whole_below) {
+    if (@trunc(number) == number and @abs(number) < safe_integer_limit) {
         const rounded: i64 = @intFromFloat(number);
         return writer.print("{d}", .{rounded});
     }
@@ -63,9 +63,9 @@ fn writeNumber(writer: *std.Io.Writer, number: f64) std.Io.Writer.Error!void {
 
 /// A less-than sign is written by its number: in a script, it could begin
 /// the end of the script.
-fn writeText(writer: *std.Io.Writer, words: []const u8) std.Io.Writer.Error!void {
+fn writeText(writer: *std.Io.Writer, string: []const u8) std.Io.Writer.Error!void {
     try writer.writeByte('"');
-    for (words) |byte| switch (byte) {
+    for (string) |byte| switch (byte) {
         '"' => try writer.writeAll("\\\""),
         '\\' => try writer.writeAll("\\\\"),
         '\n' => try writer.writeAll("\\n"),
@@ -120,8 +120,8 @@ pub fn constants(arena: std.mem.Allocator, writer: *std.Io.Writer, values: []con
     }
 }
 
-pub fn text(words: []const u8) Value {
-    return .{ .text = words };
+pub fn text(string: []const u8) Value {
+    return .{ .text = string };
 }
 
 pub fn whole(number: u32) Value {

@@ -21,7 +21,7 @@ pub const Disk = struct {
 
 pub fn make(gpa: std.mem.Allocator, disk: Disk) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const radius = disk.radius * meter;
     const count: f64 = @floatFromInt(disk.lines);
     for (0..disk.lines) |i| {

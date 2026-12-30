@@ -42,7 +42,7 @@ test "figures: they are the 88 constellations and five more" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const stars: Stars = try .init(arena.allocator());
-    try testing.expectEqual(88 + figures.others.len, figures.list.len);
+    try testing.expectEqual(88 + figures.non_constellations.len, figures.list.len);
     for (stars.list) |star| {
         if (star.constellation.len == 0) continue;
         const wanted = if (std.ascii.eqlIgnoreCase(star.constellation, "crv")) "cor" else star.constellation;
@@ -67,7 +67,7 @@ test "figures: every star is found, no line is drawn twice or is too long" {
     var drawn: std.ArrayList(Line) = .empty;
     var chains: figures.ChainReader = .init;
     while (chains.next()) |chain| {
-        const limit: f64 = for (figures.others) |other| {
+        const limit: f64 = for (figures.non_constellations) |other| {
             if (std.mem.eql(u8, other, chain.figure)) break longest;
         } else longest_in_constellation;
         var before: ?*const Star = null;
@@ -97,7 +97,7 @@ test "figures: const88 has the lines of the 88 constellations" {
     var all = try made(&stars, "const88");
     defer all.deinit();
     var at: usize = 0;
-    for (figures.list[0 .. figures.list.len - figures.others.len]) |figure| {
+    for (figures.list[0 .. figures.list.len - figures.non_constellations.len]) |figure| {
         errdefer std.debug.print("{s}\n", .{figure});
         var model = try made(&stars, try arena.allocator().print("const{s}", .{figure}));
         defer model.deinit();

@@ -23,7 +23,7 @@ pub fn dotAtOrigin(gpa: std.mem.Allocator) Error!Model {
 
 fn oneDot(gpa: std.mem.Allocator, x: f64) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     try pen.dot(.{ x, 0, 0 });
     return pen.finish();
 }
@@ -36,7 +36,7 @@ const arm = struct {
 
 pub fn cross(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     for (0..3) |axis| for ([_]f64{ 1, -1 }) |sign| {
         var ends: [2][3]f64 = @splat(@splat(0));
         ends[0][axis] = sign * arm.from;
@@ -49,7 +49,7 @@ pub fn cross(gpa: std.mem.Allocator) Error!Model {
 /// With edges one meter long.
 pub fn cube(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const half = 0.5 * meter;
     for (0..3) |axis| for ([_][2]f64{ .{ -1, -1 }, .{ -1, 1 }, .{ 1, 1 }, .{ 1, -1 } }) |signs| {
         var ends: [2][3]f64 = undefined;
@@ -67,7 +67,7 @@ pub fn cube(gpa: std.mem.Allocator) Error!Model {
 /// none of them the equator.
 pub fn sphere(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     const radius = 0.5 * meter;
     const meridians = 15;
     const parallels = 20;
@@ -86,7 +86,7 @@ pub fn sphere(gpa: std.mem.Allocator) Error!Model {
 /// The path of a planet: a circle with a radius of one meter, to be scaled.
 pub fn orbit(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     try pen.circle(.{ 0, 0, 0 }, .{ meter, 0, 0 }, .{ 0, 0, meter }, 100);
     return pen.finish();
 }
@@ -98,7 +98,7 @@ const meteor_length = 0.75;
 /// fading along +x.
 pub fn meteor(gpa: std.mem.Allocator) Error!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     pen.brightness = 0;
     try pen.move(.{ meteor_length, 0, 0 });
     pen.brightness = 1;

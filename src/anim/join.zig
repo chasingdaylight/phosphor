@@ -10,35 +10,35 @@ pub const Joined = struct {
     /// Null if neither can be read.
     animation: ?Animation,
     /// For the operator, in the arena; null if there is nothing to report.
-    said: ?[]const u8 = null,
+    message: ?[]const u8 = null,
 };
 
 /// `name` is shared by both files, without an extension. `edited`: the text
 /// is newer than the compiled file, so nothing is put into it.
 pub fn join(gpa: std.mem.Allocator, arena: std.mem.Allocator, name: []const u8, text: ?[]const u8, compiled: ?[]const u8, edited: bool) error{OutOfMemory}!Joined {
-    var mine: ?Animation = if (text) |words| try afa.parse(gpa, words) else null;
-    errdefer if (mine) |*it| it.deinit();
-    const bytes = compiled orelse return .{ .animation = mine };
-    if (edited and mine != null) return .{ .animation = mine };
-    var theirs: ?Animation = af.parse(gpa, bytes) catch |err| switch (err) {
+    var text_animation: ?Animation = if (text) |text_bytes| try afa.parse(gpa, text_bytes) else null;
+    errdefer if (text_animation) |*it| it.deinit();
+    const bytes = compiled orelse return .{ .animation = text_animation };
+    if (edited and text_animation != null) return .{ .animation = text_animation };
+    var compiled_animation: ?Animation = af.parse(gpa, bytes) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => null,
     };
-    errdefer if (theirs) |*it| it.deinit();
-    const whole = text != null and mine.?.frameCount() > 0 and isText(text.?);
-    if (theirs == null) return .{ .animation = mine, .said = if (whole)
+    errdefer if (compiled_animation) |*it| it.deinit();
+    const text_readable = text != null and text_animation.?.frameCount() > 0 and isText(text.?);
+    if (compiled_animation == null) return .{ .animation = text_animation, .message = if (text_readable)
         try arena.print("{s}.af is damaged; the text is used", .{name})
     else
         try arena.print("{s}.af is damaged, and there is no text", .{name}) };
-    if (file_pairs.preferred(whole, true) == .compiled) {
-        if (mine) |*it| it.deinit();
-        return .{ .animation = theirs, .said = if (text != null)
+    if (file_pairs.preferred(text_readable, true) == .compiled) {
+        if (text_animation) |*it| it.deinit();
+        return .{ .animation = compiled_animation, .message = if (text != null)
             try arena.print("{s}: the text cannot be read; {s}.af is used", .{ name, name })
         else
             null };
     }
-    defer theirs.?.deinit();
-    return .{ .animation = mine, .said = if (same(mine.?, theirs.?))
+    defer compiled_animation.?.deinit();
+    return .{ .animation = text_animation, .message = if (sameFrameNames(text_animation.?, compiled_animation.?))
         null
     else
         try arena.print("{s}: the compiled file differs; the text is used", .{name}) };
@@ -49,12 +49,12 @@ fn isText(bytes: []const u8) bool {
 }
 
 /// Packed frames have no names to compare.
-fn same(mine: Animation, theirs: Animation) bool {
-    if (theirs.frames == .models) return true;
-    const ours = mine.frames.names;
-    const others = theirs.frames.names;
-    if (ours.len != others.len) return false;
-    for (ours, others) |a, b| if (!std.ascii.eqlIgnoreCase(stem(a), stem(b))) return false;
+fn sameFrameNames(text_animation: Animation, compiled_animation: Animation) bool {
+    if (compiled_animation.frames == .models) return true;
+    const text_names = text_animation.frames.names;
+    const compiled_names = compiled_animation.frames.names;
+    if (text_names.len != compiled_names.len) return false;
+    for (text_names, compiled_names) |a, b| if (!std.ascii.eqlIgnoreCase(stem(a), stem(b))) return false;
     return true;
 }
 

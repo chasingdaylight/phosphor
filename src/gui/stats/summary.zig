@@ -48,8 +48,8 @@ fn make(arena: std.mem.Allocator, now: *const Now) Error!Summary {
     const rows = [_]struct { []const u8, usize, []const u8, []const u8 }{
         .{ "Stars", now.stars.list.len, "File, Settings: another star catalog", "stars" },
         .{ "Names of stars", now.stars.names.len, "", "stars" },
-        .{ "Constellations", figures.list.len - figures.others.len, "const... files in the object library", "constellations" },
-        .{ "Other star patterns", figures.others.len, "The same", "constellations" },
+        .{ "Constellations", figures.list.len - figures.non_constellations.len, "const... files in the object library", "constellations" },
+        .{ "Other star patterns", figures.non_constellations.len, "The same", "constellations" },
         .{ "Planets, with Pluto", count(isPlanet), "", "solar-system" },
         .{ "Moons", count(isMoon), "", "solar-system" },
         .{ "Asteroids and comets of your own", Slots.names.len, "File, Planet editor", "solar-system" },

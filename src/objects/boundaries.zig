@@ -9,14 +9,14 @@ const figures = @import("figures.zig");
 const distance = @import("../constants/grids.zig").distance;
 
 const prefix = "bound";
-const together = "88";
+const all_suffix = "88";
 
 /// Model names. The constellations have the names of their figures.
 pub const names = all: {
     @setEvalBranchQuota(10_000);
     var made: []const []const u8 = &.{};
-    for (figures.list[0 .. figures.list.len - figures.others.len]) |figure| made = made ++ .{prefix ++ figure};
-    break :all made ++ .{prefix ++ together};
+    for (figures.list[0 .. figures.list.len - figures.non_constellations.len]) |figure| made = made ++ .{prefix ++ figure};
+    break :all made ++ .{prefix ++ all_suffix};
 };
 
 /// Null for an unknown name.
@@ -24,13 +24,13 @@ pub fn make(gpa: std.mem.Allocator, name: []const u8) error{OutOfMemory}!?Model 
     const known = for (names) |it| {
         if (std.ascii.eqlIgnoreCase(it, name)) break it[prefix.len..];
     } else return null;
-    return try draw(gpa, if (std.mem.eql(u8, known, together)) null else known);
+    return try draw(gpa, if (std.mem.eql(u8, known, all_suffix)) null else known);
 }
 
 /// If `constellation` is null, all borders, each once.
 fn draw(gpa: std.mem.Allocator, constellation: ?[]const u8) error{OutOfMemory}!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     var borders: BorderReader = .init;
     while (borders.next()) |border| {
         if (constellation) |one| {

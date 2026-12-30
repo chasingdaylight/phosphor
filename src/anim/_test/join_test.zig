@@ -1,12 +1,12 @@
 const std = @import("std");
-const codes = @import("../../constants/compiled_model.zig");
+const compiled_model = @import("../../constants/compiled_model.zig");
 const join = @import("../join.zig").join;
 
 const testing = std.testing;
 
 fn sample() [176]u8 {
     var bytes: [176]u8 = @splat(0);
-    for ([_][2]u32{ .{ 0, 1 }, .{ 4, codes.magic.frame_names }, .{ 32, 160 }, .{ 33, 160 }, .{ 34, 160 }, .{ 35, 160 }, .{ 36, 160 }, .{ 37, 2 } }) |word| {
+    for ([_][2]u32{ .{ 0, 1 }, .{ 4, compiled_model.magic.frame_names }, .{ 32, 160 }, .{ 33, 160 }, .{ 34, 160 }, .{ 35, 160 }, .{ 36, 160 }, .{ 37, 2 } }) |word| {
         std.mem.writeInt(u32, bytes[4 * word[0] ..][0..4], word[1], .big);
     }
     @memcpy(bytes[160..176], "a.vl\x00bcd.vl\x00    ");
@@ -29,6 +29,6 @@ test "a list of frames beside its compiled file" {
         var animation = joined.animation.?;
         defer animation.deinit();
         try testing.expectEqual(case[3], animation.frameCount());
-        try testing.expectEqualStrings(case[2] orelse "", joined.said orelse "");
+        try testing.expectEqualStrings(case[2] orelse "", joined.message orelse "");
     }
 }

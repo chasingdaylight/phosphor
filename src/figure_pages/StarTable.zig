@@ -2,7 +2,7 @@
 //! `../data/stars.csv` from south to north, with the names and the marks of
 //! the sources, which `../sky/Stars.zig` does not keep.
 const std = @import("std");
-const tunable = @import("../constants/figure_pages.zig");
+const figure_pages_constants = @import("../constants/figure_pages.zig");
 const Csv = @import("../sky/Csv.zig");
 const Stars = @import("../sky/Stars.zig");
 
@@ -26,7 +26,7 @@ pub const Star = struct {
     name: []const u8,
     meaning: []const u8,
     /// The names after the first.
-    others: []const []const u8,
+    other_names: []const []const u8,
     /// Where the place, the magnitude, and the name are from.
     marks: [mark_columns.len][]const u8,
 };
@@ -34,14 +34,14 @@ pub const Star = struct {
 const mark_columns = [_][]const u8{ "angles_from", "magnitude_from", "name_from" };
 
 /// A star and how far it is from a place, in degrees.
-pub const Near = struct { far: f64, star: *const Star };
+pub const NearbyStar = struct { distance: f64, star: *const Star };
 
 /// From south to north.
 all: []const Star,
 by_hr: std.AutoHashMapUnmanaged(u32, *const Star),
 by_hd: std.AutoHashMapUnmanaged(u32, *const Star),
 /// The same table as the program reads it, to find stars by name.
-known: Stars,
+sky_stars: Stars,
 
 /// The built-in table.
 pub fn init(arena: std.mem.Allocator) Error!StarTable {
@@ -69,7 +69,7 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) Error!StarTable {
             .constellation = csv.text("constellation"),
             .name = csv.text("name"),
             .meaning = csv.text("meaning"),
-            .others = others.items,
+            .other_names = others.items,
             .marks = undefined,
         };
         for (&star.marks, mark_columns) |*mark, column| mark.* = csv.text(column);
@@ -77,7 +77,7 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) Error!StarTable {
     }
     // Stars of one declination stay in the order of the file.
     std.mem.sort(Star, list.items, {}, southOf);
-    var table: StarTable = .{ .all = list.items, .by_hr = .empty, .by_hd = .empty, .known = try .parse(arena, bytes) };
+    var table: StarTable = .{ .all = list.items, .by_hr = .empty, .by_hd = .empty, .sky_stars = try .parse(arena, bytes) };
     for (table.all) |*star| {
         try table.by_hr.put(arena, star.hr, star);
         try table.by_hd.put(arena, star.hd, star);
@@ -101,26 +101,26 @@ fn compareNorth(north: f64, star: Star) std.math.Order {
 }
 
 /// A star by its name, as `Stars.find` reads it.
-pub fn find(table: *const StarTable, words: []const u8) ?*const Star {
-    const star = table.known.find(words) orelse return null;
+pub fn find(table: *const StarTable, name: []const u8) ?*const Star {
+    const star = table.sky_stars.find(name) orelse return null;
     return table.by_hr.get(star.hr);
 }
 
 /// The stars less than `reach` degrees from a place, from south to north.
 pub const Within = struct {
-    rest: []const Star,
+    remaining: []const Star,
     ra: f64,
     dec: f64,
     reach: f64,
 
-    pub fn next(those: *Within) ?Near {
-        while (those.rest.len > 0) {
-            const star = &those.rest[0];
-            if (star.dec >= those.dec + those.reach) return null;
-            those.rest = those.rest[1..];
-            const east = @mod(star.ra - those.ra + 180, 360) - 180;
-            const far = std.math.hypot(east * @cos(std.math.degreesToRadians(those.dec)), star.dec - those.dec);
-            if (far < those.reach) return .{ .far = far, .star = star };
+    pub fn next(iterator: *Within) ?NearbyStar {
+        while (iterator.remaining.len > 0) {
+            const star = &iterator.remaining[0];
+            if (star.dec >= iterator.dec + iterator.reach) return null;
+            iterator.remaining = iterator.remaining[1..];
+            const east = @mod(star.ra - iterator.ra + 180, 360) - 180;
+            const distance = std.math.hypot(east * @cos(std.math.degreesToRadians(iterator.dec)), star.dec - iterator.dec);
+            if (distance < iterator.reach) return .{ .distance = distance, .star = star };
         }
         return null;
     }
@@ -128,34 +128,34 @@ pub const Within = struct {
 
 pub fn within(table: *const StarTable, ra: f64, dec: f64, reach: f64) Within {
     const first = std.sort.upperBound(Star, table.all, dec - reach, compareNorth);
-    return .{ .rest = table.all[first..], .ra = ra, .dec = dec, .reach = reach };
+    return .{ .remaining = table.all[first..], .ra = ra, .dec = dec, .reach = reach };
 }
 
 /// The star that a figure must have at a place: a bright one that is near.
 pub fn at(table: *const StarTable, ra: f64, dec: f64) ?*const Star {
     var best: ?*const Star = null;
-    var least = std.math.inf(f64);
-    var those = table.within(ra, dec, tunable.near);
-    while (those.next()) |it| {
-        const cost = it.star.mag + tunable.off * it.far;
-        if (cost >= least) continue;
-        least = cost;
+    var min_cost = std.math.inf(f64);
+    var nearby = table.within(ra, dec, figure_pages_constants.near);
+    while (nearby.next()) |it| {
+        const cost = it.star.mag + figure_pages_constants.off * it.distance;
+        if (cost >= min_cost) continue;
+        min_cost = cost;
         best = it.star;
     }
     return best;
 }
 
 /// The star that is meant, where a set has a faint one beside it. Not one of
-/// `others`, the stars of the figure, but for the brighter part of a double.
-pub fn meant(table: *const StarTable, star: *const Star, others: []const u32) *const Star {
+/// `figure_stars`, the stars of the figure, but for the brighter part of a double.
+pub fn intendedStar(table: *const StarTable, star: *const Star, figure_stars: []const u32) *const Star {
     var best = star;
-    var those = table.within(star.ra, star.dec, tunable.meant[tunable.meant.len - 1].reach);
-    while (those.next()) |it| {
+    var nearby = table.within(star.ra, star.dec, figure_pages_constants.meant[figure_pages_constants.meant.len - 1].reach);
+    while (nearby.next()) |it| {
         if (it.star.mag >= best.mag) continue;
-        const one_of_them = std.mem.findScalar(u32, others, it.star.hr) != null;
-        for (tunable.meant) |rule| {
-            if (it.far >= rule.reach or star.mag - it.star.mag < rule.brighter) continue;
-            if (rule.brighter != 0 and one_of_them) continue;
+        const in_figure = std.mem.findScalar(u32, figure_stars, it.star.hr) != null;
+        for (figure_pages_constants.meant) |rule| {
+            if (it.distance >= rule.reach or star.mag - it.star.mag < rule.brighter) continue;
+            if (rule.brighter != 0 and in_figure) continue;
             best = it.star;
             break;
         }

@@ -37,7 +37,7 @@ pub fn main(init: std.process.Init) !void {
     try cwd.createDirPath(init.io, args[2]);
     var folder = try cwd.openDir(init.io, args[2], .{});
     defer folder.close(init.io);
-    var own: std.ArrayList(editor.Own) = .empty;
+    var own: std.ArrayList(editor.UserSet) = .empty;
     for (try inFolder(arena, init.io, args[4])) |file| try own.append(arena, try read(arena, init.io, file));
     for (args[5..]) |file| try own.append(arena, try read(arena, init.io, file));
     const page = try editor.page(arena, .{ .gpa = init.gpa, .io = init.io, .folder = folder }, own.items);
@@ -68,7 +68,7 @@ fn before(_: void, a: []const u8, b: []const u8) bool {
     return std.ascii.lessThanIgnoreCase(a, b);
 }
 
-fn read(arena: std.mem.Allocator, io: std.Io, file: []const u8) !editor.Own {
+fn read(arena: std.mem.Allocator, io: std.Io, file: []const u8) !editor.UserSet {
     return .{
         .name = std.Io.Dir.path.stem(file),
         .text = try std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(tunable.largest_file)),

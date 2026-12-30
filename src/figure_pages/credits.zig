@@ -14,7 +14,7 @@ pub const Error = std.Io.Writer.Error || error{ OutOfMemory, UnknownNote, Unknow
 /// What the page does not show, of the data of the rows.
 const unused = [_][]const u8{ "Distances (parallax)", "Distances (spectral)", "motions", "Spectral types", "Radial velocities", "Names (CJK)" };
 /// The numbers and letters of all stars are from these two.
-const always = [_][]const u8{ "bright", "wikidata" };
+const default_marks = [_][]const u8{ "bright", "wikidata" };
 const categories = [_][]const u8{ "Stars", "Constellations" };
 /// What the terms say on other data: a paragraph that is this, with the list
 /// below it, and an item of a list that begins so.
@@ -31,9 +31,9 @@ const Row = struct { category: []const u8, data: []const u8, source: []const u8,
 
 /// The table, the notes, and the terms for a page that shows `stars`.
 pub fn page(arena: std.mem.Allocator, writer: *std.Io.Writer, stars: []const *const StarTable.Star) Error!void {
-    const rows = try used(arena, stars);
+    const rows = try usedRows(arena, stars);
     try writer.writeAll("<table><thead><tr><th>Data</th><th>Source</th><th>Terms</th><th>Notes</th></tr></thead><tbody>\n");
-    var asked: std.array_hash_map.String(void) = .empty;
+    var used_notes: std.array_hash_map.String(void) = .empty;
     var terms: std.array_hash_map.String(void) = .empty;
     for (rows) |row| {
         try writer.print("<tr><td>{s}: ", .{row.category});
@@ -57,13 +57,13 @@ pub fn page(arena: std.mem.Allocator, writer: *std.Io.Writer, stars: []const *co
             try writer.print("<a href=\"#\" data-to=\"note-{s}\">", .{key});
             try html.escape(writer, note.title, true);
             try writer.writeAll("</a>");
-            try asked.put(arena, key, {});
+            try used_notes.put(arena, key, {});
         }
         try writer.writeAll("</td></tr>\n");
         try terms.put(arena, row.license, {});
     }
     try writer.writeAll("</tbody></table>\n<h2>Notes</h2>\n");
-    for (asked.keys()) |key| {
+    for (used_notes.keys()) |key| {
         try writeSection(arena, writer, "note", key, section(sources.markdown, key) orelse return error.UnknownNote);
         try writer.writeByte('\n');
     }
@@ -75,9 +75,9 @@ pub fn page(arena: std.mem.Allocator, writer: *std.Io.Writer, stars: []const *co
 }
 
 /// The rows on what the page shows of these stars.
-fn used(arena: std.mem.Allocator, stars: []const *const StarTable.Star) error{OutOfMemory}![]const Row {
+fn usedRows(arena: std.mem.Allocator, stars: []const *const StarTable.Star) error{OutOfMemory}![]const Row {
     var marks: std.StringHashMapUnmanaged(void) = .empty;
-    for (always) |mark| try marks.put(arena, mark, {});
+    for (default_marks) |mark| try marks.put(arena, mark, {});
     for (stars) |star| {
         for (star.marks) |those| {
             var each = std.mem.tokenizeAny(u8, those, " \t");
@@ -87,7 +87,7 @@ fn used(arena: std.mem.Allocator, stars: []const *const StarTable.Star) error{Ou
     var rows: std.ArrayList(Row) = .empty;
     var csv: Csv = .init(sources.table);
     while (csv.next()) {
-        if (!among(&categories, csv.text("category"))) continue;
+        if (!containsString(&categories, csv.text("category"))) continue;
         if (csv.text("mark").len > 0) {
             var each = std.mem.tokenizeAny(u8, csv.text("mark"), " \t");
             const marked = while (each.next()) |mark| {
@@ -96,13 +96,13 @@ fn used(arena: std.mem.Allocator, stars: []const *const StarTable.Star) error{Ou
             if (!marked) continue;
         }
         const all = csv.text("data");
-        if (among(&unused, all)) continue;
+        if (containsString(&unused, all)) continue;
         // A list, unless the commas are in brackets.
         var data: std.ArrayList(u8) = .empty;
         if (std.mem.findScalar(u8, all, '(') == null) {
             var each = std.mem.splitSequence(u8, all, ", ");
             while (each.next()) |it| {
-                if (among(&unused, it)) continue;
+                if (containsString(&unused, it)) continue;
                 if (data.items.len > 0) try data.appendSlice(arena, ", ");
                 try data.appendSlice(arena, it);
             }
@@ -121,7 +121,7 @@ fn used(arena: std.mem.Allocator, stars: []const *const StarTable.Star) error{Ou
     return rows.items;
 }
 
-fn among(list: []const []const u8, word: []const u8) bool {
+fn containsString(list: []const []const u8, word: []const u8) bool {
     return for (list) |it| {
         if (std.mem.eql(u8, it, word)) break true;
     } else false;
@@ -173,12 +173,12 @@ fn writeSection(arena: std.mem.Allocator, writer: *std.Io.Writer, kind: []const 
         if (item) |text| {
             if (!listed) try writer.writeAll("<ul>");
             try writer.writeAll("<li>");
-            try html.line(writer, text);
+            try html.writeMarkdownLine(writer, text);
             try writer.writeAll("</li>");
         } else switch (block) {
             .paragraph => |text| {
                 try writer.writeAll("<p>");
-                try html.line(writer, text);
+                try html.writeMarkdownLine(writer, text);
                 try writer.writeAll("</p>");
             },
             .code => |lines| {

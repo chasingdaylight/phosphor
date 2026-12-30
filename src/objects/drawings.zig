@@ -9,7 +9,7 @@ const Pen = @import("Pen.zig");
 
 pub fn draw(gpa: std.mem.Allocator, data: []const u8, radius: f64) error{OutOfMemory}!Model {
     var pen: Pen = .init(gpa);
-    errdefer pen.drop();
+    errdefer pen.deinit();
     var lines = std.mem.tokenizeAny(u8, data, "\r\n");
     while (lines.next()) |line| {
         if (line[0] == '#') continue;

@@ -14,19 +14,19 @@ pub const Scanner = struct {
         const start = scanner.at;
         var i = start;
         if (i < text.len and (text[i] == '-' or text[i] == '+')) i += 1;
-        const whole = digits(text, i);
-        i += whole;
-        var fraction: usize = 0;
+        const integer_digits = digits(text, i);
+        i += integer_digits;
+        var fraction_digits: usize = 0;
         if (i < text.len and text[i] == '.') {
-            fraction = digits(text, i + 1);
-            i += 1 + fraction;
+            fraction_digits = digits(text, i + 1);
+            i += 1 + fraction_digits;
         }
-        if (whole + fraction == 0) return null;
+        if (integer_digits + fraction_digits == 0) return null;
         if (i < text.len and (text[i] == 'e' or text[i] == 'E')) {
             var k = i + 1;
             if (k < text.len and (text[k] == '-' or text[k] == '+')) k += 1;
-            const power = digits(text, k);
-            if (power > 0) i = k + power;
+            const exponent_digits = digits(text, k);
+            if (exponent_digits > 0) i = k + exponent_digits;
         }
         scanner.at = i;
         return std.fmt.parseFloat(f64, text[start..i]) catch null;

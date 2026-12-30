@@ -4,14 +4,14 @@ const source_root = @import("test_options").source_root;
 const gallery = @import("../gallery.zig");
 
 const checked_in = "docs/constellations.html";
-const largest = 16 << 20;
+const max_size = 16 << 20;
 
 test "gallery page: the checked-in page is what the data gives now" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var root = try std.Io.Dir.cwd().openDir(testing.io, source_root, .{});
     defer root.close(testing.io);
-    const kept = try root.readFileAlloc(testing.io, checked_in, arena.allocator(), .limited(largest));
+    const kept = try root.readFileAlloc(testing.io, checked_in, arena.allocator(), .limited(max_size));
     // Whatever its line ends are.
     const plain = try std.mem.replaceOwned(u8, arena.allocator(), kept, "\r", "");
     const page = try gallery.page(arena.allocator());

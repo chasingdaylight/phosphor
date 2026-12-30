@@ -1,5 +1,5 @@
 const std = @import("std");
-const codes = @import("../../constants/compiled_model.zig");
+const compiled_model = @import("../../constants/compiled_model.zig");
 const physical = @import("../../constants/physical.zig");
 const Model = @import("../Model.zig");
 const vl = @import("../vl.zig");
@@ -19,7 +19,7 @@ fn sample() [208]u8 {
     var bytes: [208]u8 = @splat(0);
     put(&bytes, 0, 1);
     put(&bytes, 3, 3);
-    put(&bytes, 4, codes.magic.model);
+    put(&bytes, 4, compiled_model.magic.model);
     put(&bytes, 5, 52);
     put(&bytes, 9, 2);
     put(&bytes, 32, 160);

@@ -1,6 +1,6 @@
 //! What the editor and the gallery page show of the sets of figures.
 const std = @import("std");
-const tunable = @import("../constants/figure_pages.zig");
+const figure_pages_constants = @import("../constants/figure_pages.zig");
 const Csv = @import("../sky/Csv.zig");
 const json = @import("json.zig");
 const names = @import("names.zig");
@@ -43,7 +43,7 @@ pub fn linesOf(arena: std.mem.Allocator, set: sets.Set, figure: Figure) error{Ou
 }
 
 /// What a page says of a figure, before its lines.
-pub fn about(arena: std.mem.Allocator, figure: Figure) error{OutOfMemory}!json.Object {
+pub fn figureObject(arena: std.mem.Allocator, figure: Figure) error{OutOfMemory}!json.Object {
     var object: json.Object = .empty;
     try object.append(arena, .{ .name = "key", .value = json.text(figure.key) });
     try object.append(arena, .{ .name = "name", .value = json.text(figure.name) });
@@ -71,7 +71,7 @@ pub fn content(arena: std.mem.Allocator, stars: *const StarTable, all_sets: []co
     }
     var shown: std.ArrayList(*const Star) = .empty;
     for (stars.all) |*star| {
-        if (star.mag <= tunable.faintest or used.contains(star.hr)) try shown.append(arena, star);
+        if (star.mag <= figure_pages_constants.faintest or used.contains(star.hr)) try shown.append(arena, star);
     }
     const languages = try names.languages(arena);
     return .{
@@ -96,7 +96,7 @@ fn listFigures(arena: std.mem.Allocator) error{OutOfMemory}![]const Figure {
         .asterism = false,
     });
     std.mem.sort(Figure, figures.items, {}, byName);
-    for (tunable.asterisms) |it| try figures.append(arena, .{ .key = it.key, .name = it.name, .english = "", .asterism = true });
+    for (figure_pages_constants.asterisms) |it| try figures.append(arena, .{ .key = it.key, .name = it.name, .english = "", .asterism = true });
     return figures.items;
 }
 
@@ -142,7 +142,7 @@ fn labelsValue(arena: std.mem.Allocator, labeled: []const regions.Labeled) error
     for (object, labeled) |*entry, it| {
         const list = try arena.alloc(json.Value, it.stars.len);
         for (list, it.stars) |*row, star| {
-            const word = try regions.word(arena, star);
+            const word = try regions.designation(arena, star);
             row.* = .{ .list = try arena.dupe(json.Value, &.{
                 json.whole(star.hr),
                 json.text(word[0]),

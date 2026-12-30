@@ -442,12 +442,12 @@ fn load(library: *Library, bases: []const []const u8, depth: usize) error{OutOfM
     const found = try library.pairOf(bases, &.{ model_kind, animation_kind }) orelse return null;
     if (std.mem.eql(u8, found.kind.text, model_kind.text)) {
         const joined = try solids.join(library.gpa, arena, found.name(), found.text, found.compiled, found.edited);
-        try library.remark(joined.said);
+        try library.remark(joined.message);
         return if (joined.model) |model| try library.still(model) else null;
     }
     if (depth >= limits.animation_nesting) return null;
     const joined = try lists.join(library.gpa, arena, found.name(), found.text, found.compiled, found.edited);
-    try library.remark(joined.said);
+    try library.remark(joined.message);
     const parsed = joined.animation orelse return null;
     const animation = try arena.create(Animation);
     animation.* = parsed;
