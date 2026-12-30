@@ -23,10 +23,10 @@ pub fn clear(screen: *Screen) void {
 
 /// The mouse button went up.
 pub fn release(screen: *Screen) void {
-    screen.messages.view.held = .nothing;
-    screen.messages.playing.held = .nothing;
-    screen.console.view.held = .nothing;
-    screen.inspector.view.held = .nothing;
+    screen.messages.view.drag_target = .nothing;
+    screen.messages.playing.drag_target = .nothing;
+    screen.console.view.drag_target = .nothing;
+    screen.inspector.view.drag_target = .nothing;
 }
 
 /// The mouse button went down outside the buttons, the dials, and the views.
@@ -35,15 +35,15 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
     if (!holds(screen, at)) return;
     // Only one has a selection, but a scroll bar can be held besides.
     if (screen.messages.playing.press(screen.messages.playingLine(), at.x, at.y)) {
-        take(app, screen, .playing, at);
+        beginSelection(app, screen, .playing, at);
     } else if (screen.messages.view.press(app.messages(), at.x, at.y)) {
-        const selects = screen.messages.view.held == .text;
-        if (selects) take(app, screen, .messages, at) else hold(app, .messages, at);
+        const selects = screen.messages.view.drag_target == .text;
+        if (selects) beginSelection(app, screen, .messages, at) else setDragTarget(app, .messages, at);
     } else if (screen.inspector.view.press(screen.inspector.source(), at.x, at.y)) {
-        const selects = screen.inspector.view.held == .text;
-        if (selects) take(app, screen, .inspector, at) else hold(app, .inspector, at);
+        const selects = screen.inspector.view.drag_target == .text;
+        if (selects) beginSelection(app, screen, .inspector, at) else setDragTarget(app, .inspector, at);
     } else if (screen.console.view.press(app.commands(), at.x, at.y)) {
-        hold(app, .commands, at);
+        setDragTarget(app, .commands, at);
     } else if (screen.console.box.holds(at.x, at.y)) {
         app.text = .line;
         if (screen.console.charAt(at.x, at.y)) |place| {
@@ -51,17 +51,17 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
             return app.console.moveCursorTo(place, false);
         }
     }
-    if (screen.messages.view.held != .bar and screen.console.view.held != .bar and screen.inspector.view.held != .bar) app.console.mark = null;
+    if (screen.messages.view.drag_target != .bar and screen.console.view.drag_target != .bar and screen.inspector.view.drag_target != .bar) app.console.mark = null;
 }
 
-fn hold(app: *App, target: Target, at: At) void {
+fn setDragTarget(app: *App, target: Target, at: At) void {
     app.text = target;
     app.pulled = at;
 }
 
 /// Begins a selection there, which ends those elsewhere.
-fn take(app: *App, screen: *Screen, target: Target, at: At) void {
-    hold(app, target, at);
+fn beginSelection(app: *App, screen: *Screen, target: Target, at: At) void {
+    setDragTarget(app, target, at);
     if (target != .commands) screen.console.view.clear();
     if (target != .messages) screen.messages.view.clear();
     if (target != .playing) screen.messages.playing.clear();

@@ -30,13 +30,13 @@ const reference_path = "src/data/reference.md";
 pub const all = found: {
     @setEvalBranchQuota(200_000);
     var list: []const Page = &.{pageAt(index_path)};
-    var rest = list[0].markdown;
-    next: while (std.mem.cut(u8, rest, "](")) |link| {
-        _, rest = link;
-        const written = (std.mem.cutScalar(u8, rest, ')') orelse break)[0];
-        const target = (std.mem.cutScalar(u8, written, '#') orelse .{ written, "" })[0];
+    var remaining = list[0].markdown;
+    next: while (std.mem.cut(u8, remaining, "](")) |link| {
+        _, remaining = link;
+        const link_target = (std.mem.cutScalar(u8, remaining, ')') orelse break)[0];
+        const target = (std.mem.cutScalar(u8, link_target, '#') orelse .{ link_target, "" })[0];
         if (!std.mem.endsWith(u8, target, ".md") or std.mem.find(u8, target, "://") != null) continue;
-        const path = tidy(docs_folder ++ target);
+        const path = normalizePath(docs_folder ++ target);
         for (list) |known| if (std.mem.eql(u8, known.path, path)) continue :next;
         list = list ++ [_]Page{pageAt(path)};
     }
@@ -55,17 +55,17 @@ fn indexOf(comptime path: []const u8) usize {
 }
 
 /// A path without its `.` and `..` steps.
-fn tidy(comptime path: []const u8) []const u8 {
-    var kept: []const u8 = "";
+fn normalizePath(comptime path: []const u8) []const u8 {
+    var normalized: []const u8 = "";
     var parts = std.mem.splitScalar(u8, path, '/');
     while (parts.next()) |part| {
         if (std.mem.eql(u8, part, "..")) {
-            kept = kept[0 .. std.mem.findScalarLast(u8, kept, '/') orelse 0];
+            normalized = normalized[0 .. std.mem.findScalarLast(u8, normalized, '/') orelse 0];
         } else if (part.len > 0 and !std.mem.eql(u8, part, ".")) {
-            kept = if (kept.len == 0) part else kept ++ "/" ++ part;
+            normalized = if (normalized.len == 0) part else normalized ++ "/" ++ part;
         }
     }
-    return kept;
+    return normalized;
 }
 
 /// The page at a path from the top of the repository.
@@ -88,14 +88,14 @@ pub const pictures = found: {
     var list: []const Picture = &.{};
     for (all) |page| {
         const folder = (path_of.dirnamePosix(page.path) orelse continue) ++ "/";
-        var rest = page.markdown;
-        next: while (std.mem.cut(u8, rest, "![")) |image| {
-            _, rest = image;
-            const words, const after = std.mem.cut(u8, rest, "](") orelse break;
-            if (std.mem.findScalar(u8, words, '\n') != null) continue;
+        var remaining = page.markdown;
+        next: while (std.mem.cut(u8, remaining, "![")) |image| {
+            _, remaining = image;
+            const alt_text, const after = std.mem.cut(u8, remaining, "](") orelse break;
+            if (std.mem.findScalar(u8, alt_text, '\n') != null) continue;
             const target = (std.mem.cutScalar(u8, after, ')') orelse break)[0];
             if (!render.showsPicture(target) or std.mem.find(u8, target, "://") != null) continue;
-            const path = tidy(folder ++ target);
+            const path = normalizePath(folder ++ target);
             if (!std.mem.startsWith(u8, path, docs_folder)) continue;
             for (list) |known| if (std.mem.eql(u8, known.path, path)) continue :next;
             list = list ++ [_]Picture{.{ .path = path, .bytes = documentation.file(path[docs_folder.len..]) }};
@@ -129,12 +129,12 @@ pub fn resolve(arena: std.mem.Allocator, from: usize, target: []const u8) error{
 
 /// Pictures that take the place of those in `pictures`. The program that
 /// makes the pictures of the documentation still has the earlier ones.
-pub var newer: []const Picture = &.{};
+pub var replacement_pictures: []const Picture = &.{};
 
 /// The file of a picture that page `from` names, if it is one of `pictures`.
 pub fn pictureOf(arena: std.mem.Allocator, from: usize, target: []const u8) error{OutOfMemory}!?[]const u8 {
     switch (try resolve(arena, from, target)) {
-        .file => |path| for ([_][]const Picture{ newer, pictures }) |list| for (list) |picture| {
+        .file => |path| for ([_][]const Picture{ replacement_pictures, pictures }) |list| for (list) |picture| {
             if (std.mem.eql(u8, picture.path, path)) return picture.bytes;
         },
         .page, .address => {},

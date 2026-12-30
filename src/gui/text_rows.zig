@@ -8,7 +8,7 @@ const word_wrap = @import("word_wrap.zig");
 pub const Span = struct { start: usize, end: usize };
 
 fn linesOf(text: []const u8, columns: usize) word_wrap.Lines {
-    return .{ .rest = text, .columns = columns, .unit = .bytes };
+    return .{ .remaining = text, .columns = columns, .unit = .bytes };
 }
 
 /// At least one. A line that fits is not read.
@@ -26,10 +26,10 @@ pub fn fill(text: []const u8, columns: usize, first: usize, spans: []Span) usize
     var lines = linesOf(text, columns);
     var row: usize = 0;
     while (row < first + spans.len) : (row += 1) {
-        const shown = lines.next() orelse break;
+        const line = lines.next() orelse break;
         if (row < first) continue;
-        const start = @intFromPtr(shown.ptr) - @intFromPtr(text.ptr);
-        spans[row - first] = .{ .start = start, .end = start + shown.len };
+        const start = @intFromPtr(line.ptr) - @intFromPtr(text.ptr);
+        spans[row - first] = .{ .start = start, .end = start + line.len };
     }
     return row -| first;
 }

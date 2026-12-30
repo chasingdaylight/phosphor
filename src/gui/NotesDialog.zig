@@ -50,19 +50,19 @@ pub fn open(dialog: *NotesDialog, arena: std.mem.Allocator, owner: ?w.HWND, scal
     const body_top = 2 * margin + layout.index_height;
     dialog.index_links = content.links;
     dialog.body_links = content.notes.links;
-    dialog.heads = content.notes.heads;
+    dialog.heads = content.notes.headings;
 
-    dialog.index = try .open(form.handle, form.font, .{ .fixed = true });
+    dialog.index = try .open(form.handle, form.font, .{ .read_only = true });
     form.put(dialog.index.handle, .{ margin, margin, inner_width, layout.index_height });
     if (layout.tabs.len > 0) dialog.index.setTabs(layout.tabs);
     try fill(arena, &dialog.index, content.index);
     showLinks(&dialog.index, content.links);
 
-    dialog.body = try .open(form.handle, form.font, .{ .fixed = true, .wrapped = true });
+    dialog.body = try .open(form.handle, form.font, .{ .read_only = true, .wrapped = true });
     form.put(dialog.body.handle, .{ margin, body_top, inner_width, bottom - margin - body_top });
     if (layout.body_tabs.len > 0) dialog.body.setTabs(layout.body_tabs);
     try fill(arena, &dialog.body, content.notes.text);
-    for (content.notes.heads) |head| dialog.body.bold(head.start, head.end);
+    for (content.notes.headings) |head| dialog.body.bold(head.start, head.end);
     showLinks(&dialog.body, content.notes.links);
 
     const done = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ layout.width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));

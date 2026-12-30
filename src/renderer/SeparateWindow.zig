@@ -69,7 +69,7 @@ pub fn open(it: *SeparateWindow, thread: *const WindowThread, gpu: *Gpu, others:
 /// In the middle of a free screen; without one, to the right on the screen
 /// of the first of the `others`.
 fn initialRect(it: *const SeparateWindow, others: []const ?w.HWND) w.RECT {
-    const free = screens.without(others);
+    const free = screens.unusedScreen(others);
     const info = free orelse screens.of(others[0]) orelse return .{ .left = 0, .top = 0, .right = separate_window_constants.unknown_side, .bottom = separate_window_constants.unknown_side };
     const work = info.rcWork;
     const height: i32 = @intFromFloat(@as(f64, @floatFromInt(work.bottom - work.top)) * separate_window_constants.height_share);
@@ -133,7 +133,7 @@ fn setKeyDown(it: *SeparateWindow, code: ?usize, down: bool) void {
 
 fn toggleFullScreen(it: *SeparateWindow, handle: w.HWND) void {
     if (it.full_screen) |full_screen| {
-        full_screen.leave(handle);
+        full_screen.restore(handle);
         it.full_screen = null;
     } else it.full_screen = .enter(handle);
     it.is_full_screen.store(it.full_screen != null, .monotonic);

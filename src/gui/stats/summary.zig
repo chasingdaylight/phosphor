@@ -18,10 +18,10 @@ const Error = error{ OutOfMemory, WriteFailed };
 const Writer = std.Io.Writer;
 
 /// Length of each list of the worst.
-const most = 10;
+const max_worst = 10;
 
 /// What the program uses now.
-pub const Now = struct {
+pub const CurrentData = struct {
     stars: *const Stars,
     source: Source,
     slots: *const Slots,
@@ -34,30 +34,30 @@ pub const Now = struct {
 
 pub const Summary = struct { index: []const u8, links: []const notes.Link, notes: notes.Notes };
 
-pub fn of(arena: std.mem.Allocator, now: *const Now) error{OutOfMemory}!Summary {
-    return make(arena, now) catch |err| switch (err) {
+pub fn of(arena: std.mem.Allocator, current: *const CurrentData) error{OutOfMemory}!Summary {
+    return build(arena, current) catch |err| switch (err) {
         // The writer writes only to memory.
         error.WriteFailed, error.OutOfMemory => error.OutOfMemory,
     };
 }
 
-fn make(arena: std.mem.Allocator, now: *const Now) Error!Summary {
+fn build(arena: std.mem.Allocator, current: *const CurrentData) Error!Summary {
     var text: std.Io.Writer.Allocating = .init(arena);
-    try writeNotes(arena, &text.writer, now);
+    try writeNotes(arena, &text.writer, current);
     const markdown = text.written();
     const rows = [_]struct { []const u8, usize, []const u8, []const u8 }{
-        .{ "Stars", now.stars.list.len, "File, Settings: another star catalog", "stars" },
-        .{ "Names of stars", now.stars.names.len, "", "stars" },
+        .{ "Stars", current.stars.list.len, "File, Settings: another star catalog", "stars" },
+        .{ "Names of stars", current.stars.names.len, "", "stars" },
         .{ "Constellations", figures.list.len - figures.non_constellations.len, "const... files in the object library", "constellations" },
         .{ "Other star patterns", figures.non_constellations.len, "The same", "constellations" },
         .{ "Planets, with Pluto", count(isPlanet), "", "solar-system" },
         .{ "Moons", count(isMoon), "", "solar-system" },
         .{ "Asteroids and comets of your own", Slots.names.len, "File, Planet editor", "solar-system" },
         .{ "Standard objects", catalog.names().len, "File, Settings: the folder of the object library (ad:)", "standard-objects" },
-        .{ "Names for folders", now.aliases, "File, Settings", "standard-objects" },
-        .{ "Time zones", now.zones.zones.count(), "By itself, when there is a newer release", "time-zones" },
+        .{ "Names for folders", current.aliases, "File, Settings", "standard-objects" },
+        .{ "Time zones", current.zones.zones.count(), "By itself, when there is a newer release", "time-zones" },
     };
-    var index: notes.Shown = .{};
+    var index: notes.TextBuilder = .{};
     var links: std.ArrayList(notes.Link) = .empty;
     try index.add(arena, "What\tHow many\tWhere to change it\r\r");
     for (rows) |row| {
@@ -71,32 +71,32 @@ fn make(arena: std.mem.Allocator, now: *const Now) Error!Summary {
         if (notes.find(markdown, row[1])) |note| try links.append(arena, .{ .span = span, .target = .{ .note = note } });
         try index.add(arena, "\r");
     }
-    return .{ .index = std.mem.trimEnd(u8, index.text.items, "\r"), .links = links.items, .notes = try notes.plain(arena, markdown, false) };
+    return .{ .index = std.mem.trimEnd(u8, index.text.items, "\r"), .links = links.items, .notes = try notes.toPlainText(arena, markdown, false) };
 }
 
-fn writeNotes(arena: std.mem.Allocator, out: *Writer, now: *const Now) Error!void {
-    try writeStars(arena, out, now);
+fn writeNotes(arena: std.mem.Allocator, out: *Writer, current: *const CurrentData) Error!void {
+    try writeStars(arena, out, current);
     const errors: StarErrors = try .init(arena);
-    try writeSteps(out, &errors, now.source);
+    try writeSteps(out, &errors, current.source);
     try writeWorst(arena, out, &errors);
     try writeConstellations(out);
-    try writeBodies(arena, out, now.slots);
-    try writeObjects(arena, out, now.ad);
+    try writeBodies(arena, out, current.slots);
+    try writeObjects(arena, out, current.ad);
     try out.print("\n## Time zones\n\nThe IANA Time Zone Database, release {s}, {s}. Names that stand for another zone are counted too.\n", .{
-        now.zones.version, if (now.zones.origin == .built_in) "as it came with Phosphor" else "fetched since",
+        current.zones.version, if (current.zones.origin == .built_in) "as it came with Phosphor" else "fetched since",
     });
 }
 
-fn writeStars(arena: std.mem.Allocator, out: *Writer, now: *const Now) Error!void {
-    const list = now.stars.list;
-    try out.print("## Stars\n\nIn use\t{s}\n", .{now.source.title()});
-    if (now.source != .sao) {
-        const own: Stars = try .init(arena);
-        var others: usize = 0;
-        if (own.list.len == list.len) for (own.list, list) |*a, *b| {
-            others += @intFromBool(a.magnitude != b.magnitude or !std.meta.eql(a.place, b.place));
+fn writeStars(arena: std.mem.Allocator, out: *Writer, current: *const CurrentData) Error!void {
+    const list = current.stars.list;
+    try out.print("## Stars\n\nIn use\t{s}\n", .{current.source.title()});
+    if (current.source != .sao) {
+        const builtin_stars: Stars = try .init(arena);
+        var replaced: usize = 0;
+        if (builtin_stars.list.len == list.len) for (builtin_stars.list, list) |*a, *b| {
+            replaced += @intFromBool(a.magnitude != b.magnitude or !std.meta.eql(a.place, b.place));
         };
-        try out.print("With values from it\t{f}; the others have the built-in ones\n", .{grouped(others)});
+        try out.print("With values from it\t{f}; the others have the built-in ones\n", .{grouped(replaced)});
     }
     var lettered: usize = 0;
     var numbered: usize = 0;
@@ -111,7 +111,7 @@ fn writeStars(arena: std.mem.Allocator, out: *Writer, now: *const Now) Error!voi
         var named: usize = 0;
         var names: usize = 0;
         var last: ?u32 = null;
-        for (now.stars.names) |name| {
+        for (current.stars.names) |name| {
             if (!std.mem.eql(u8, name.language, language[0])) continue;
             names += 1;
             // The names of a star follow each other.
@@ -138,7 +138,7 @@ fn writeSteps(out: *Writer, errors: *const StarErrors, source: Source) Error!voi
 
 fn writeWorst(arena: std.mem.Allocator, out: *Writer, errors: *const StarErrors) Error!void {
     try out.writeAll("\n## Stars that are farthest off\n\nOf stars with the same step the brighter come first. For double and variable stars it need not be a mistake: the two catalogs may mean another part of the pair, or another time.\n\nOver all, by a score from 0 to 100, made from what is known of each star:\n\nStar\tScore\tPlace\tDistance\tLight\tMotion\n");
-    for (try errors.worst(arena, null, most)) |row| {
+    for (try errors.worst(arena, null, max_worst)) |row| {
         try out.print("{s}\t{d}", .{ row.name, row.score.? });
         for (std.enums.values(StarErrors.Kind)) |kind| {
             if (row.errors.get(kind)) |step| try out.print("\t{d} {s}", .{ step, kind.unit() }) else try out.writeAll("\t?");
@@ -147,7 +147,7 @@ fn writeWorst(arena: std.mem.Allocator, out: *Writer, errors: *const StarErrors)
     }
     for (std.enums.values(StarErrors.Kind)) |kind| {
         try out.print("\nBy {t}:\n\nStar\tAt most\tMagnitude\n", .{kind});
-        for (try errors.worst(arena, kind, most)) |row| try out.print("{s}\t{d} {s}\t{d}\n", .{ row.name, row.errors.get(kind).?, kind.unit(), row.magnitude });
+        for (try errors.worst(arena, kind, max_worst)) |row| try out.print("{s}\t{d} {s}\t{d}\n", .{ row.name, row.errors.get(kind).?, kind.unit(), row.magnitude });
     }
 }
 
@@ -167,18 +167,18 @@ fn writeConstellations(out: *Writer) Error!void {
 
 fn writeBodies(arena: std.mem.Allocator, out: *Writer, slots: *const Slots) Error!void {
     var changed: usize = 0;
-    for (slots.list, Slots.defaults) |slot, usual| changed += @intFromBool(!std.meta.eql(slot.orbit, usual.orbit));
+    for (slots.list, Slots.defaults) |slot, default_slot| changed += @intFromBool(!std.meta.eql(slot.orbit, default_slot.orbit));
     try out.print("\n## Solar system\n\nThe Sun, {d} planets, {d} moons, Halley's comet, and {d} asteroids and comets of your own, of which {d} have another orbit than Phosphor came with.\n\nHow far from where JPL's Horizons has them, as seen from the Earth, 1900 to 2100, and comets while they are near; the worst first:\n\n", .{ count(isPlanet), count(isMoon), Slots.names.len, changed });
-    try accuracy.writeBodies(arena, out, false, most);
+    try accuracy.writeBodies(arena, out, false, max_worst);
     try out.writeAll("\nThe moons, as seen from their planets, 1960 to 2040; 90 degrees is no better than a guess:\n\n");
-    try accuracy.writeBodies(arena, out, true, most);
+    try accuracy.writeBodies(arena, out, true, max_worst);
 }
 
 fn writeObjects(arena: std.mem.Allocator, out: *Writer, ad: []const u8) Error!void {
     try out.print("\n## Standard objects\n\n{d} are built in. ", .{catalog.names().len});
     if (ad.len > 0) try out.print("Those in {s} come before them.", .{ad}) else try out.writeAll("No folder is set for an object library, so they are the only ones.");
     try out.print("\n\nOf {d} that were compared with those of a Digistar II, these are least like it. Alike is 1 for the same picture; light and size are 1 for as much. Some differ on purpose: ours are from newer data (moon, milkyway, radsph, gamma300) or without a mistake of the original (m42, xray).\n\n", .{accuracy.modelCount()});
-    try accuracy.writeModels(arena, out, most);
+    try accuracy.writeModels(arena, out, max_worst);
 }
 
 fn isPlanet(name: Name) bool {
@@ -189,9 +189,9 @@ fn isMoon(name: Name) bool {
     return moons.parentOf(name) != null;
 }
 
-fn count(comptime is: fn (Name) bool) usize {
+fn count(comptime predicate: fn (Name) bool) usize {
     var found: usize = 0;
-    for (std.enums.values(Name)) |name| found += @intFromBool(is(name));
+    for (std.enums.values(Name)) |name| found += @intFromBool(predicate(name));
     return found;
 }
 

@@ -11,10 +11,10 @@ const RichEdit = @This();
 
 const code_page = 1200; // UTF-16 with the low byte first; without a name
 
-/// `fixed`: read and copy only. `wrapped`: long lines wrap; otherwise the
+/// `read_only`: read and copy only. `wrapped`: long lines wrap; otherwise the
 /// text scrolls sideways. `recolored`: `color` is called often, so the control
 /// does not serve UI Automation; see `withoutAutomation`.
-pub const How = struct { fixed: bool = false, wrapped: bool = false, recolored: bool = false };
+pub const Options = struct { read_only: bool = false, wrapped: bool = false, recolored: bool = false };
 
 const subclass_id = 1;
 
@@ -24,26 +24,26 @@ document: ?*w.ITextDocument = null,
 range: ?*w.ITextRange = null,
 font: ?*w.ITextFont = null,
 
-pub fn open(parent: ?w.HWND, font: ?w.HFONT, how: How) error{WindowSystem}!RichEdit {
+pub fn open(parent: ?w.HWND, font: ?w.HFONT, options: Options) error{WindowSystem}!RichEdit {
     if (w.LoadLibraryA("msftedit.dll") == null) return error.WindowSystem;
     const instance = w.GetModuleHandleA(null);
-    const fixed: u32 = if (how.fixed) extra.style.read_only else 0;
-    const more: u32 = if (how.wrapped) fixed else fixed | extra.style.scroll_across;
-    const style = extra.style.visible_child | extra.style.many_lines | extra.style.keep_selection | more;
+    const read_only_style: u32 = if (options.read_only) extra.style.read_only else 0;
+    const scroll_style: u32 = if (options.wrapped) read_only_style else read_only_style | extra.style.horizontal_scroll;
+    const style = extra.style.visible_child | extra.style.multiline | extra.style.keep_selection | scroll_style;
     const handle = w.CreateWindowExW(.{}, w.L(w.MSFTEDIT_CLASS), w.L(""), @bitCast(style), 0, 0, 0, 0, parent, null, instance, null) orelse return error.WindowSystem;
     var edit: RichEdit = .{ .handle = handle };
     errdefer edit.close();
     dark.control(handle, .other);
-    if (how.recolored) _ = w.SetWindowSubclass(handle, withoutAutomation, subclass_id, 0);
+    if (options.recolored) _ = w.SetWindowSubclass(handle, withoutAutomation, subclass_id, 0);
     _ = edit.send(w.WM_SETFONT, @intFromPtr(font), 0);
     _ = edit.send(w.EM_EXLIMITTEXT, 0, std.math.maxInt(i32));
     _ = edit.send(w.EM_SETBKGNDCOLOR, 0, @as(u32, @bitCast(extra.colorOf(theme.background))));
-    var whole: ?*w.IUnknown = null;
-    if (edit.send(w.EM_GETOLEINTERFACE, 0, @bitCast(@intFromPtr(&whole))) == 0) return error.WindowSystem;
-    defer free(whole);
-    var found: *anyopaque = undefined;
-    if (whole.?.QueryInterface(w.IID_ITextDocument, &found).failed) return error.WindowSystem;
-    const document: *w.ITextDocument = @ptrCast(@alignCast(found));
+    var unknown: ?*w.IUnknown = null;
+    if (edit.send(w.EM_GETOLEINTERFACE, 0, @bitCast(@intFromPtr(&unknown))) == 0) return error.WindowSystem;
+    defer free(unknown);
+    var interface: *anyopaque = undefined;
+    if (unknown.?.QueryInterface(w.IID_ITextDocument, &interface).failed) return error.WindowSystem;
+    const document: *w.ITextDocument = @ptrCast(@alignCast(interface));
     edit.document = document;
     if (document.Range(0, 0, &edit.range).failed) return error.WindowSystem;
     if (edit.range.?.GetFont(&edit.font).failed) return error.WindowSystem;
@@ -105,13 +105,13 @@ pub fn setTextColor(edit: *const RichEdit, rgb: u32) void {
 }
 
 /// `mask` says what to change.
-fn format(edit: *const RichEdit, where: usize, mask: w.CFM_MASK, effects: w.CFE_EFFECTS, rgb: u32) void {
-    var how = std.mem.zeroes(w.CHARFORMAT2W);
-    how.Base.cbSize = @sizeOf(w.CHARFORMAT2W);
-    how.Base.dwMask = mask;
-    how.Base.dwEffects = effects;
-    how.Base.crTextColor = extra.colorOf(rgb);
-    _ = edit.send(w.EM_SETCHARFORMAT, where, @bitCast(@intFromPtr(&how)));
+fn format(edit: *const RichEdit, scope: usize, mask: w.CFM_MASK, effects: w.CFE_EFFECTS, rgb: u32) void {
+    var char_format = std.mem.zeroes(w.CHARFORMAT2W);
+    char_format.Base.cbSize = @sizeOf(w.CHARFORMAT2W);
+    char_format.Base.dwMask = mask;
+    char_format.Base.dwEffects = effects;
+    char_format.Base.crTextColor = extra.colorOf(rgb);
+    _ = edit.send(w.EM_SETCHARFORMAT, scope, @bitCast(@intFromPtr(&char_format)));
 }
 
 /// Scrolls until the line at `place` is the first, if the text is long
@@ -139,39 +139,39 @@ pub fn setText(edit: *const RichEdit, text: [*:0]const u16) void {
 }
 
 /// What `replaceWithRtf` still has to hand to the control.
-const Pieces = struct { rest: []const []const u8, done: usize = 0 };
+const RtfStream = struct { remaining: []const []const u8, offset: usize = 0 };
 
-fn handOut(cookie: usize, buffer: ?*u8, room: i32, taken: ?*i32) callconv(.winapi) u32 {
-    const pieces: *Pieces = @ptrFromInt(cookie);
-    const out = @as([*]u8, @ptrCast(buffer orelse return 1))[0..@intCast(@max(0, room))];
+fn streamCallback(cookie: usize, buffer: ?*u8, capacity: i32, written: ?*i32) callconv(.winapi) u32 {
+    const pieces: *RtfStream = @ptrFromInt(cookie);
+    const out = @as([*]u8, @ptrCast(buffer orelse return 1))[0..@intCast(@max(0, capacity))];
     var filled: usize = 0;
-    while (filled < out.len and pieces.rest.len > 0) {
-        const piece = pieces.rest[0][pieces.done..];
+    while (filled < out.len and pieces.remaining.len > 0) {
+        const piece = pieces.remaining[0][pieces.offset..];
         const count = @min(piece.len, out.len - filled);
         @memcpy(out[filled..][0..count], piece[0..count]);
         filled += count;
-        pieces.done += count;
+        pieces.offset += count;
         if (count < piece.len) break;
-        pieces.rest = pieces.rest[1..];
-        pieces.done = 0;
+        pieces.remaining = pieces.remaining[1..];
+        pieces.offset = 0;
     }
-    if (taken) |count| count.* = @intCast(filled);
+    if (written) |count| count.* = @intCast(filled);
     return 0;
 }
 
 /// Puts RTF, given in pieces, in place of a part of the text, also where the
 /// text is read-only. Returns whether the control read all of it.
 pub fn replaceWithRtf(edit: *const RichEdit, start: usize, end: usize, pieces: []const []const u8) bool {
-    const fixed = @as(u32, @bitCast(w.GetWindowLongW(edit.handle, w.GWL_STYLE))) & extra.style.read_only != 0;
-    if (fixed) _ = edit.send(w.EM_SETREADONLY, 0, 0);
-    defer if (fixed) {
+    const read_only = @as(u32, @bitCast(w.GetWindowLongW(edit.handle, w.GWL_STYLE))) & extra.style.read_only != 0;
+    if (read_only) _ = edit.send(w.EM_SETREADONLY, 0, 0);
+    defer if (read_only) {
         _ = edit.send(w.EM_SETREADONLY, 1, 0);
     };
     edit.selectRange(start, end);
-    var left: Pieces = .{ .rest = pieces };
-    var stream: w.EDITSTREAM = .{ .dwCookie = @intFromPtr(&left), .dwError = 0, .pfnCallback = handOut };
+    var stream_state: RtfStream = .{ .remaining = pieces };
+    var stream: w.EDITSTREAM = .{ .dwCookie = @intFromPtr(&stream_state), .dwError = 0, .pfnCallback = streamCallback };
     _ = edit.send(w.EM_STREAMIN, w.SF_RTF | w.SFF_SELECTION, @bitCast(@intFromPtr(&stream)));
-    return stream.dwError == 0 and left.rest.len == 0;
+    return stream.dwError == 0 and stream_state.remaining.len == 0;
 }
 
 /// The characters of the text.
@@ -196,10 +196,10 @@ pub fn pixelsPerInch(edit: *const RichEdit) u32 {
 
 /// Lines end in a CR.
 pub fn getText(edit: *const RichEdit, gpa: std.mem.Allocator) error{OutOfMemory}![]u16 {
-    const room = @as(usize, @intCast(@max(0, edit.send(w.WM_GETTEXTLENGTH, 0, 0)))) + 1;
-    const buffer = try gpa.alloc(u16, room);
+    const capacity = @as(usize, @intCast(@max(0, edit.send(w.WM_GETTEXTLENGTH, 0, 0)))) + 1;
+    const buffer = try gpa.alloc(u16, capacity);
     defer gpa.free(buffer);
-    const how: w.GETTEXTEX = .{ .cb = @intCast(room * 2), .flags = .DEFAULT, .codepage = code_page, .lpDefaultChar = null, .lpUsedDefChar = null };
+    const how: w.GETTEXTEX = .{ .cb = @intCast(capacity * 2), .flags = .DEFAULT, .codepage = code_page, .lpDefaultChar = null, .lpUsedDefChar = null };
     const count = edit.send(w.EM_GETTEXTEX, @intFromPtr(&how), @bitCast(@intFromPtr(buffer.ptr)));
     return gpa.dupe(u16, buffer[0..@intCast(@max(0, count))]);
 }
@@ -214,9 +214,9 @@ pub fn lineStart(edit: *const RichEdit, line: usize) usize {
 
 /// The first and last visible lines.
 pub fn visible(edit: *const RichEdit) [2]usize {
-    var all: w.RECT = std.mem.zeroes(w.RECT);
-    _ = w.GetClientRect(edit.handle, &all);
-    const corner: w.POINT = .{ .x = 0, .y = @max(0, all.bottom - 1) };
+    var client: w.RECT = std.mem.zeroes(w.RECT);
+    _ = w.GetClientRect(edit.handle, &client);
+    const corner: w.POINT = .{ .x = 0, .y = @max(0, client.bottom - 1) };
     const at = edit.send(w.EM_CHARFROMPOS, 0, @bitCast(@intFromPtr(&corner)));
     const first: usize = @intCast(@max(0, edit.send(w.EM_GETFIRSTVISIBLELINE, 0, 0)));
     return .{ first, @max(first, @as(usize, @intCast(@max(0, edit.send(w.EM_EXLINEFROMCHAR, 0, at))))) };

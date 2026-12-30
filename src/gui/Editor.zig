@@ -82,7 +82,7 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND
     defer gpa.free(back);
     if (!std.mem.eql(u16, back, shown)) {
         editor.edit.close();
-        editor.edit = try .open(editor.handle, editor.fonts[0], .{ .fixed = true, .recolored = true });
+        editor.edit = try .open(editor.handle, editor.fonts[0], .{ .read_only = true, .recolored = true });
         editor.edit.setText(shown);
         editor.fixed = true;
     }
@@ -135,7 +135,7 @@ fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
         extra.newFont(editor.at(12), font_files.sans, w.FW_NORMAL),
     };
     editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
-    const drawn: u32 = if (dark.drawsRows()) extra.style.drawn_list else 0;
+    const drawn: u32 = if (dark.drawsRows()) extra.style.owner_drawn_list else 0;
     editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | drawn), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
     for ([_]?w.HWND{ editor.status, editor.list }) |it| {
         dark.control(it, .other);
@@ -354,7 +354,7 @@ const class_name = w.L("phosphor-editor");
 
 fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const editor = user_data.of(Editor, handle) orelse return w.DefWindowProcW(handle, id, wparam, lparam);
-    if (dark.answer(handle, id, wparam, lparam)) |result| return result;
+    if (dark.handleMessage(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.WM_CLOSE => editor.requests.close = true,
         w.WM_SIZE => editor.arrange(),

@@ -40,7 +40,7 @@ pub const Row = struct {
     /// From 0 (best) to 100.
     score: ?u16,
 
-    fn by(row: *const Row, kind: ?Kind) ?u16 {
+    fn errorFor(row: *const Row, kind: ?Kind) ?u16 {
         return if (kind) |one| row.errors.get(one) else row.score;
     }
 };
@@ -85,14 +85,14 @@ pub fn count(errors: *const StarErrors, kind: Kind, error_step: ?u16) usize {
 
 /// Stars with the largest error, or the highest score if `kind` is null. Ties
 /// put the brighter star first.
-pub fn worst(errors: *const StarErrors, arena: std.mem.Allocator, kind: ?Kind, most: usize) error{OutOfMemory}![]const Row {
-    var known: std.ArrayList(Row) = .empty;
-    for (errors.rows) |row| if (row.by(kind) != null) try known.append(arena, row);
-    std.mem.sort(Row, known.items, kind, before);
-    return known.items[0..@min(most, known.items.len)];
+pub fn worst(errors: *const StarErrors, arena: std.mem.Allocator, kind: ?Kind, max_count: usize) error{OutOfMemory}![]const Row {
+    var rated: std.ArrayList(Row) = .empty;
+    for (errors.rows) |row| if (row.errorFor(kind) != null) try rated.append(arena, row);
+    std.mem.sort(Row, rated.items, kind, isWorse);
+    return rated.items[0..@min(max_count, rated.items.len)];
 }
 
-fn before(kind: ?Kind, a: Row, b: Row) bool {
-    const one, const two = .{ a.by(kind).?, b.by(kind).? };
+fn isWorse(kind: ?Kind, a: Row, b: Row) bool {
+    const one, const two = .{ a.errorFor(kind).?, b.errorFor(kind).? };
     return if (one != two) one > two else a.magnitude < b.magnitude;
 }

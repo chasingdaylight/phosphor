@@ -17,7 +17,7 @@ const subheading_size = 1.12;
 /// much further in each deeper level is.
 const item_indent = 260;
 
-const Look = struct {
+const TextStyle = struct {
     size: ?f64 = null,
     bold: bool = false,
     italic: bool = false,
@@ -25,7 +25,7 @@ const Look = struct {
     color: ?u32 = null,
 };
 
-fn lookOf(style: render.Style) Look {
+fn styleOf(style: render.Style) TextStyle {
     return switch (style) {
         .title => .{ .size = title_size, .bold = true, .color = theme.phosphor },
         .heading => .{ .size = heading_size, .bold = true, .color = theme.phosphor },
@@ -55,17 +55,17 @@ pub fn apply(edit: *const RichEdit, page: render.Page) void {
     defer if (edit.document) |document| {
         _ = document.Unfreeze(&count);
     };
-    var usual = emptyFormat();
-    _ = send(edit, w.EM_GETCHARFORMAT, w.SCF_DEFAULT, @bitCast(@intFromPtr(&usual)));
-    const text_size: f64 = @floatFromInt(usual.Base.yHeight);
+    var default_format = emptyFormat();
+    _ = send(edit, w.EM_GETCHARFORMAT, w.SCF_DEFAULT, @bitCast(@intFromPtr(&default_format)));
+    const text_size: f64 = @floatFromInt(default_format.Base.yHeight);
     for (page.runs) |run| {
-        const look = lookOf(run.style);
+        const text_style = styleOf(run.style);
         var format = emptyFormat();
-        format.Base.dwMask = .{ .BOLD = @intFromBool(look.bold), .ITALIC = @intFromBool(look.italic), .FACE = @intFromBool(look.code), .COLOR = @intFromBool(look.color != null), .SIZE = @intFromBool(look.size != null) };
-        format.Base.dwEffects = .{ .BOLD = @intFromBool(look.bold), .ITALIC = @intFromBool(look.italic) };
-        if (look.size) |size| format.Base.yHeight = @intFromFloat(@round(text_size * size));
-        if (look.color) |rgb| format.Base.crTextColor = extra.colorOf(rgb);
-        if (look.code) @memcpy(format.Base.szFaceName[0..code_face.len], code_face);
+        format.Base.dwMask = .{ .BOLD = @intFromBool(text_style.bold), .ITALIC = @intFromBool(text_style.italic), .FACE = @intFromBool(text_style.code), .COLOR = @intFromBool(text_style.color != null), .SIZE = @intFromBool(text_style.size != null) };
+        format.Base.dwEffects = .{ .BOLD = @intFromBool(text_style.bold), .ITALIC = @intFromBool(text_style.italic) };
+        if (text_style.size) |size| format.Base.yHeight = @intFromFloat(@round(text_size * size));
+        if (text_style.color) |rgb| format.Base.crTextColor = extra.colorOf(rgb);
+        if (text_style.code) @memcpy(format.Base.szFaceName[0..code_face.len], code_face);
         edit.selectRange(run.span.start, run.span.end);
         _ = send(edit, w.EM_SETCHARFORMAT, w.SCF_SELECTION, @bitCast(@intFromPtr(&format)));
     }

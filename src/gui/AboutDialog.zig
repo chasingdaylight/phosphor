@@ -134,13 +134,13 @@ fn follow(dialog: *AboutDialog, arena: std.mem.Allocator) error{ OutOfMemory, Wi
 }
 
 fn openSources(dialog: *AboutDialog, arena: std.mem.Allocator) error{ OutOfMemory, WindowSystem }!void {
-    const table = try sources.shownTable(arena);
-    try dialog.sources_dialog.open(arena, dialog.form.handle, dialog.form.scale, sources_layout, .{ .index = table.text, .links = table.links, .notes = try sources.shownNotes(arena) });
+    const table = try sources.buildTable(arena);
+    try dialog.sources_dialog.open(arena, dialog.form.handle, dialog.form.scale, sources_layout, .{ .index = table.text, .links = table.links, .notes = try sources.toNotes(arena) });
 }
 
 /// `owner` is About or the sources.
 fn openLicenses(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND) error{ OutOfMemory, WindowSystem }!void {
-    const texts = try licenses.shown(arena);
+    const texts = try licenses.toNotes(arena);
     const contents = try licenses.contents(arena, texts);
     try dialog.licenses_dialog.open(arena, owner, dialog.form.scale, licenses_layout, .{ .index = contents.text, .links = contents.links, .notes = texts });
 }

@@ -135,7 +135,7 @@ pub fn child(form: *Form, arena: std.mem.Allocator, comptime class: []const u8, 
     const words = try wideOf(arena, text);
     const extended: w.WINDOW_EX_STYLE = if (comptime std.mem.eql(u8, class, "EDIT")) w.WS_EX_CLIENTEDGE else .{};
     const made = w.CreateWindowExW(extended, w.L(class), words, @bitCast(extra.style.visible_child | more), form.at(box[0]), form.at(box[1]), form.at(box[2]), form.at(box[3]), form.handle, @ptrFromInt(id), w.GetModuleHandleA(null), null) orelse return error.WindowSystem;
-    dark.control(made, if (comptime std.mem.eql(u8, class, "BUTTON")) .button else if (comptime std.mem.eql(u8, class, "STATIC") or std.mem.eql(u8, class, w.TRACKBAR_CLASS)) .other else if (more & extra.style.many_lines == extra.style.many_lines) .other else .box);
+    dark.control(made, if (comptime std.mem.eql(u8, class, "BUTTON")) .button else if (comptime std.mem.eql(u8, class, "STATIC") or std.mem.eql(u8, class, w.TRACKBAR_CLASS)) .other else if (more & extra.style.multiline == extra.style.multiline) .other else .box);
     _ = w.SendMessageW(made, w.WM_SETFONT, @intFromPtr(form.font), 0);
     return made;
 }
@@ -148,7 +148,7 @@ pub fn wideOf(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}![:0
     };
 }
 
-/// Opens a page in the browser. `over` is the window that asks.
+/// Opens a page in the browser. `owner` is the window that asks.
 pub fn browse(arena: std.mem.Allocator, over: ?w.HWND, address: []const u8) error{OutOfMemory}!void {
     _ = w.ShellExecuteW(over, w.L("open"), try wideOf(arena, address), null, null, w.SW_SHOWNORMAL);
 }
@@ -176,7 +176,7 @@ const style: w.WINDOW_STYLE = .{ .POPUP = 1, .BORDER = 1, .DLGFRAME = 1, .SYSMEN
 
 fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const form = user_data.of(Form, handle) orelse return w.DefWindowProcW(handle, id, wparam, lparam);
-    if (dark.answer(handle, id, wparam, lparam)) |result| return result;
+    if (dark.handleMessage(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.WM_ERASEBKGND => return erase(handle, wparam),
         w.WM_CLOSE => form.answer = .cancel,

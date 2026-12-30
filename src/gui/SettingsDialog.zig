@@ -90,7 +90,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
         const box = if (row.kind == .zone or row.kind == .port)
             // The height includes the open list.
-            try form.child(arena, "COMBOBOX", "", extra.style.typed_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
+            try form.child(arena, "COMBOBOX", "", extra.style.editable_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
         else
             try form.child(arena, "EDIT", text, extra.style.edit | locked, .{ margin + label_width, top, room, box_height }, id_field + field_id);
         dialog.boxes.set(row.field, box);
@@ -111,7 +111,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     _ = try form.child(arena, "STATIC", "Folder aliases, one to a line:\nobj /dsuser/shows/objects\nmakes obj: a name for that folder.", 0, .{ margin, top + 3, label_width, alias_height }, 0);
     var list: std.Io.Writer.Allocating = .init(arena);
     for (try settings.aliases(arena)) |alias| list.writer.print("{s} {s}\r\n", .{ alias.name, alias.folder }) catch return error.OutOfMemory;
-    dialog.aliases = try form.child(arena, "EDIT", list.written(), extra.style.edit | extra.style.many_lines, .{ margin + label_width, top, width - 2 * margin - label_width, alias_height }, id_field + 50);
+    dialog.aliases = try form.child(arena, "EDIT", list.written(), extra.style.edit | extra.style.multiline, .{ margin + label_width, top, width - 2 * margin - label_width, alias_height }, id_field + 50);
     top += alias_height + 10;
     const note = try arena.print("{s}{s}\n{s}", .{
         if (file == null) "There is no place to save these." else "Saved in ",

@@ -177,8 +177,8 @@ pub const Lines = struct {
             const runner = runners[i];
             next = startedBy(runners, first, shown, parent, i);
             if (depth > 0) {
-                for (rails[0..@min(depth - 1, rails.len)]) |runs| try out.writeAll(if (runs) tree_lines.past else tree_lines.none);
-                try out.writeAll(if (next != null) tree_lines.more else tree_lines.end);
+                for (rails[0..@min(depth - 1, rails.len)]) |runs| try out.writeAll(if (runs) tree_lines.line_prefix else tree_lines.blank_prefix);
+                try out.writeAll(if (next != null) tree_lines.branch_prefix else tree_lines.last_prefix);
                 if (depth <= rails.len) rails[depth - 1] = next != null;
             }
             const kind: []const u8 = if (runner.system) "(sys show)" else if (runner.main) "(main)" else "";

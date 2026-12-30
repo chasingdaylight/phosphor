@@ -8,8 +8,8 @@ const Csv = @import("../../sky/Csv.zig");
 test "sources: every row is whole, and its notes are there" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const notes = try sources.shownNotes(arena.allocator());
-    const cited = try arena.allocator().alloc(bool, notes.heads.len);
+    const notes = try sources.toNotes(arena.allocator());
+    const cited = try arena.allocator().alloc(bool, notes.headings.len);
     @memset(cited, false);
     var rows: usize = 0;
     var csv: Csv = .init(sources.table);
@@ -38,19 +38,19 @@ test "sources: every row is whole, and its notes are there" {
 test "sources: the marks and the notes they lead to" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    const table = try sources.shownTable(arena.allocator());
-    const notes = try sources.shownNotes(arena.allocator());
+    const table = try sources.buildTable(arena.allocator());
+    const notes = try sources.toNotes(arena.allocator());
     try testing.expect(std.mem.startsWith(u8, table.text, "Category\tData\tSource\tTerms\tNotes\r\rStars\tHR/HD mapping\tBright Star Catalogue"));
     try testing.expect(std.unicode.utf8ValidateSlice(table.text));
     try testing.expect(std.unicode.utf8ValidateSlice(notes.text));
     const source = table.links[0];
-    try testing.expectEqualStrings("Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)", notes_of.wordsOf(table.text, source.span));
+    try testing.expectEqualStrings("Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)", notes_of.spanText(table.text, source.span));
     try testing.expectEqualStrings("https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50", source.target.address);
     const terms = table.links[1];
-    try testing.expectEqualStrings("None stated; facts", notes_of.wordsOf(table.text, terms.span));
+    try testing.expectEqualStrings("None stated; facts", notes_of.spanText(table.text, terms.span));
     try testing.expectEqual(licenses.find("other-data-no-terms-stated"), terms.target.license);
     const first = table.links[2];
-    try testing.expectEqualStrings("[1]", notes_of.wordsOf(table.text, first.span));
+    try testing.expectEqualStrings("[1]", notes_of.spanText(table.text, first.span));
     try testing.expectEqual(0, first.target.note);
     for (table.links) |link| {
         const note = switch (link.target) {
@@ -58,19 +58,19 @@ test "sources: the marks and the notes they lead to" {
             .address, .license => continue,
         };
         const mark = try arena.allocator().print("[{d}]", .{note + 1});
-        try testing.expectEqualStrings(mark, notes_of.wordsOf(table.text, link.span));
-        const head = notes.heads[note];
-        try testing.expect(std.mem.startsWith(u8, notes_of.wordsOf(notes.text, head), mark));
+        try testing.expectEqualStrings(mark, notes_of.spanText(table.text, link.span));
+        const head = notes.headings[note];
+        try testing.expect(std.mem.startsWith(u8, notes_of.spanText(notes.text, head), mark));
     }
-    const head = notes.heads[notes_of.find(sources.markdown, "bright-star-catalogue").?];
-    try testing.expectEqualStrings("[2] Bright Star Catalogue", notes_of.wordsOf(notes.text, head));
+    const head = notes.headings[notes_of.find(sources.markdown, "bright-star-catalogue").?];
+    try testing.expectEqualStrings("[2] Bright Star Catalogue", notes_of.spanText(notes.text, head));
     try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star"));
     try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star-catalogues"));
     // Markdown marks are gone.
     try testing.expect(std.mem.startsWith(u8, notes.text, "These are the notes that sources.csv names"));
     try testing.expect(std.mem.find(u8, notes.text, "`") == null);
     try testing.expect(std.mem.find(u8, notes.text, "<http") == null);
-    for (notes.links) |link| try testing.expectEqualStrings(link.target.address, notes_of.wordsOf(notes.text, link.span));
+    for (notes.links) |link| try testing.expectEqualStrings(link.target.address, notes_of.spanText(notes.text, link.span));
     try testing.expect(notes.links.len > 0);
 }
 

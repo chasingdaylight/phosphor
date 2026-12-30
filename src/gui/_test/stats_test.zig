@@ -19,7 +19,7 @@ test "stats: the links are on the words that name their notes" {
     var lines = std.mem.tokenizeScalar(u8, made.index, '\r');
     while (lines.next()) |_| rows += 1;
     try testing.expectEqual(rows - 1, made.links.len);
-    for (made.links) |link| try testing.expect(made.index[link.span.start - 1] == '\r' and link.target.note < made.notes.heads.len);
+    for (made.links) |link| try testing.expect(made.index[link.span.start - 1] == '\r' and link.target.note < made.notes.headings.len);
     try testing.expect(std.mem.find(u8, made.index, "\rStars\t9,096\t") != null);
     try testing.expect(std.mem.find(u8, made.index, "\rConstellations\t88\t") != null);
     try testing.expect(std.mem.find(u8, made.index, "\rPlanets, with Pluto\t9\t") != null);

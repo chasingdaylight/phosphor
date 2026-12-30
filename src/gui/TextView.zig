@@ -32,7 +32,7 @@ const Place = struct {
 const Row = struct { line: usize, start: usize, end: usize };
 
 /// What the mouse holds.
-const Held = enum { nothing, text, bar };
+const DragTarget = enum { nothing, text, bar };
 
 font: Canvas.Font,
 /// As wide as `font`; without it, nothing is bold.
@@ -45,22 +45,22 @@ scroll: usize = 0,
 /// Lines kept for scrolling back.
 limit: usize = std.math.maxInt(usize),
 /// Number of lines when last drawn.
-known: usize = 0,
+last_line_count: usize = 0,
 /// Start and present end of the selection.
 from: Place = .{ .line = 0, .byte = 0 },
 to: Place = .{ .line = 0, .byte = 0 },
-held: Held = .nothing,
+drag_target: DragTarget = .nothing,
 
 fn columnsOf(view: *const TextView) usize {
     return @intCast(@max(1, @divTrunc(view.box.width, view.font.width)));
 }
 
-fn roomOf(view: *const TextView) usize {
+fn visibleRows(view: *const TextView) usize {
     return @intCast(@max(0, @divTrunc(view.box.height, view.font.height)));
 }
 
 /// The oldest line kept.
-fn firstOf(view: *const TextView, source: anytype) usize {
+fn firstKept(view: *const TextView, source: anytype) usize {
     return source.len() -| view.limit;
 }
 
@@ -96,19 +96,19 @@ fn Rows(comptime Source: type) type {
 }
 
 fn rowsFrom(view: *const TextView, source: anytype) Rows(@TypeOf(source)) {
-    return .{ .source = source, .columns = view.columnsOf(), .first = view.firstOf(source), .line = source.len() };
+    return .{ .source = source, .columns = view.columnsOf(), .first = view.firstKept(source), .line = source.len() };
 }
 
-/// Rows that the lines take at this `width`, up to `most`.
-pub fn count(view: *const TextView, source: anytype, width: i32, most: usize) usize {
+/// Rows that the lines take at this `width`, up to `max_rows`.
+pub fn count(view: *const TextView, source: anytype, width: i32, max_rows: usize) usize {
     const columns: usize = @intCast(@max(1, @divTrunc(width, view.font.width)));
     var rows: usize = 0;
     var line = source.len();
-    while (line > view.firstOf(source) and rows < most) {
+    while (line > view.firstKept(source) and rows < max_rows) {
         line -= 1;
         rows += text_rows.count(source.get(line).text, columns);
     }
-    return @min(rows, most);
+    return @min(rows, max_rows);
 }
 
 fn total(view: *const TextView, source: anytype) usize {
@@ -120,14 +120,14 @@ pub fn scrollBy(view: *TextView, source: anytype, rows: i64) void {
     view.scrollWithin(view.total(source), rows);
 }
 
-fn scrollWithin(view: *TextView, all: usize, rows: i64) void {
-    const most: i64 = @intCast(all -| view.roomOf());
-    view.scroll = @intCast(std.math.clamp(@as(i64, @intCast(view.scroll)) + rows, 0, most));
+fn scrollWithin(view: *TextView, total_rows: usize, rows: i64) void {
+    const max_scroll: i64 = @intCast(total_rows -| view.visibleRows());
+    view.scroll = @intCast(std.math.clamp(@as(i64, @intCast(view.scroll)) + rows, 0, max_scroll));
 }
 
 /// Up is positive.
 pub fn page(view: *TextView, source: anytype, pages: i64) void {
-    view.scrollBy(source, pages * @as(i64, @intCast(@max(view.roomOf(), 2) - 1)));
+    view.scrollBy(source, pages * @as(i64, @intCast(@max(view.visibleRows(), 2) - 1)));
 }
 
 /// Draws the rows into `box`, and the scroll bar into `bar` if not all fit.
@@ -135,20 +135,20 @@ pub fn draw(view: *TextView, canvas: *Canvas, box: Box, bar: Box, source: anytyp
     view.box = box;
     view.bar = bar;
     // Text that was scrolled back to stays in place.
-    if (view.scroll > 0) for (@min(view.known, source.len())..source.len()) |line| {
+    if (view.scroll > 0) for (@min(view.last_line_count, source.len())..source.len()) |line| {
         view.scroll += text_rows.count(source.get(line).text, view.columnsOf());
     };
-    if (source.len() < view.known) view.clear();
-    view.known = source.len();
+    if (source.len() < view.last_line_count) view.clear();
+    view.last_line_count = source.len();
     // Counted once for each picture.
-    const all = view.total(source);
-    view.scrollWithin(all, 0);
+    const total_rows = view.total(source);
+    view.scrollWithin(total_rows, 0);
 
     const font = view.font;
     var rows = view.rowsFrom(source);
     for (0..view.scroll) |_| _ = rows.next();
     var y = box.bottom();
-    for (0..view.roomOf()) |_| {
+    for (0..view.visibleRows()) |_| {
         const row = rows.next() orelse break;
         y -= font.height;
         const line = source.get(row.line);
@@ -164,9 +164,9 @@ pub fn draw(view: *TextView, canvas: *Canvas, box: Box, bar: Box, source: anytyp
         // Over the same letters, which are no wider.
         if (view.bold) |bold| if (from < to) canvas.text(bold, box.x + @as(i32, @intCast(from - row.start)) * font.width, y, box, line.color, line.text[from..to]);
     }
-    if (view.thumbOf(all)) |now| {
+    if (view.thumbOf(total_rows)) |thumb_box| {
         canvas.fill(bar, theme.panel);
-        canvas.fill(now, if (view.held == .bar) theme.faint else theme.edge);
+        canvas.fill(thumb_box, if (view.drag_target == .bar) theme.faint else theme.edge);
     }
 }
 
@@ -175,28 +175,28 @@ fn thumb(view: *const TextView, source: anytype) ?Box {
     return view.thumbOf(view.total(source));
 }
 
-fn thumbOf(view: *const TextView, all: usize) ?Box {
-    const room = view.roomOf();
-    if (all <= room or view.bar.height <= 0) return null;
-    const high: f64 = @floatFromInt(view.bar.height);
-    const tall = @min(high, @max(@as(f64, @floatFromInt(view.font.height)), high * @as(f64, @floatFromInt(room)) / @as(f64, @floatFromInt(all))));
-    const up = @as(f64, @floatFromInt(view.scroll)) / @as(f64, @floatFromInt(all - room));
-    return .{ .x = view.bar.x, .y = view.bar.y + @as(i32, @intFromFloat((high - tall) * (1 - up))), .width = view.bar.width, .height = @intFromFloat(tall) };
+fn thumbOf(view: *const TextView, total_rows: usize) ?Box {
+    const visible_rows = view.visibleRows();
+    if (total_rows <= visible_rows or view.bar.height <= 0) return null;
+    const bar_height: f64 = @floatFromInt(view.bar.height);
+    const thumb_height = @min(bar_height, @max(@as(f64, @floatFromInt(view.font.height)), bar_height * @as(f64, @floatFromInt(visible_rows)) / @as(f64, @floatFromInt(total_rows))));
+    const position = @as(f64, @floatFromInt(view.scroll)) / @as(f64, @floatFromInt(total_rows - visible_rows));
+    return .{ .x = view.bar.x, .y = view.bar.y + @as(i32, @intFromFloat((bar_height - thumb_height) * (1 - position))), .width = view.bar.width, .height = @intFromFloat(thumb_height) };
 }
 
-fn pullBar(view: *TextView, source: anytype, y: i32) void {
-    const now = view.thumb(source) orelse return;
-    const way: f64 = @floatFromInt(@max(view.bar.height - now.height, 1));
-    const down = @as(f64, @floatFromInt(y - view.bar.y - @divTrunc(now.height, 2))) / way;
-    const most: f64 = @floatFromInt(view.total(source) - view.roomOf());
-    view.scroll = @intFromFloat(@round(most * (1 - std.math.clamp(down, 0, 1))));
+fn dragBar(view: *TextView, source: anytype, y: i32) void {
+    const thumb_box = view.thumb(source) orelse return;
+    const track_length: f64 = @floatFromInt(@max(view.bar.height - thumb_box.height, 1));
+    const down = @as(f64, @floatFromInt(y - view.bar.y - @divTrunc(thumb_box.height, 2))) / track_length;
+    const max_scroll: f64 = @floatFromInt(view.total(source) - view.visibleRows());
+    view.scroll = @intFromFloat(@round(max_scroll * (1 - std.math.clamp(down, 0, 1))));
 }
 
 /// The place nearest to a point; null if there are no rows.
 fn placeAt(view: *const TextView, source: anytype, x: i32, y: i32) ?Place {
-    const room = view.roomOf();
-    if (room == 0) return null;
-    const up = std.math.clamp(@divFloor(view.box.bottom() - 1 - y, view.font.height), 0, @as(i32, @intCast(room - 1)));
+    const visible_rows = view.visibleRows();
+    if (visible_rows == 0) return null;
+    const up = std.math.clamp(@divFloor(view.box.bottom() - 1 - y, view.font.height), 0, @as(i32, @intCast(visible_rows - 1)));
     var rows = view.rowsFrom(source);
     var found: ?Row = null;
     for (0..view.scroll + @as(usize, @intCast(up)) + 1) |_| found = rows.next() orelse break;
@@ -209,24 +209,24 @@ fn placeAt(view: *const TextView, source: anytype, x: i32, y: i32) ?Place {
 /// the point is on neither.
 pub fn press(view: *TextView, source: anytype, x: i32, y: i32) bool {
     if (view.bar.holds(x, y) and view.thumb(source) != null) {
-        view.held = .bar;
-        view.pullBar(source, y);
+        view.drag_target = .bar;
+        view.dragBar(source, y);
         return true;
     }
     view.clear();
     if (!view.box.holds(x, y)) return false;
     view.from = view.placeAt(source, x, y) orelse return false;
     view.to = view.from;
-    view.held = .text;
+    view.drag_target = .text;
     return true;
 }
 
 /// The mouse moved with the button down. Outside the box, the text scrolls by
 /// one row each time.
 pub fn drag(view: *TextView, source: anytype, x: i32, y: i32) void {
-    switch (view.held) {
+    switch (view.drag_target) {
         .nothing => {},
-        .bar => view.pullBar(source, y),
+        .bar => view.dragBar(source, y),
         .text => {
             if (y < view.box.y) view.scrollBy(source, 1);
             if (y >= view.box.bottom()) view.scrollBy(source, -1);
@@ -242,11 +242,11 @@ pub fn clear(view: *TextView) void {
 pub fn selectAll(view: *TextView, source: anytype) void {
     if (source.len() == 0) return;
     const last = source.len() - 1;
-    view.from = .{ .line = view.firstOf(source), .byte = 0 };
+    view.from = .{ .line = view.firstKept(source), .byte = 0 };
     view.to = .{ .line = last, .byte = source.get(last).text.len };
 }
 
-fn ends(view: *const TextView) ?[2]Place {
+fn selectionRange(view: *const TextView) ?[2]Place {
     if (view.from.before(view.to)) return .{ view.from, view.to };
     if (view.to.before(view.from)) return .{ view.to, view.from };
     return null;
@@ -262,7 +262,7 @@ fn within(selected: [2]Place, line: usize, length: usize) ?[2]usize {
 }
 
 fn selectedIn(view: *const TextView, row: Row) ?[2]usize {
-    const part = within(view.ends() orelse return null, row.line, std.math.maxInt(usize)) orelse return null;
+    const part = within(view.selectionRange() orelse return null, row.line, std.math.maxInt(usize)) orelse return null;
     if (part[1] < row.start or part[0] > row.end) return null;
     const found: [2]usize = .{ @max(part[0], row.start), @min(part[1], row.end) };
     // An empty line within the selection is shown too.
@@ -272,15 +272,15 @@ fn selectedIn(view: *const TextView, row: Row) ?[2]usize {
 /// The selection, which the caller frees; null if there is none. A wrapped
 /// line stays one line.
 pub fn copy(view: *const TextView, gpa: std.mem.Allocator, source: anytype) error{OutOfMemory}!?[]u8 {
-    const selected = view.ends() orelse return null;
+    const selected = view.selectionRange() orelse return null;
     if (selected[1].line >= source.len()) return null;
     var text: std.ArrayList(u8) = .empty;
     errdefer text.deinit(gpa);
     for (selected[0].line..selected[1].line + 1) |line| {
-        const words = source.get(line).text;
-        const part = within(selected, line, words.len).?;
+        const line_text = source.get(line).text;
+        const part = within(selected, line, line_text.len).?;
         if (line > selected[0].line) try text.appendSlice(gpa, "\r\n");
-        for (words[part[0]..part[1]]) |char| try text.append(gpa, tree_lines.plain(char));
+        for (line_text[part[0]..part[1]]) |char| try text.append(gpa, tree_lines.plain(char));
     }
     return try text.toOwnedSlice(gpa);
 }

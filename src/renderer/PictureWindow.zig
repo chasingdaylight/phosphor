@@ -35,7 +35,7 @@ pub const MessageHook = struct { context: *anyopaque, call: *const fn (context: 
 
 pub fn begin() error{WindowSystem}!void {
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    dark.begin();
+    dark.init();
     if (!extra.register(u8, class_name, procedure, null)) return error.WindowSystem;
 }
 

@@ -5,10 +5,10 @@ const w = @import("win32").everything;
 
 /// A window that is never shown and far off the screen; the windows shown
 /// here then belong to it. Null to show them as usual.
-pub var unseen_owner: ?w.HWND = null;
+pub var offscreen_owner: ?w.HWND = null;
 
 pub fn normal(handle: ?w.HWND) void {
-    const owner = unseen_owner orelse {
+    const owner = offscreen_owner orelse {
         _ = w.ShowWindow(handle, w.SW_SHOWNORMAL);
         return;
     };
@@ -19,5 +19,5 @@ pub fn normal(handle: ?w.HWND) void {
 
 /// Gives a control the keys.
 pub fn focus(control: ?w.HWND) void {
-    if (unseen_owner == null) _ = w.SetFocus(control);
+    if (offscreen_owner == null) _ = w.SetFocus(control);
 }

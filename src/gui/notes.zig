@@ -15,13 +15,13 @@ pub const Target = union(enum) { note: usize, license: usize, address: []const u
 pub const Notes = struct {
     text: []const u8,
     /// Where the heading of each note is.
-    heads: []const Span,
+    headings: []const Span,
     /// The addresses in the text.
     links: []const Link,
 };
 
 /// The words at a span of a text.
-pub fn wordsOf(text: []const u8, span: Span) []const u8 {
+pub fn spanText(text: []const u8, span: Span) []const u8 {
     return text[byteOf(text, span.start)..byteOf(text, span.end)];
 }
 
@@ -39,28 +39,28 @@ pub fn byteOf(text: []const u8, unit: usize) usize {
 }
 
 /// A text being built, which knows its length on the screen.
-pub const Shown = struct {
+pub const TextBuilder = struct {
     text: std.ArrayList(u8) = .empty,
     units: usize = 0,
 
-    pub fn add(shown: *Shown, arena: std.mem.Allocator, words: []const u8) error{OutOfMemory}!void {
-        try shown.text.appendSlice(arena, words);
-        shown.units += std.unicode.calcUtf16LeLen(words) catch words.len;
+    pub fn add(builder: *TextBuilder, arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}!void {
+        try builder.text.appendSlice(arena, text);
+        builder.units += std.unicode.calcUtf16LeLen(text) catch text.len;
     }
 
     /// Adds words and returns where they are.
-    pub fn addSpan(shown: *Shown, arena: std.mem.Allocator, words: []const u8) error{OutOfMemory}!Span {
-        const start = shown.units;
-        try shown.add(arena, words);
-        return .{ .start = start, .end = shown.units };
+    pub fn addSpan(builder: *TextBuilder, arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Span {
+        const start = builder.units;
+        try builder.add(arena, text);
+        return .{ .start = start, .end = builder.units };
     }
 };
 
 /// Removes the Markdown marks that these files use, and the title, which the
 /// window has. `numbered` puts a number before each heading.
-pub fn plain(arena: std.mem.Allocator, markdown: []const u8, numbered: bool) error{OutOfMemory}!Notes {
-    var shown: Shown = .{};
-    var heads: std.ArrayList(Span) = .empty;
+pub fn toPlainText(arena: std.mem.Allocator, markdown: []const u8, numbered: bool) error{OutOfMemory}!Notes {
+    var builder: TextBuilder = .{};
+    var headings: std.ArrayList(Span) = .empty;
     var links: std.ArrayList(Link) = .empty;
     var fenced = false;
     var lines = std.mem.splitScalar(u8, markdown, '\n');
@@ -70,34 +70,34 @@ pub fn plain(arena: std.mem.Allocator, markdown: []const u8, numbered: bool) err
             fenced = !fenced;
             continue;
         }
-        if (std.mem.startsWith(u8, line, "# ") or (line.len == 0 and shown.units == 0)) continue;
+        if (std.mem.startsWith(u8, line, "# ") or (line.len == 0 and builder.units == 0)) continue;
         if (fenced) {
-            try shown.add(arena, line);
+            try builder.add(arena, line);
         } else if (titleOf(line)) |title| {
-            const words = if (numbered) try arena.print("[{d}] {s}", .{ heads.items.len + 1, title }) else title;
-            try heads.append(arena, try shown.addSpan(arena, words));
-        } else try addPlain(&shown, &links, arena, line);
-        try shown.add(arena, "\r");
+            const heading = if (numbered) try arena.print("[{d}] {s}", .{ headings.items.len + 1, title }) else title;
+            try headings.append(arena, try builder.addSpan(arena, heading));
+        } else try addPlain(&builder, &links, arena, line);
+        try builder.add(arena, "\r");
     }
-    return .{ .text = std.mem.trimEnd(u8, shown.text.items, "\r"), .heads = heads.items, .links = links.items };
+    return .{ .text = std.mem.trimEnd(u8, builder.text.items, "\r"), .headings = headings.items, .links = links.items };
 }
 
 /// Adds a line without code marks and the brackets around an address.
-fn addPlain(shown: *Shown, links: *std.ArrayList(Link), arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!void {
-    var rest = line;
+fn addPlain(builder: *TextBuilder, links: *std.ArrayList(Link), arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!void {
+    var remaining = line;
     var address = false;
-    while (std.mem.findAny(u8, rest, "`<>")) |at| {
-        const mark = switch (rest[at]) {
-            '<' => std.mem.startsWith(u8, rest[at + 1 ..], "http"),
+    while (std.mem.findAny(u8, remaining, "`<>")) |at| {
+        const mark = switch (remaining[at]) {
+            '<' => std.mem.startsWith(u8, remaining[at + 1 ..], "http"),
             '>' => address,
             else => true,
         };
-        const span = try shown.addSpan(arena, rest[0 .. at + @intFromBool(!mark)]);
-        if (rest[at] == '>' and mark) try links.append(arena, .{ .span = span, .target = .{ .address = rest[0..at] } });
-        if (rest[at] != '`') address = rest[at] == '<' and mark;
-        rest = rest[at + 1 ..];
+        const span = try builder.addSpan(arena, remaining[0 .. at + @intFromBool(!mark)]);
+        if (remaining[at] == '>' and mark) try links.append(arena, .{ .span = span, .target = .{ .address = remaining[0..at] } });
+        if (remaining[at] != '`') address = remaining[at] == '<' and mark;
+        remaining = remaining[at + 1 ..];
     }
-    try shown.add(arena, rest);
+    try builder.add(arena, remaining);
 }
 
 /// The name of a note if the line begins one.

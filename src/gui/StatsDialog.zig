@@ -24,7 +24,7 @@ pub fn init(gpa: std.mem.Allocator) StatsDialog {
 }
 
 /// `stats` must not move while it is open.
-pub fn open(stats: *StatsDialog, owner: ?w.HWND, scale: f64, now: *const summary.Now) error{OutOfMemory}!void {
+pub fn open(stats: *StatsDialog, owner: ?w.HWND, scale: f64, now: *const summary.CurrentData) error{OutOfMemory}!void {
     if (stats.dialog.form.handle != null) return;
     _ = stats.arena.reset(.free_all);
     const arena = stats.arena.allocator();

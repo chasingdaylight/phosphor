@@ -87,7 +87,7 @@ const waiting_timer = 1;
 /// `window` must not move afterward.
 pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    dark.begin();
+    dark.init();
     if (!extra.registerStyled(u8, class_name, procedure, null, w.CS_DBLCLKS)) return error.WindowSystem;
     const at = w.CW_USEDEFAULT;
     window.bar = menu.make();
@@ -130,7 +130,7 @@ pub fn size(window: *const Window) ?[2]u32 {
 pub fn toggleFull(window: *Window) void {
     if (window.before) |before| {
         _ = w.SetMenu(window.handle, window.bar);
-        before.leave(window.handle);
+        before.restore(window.handle);
         window.before = null;
         return;
     }
@@ -279,7 +279,7 @@ const lines_per_notch = 3;
 
 fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const window = user_data.of(Window, handle) orelse return w.DefWindowProcA(handle, id, wparam, lparam);
-    if (dark.answer(handle, id, wparam, lparam)) |result| return result;
+    if (dark.handleMessage(handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.WM_CLOSE => window.closed = true,
         w.WM_TIMER => if (window.waiting) |it| it.call(it.context),

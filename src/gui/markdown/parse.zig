@@ -42,9 +42,9 @@ pub fn parse(arena: std.mem.Allocator, markdown: []const u8) error{OutOfMemory}!
         if (std.mem.startsWith(u8, text, fence)) {
             var code: std.ArrayList([]const u8) = .empty;
             while (lines.next()) |inside| {
-                const kept = std.mem.trimEnd(u8, inside, "\r");
-                if (std.mem.startsWith(u8, std.mem.trimStart(u8, kept, " "), fence)) break;
-                try code.append(arena, kept);
+                const code_line = std.mem.trimEnd(u8, inside, "\r");
+                if (std.mem.startsWith(u8, std.mem.trimStart(u8, code_line, " "), fence)) break;
+                try code.append(arena, code_line);
             }
             try blocks.append(arena, .{ .code = code.items });
         } else if (text[0] == '|') {
@@ -82,22 +82,22 @@ fn itemOf(line: []const u8) ?Item {
 /// Adds the cells of a table row, unless it is the line under the names.
 fn addRow(arena: std.mem.Allocator, rows: *std.ArrayList([]const []const u8), line: []const u8) error{OutOfMemory}!void {
     var cells: std.ArrayList([]const u8) = .empty;
-    var ruled = true;
-    var coded = false;
+    var is_rule = true;
+    var in_code = false;
     var from: usize = 1;
     for (line, 0..) |byte, at| {
-        if (byte == '`') coded = !coded;
-        if (at == 0 or byte != '|' or coded or line[at - 1] == '\\') continue;
+        if (byte == '`') in_code = !in_code;
+        if (at == 0 or byte != '|' or in_code or line[at - 1] == '\\') continue;
         const cell = std.mem.trim(u8, line[from..at], " \t");
-        ruled = ruled and cell.len > 0 and std.mem.findNone(u8, cell, "-:") == null;
+        is_rule = is_rule and cell.len > 0 and std.mem.findNone(u8, cell, "-:") == null;
         try cells.append(arena, cell);
         from = at + 1;
     }
     // A row may lack its last bar.
     const last = std.mem.trim(u8, line[@min(from, line.len)..], " \t");
     if (last.len > 0) {
-        ruled = false;
+        is_rule = false;
         try cells.append(arena, last);
     }
-    if (!ruled) try rows.append(arena, cells.items);
+    if (!is_rule) try rows.append(arena, cells.items);
 }

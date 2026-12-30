@@ -9,7 +9,7 @@ const extra = @import("extra.zig");
 const theme = @import("../theme.zig");
 
 /// By their numbers in `extra.dark_theme`.
-const Hidden = struct {
+const UxthemeFunctions = struct {
     refreshColorPolicy: *const fn () callconv(.winapi) void,
     allowForWindow: *const fn (?w.HWND, bool) callconv(.winapi) bool,
     /// Before Windows 10 1903 it took only true or false.
@@ -20,35 +20,35 @@ const Hidden = struct {
 const AppMode = enum(i32) { default, allow_dark, force_dark, force_light };
 
 /// Null if this Windows lacks them or uses high contrast.
-var hidden: ?Hidden = null;
+var uxtheme: ?UxthemeFunctions = null;
 var panel_brush: ?w.HBRUSH = null;
 var box_brush: ?w.HBRUSH = null;
-var hot_brush: ?w.HBRUSH = null;
+var highlight_brush: ?w.HBRUSH = null;
 
 /// Call before opening the first window.
-pub fn begin() void {
+pub fn init() void {
     if (highContrast()) return;
     const library = w.LoadLibraryA("uxtheme.dll") orelse return;
-    var found: Hidden = undefined;
-    inline for (@typeInfo(Hidden).@"struct".field_names) |name| {
+    var functions: UxthemeFunctions = undefined;
+    inline for (@typeInfo(UxthemeFunctions).@"struct".field_names) |name| {
         // A number instead of the name.
         const number: usize = @field(extra.dark_theme, name);
-        @field(found, name) = @ptrCast(@alignCast(w.GetProcAddress(library, @ptrFromInt(number)) orelse return));
+        @field(functions, name) = @ptrCast(@alignCast(w.GetProcAddress(library, @ptrFromInt(number)) orelse return));
     }
     // The picture is always dark, so the rest is too, whatever the system
     // prefers.
-    _ = found.setAppMode(.force_dark);
-    found.refreshColorPolicy();
-    found.flushMenuThemes();
+    _ = functions.setAppMode(.force_dark);
+    functions.refreshColorPolicy();
+    functions.flushMenuThemes();
     panel_brush = w.CreateSolidBrush(extra.colorOf(theme.panel));
     box_brush = w.CreateSolidBrush(extra.colorOf(theme.background));
-    hot_brush = w.CreateSolidBrush(extra.colorOf(theme.selection));
-    hidden = found;
+    highlight_brush = w.CreateSolidBrush(extra.colorOf(theme.selection));
+    uxtheme = functions;
 }
 
 /// The dialog color; null if dialogs are not dark.
 pub fn panelBrush() ?w.HBRUSH {
-    return if (hidden != null) panel_brush else null;
+    return if (uxtheme != null) panel_brush else null;
 }
 
 fn highContrast() bool {
@@ -59,7 +59,7 @@ fn highContrast() bool {
 
 /// Makes the frame of a window dark.
 pub fn window(handle: ?w.HWND) void {
-    const it = hidden orelse return;
+    const it = uxtheme orelse return;
     _ = it.allowForWindow(handle, true);
     const yes: i32 = 1;
     _ = w.DwmSetWindowAttribute(handle, w.DWMWA_USE_IMMERSIVE_DARK_MODE, &yes, @sizeOf(i32));
@@ -69,7 +69,7 @@ pub fn window(handle: ?w.HWND) void {
 pub const Control = enum { button, box, other };
 
 pub fn control(handle: ?w.HWND, kind: Control) void {
-    const it = hidden orelse return;
+    const it = uxtheme orelse return;
     _ = it.allowForWindow(handle, true);
     _ = w.SetWindowTheme(handle, switch (kind) {
         .box => w.L("DarkMode_CFD"),
@@ -77,21 +77,21 @@ pub fn control(handle: ?w.HWND, kind: Control) void {
     }, null);
 }
 
-/// Whether `row` should draw the rows of a list: the system shows the chosen
+/// Whether `drawListRow` should draw the rows of a list: the system shows the chosen
 /// one white.
 pub fn drawsRows() bool {
-    return hidden != null;
+    return uxtheme != null;
 }
 
 /// zigwin32 has the states as an enum, but there can be several.
 fn has(it: *const w.DRAWITEMSTRUCT, state: w.ODS_FLAGS) bool {
-    const all: *const u32 = @ptrCast(&it.itemState);
-    return all.* & @backingInt(state) != 0;
+    const state_bits: *const u32 = @ptrCast(&it.itemState);
+    return state_bits.* & @backingInt(state) != 0;
 }
 
-fn row(it: *const w.DRAWITEMSTRUCT) void {
+fn drawListRow(it: *const w.DRAWITEMSTRUCT) void {
     var box = it.rcItem;
-    _ = w.FillRect(it.hDC, &box, if (has(it, .SELECTED)) hot_brush else box_brush);
+    _ = w.FillRect(it.hDC, &box, if (has(it, .SELECTED)) highlight_brush else box_brush);
     if (it.itemID == std.math.maxInt(u32)) return;
     var buffer: [512]u16 = undefined;
     const length = w.SendMessageW(it.hwndItem, w.LB_GETTEXTLEN, it.itemID, 0);
@@ -105,8 +105,8 @@ fn row(it: *const w.DRAWITEMSTRUCT) void {
 
 /// Answers messages about colors, for any window procedure; null for other
 /// messages.
-pub fn answer(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?isize {
-    if (hidden == null) return null;
+pub fn handleMessage(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?isize {
+    if (uxtheme == null) return null;
     switch (id) {
         w.WM_CTLCOLOREDIT, w.WM_CTLCOLORLISTBOX => return colors(wparam, theme.text, theme.background, box_brush),
         w.WM_CTLCOLORBTN, w.WM_CTLCOLORDLG => return colors(wparam, theme.text, theme.panel, panel_brush),
@@ -115,12 +115,12 @@ pub fn answer(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?isize {
             return colors(wparam, if (w.IsWindowEnabled(box) != 0) theme.text else theme.faint, theme.panel, panel_brush);
         },
         w.WM_DRAWITEM => {
-            row(@ptrFromInt(@as(usize, @bitCast(lparam))));
+            drawListRow(@ptrFromInt(@as(usize, @bitCast(lparam))));
             return 1;
         },
         extra.draw_menu_bar => {
             const it: *const MenuBar = @ptrFromInt(@as(usize, @bitCast(lparam)));
-            if (barOf(handle)) |bar| _ = w.FillRect(it.context, &bar, panel_brush);
+            if (menuBarRect(handle)) |bar| _ = w.FillRect(it.context, &bar, panel_brush);
             return 1;
         },
         extra.draw_menu_bar_item => {
@@ -130,7 +130,7 @@ pub fn answer(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?isize {
         // The system leaves a light line under the menu bar.
         w.WM_NCPAINT, w.WM_NCACTIVATE => {
             const result = w.DefWindowProcW(handle, id, wparam, lparam);
-            var line = barOf(handle) orelse return result;
+            var line = menuBarRect(handle) orelse return result;
             line.top = line.bottom;
             line.bottom += 1;
             const context = w.GetWindowDC(handle);
@@ -142,22 +142,22 @@ pub fn answer(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?isize {
     }
 }
 
-fn colors(wparam: usize, text: u32, back: u32, brush: ?w.HBRUSH) isize {
+fn colors(wparam: usize, text: u32, background: u32, brush: ?w.HBRUSH) isize {
     const context: ?w.HDC = @ptrFromInt(wparam);
     _ = w.SetTextColor(context, extra.colorOf(text));
-    _ = w.SetBkColor(context, extra.colorOf(back));
+    _ = w.SetBkColor(context, extra.colorOf(background));
     return @bitCast(@intFromPtr(brush));
 }
 
 /// The menu bar in whole-window coordinates; null if there is none.
-fn barOf(handle: ?w.HWND) ?w.RECT {
+fn menuBarRect(handle: ?w.HWND) ?w.RECT {
     var info = std.mem.zeroes(w.MENUBARINFO);
     info.cbSize = @sizeOf(w.MENUBARINFO);
-    var all: w.RECT = std.mem.zeroes(w.RECT);
+    var window_rect: w.RECT = std.mem.zeroes(w.RECT);
     if (w.GetMenu(handle) == null) return null;
-    if (w.GetMenuBarInfo(handle, w.OBJID_MENU, 0, &info) == 0 or w.GetWindowRect(handle, &all) == 0) return null;
+    if (w.GetMenuBarInfo(handle, w.OBJID_MENU, 0, &info) == 0 or w.GetWindowRect(handle, &window_rect) == 0) return null;
     const bar = info.rcBar;
-    return .{ .left = bar.left - all.left, .top = bar.top - all.top, .right = bar.right - all.left, .bottom = bar.bottom - all.top };
+    return .{ .left = bar.left - window_rect.left, .top = bar.top - window_rect.top, .right = bar.right - window_rect.left, .bottom = bar.bottom - window_rect.top };
 }
 
 /// Sent by the system to have a menu bar drawn; undocumented.
@@ -169,9 +169,9 @@ fn drawItem(it: *const MenuBarItem) void {
     var buffer: [64]u16 = undefined;
     const count = w.GetMenuStringW(it.bar.menu, @intCast(it.position), @ptrCast(&buffer), buffer.len, w.MF_BYPOSITION);
     const draw = &it.draw;
-    const hot = has(draw, .HOTLIGHT) or has(draw, .SELECTED);
+    const highlighted = has(draw, .HOTLIGHT) or has(draw, .SELECTED);
     var box = draw.rcItem;
-    _ = w.FillRect(it.bar.context, &box, if (hot) hot_brush else panel_brush);
+    _ = w.FillRect(it.bar.context, &box, if (highlighted) highlight_brush else panel_brush);
     _ = w.SetBkMode(it.bar.context, w.TRANSPARENT);
     _ = w.SetTextColor(it.bar.context, extra.colorOf(if (has(draw, .GRAYED) or has(draw, .INACTIVE)) theme.faint else theme.text));
     _ = w.DrawTextW(it.bar.context, @ptrCast(&buffer), count, &box, .{ .CENTER = 1, .VCENTER = 1, .SINGLELINE = 1, .HIDEPREFIX = @intFromBool(has(draw, .NOACCEL)) });

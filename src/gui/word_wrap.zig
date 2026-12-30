@@ -14,40 +14,40 @@ pub const Unit = enum { characters, bytes };
 /// as it is, even if it is empty. The blanks at a break are in no line, and
 /// those that begin the text stay with its first word.
 pub const Lines = struct {
-    rest: ?[]const u8,
+    remaining: ?[]const u8,
     columns: usize,
     /// Bytes for text that `Canvas.text` draws, one column each.
     unit: Unit = .characters,
 
     pub fn init(text: []const u8, columns: usize) Lines {
-        return .{ .rest = text, .columns = columns };
+        return .{ .remaining = text, .columns = columns };
     }
 
     /// A slice of the text.
     pub fn next(lines: *Lines) ?[]const u8 {
-        const rest = lines.rest orelse return null;
-        const end = lines.endOf(rest);
-        if (end == rest.len) {
-            lines.rest = null;
-            return rest;
+        const remaining = lines.remaining orelse return null;
+        const end = lines.endOf(remaining);
+        if (end == remaining.len) {
+            lines.remaining = null;
+            return remaining;
         }
-        const indent = @min(std.mem.findNone(u8, rest, " ") orelse rest.len, end);
-        const cut = if (rest[end] == ' ') end else if (std.mem.findScalarLast(u8, rest[indent..end], ' ')) |blank| indent + blank else end;
-        const after = std.mem.trimStart(u8, rest[cut..], " ");
-        lines.rest = if (after.len > 0) after else null;
-        return std.mem.trimEnd(u8, rest[0..cut], " ");
+        const indent = @min(std.mem.findNone(u8, remaining, " ") orelse remaining.len, end);
+        const cut = if (remaining[end] == ' ') end else if (std.mem.findScalarLast(u8, remaining[indent..end], ' ')) |blank| indent + blank else end;
+        const after = std.mem.trimStart(u8, remaining[cut..], " ");
+        lines.remaining = if (after.len > 0) after else null;
+        return std.mem.trimEnd(u8, remaining[0..cut], " ");
     }
 
     /// The byte where the character after the last column begins. Text of
     /// no more bytes than columns is not looked at.
-    fn endOf(lines: *const Lines, rest: []const u8) usize {
-        if (rest.len <= lines.columns) return rest.len;
+    fn endOf(lines: *const Lines, remaining: []const u8) usize {
+        if (remaining.len <= lines.columns) return remaining.len;
         if (lines.unit == .bytes) return lines.columns;
         var end: usize = 0;
         for (0..lines.columns) |_| {
-            if (end >= rest.len) break;
-            end += std.unicode.utf8ByteSequenceLength(rest[end]) catch 1;
+            if (end >= remaining.len) break;
+            end += std.unicode.utf8ByteSequenceLength(remaining[end]) catch 1;
         }
-        return @min(end, rest.len);
+        return @min(end, remaining.len);
     }
 };

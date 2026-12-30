@@ -56,10 +56,10 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
         const label = if (terms.len > 0) try arena.print("{s} ({s})", .{ source.title(), terms }) else source.title();
         const group: u32 = if (i == 0) extra.style.group else 0;
         const field = Settings.starFile(source) orelse {
-            _ = try form.child(arena, "STATIC", label, extra.style.told | group, .{ left + mark_width, top + 3, width - mark_width, Form.box_height }, id_label + i);
+            _ = try form.child(arena, "STATIC", label, extra.style.notify | group, .{ left + mark_width, top + 3, width - mark_width, Form.box_height }, id_label + i);
             continue;
         };
-        _ = try form.child(arena, "STATIC", label, extra.style.told | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
+        _ = try form.child(arena, "STATIC", label, extra.style.notify | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
         choices.files.set(source, try places.statePath(arena, environ, source.fileName()));
         choices.mirrors.set(source, try settings.mirrors(arena, source));
         const fixed: u32 = if (site.overridden.contains(field)) extra.style.disabled else 0;

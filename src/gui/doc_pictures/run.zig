@@ -81,11 +81,11 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     app.rate = doc_pictures_constants.shown_rate;
 
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    dark.begin();
+    dark.init();
     const owner = try capture.offscreenOwner(doc_pictures_constants.window_width, doc_pictures_constants.window_height);
     defer _ = w.DestroyWindow(owner);
-    show_window.unseen_owner = owner;
-    defer show_window.unseen_owner = null;
+    show_window.offscreen_owner = owner;
+    defer show_window.offscreen_owner = null;
 
     var session: Session = .{ .gpa = gpa, .arena = arena, .io = io, .app = &app, .renderer = &renderer, .preferences = &preferences, .site = &site, .environ = &environ, .owner = owner, .work = work, .work_path = work_path };
     defer session.readback.deinit(&renderer.gpu);
@@ -94,9 +94,9 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     try session.playTo(doc_pictures_constants.window_at);
 
     var pictures: std.ArrayList(help_pages.Picture) = .empty;
-    defer help_pages.newer = &.{};
+    defer help_pages.replacement_pictures = &.{};
     for (table.all) |entry| {
-        help_pages.newer = pictures.items;
+        help_pages.replacement_pictures = pictures.items;
         var sheet = try entry.make(&session);
         defer sheet.deinit();
         const ending = file_ending.of(entry.name);

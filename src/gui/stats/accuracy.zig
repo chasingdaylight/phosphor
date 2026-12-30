@@ -21,14 +21,14 @@ pub fn writeStars(out: *Writer) Error!void {
     });
 }
 
-const Row = struct { worth: f64, cells: [6][]const u8 };
+const Row = struct { value: f64, cells: [6][]const u8 };
 
-fn more(_: void, a: Row, b: Row) bool {
-    return a.worth > b.worth;
+fn greaterValue(_: void, a: Row, b: Row) bool {
+    return a.value > b.value;
 }
 
-fn less(_: void, a: Row, b: Row) bool {
-    return a.worth < b.worth;
+fn lesserValue(_: void, a: Row, b: Row) bool {
+    return a.value < b.value;
 }
 
 /// The rows of a table with a value in `column`.
@@ -36,7 +36,7 @@ fn rowsOf(arena: std.mem.Allocator, table: []const u8, column: []const u8, colum
     var rows: std.ArrayList(Row) = .empty;
     var csv: Csv = .init(table);
     while (csv.next()) {
-        var row: Row = .{ .worth = csv.number(column) orelse continue, .cells = undefined };
+        var row: Row = .{ .value = csv.number(column) orelse continue, .cells = undefined };
         for (&row.cells, columns) |*cell, name| cell.* = csv.text(name);
         try rows.append(arena, row);
     }
@@ -44,25 +44,25 @@ fn rowsOf(arena: std.mem.Allocator, table: []const u8, column: []const u8, colum
 }
 
 /// Farthest off first. Only moons if `moons`, else all other bodies.
-pub fn writeBodies(arena: std.mem.Allocator, out: *Writer, moons: bool, most: usize) Error!void {
+pub fn writeBodies(arena: std.mem.Allocator, out: *Writer, moons: bool, max_rows: usize) Error!void {
     const rows = try rowsOf(arena, bodies, "phosphor_worst", .{ "body", "kind", "phosphor_median", "phosphor_worst", "digistar_median", "digistar_worst" });
-    std.mem.sort(Row, rows, {}, more);
+    std.mem.sort(Row, rows, {}, greaterValue);
     try out.writeAll("Median / worst, degrees\tPhosphor\t\tDigistar II\n");
-    var left = most;
+    var remaining = max_rows;
     for (rows) |row| {
-        if (left == 0) break;
+        if (remaining == 0) break;
         if (std.mem.eql(u8, row.cells[1], "moon") != moons) continue;
         try out.print("{s}\t{s} / {s}\t\t{s} / {s}\n", .{ row.cells[0], row.cells[2], row.cells[3], row.cells[4], row.cells[5] });
-        left -= 1;
+        remaining -= 1;
     }
 }
 
 /// Least alike first.
-pub fn writeModels(arena: std.mem.Allocator, out: *Writer, most: usize) Error!void {
+pub fn writeModels(arena: std.mem.Allocator, out: *Writer, max_rows: usize) Error!void {
     const rows = try rowsOf(arena, models, "alike", .{ "model", "alike", "light", "size", "phosphor", "digistar" });
-    std.mem.sort(Row, rows, {}, less);
+    std.mem.sort(Row, rows, {}, lesserValue);
     try out.writeAll("Object\tAlike\tLight\tSize\tPhosphor\tDigistar II\n");
-    for (rows[0..@min(most, rows.len)]) |row| {
+    for (rows[0..@min(max_rows, rows.len)]) |row| {
         for (row.cells, 0..) |cell, i| try out.print("{s}{s}", .{ if (i == 0) "" else "\t", cell });
         try out.writeAll("\n");
     }

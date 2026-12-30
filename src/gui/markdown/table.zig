@@ -8,7 +8,7 @@ const lengthOf = word_wrap.lengthOf;
 /// Blanks between columns.
 const gap = 2;
 /// No column gets narrower than this by wrapping.
-const least_width = 8;
+const min_width = 8;
 
 /// A part of a cell in a line: blanks, then text, which is a slice of the
 /// cell unless it is the rule under the names.
@@ -24,7 +24,7 @@ pub fn lines(arena: std.mem.Allocator, rows: []const []const []const u8, limit: 
     @memset(widths, 1);
     // What each column needs so that no word is cut.
     const floors = try arena.alloc(usize, count);
-    @memset(floors, least_width);
+    @memset(floors, min_width);
     for (rows) |row| for (row, widths[0..row.len], floors[0..row.len]) |cell, *width, *floor| {
         width.* = @max(width.*, lengthOf(cell));
         var words = std.mem.tokenizeScalar(u8, cell, ' ');
@@ -35,24 +35,24 @@ pub fn lines(arena: std.mem.Allocator, rows: []const []const []const u8, limit: 
     var wrapped = false;
     const cells = try arena.alloc([]const []const u8, count);
     for (rows, 0..) |row, number| {
-        var high: usize = 1;
+        var row_lines: usize = 1;
         for (cells, widths, 0..) |*cell, width, column| {
             cell.* = try wrap(arena, if (column < row.len) row[column] else "", width);
-            high = @max(high, cell.len);
+            row_lines = @max(row_lines, cell.len);
         }
-        wrapped = wrapped or high > 1;
+        wrapped = wrapped or row_lines > 1;
         // Wrapped rows need air between them.
         if (number > 1 and wrapped) try out.append(arena, &.{});
-        for (0..high) |part| {
+        for (0..row_lines) |part| {
             var line: std.ArrayList(Piece) = .empty;
             var used: usize = 0;
-            var due: usize = 0;
+            var column_start: usize = 0;
             for (cells, widths) |cell, width| {
                 if (part < cell.len and cell[part].len > 0) {
-                    try line.append(arena, .{ .blanks = due - used, .text = cell[part] });
-                    used = due + lengthOf(cell[part]);
+                    try line.append(arena, .{ .blanks = column_start - used, .text = cell[part] });
+                    used = column_start + lengthOf(cell[part]);
                 }
-                due += width + gap;
+                column_start += width + gap;
             }
             try out.append(arena, line.items);
         }
@@ -68,22 +68,22 @@ pub fn lines(arena: std.mem.Allocator, rows: []const []const []const u8, limit: 
 /// Each column keeps its floor, and the columns share the rest of `limit` by
 /// how much more they would like. `widths` has what each would like.
 fn narrow(widths: []usize, floors: []const usize, limit: usize) void {
-    var wanted: usize = 0;
-    var room = limit -| (widths.len - 1) * gap;
-    var most: usize = 0;
+    var excess: usize = 0;
+    var available = limit -| (widths.len - 1) * gap;
+    var neediest: usize = 0;
     for (widths, floors, 0..) |width, floor, column| {
-        if (width -| floor > widths[most] -| floors[most]) most = column;
-        wanted += width -| floor;
-        room -|= @min(width, floor);
+        if (width -| floor > widths[neediest] -| floors[neediest]) neediest = column;
+        excess += width -| floor;
+        available -|= @min(width, floor);
     }
-    var given: usize = 0;
+    var assigned: usize = 0;
     for (widths, floors) |*width, floor| {
-        const share = if (wanted > 0) room * (width.* -| floor) / wanted else 0;
-        width.* = @min(width.*, floor) + share;
-        given += share;
+        const extra = if (excess > 0) available * (width.* -| floor) / excess else 0;
+        width.* = @min(width.*, floor) + extra;
+        assigned += extra;
     }
     // What the division left over goes to the column that lacks the most.
-    if (wanted > 0) widths[most] += room - given;
+    if (excess > 0) widths[neediest] += available - assigned;
 }
 
 fn total(widths: []const usize) usize {
@@ -95,7 +95,7 @@ fn total(widths: []const usize) usize {
 /// Breaks at blanks; a word longer than the width is cut.
 fn wrap(arena: std.mem.Allocator, text: []const u8, width: usize) error{OutOfMemory}![]const []const u8 {
     var parts: std.ArrayList([]const u8) = .empty;
-    var broken: word_wrap.Lines = .init(text, width);
-    while (broken.next()) |line| try parts.append(arena, line);
+    var wrapped_lines: word_wrap.Lines = .init(text, width);
+    while (wrapped_lines.next()) |line| try parts.append(arena, line);
     return parts.items;
 }

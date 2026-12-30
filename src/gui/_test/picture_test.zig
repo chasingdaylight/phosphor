@@ -30,11 +30,11 @@ test "picture: it fits the width, keeps its proportions, and never grows" {
 }
 
 test "picture: the RTF around the bytes of a file" {
-    var buffer: picture_rtf.Before = undefined;
+    var buffer: picture_rtf.HeaderBuffer = undefined;
     const info: picture_file.Info = .{ .kind = .png, .width = 1600, .height = 860 };
     // At 144 pixels per inch, a pixel is 10 twips.
-    try testing.expectEqualStrings("{\\rtf1{\\pict\\pngblip\\picw1600\\pich860\\picwgoal8000\\pichgoal4300\\bin12 ", picture_rtf.before(&buffer, info, 12, .{ 800, 430 }, 144));
+    try testing.expectEqualStrings("{\\rtf1{\\pict\\pngblip\\picw1600\\pich860\\picwgoal8000\\pichgoal4300\\bin12 ", picture_rtf.header(&buffer, info, 12, .{ 800, 430 }, 144));
     const max_info: picture_file.Info = .{ .kind = .jpeg, .width = std.math.maxInt(u32), .height = std.math.maxInt(u32) };
-    const longest = picture_rtf.before(&buffer, max_info, std.math.maxInt(usize), .{ std.math.maxInt(u32), std.math.maxInt(u32) }, 1);
+    const longest = picture_rtf.header(&buffer, max_info, std.math.maxInt(usize), .{ std.math.maxInt(u32), std.math.maxInt(u32) }, 1);
     try testing.expect(std.mem.startsWith(u8, longest, "{\\rtf1{\\pict\\jpegblip\\picw4294967295"));
 }

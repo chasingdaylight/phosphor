@@ -39,9 +39,9 @@ pub const style = struct {
     /// Scrolls sideways with the text.
     pub const edit = tab_stop | w.ES_AUTOHSCROLL;
     /// Scrolls down too; Enter begins a line.
-    pub const many_lines = bits(w.WS_VSCROLL) | w.ES_MULTILINE | w.ES_AUTOVSCROLL | w.ES_WANTRETURN;
-    /// With `many_lines`: scrolls sideways instead of wrapping.
-    pub const scroll_across = bits(w.WS_HSCROLL) | w.ES_AUTOHSCROLL;
+    pub const multiline = bits(w.WS_VSCROLL) | w.ES_MULTILINE | w.ES_AUTOVSCROLL | w.ES_WANTRETURN;
+    /// With `multiline`: scrolls sideways instead of wrapping.
+    pub const horizontal_scroll = bits(w.WS_HSCROLL) | w.ES_AUTOHSCROLL;
     /// Read and copy only.
     pub const read_only: u32 = w.ES_READONLY;
     /// Keeps showing what is selected without the keyboard focus.
@@ -54,13 +54,13 @@ pub const style = struct {
     /// A drop-down list.
     pub const choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_DROPDOWNLIST;
     /// The same, but any text can be typed.
-    pub const typed_choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_AUTOHSCROLL | w.CBS_DROPDOWN;
+    pub const editable_choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_AUTOHSCROLL | w.CBS_DROPDOWN;
     /// A list that reports the choice and may show partial lines.
     pub const list = bits(w.WS_VSCROLL) | w.LBS_NOINTEGRALHEIGHT | w.LBS_NOTIFY;
     /// A list whose rows are drawn by its window; it still keeps their texts.
-    pub const drawn_list: u32 = w.LBS_OWNERDRAWFIXED | w.LBS_HASSTRINGS;
+    pub const owner_drawn_list: u32 = w.LBS_OWNERDRAWFIXED | w.LBS_HASSTRINGS;
     /// Text that reports clicks.
-    pub const told: u32 = @backingInt(w.SS_NOTIFY);
+    pub const notify: u32 = @backingInt(w.SS_NOTIFY);
     /// An icon instead of text.
     pub const icon: u32 = @backingInt(w.SS_ICON);
     /// Without tick marks.
@@ -80,7 +80,7 @@ pub fn colorOf(rgb: u32) w.COLORREF {
 }
 
 /// Whether `ShellExecuteW` succeeded; up to 32 its result is an error code.
-pub fn opened(result: ?w.HINSTANCE) bool {
+pub fn shellExecuteSucceeded(result: ?w.HINSTANCE) bool {
     return @intFromPtr(result) > 32;
 }
 

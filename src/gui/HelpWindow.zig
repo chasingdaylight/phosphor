@@ -56,7 +56,7 @@ pub fn open(window: *HelpWindow, gpa: std.mem.Allocator, owner: ?w.HWND, scale: 
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => return window.close(),
     } else {
-        try window.remember();
+        try window.pushHistory();
         _ = w.SetForegroundWindow(window.form.handle);
     }
     try window.show(page, null);
@@ -68,15 +68,15 @@ fn build(window: *HelpWindow, gpa: std.mem.Allocator, owner: ?w.HWND, scale: f64
     window.gpa = gpa;
     window.arena = .init(gpa);
     const bottom = height - margin - button_height;
-    const high = bottom - 2 * margin;
-    window.index = try .open(form.handle, form.font, .{ .fixed = true });
-    form.put(window.index.handle, .{ margin, margin, index_width, high });
-    window.body = try .open(form.handle, form.font, .{ .fixed = true, .wrapped = true });
-    form.put(window.body.handle, .{ 2 * margin + index_width, margin, width - 3 * margin - index_width, high });
+    const pane_height = bottom - 2 * margin;
+    window.index = try .open(form.handle, form.font, .{ .read_only = true });
+    form.put(window.index.handle, .{ margin, margin, index_width, pane_height });
+    window.body = try .open(form.handle, form.font, .{ .read_only = true, .wrapped = true });
+    form.put(window.body.handle, .{ 2 * margin + index_width, margin, width - 3 * margin - index_width, pane_height });
     const arena = window.arena.?.allocator();
     window.back = try form.child(arena, "BUTTON", "Back", extra.style.tab_stop, .{ margin, bottom, Form.button_width, button_height }, id_back);
-    const done = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
-    form.showBeside(done);
+    const close_button = try form.child(arena, "BUTTON", "Close", extra.style.tab_stop | extra.style.default_button, .{ width - margin - Form.button_width, bottom, Form.button_width, button_height }, @backingInt(w.IDCANCEL));
+    form.showBeside(close_button);
 }
 
 pub fn close(window: *HelpWindow) void {
@@ -105,7 +105,7 @@ pub fn update(window: *HelpWindow, arena: std.mem.Allocator) error{OutOfMemory}!
             window.body.scrollTo(place.at);
         },
         .entry => |entry| {
-            try window.remember();
+            try window.pushHistory();
             try window.show(entry.page, null);
             if (entry.heading) |heading| window.goTo(window.page.headings[heading]);
         },
@@ -115,7 +115,7 @@ pub fn update(window: *HelpWindow, arena: std.mem.Allocator) error{OutOfMemory}!
             .page => |found| {
                 // The words of the link are in the page that goes.
                 const anchor = if (found.anchor) |name| try arena.dupe(u8, name) else null;
-                try window.remember();
+                try window.pushHistory();
                 try window.show(found.index, anchor);
             },
         },
@@ -125,7 +125,7 @@ pub fn update(window: *HelpWindow, arena: std.mem.Allocator) error{OutOfMemory}!
 }
 
 /// Notes the place in view, for Back.
-fn remember(window: *HelpWindow) error{OutOfMemory}!void {
+fn pushHistory(window: *HelpWindow) error{OutOfMemory}!void {
     const at = window.body.lineStart(window.body.visible()[0]);
     try window.history.append(window.gpa.?, .{ .page = window.current, .at = at });
 }
@@ -146,7 +146,7 @@ fn show(window: *HelpWindow, number: usize, anchor: ?[]const u8) error{OutOfMemo
         }
         rich_style.apply(&window.body, window.page);
         window.body.enableLinkEvents();
-        try window.list(arena);
+        try window.fillContents(arena);
     }
     _ = w.EnableWindow(window.back, @intFromBool(window.history.items.len > 0));
     // Without this, parts of a new page can stay blank until it is scrolled.
@@ -163,27 +163,27 @@ fn goTo(window: *const HelpWindow, heading: render.Heading) void {
 }
 
 /// Fills the contents: every page, and below the one shown, its headings.
-fn list(window: *HelpWindow, arena: std.mem.Allocator) error{OutOfMemory}!void {
-    var shown: notes.Shown = .{};
+fn fillContents(window: *HelpWindow, arena: std.mem.Allocator) error{OutOfMemory}!void {
+    var builder: notes.TextBuilder = .{};
     var entries: std.ArrayList(Entry) = .empty;
     var bold: notes.Span = .{};
     for (help_pages.all, 0..) |page, number| {
-        if (number > 0) try shown.add(arena, "\r");
-        const span = try shown.addSpan(arena, page.title());
+        if (number > 0) try builder.add(arena, "\r");
+        const span = try builder.addSpan(arena, page.title());
         try entries.append(arena, .{ .span = span, .page = number });
         if (number != window.current) continue;
         bold = span;
         for (window.page.headings, 0..) |heading, at| {
             if (heading.level < 2) continue;
-            try shown.add(arena, "\r");
-            try shown.text.appendNTimes(arena, ' ', index_indent * (heading.level - 1));
-            shown.units += index_indent * (heading.level - 1);
-            try entries.append(arena, .{ .span = try shown.addSpan(arena, heading.text), .page = number, .heading = at });
+            try builder.add(arena, "\r");
+            try builder.text.appendNTimes(arena, ' ', index_indent * (heading.level - 1));
+            builder.units += index_indent * (heading.level - 1);
+            try entries.append(arena, .{ .span = try builder.addSpan(arena, heading.text), .page = number, .heading = at });
         }
     }
     window.entries = entries.items;
     const first = window.index.visible()[0];
-    window.index.setText(try Form.wideOf(arena, shown.text.items));
+    window.index.setText(try Form.wideOf(arena, builder.text.items));
     window.index.setTextColor(theme.text);
     window.index.bold(bold.start, bold.end);
     for (window.entries) |entry| window.index.link(entry.span.start, entry.span.end);
@@ -200,9 +200,9 @@ fn onButton(form: *Form, button: usize) void {
 fn onNotify(form: *Form, notification: *const w.NMHDR) void {
     const window: *HelpWindow = @fieldParentPtr("form", form);
     if (notification.code != w.EN_LINK) return;
-    const touched: *const w.ENLINK = @ptrCast(@alignCast(notification));
-    if (touched.msg != w.WM_LBUTTONUP) return;
-    const at = touched.chrg.cpMin;
+    const link_event: *const w.ENLINK = @ptrCast(@alignCast(notification));
+    if (link_event.msg != w.WM_LBUTTONUP) return;
+    const at = link_event.chrg.cpMin;
     if (notification.hwndFrom == window.index.handle) {
         for (window.entries) |entry| if (entry.span.start <= at and at < entry.span.end) {
             window.requested = .{ .entry = entry };

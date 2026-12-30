@@ -83,19 +83,19 @@ pub fn showsPicture(target: []const u8) bool {
 
 const Builder = struct {
     arena: std.mem.Allocator,
-    shown: notes.Shown = .{},
+    output: notes.TextBuilder = .{},
     runs: std.ArrayList(Run) = .empty,
     links: std.ArrayList(Link) = .empty,
     headings: std.ArrayList(Heading) = .empty,
     indents: std.ArrayList(Indent) = .empty,
     pictures: std.ArrayList(Picture) = .empty,
 
-    fn add(builder: *Builder, words: []const u8) error{OutOfMemory}!Span {
-        return builder.shown.addSpan(builder.arena, words);
+    fn add(builder: *Builder, text: []const u8) error{OutOfMemory}!Span {
+        return builder.output.addSpan(builder.arena, text);
     }
 
-    fn styled(builder: *Builder, words: []const u8, style: Style) error{OutOfMemory}!Span {
-        const span = try builder.add(words);
+    fn styled(builder: *Builder, text: []const u8, style: Style) error{OutOfMemory}!Span {
+        const span = try builder.add(text);
         try builder.runs.append(builder.arena, .{ .span = span, .style = style });
         return span;
     }
@@ -106,7 +106,7 @@ const Builder = struct {
     }
 
     fn lineOf(builder: *Builder, parts: []const spans.Span) error{OutOfMemory}!Span {
-        const start = builder.shown.units;
+        const start = builder.output.units;
         for (parts) |part| {
             const span = if (part.image)
                 try builder.styled(try builder.arena.print("[Picture: {s}]", .{part.text}), .picture)
@@ -117,7 +117,7 @@ const Builder = struct {
             if (part.image) continue;
             if (part.target) |target| try builder.links.append(builder.arena, .{ .span = span, .target = target });
         }
-        return .{ .start = start, .end = builder.shown.units };
+        return .{ .start = start, .end = builder.output.units };
     }
 
     /// A paragraph: an image alone gets a place of its own above its words.
@@ -148,20 +148,20 @@ const Builder = struct {
             },
             .paragraph => |text| try builder.paragraph(text),
             .item => |item| {
-                const start = builder.shown.units;
+                const start = builder.output.units;
                 _ = try builder.add(item.number orelse bullet);
                 _ = try builder.add("\t");
                 _ = try builder.line(item.text);
-                try builder.indents.append(arena, .{ .span = .{ .start = start, .end = builder.shown.units }, .depth = item.depth });
+                try builder.indents.append(arena, .{ .span = .{ .start = start, .end = builder.output.units }, .depth = item.depth });
             },
             .code => |lines| _ = try builder.styled(try std.mem.join(arena, "\r", lines), .code),
             .table => |rows| {
                 // The links of the cells, by where their words are in memory.
                 var linked: std.ArrayList(spans.Span) = .empty;
-                const bare = try arena.alloc([]const []const u8, rows.len);
-                for (bare, rows) |*row, cells| {
-                    const made = try arena.alloc([]const u8, cells.len);
-                    for (made, cells) |*cell, source| {
+                const plain_rows = try arena.alloc([]const []const u8, rows.len);
+                for (plain_rows, rows) |*row, cells| {
+                    const plain_cells = try arena.alloc([]const u8, cells.len);
+                    for (plain_cells, cells) |*cell, source| {
                         var text: std.ArrayList(u8) = .empty;
                         const parts = try spans.parse(arena, source);
                         for (parts) |part| try text.appendSlice(arena, part.text);
@@ -172,29 +172,29 @@ const Builder = struct {
                         }
                         cell.* = text.items;
                     }
-                    row.* = made;
+                    row.* = plain_cells;
                 }
-                const start = builder.shown.units;
-                for (try table.lines(arena, bare, table_width), 0..) |pieces, number| {
+                const start = builder.output.units;
+                for (try table.lines(arena, plain_rows, table_width), 0..) |pieces, number| {
                     if (number > 0) _ = try builder.add("\r");
                     for (pieces) |piece| {
-                        try builder.shown.text.appendNTimes(arena, ' ', piece.blanks);
-                        builder.shown.units += piece.blanks;
+                        try builder.output.text.appendNTimes(arena, ' ', piece.blanks);
+                        builder.output.units += piece.blanks;
                         const span = try builder.add(piece.text);
                         for (linked.items) |link| if (overlap(piece.text, link.text)) |both| {
-                            const before = span.start + unitsOf(piece.text[0 .. @intFromPtr(both.ptr) - @intFromPtr(piece.text.ptr)]);
-                            try builder.links.append(arena, .{ .span = .{ .start = before, .end = before + unitsOf(both) }, .target = link.target.? });
+                            const link_start = span.start + unitsOf(piece.text[0 .. @intFromPtr(both.ptr) - @intFromPtr(piece.text.ptr)]);
+                            try builder.links.append(arena, .{ .span = .{ .start = link_start, .end = link_start + unitsOf(both) }, .target = link.target.? });
                         };
                     }
                 }
-                try builder.runs.append(arena, .{ .span = .{ .start = start, .end = builder.shown.units }, .style = .table });
+                try builder.runs.append(arena, .{ .span = .{ .start = start, .end = builder.output.units }, .style = .table });
             },
         }
     }
 };
 
-fn unitsOf(words: []const u8) usize {
-    return std.unicode.calcUtf16LeLen(words) catch words.len;
+fn unitsOf(text: []const u8) usize {
+    return std.unicode.calcUtf16LeLen(text) catch text.len;
 }
 
 /// The part that two slices of one text share.
@@ -207,17 +207,17 @@ fn overlap(a: []const u8, b: []const u8) ?[]const u8 {
 /// `table_width` is the most characters across for a table.
 pub fn render(arena: std.mem.Allocator, markdown: []const u8, table_width: usize) error{OutOfMemory}!Page {
     var builder: Builder = .{ .arena = arena };
-    var before: ?parser.Block = null;
+    var previous: ?parser.Block = null;
     for (try parser.parse(arena, markdown)) |it| {
-        if (before) |last| {
+        if (previous) |last| {
             // The items of a list stand close together.
             _ = try builder.add(if (last == .item and it == .item) "\r" else "\r\r");
         }
         try builder.block(it, table_width);
-        before = it;
+        previous = it;
     }
     return .{
-        .text = builder.shown.text.items,
+        .text = builder.output.text.items,
         .runs = builder.runs.items,
         .links = builder.links.items,
         .headings = builder.headings.items,

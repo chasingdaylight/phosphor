@@ -12,7 +12,7 @@ pub const Span = struct {
     image: bool = false,
 };
 
-const Look = struct { bold: bool = false, target: ?[]const u8 = null };
+const Style = struct { bold: bool = false, target: ?[]const u8 = null };
 
 /// The spans of `source`, which point into it.
 pub fn parse(arena: std.mem.Allocator, source: []const u8) error{OutOfMemory}![]const Span {
@@ -28,51 +28,51 @@ pub fn plain(arena: std.mem.Allocator, source: []const u8) error{OutOfMemory}![]
     return text.items;
 }
 
-fn put(arena: std.mem.Allocator, list: *std.ArrayList(Span), text: []const u8, look: Look) error{OutOfMemory}!void {
-    if (text.len > 0) try list.append(arena, .{ .text = text, .bold = look.bold, .target = look.target });
+fn appendText(arena: std.mem.Allocator, list: *std.ArrayList(Span), text: []const u8, style: Style) error{OutOfMemory}!void {
+    if (text.len > 0) try list.append(arena, .{ .text = text, .bold = style.bold, .target = style.target });
 }
 
-fn add(arena: std.mem.Allocator, list: *std.ArrayList(Span), source: []const u8, outer: Look) error{OutOfMemory}!void {
-    var look = outer;
+fn add(arena: std.mem.Allocator, list: *std.ArrayList(Span), source: []const u8, outer_style: Style) error{OutOfMemory}!void {
+    var style = outer_style;
     var from: usize = 0;
     var at: usize = 0;
     while (at < source.len) {
-        const rest = source[at..];
+        const remaining = source[at..];
         switch (source[at]) {
             '`' => if (std.mem.findScalarPos(u8, source, at + 1, '`')) |close| {
-                try put(arena, list, source[from..at], look);
-                try list.append(arena, .{ .text = source[at + 1 .. close], .bold = look.bold, .code = true, .target = look.target });
+                try appendText(arena, list, source[from..at], style);
+                try list.append(arena, .{ .text = source[at + 1 .. close], .bold = style.bold, .code = true, .target = style.target });
                 at = close + 1;
                 from = at;
                 continue;
             },
-            '*' => if (std.mem.startsWith(u8, rest, "**") and (look.bold or std.mem.find(u8, rest[2..], "**") != null)) {
-                try put(arena, list, source[from..at], look);
-                look.bold = !look.bold;
+            '*' => if (std.mem.startsWith(u8, remaining, "**") and (style.bold or std.mem.find(u8, remaining[2..], "**") != null)) {
+                try appendText(arena, list, source[from..at], style);
+                style.bold = !style.bold;
                 at += 2;
                 from = at;
                 continue;
             },
-            '\\' => if (rest.len > 1 and std.ascii.isPunctuation(rest[1])) {
-                try put(arena, list, source[from..at], look);
+            '\\' => if (remaining.len > 1 and std.ascii.isPunctuation(remaining[1])) {
+                try appendText(arena, list, source[from..at], style);
                 from = at + 1;
                 at += 2;
                 continue;
             },
-            '<' => if (std.mem.startsWith(u8, rest, "<http")) if (std.mem.findScalar(u8, rest, '>')) |close| {
-                try put(arena, list, source[from..at], look);
-                try list.append(arena, .{ .text = rest[1..close], .bold = look.bold, .target = rest[1..close] });
+            '<' => if (std.mem.startsWith(u8, remaining, "<http")) if (std.mem.findScalar(u8, remaining, '>')) |close| {
+                try appendText(arena, list, source[from..at], style);
+                try list.append(arena, .{ .text = remaining[1..close], .bold = style.bold, .target = remaining[1..close] });
                 at += close + 1;
                 from = at;
                 continue;
             },
             '!', '[' => {
                 const image = source[at] == '!';
-                if (bracketed(rest[@intFromBool(image)..])) |found| {
-                    try put(arena, list, source[from..at], look);
+                if (bracketed(remaining[@intFromBool(image)..])) |found| {
+                    try appendText(arena, list, source[from..at], style);
                     if (image) {
                         try list.append(arena, .{ .text = found.text, .target = found.target, .image = true });
-                    } else try add(arena, list, found.text, .{ .bold = look.bold, .target = found.target });
+                    } else try add(arena, list, found.text, .{ .bold = style.bold, .target = found.target });
                     at += @intFromBool(image) + found.length;
                     from = at;
                     continue;
@@ -82,7 +82,7 @@ fn add(arena: std.mem.Allocator, list: *std.ArrayList(Span), source: []const u8,
         }
         at += 1;
     }
-    try put(arena, list, source[from..], look);
+    try appendText(arena, list, source[from..], style);
 }
 
 const Bracketed = struct { text: []const u8, target: []const u8, length: usize };
@@ -91,10 +91,10 @@ const Bracketed = struct { text: []const u8, target: []const u8, length: usize }
 fn bracketed(source: []const u8) ?Bracketed {
     if (source.len == 0 or source[0] != '[') return null;
     var depth: usize = 0;
-    var coded = false;
+    var in_code = false;
     for (source, 0..) |byte, at| {
-        if (byte == '`') coded = !coded;
-        if (coded) continue;
+        if (byte == '`') in_code = !in_code;
+        if (in_code) continue;
         if (byte == '[') depth += 1;
         if (byte != ']') continue;
         depth -= 1;
