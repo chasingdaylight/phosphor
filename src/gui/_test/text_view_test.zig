@@ -39,9 +39,9 @@ fn expectRows(text: []const u8, columns: usize, wanted: []const []const u8) !voi
 }
 
 fn expectCopied(view: *const TextView, source: Source, wanted: []const u8) !void {
-    const words = (try view.copy(testing.allocator, source)).?;
-    defer testing.allocator.free(words);
-    try testing.expectEqualStrings(wanted, words);
+    const copied = (try view.copy(testing.allocator, source)).?;
+    defer testing.allocator.free(copied);
+    try testing.expectEqualStrings(wanted, copied);
 }
 
 test "text rows: a line breaks at blanks, and a long word is cut" {

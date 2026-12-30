@@ -12,7 +12,7 @@ const Session = @import("Session.zig");
 const Sheet = @import("Sheet.zig");
 const capture = @import("capture.zig");
 const help_pages = @import("../help_pages.zig");
-const sizes = @import("../../constants/doc_pictures.zig");
+const doc_pictures_constants = @import("../../constants/doc_pictures.zig");
 
 const Error = Session.Error;
 
@@ -36,14 +36,14 @@ const help_page = "docs/window.md";
 pub fn settings(session: *Session) Error!Sheet {
     const preferences = session.preferences;
     var dialog: SettingsDialog = .{};
-    try dialog.open(session.gpa, session.arena, session.io, session.environ, session.owner, 1, &preferences.settings, session.site, &preferences.zones, &preferences.dial_box, sizes.settings_file);
+    try dialog.open(session.gpa, session.arena, session.io, session.environ, session.owner, 1, &preferences.settings, session.site, &preferences.zones, &preferences.dial_box, doc_pictures_constants.settings_file);
     defer dialog.close();
     return session.captured(dialog.form.handle, .controls);
 }
 
 pub fn theater(session: *Session) Error!Sheet {
     var dialog: TheaterDialog = .{};
-    try dialog.open(session.arena, session.owner, 1, session.app.theater.settings, sizes.settings_file);
+    try dialog.open(session.arena, session.owner, 1, session.app.theater.settings, doc_pictures_constants.settings_file);
     defer dialog.form.close();
     return session.captured(dialog.form.handle, .controls);
 }
@@ -75,24 +75,24 @@ pub fn about(session: *Session) Error!Sheet {
 pub fn editor(session: *Session) Error!Sheet {
     session.work.writeFile(session.io, .{ .sub_path = editor_file, .data = editor_sample }) catch return error.CannotWrite;
     const file = try std.Io.Dir.path.join(session.arena, &.{ session.work_path, editor_file });
-    const made = try Editor.open(session.gpa, session.io, file, session.owner, 1);
-    defer made.deinit();
-    var wide: i32 = sizes.editor_width;
-    var high: i32 = sizes.editor_height;
+    const editor_window = try Editor.open(session.gpa, session.io, file, session.owner, 1);
+    defer editor_window.deinit();
+    var window_width: i32 = doc_pictures_constants.editor_width;
+    var window_height: i32 = doc_pictures_constants.editor_height;
     // The second time makes up for the frame and the menu.
     for (0..2) |_| {
-        _ = w.SetWindowPos(made.handle, null, 0, 0, wide, high, .{ .NOMOVE = 1, .NOZORDER = 1, .NOACTIVATE = 1 });
-        var inside: w.RECT = std.mem.zeroes(w.RECT);
-        _ = w.GetClientRect(made.handle, &inside);
-        wide += sizes.editor_width - inside.right;
-        high += sizes.editor_height - inside.bottom;
+        _ = w.SetWindowPos(editor_window.handle, null, 0, 0, window_width, window_height, .{ .NOMOVE = 1, .NOZORDER = 1, .NOACTIVATE = 1 });
+        var client_rect: w.RECT = std.mem.zeroes(w.RECT);
+        _ = w.GetClientRect(editor_window.handle, &client_rect);
+        window_width += doc_pictures_constants.editor_width - client_rect.right;
+        window_height += doc_pictures_constants.editor_height - client_rect.bottom;
     }
     // Long enough for it to look for errors and to color the text.
     for (0..3) |_| {
-        capture.pump();
-        _ = try made.step(session.app.player, 1);
+        capture.processMessages();
+        _ = try editor_window.step(session.app.player, 1);
     }
-    return session.captured(made.handle, .controls);
+    return session.captured(editor_window.handle, .controls);
 }
 
 /// The help window. It shows the pictures of this run.

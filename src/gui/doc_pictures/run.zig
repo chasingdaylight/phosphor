@@ -8,12 +8,12 @@ const Preferences = @import("../Preferences.zig");
 const Session = @import("Session.zig");
 const capture = @import("capture.zig");
 const dark = @import("../win32/dark.zig");
-const greet = @import("../run.zig").greet;
+const printWelcome = @import("../run.zig").greet;
 const help_pages = @import("../help_pages.zig");
 const show_window = @import("../win32/show.zig");
 const svg_file = @import("svg_file.zig");
 const table = @import("table.zig");
-const sizes = @import("../../constants/doc_pictures.zig");
+const doc_pictures_constants = @import("../../constants/doc_pictures.zig");
 const file_ending = @import("file_ending.zig");
 const picture_compare = @import("../../render/picture_compare.zig");
 const Renderer = @import("../../renderer/Renderer.zig");
@@ -25,8 +25,8 @@ const scene_name = "scene.sfa";
 const scene = @embedFile(scene_name);
 
 /// The files that the scene plays; they are written into the work folder.
-const Part = struct { name: []const u8, text: []const u8 };
-const parts = [_]Part{
+const SceneFile = struct { name: []const u8, text: []const u8 };
+const scene_files = [_]SceneFile{
     .{ .name = "winter_sky.sfa", .text = @embedFile("winter_sky.sfa") },
     .{ .name = "solar_system.sfa", .text = @embedFile("solar_system.sfa") },
 };
@@ -49,14 +49,14 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     var work = try cwd.openDir(io, work_path, .{});
     defer work.close(io);
     var report: std.Io.Writer.Allocating = .init(arena);
-    for (parts) |part| try work.writeFile(io, .{ .sub_path = part.name, .data = part.text });
+    for (scene_files) |part| try work.writeFile(io, .{ .sub_path = part.name, .data = part.text });
 
     // Nothing of this computer shows: no settings, no user files, and a
     // time zone of our own.
     const environ: std.process.Environ.Map = .init(arena);
     var given = Site.empty_command_line;
     given.set(.dsuser, work_path);
-    given.set(.time_zone, sizes.time_zone);
+    given.set(.time_zone, doc_pictures_constants.time_zone);
     var preferences: Preferences = try .init(gpa, arena, io, &environ, given, .{ .history = null, .settings = null, .planets = null, .time_zones = null });
     const site: Site = try .of(arena, &preferences.settings, &environ, Site.empty_command_line);
     var library: Library = .init(gpa, io, preferences.site.dsuser, preferences.site.ad);
@@ -66,10 +66,10 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     try player.stage.change(.{ .sky = .{ .slots = preferences.slots } });
     var app: App = try .init(gpa, io, &player, .{}, preferences.site.theater, .{ .io = io, .path = null });
     defer app.deinit();
-    try greet(&app);
+    try printWelcome(&app);
     _ = try library.starTable();
 
-    var renderer = Renderer.init(gpa, io, sizes.dome_drawn, false) catch |err| switch (err) {
+    var renderer = Renderer.init(gpa, io, doc_pictures_constants.dome_drawn, false) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NoVulkan, error.GpuFailed => {
             try notes.print("No Vulkan 1.3 device ({t}): the pictures of the documentation stay as they are.\n", .{err});
@@ -78,41 +78,41 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     };
     defer renderer.deinit();
     app.renderer = .draws;
-    app.rate = sizes.shown_rate;
+    app.rate = doc_pictures_constants.shown_rate;
 
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     dark.begin();
-    const owner = try capture.unseenOwner(sizes.window_width, sizes.window_height);
+    const owner = try capture.offscreenOwner(doc_pictures_constants.window_width, doc_pictures_constants.window_height);
     defer _ = w.DestroyWindow(owner);
     show_window.unseen_owner = owner;
     defer show_window.unseen_owner = null;
 
     var session: Session = .{ .gpa = gpa, .arena = arena, .io = io, .app = &app, .renderer = &renderer, .preferences = &preferences, .site = &site, .environ = &environ, .owner = owner, .work = work, .work_path = work_path };
-    defer session.back.deinit(&renderer.gpu);
-    try app.resize(sizes.window_width, sizes.window_height, 1);
+    defer session.readback.deinit(&renderer.gpu);
+    try app.resize(doc_pictures_constants.window_width, doc_pictures_constants.window_height, 1);
     _ = try app.past.submit(.{ .text = .{ .name = scene_name, .bytes = scene } });
-    try session.playTo(sizes.window_at);
+    try session.playTo(doc_pictures_constants.window_at);
 
-    var made: std.ArrayList(help_pages.Picture) = .empty;
+    var pictures: std.ArrayList(help_pages.Picture) = .empty;
     defer help_pages.newer = &.{};
     for (table.all) |entry| {
-        help_pages.newer = made.items;
+        help_pages.newer = pictures.items;
         var sheet = try entry.make(&session);
         defer sheet.deinit();
         const ending = file_ending.of(entry.name);
         const labeled = std.mem.eql(u8, ending, ".svg");
-        if (labeled != (sheet.mark_count > 0)) return error.LabelsDifferFromTheList;
+        if (labeled != (sheet.label_count > 0)) return error.LabelsDifferFromTheList;
         const name = try arena.print("{s}{s}", .{ entry.name, ending });
-        const tolerance: picture_compare.Tolerance = .{ .channel = sizes.tolerance.channel, .pixels_per_million = sizes.tolerance.pixels_per_million };
+        const tolerance: picture_compare.Tolerance = .{ .channel = doc_pictures_constants.tolerance.channel, .pixels_per_million = doc_pictures_constants.tolerance.pixels_per_million };
         const written = if (labeled) try svg_file.writeIfChanged(arena, io, images, name, &sheet, tolerance) else plain: {
             const rgb = try sheet.rgb(gpa);
             defer gpa.free(rgb);
             break :plain try picture_compare.writeIfChanged(arena, io, images, name, .{ .width = sheet.canvas.width, .height = sheet.canvas.height, .rgb = rgb }, tolerance);
         };
-        try made.append(arena, .{ .path = try arena.print("{s}{s}", .{ sizes.folder, name }), .bytes = written.bytes });
+        try pictures.append(arena, .{ .path = try arena.print("{s}{s}", .{ doc_pictures_constants.folder, name }), .bytes = written.bytes });
         if (written.state == .kept) continue;
-        try notes.print("{s}{s} {s}\n", .{ sizes.folder, name, if (written.state == .new) "is new" else "changed" });
-        try report.writer.print("{s}{s}\n", .{ sizes.folder, name });
+        try notes.print("{s}{s} {s}\n", .{ doc_pictures_constants.folder, name, if (written.state == .new) "is new" else "changed" });
+        try report.writer.print("{s}{s}\n", .{ doc_pictures_constants.folder, name });
     }
     try work.writeFile(io, .{ .sub_path = report_name, .data = report.written() });
 }

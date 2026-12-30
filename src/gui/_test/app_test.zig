@@ -101,9 +101,9 @@ test "app: text is selected with the mouse, copied and scrolled" {
 }
 
 fn expectCopied(app: *App, wanted: []const u8) !void {
-    const words = (try app.copy(testing.allocator)).?;
-    defer testing.allocator.free(words);
-    try testing.expectEqualStrings(wanted, words);
+    const copied = (try app.copy(testing.allocator)).?;
+    defer testing.allocator.free(copied);
+    try testing.expectEqualStrings(wanted, copied);
 }
 
 test "app: many files playing take more lines, and give them back" {

@@ -8,7 +8,7 @@ const Preferences = @import("../Preferences.zig");
 const Sheet = @import("Sheet.zig");
 const capture = @import("capture.zig");
 const shot = @import("../shot.zig");
-const sizes = @import("../../constants/doc_pictures.zig");
+const doc_pictures_constants = @import("../../constants/doc_pictures.zig");
 const shot_step = @import("../../constants/frames.zig").shot_step;
 const Buffer = @import("../../gpu/Buffer.zig");
 const Renderer = @import("../../renderer/Renderer.zig");
@@ -25,7 +25,7 @@ io: std.Io,
 app: *App,
 renderer: *Renderer,
 /// Takes the pictures of the renderer on their way.
-back: Buffer = .{ .use = .download },
+readback: Buffer = .{ .use = .download },
 preferences: *Preferences,
 /// The site as a new installation has it, for the dialogs.
 site: *const Site,
@@ -40,7 +40,7 @@ work_path: []const u8,
 /// The window as it is now, in the usual size. The canvas is that of the
 /// window and changes with the next call.
 pub fn window(session: *Session) Error!*Canvas {
-    try session.app.resize(sizes.window_width, sizes.window_height, 1);
+    try session.app.resize(doc_pictures_constants.window_width, doc_pictures_constants.window_height, 1);
     return session.draw();
 }
 
@@ -53,11 +53,11 @@ pub fn full(session: *Session, view: App.Full, width: u32, height: u32) Error!*C
 
 pub fn leaveFull(session: *Session) Error!void {
     session.app.full = .none;
-    try session.app.resize(sizes.window_width, sizes.window_height, 1);
+    try session.app.resize(doc_pictures_constants.window_width, doc_pictures_constants.window_height, 1);
 }
 
 fn draw(session: *Session) Error!*Canvas {
-    return try shot.draw(session.app, session.renderer, &session.back) orelse error.WindowSystem;
+    return try shot.draw(session.app, session.renderer, &session.readback) orelse error.WindowSystem;
 }
 
 /// Lets the scene play until it is `seconds` old; never back.
@@ -66,12 +66,12 @@ pub fn playTo(session: *Session, seconds: f64) error{OutOfMemory}!void {
 }
 
 /// Types into the command window.
-pub fn typeWords(session: *Session, words: []const u8) error{OutOfMemory}!void {
-    for (words) |char| try session.app.handle(.{ .char = char });
+pub fn typeText(session: *Session, text: []const u8) error{OutOfMemory}!void {
+    for (text) |char| try session.app.handle(.{ .char = char });
 }
 
 /// Takes back that many typed characters.
-pub fn eraseWords(session: *Session, count: usize) error{OutOfMemory}!void {
+pub fn eraseTyped(session: *Session, count: usize) error{OutOfMemory}!void {
     try session.app.handle(.{ .key = .escape });
     for (0..count) |_| try session.app.handle(.{ .key = .backspace });
 }

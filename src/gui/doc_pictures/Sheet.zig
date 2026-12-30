@@ -8,45 +8,45 @@ const Box = @import("../Box.zig");
 const Canvas = @import("../Canvas.zig");
 const LabelFont = @import("LabelFont.zig");
 const theme = @import("../theme.zig");
-const look = @import("../../constants/doc_pictures.zig").label;
+const label_constants = @import("../../constants/doc_pictures.zig").label;
 
 const Sheet = @This();
 
 pub const Point = struct { x: i32, y: i32 };
 
 /// Pixels added around the part.
-pub const Room = struct { left: i32 = 0, top: i32 = 0, right: i32 = 0, bottom: i32 = 0 };
+pub const Margins = struct { left: i32 = 0, top: i32 = 0, right: i32 = 0, bottom: i32 = 0 };
 
 pub const Side = enum { left, top, right, bottom };
 
 /// A label, and the points that a line leads to from it; all on the sheet.
 /// The words must outlive the sheet.
-pub const Mark = struct {
+pub const Label = struct {
     box: Box,
-    words: []const u8,
-    ends: [most_ends]Point = undefined,
+    text: []const u8,
+    ends: [max_ends]Point = undefined,
     end_count: usize = 0,
 };
 
-const most_marks = 16;
-const most_ends = 4;
+const max_labels = 16;
+const max_ends = 4;
 
 canvas: Canvas,
 /// The part of the source that is shown.
 part: Box,
-room: Room,
+margins: Margins,
 font: LabelFont,
-marks: [most_marks]Mark = undefined,
-mark_count: usize = 0,
+labels: [max_labels]Label = undefined,
+label_count: usize = 0,
 
 /// Copies `part` of `source`, which must be on it.
-pub fn cut(source: *Canvas, part: Box, room: Room) Canvas.Error!Sheet {
-    var canvas: Canvas = try .init(@intCast(part.width + room.left + room.right), @intCast(part.height + room.top + room.bottom));
+pub fn cut(source: *Canvas, part: Box, margins: Margins) Canvas.Error!Sheet {
+    var canvas: Canvas = try .init(@intCast(part.width + margins.left + margins.right), @intCast(part.height + margins.top + margins.bottom));
     errdefer canvas.deinit();
     canvas.fill(canvas.whole(), theme.background);
     const font: LabelFont = try .init();
-    var sheet: Sheet = .{ .canvas = canvas, .part = part, .room = room, .font = font };
-    sheet.paste(source, part, .{ .x = room.left, .y = room.top });
+    var sheet: Sheet = .{ .canvas = canvas, .part = part, .margins = margins, .font = font };
+    sheet.paste(source, part, .{ .x = margins.left, .y = margins.top });
     return sheet;
 }
 
@@ -67,8 +67,8 @@ pub fn deinit(sheet: *Sheet) void {
 }
 
 /// Where a point of the source is on the sheet.
-fn placed(sheet: *const Sheet, at: Point) Point {
-    return .{ .x = at.x - sheet.part.x + sheet.room.left, .y = at.y - sheet.part.y + sheet.room.top };
+fn toSheet(sheet: *const Sheet, at: Point) Point {
+    return .{ .x = at.x - sheet.part.x + sheet.margins.left, .y = at.y - sheet.part.y + sheet.margins.top };
 }
 
 pub fn middle(box: Box) Point {
@@ -88,9 +88,9 @@ pub fn edge(box: Box, side: Side) Point {
 
 /// A point just outside the middle of a side, for a box too small to
 /// carry the dot of a line.
-pub fn beside(box: Box, side: Side) Point {
+pub fn outsideEdge(box: Box, side: Side) Point {
     const on = edge(box, side);
-    const out = look.dot_radius;
+    const out = label_constants.dot_radius;
     return switch (side) {
         .left => .{ .x = on.x - out, .y = on.y },
         .top => .{ .x = on.x, .y = on.y - out },
@@ -99,68 +99,68 @@ pub fn beside(box: Box, side: Side) Point {
     };
 }
 
-fn labelSize(sheet: *const Sheet, words: []const u8) Point {
-    return .{ .x = sheet.font.widthOf(words) + 2 * look.pad, .y = sheet.font.height + 2 * look.pad };
+fn labelSize(sheet: *const Sheet, text: []const u8) Point {
+    return .{ .x = sheet.font.widthOf(text) + 2 * label_constants.pad, .y = sheet.font.height + 2 * label_constants.pad };
 }
 
 /// A label with its middle at a point of the source, moved onto the sheet
 /// if it would reach over an edge.
-pub fn name(sheet: *Sheet, words: []const u8, at: Point) void {
-    sheet.leadFrom(words, sheet.placed(at), &.{});
+pub fn labelAt(sheet: *Sheet, text: []const u8, at: Point) void {
+    sheet.addLabel(text, sheet.toSheet(at), &.{});
 }
 
-/// A label in the room on one side, level with `to` or `slide` pixels
+/// A label in the room on one side, level with `to` or `offset` pixels
 /// further along that side, and a line from it to `to`.
-pub fn point(sheet: *Sheet, words: []const u8, side: Side, to: Point, slide: i32) void {
-    sheet.pointAll(words, side, &.{to}, slide);
+pub fn labelOnSide(sheet: *Sheet, text: []const u8, side: Side, to: Point, offset: i32) void {
+    sheet.labelOnSideAll(text, side, &.{to}, offset);
 }
 
 /// The same with a line to each of several points; the label is level
 /// with the first.
-pub fn pointAll(sheet: *Sheet, words: []const u8, side: Side, to: []const Point, slide: i32) void {
-    const first = sheet.placed(to[0]);
-    const wide: i32 = @intCast(sheet.canvas.width);
-    const high: i32 = @intCast(sheet.canvas.height);
+pub fn labelOnSideAll(sheet: *Sheet, text: []const u8, side: Side, to: []const Point, offset: i32) void {
+    const first = sheet.toSheet(to[0]);
+    const width: i32 = @intCast(sheet.canvas.width);
+    const height: i32 = @intCast(sheet.canvas.height);
     const center: Point = switch (side) {
-        .left => .{ .x = @divTrunc(sheet.room.left, 2), .y = first.y + slide },
-        .right => .{ .x = wide - @divTrunc(sheet.room.right, 2), .y = first.y + slide },
-        .top => .{ .x = first.x + slide, .y = @divTrunc(sheet.room.top, 2) },
-        .bottom => .{ .x = first.x + slide, .y = high - @divTrunc(sheet.room.bottom, 2) },
+        .left => .{ .x = @divTrunc(sheet.margins.left, 2), .y = first.y + offset },
+        .right => .{ .x = width - @divTrunc(sheet.margins.right, 2), .y = first.y + offset },
+        .top => .{ .x = first.x + offset, .y = @divTrunc(sheet.margins.top, 2) },
+        .bottom => .{ .x = first.x + offset, .y = height - @divTrunc(sheet.margins.bottom, 2) },
     };
-    sheet.leadFrom(words, center, to);
+    sheet.addLabel(text, center, to);
 }
 
 /// A label with its middle at a point of the source, and a line from it
 /// to each point of `to`.
-pub fn lead(sheet: *Sheet, words: []const u8, at: Point, to: []const Point) void {
-    sheet.leadFrom(words, sheet.placed(at), to);
+pub fn labelWithLines(sheet: *Sheet, text: []const u8, at: Point, to: []const Point) void {
+    sheet.addLabel(text, sheet.toSheet(at), to);
 }
 
 /// How wide the label of these words is.
-pub fn widthOf(sheet: *const Sheet, words: []const u8) i32 {
-    return sheet.labelSize(words).x;
+pub fn widthOf(sheet: *const Sheet, text: []const u8) i32 {
+    return sheet.labelSize(text).x;
 }
 
 /// `center` is on the sheet, the points are in the source.
-fn leadFrom(sheet: *Sheet, words: []const u8, center: Point, to: []const Point) void {
+fn addLabel(sheet: *Sheet, text: []const u8, center: Point, to: []const Point) void {
     // More than there is room for is a mistake of a maker; it is left out.
-    if (sheet.mark_count == most_marks) return;
-    var mark: Mark = .{ .box = sheet.labelBox(words, center), .words = words };
-    for (to[0..@min(to.len, most_ends)]) |target| {
-        mark.ends[mark.end_count] = sheet.placed(target);
+    if (sheet.label_count == max_labels) return;
+    var mark: Label = .{ .box = sheet.labelBox(text, center), .text = text };
+    for (to[0..@min(to.len, max_ends)]) |target| {
+        mark.ends[mark.end_count] = sheet.toSheet(target);
         mark.end_count += 1;
     }
-    sheet.marks[sheet.mark_count] = mark;
-    sheet.mark_count += 1;
+    sheet.labels[sheet.label_count] = mark;
+    sheet.label_count += 1;
 }
 
-fn labelBox(sheet: *const Sheet, words: []const u8, center: Point) Box {
-    const size = sheet.labelSize(words);
-    const wide: i32 = @intCast(sheet.canvas.width);
-    const high: i32 = @intCast(sheet.canvas.height);
+fn labelBox(sheet: *const Sheet, text: []const u8, center: Point) Box {
+    const size = sheet.labelSize(text);
+    const width: i32 = @intCast(sheet.canvas.width);
+    const height: i32 = @intCast(sheet.canvas.height);
     return .{
-        .x = std.math.clamp(center.x - @divTrunc(size.x, 2), 0, @max(0, wide - size.x)),
-        .y = std.math.clamp(center.y - @divTrunc(size.y, 2), 0, @max(0, high - size.y)),
+        .x = std.math.clamp(center.x - @divTrunc(size.x, 2), 0, @max(0, width - size.x)),
+        .y = std.math.clamp(center.y - @divTrunc(size.y, 2), 0, @max(0, height - size.y)),
         .width = size.x,
         .height = size.y,
     };

@@ -3,7 +3,7 @@ const App = @import("../App.zig");
 const Bench = @import("Bench.zig");
 const Canvas = @import("../Canvas.zig");
 const show_clock = @import("../show_clock.zig");
-const usual = @import("../../constants/dials.zig");
+const dials_constants = @import("../../constants/dials.zig");
 const Stage = @import("../../show/Stage.zig");
 
 const testing = std.testing;
@@ -25,22 +25,22 @@ test "dials: dragged sideways, wheeled, and turned off" {
     const middle_x = box.x + @divTrunc(box.width, 2);
     const middle_y = box.y + @divTrunc(box.height, 2);
     // To the right, past the dial: a quarter, clockwise.
-    const quarter: i32 = @intFromFloat(usual.drag_columns * @as(f64, @floatFromInt(app.screen.?.dials.face.width)) / 4);
+    const quarter: i32 = @intFromFloat(dials_constants.drag_columns * @as(f64, @floatFromInt(app.screen.?.dials.face.width)) / 4);
     try app.handle(.{ .down = .{ .x = middle_x, .y = box.y + 2 } });
     try app.handle(.{ .move = .{ .x = middle_x + quarter, .y = box.y - 40 } });
-    try testing.expectApproxEqAbs(before + usual.diurnal / 4.0, read(&bench, 0), usual.diurnal * 0.02);
+    try testing.expectApproxEqAbs(before + dials_constants.diurnal / 4.0, read(&bench, 0), dials_constants.diurnal * 0.02);
     try testing.expectApproxEqAbs(0.25, dials.dials[0].angle, 0.02);
     // While it is held, the wheel turns it from anywhere.
     const held = read(&bench, 0);
     try app.handle(.{ .wheel = .{ .at = .{ .x = 5, .y = 5 }, .lines = 3 } });
-    try testing.expectApproxEqAbs(held + usual.diurnal * 3 * usual.turn_per_wheel_line, read(&bench, 0), 1e-6);
+    try testing.expectApproxEqAbs(held + dials_constants.diurnal * 3 * dials_constants.turn_per_wheel_line, read(&bench, 0), 1e-6);
     // Without the button nothing turns.
     try app.handle(.up);
     const there = read(&bench, 0);
     try app.handle(.{ .move = .{ .x = middle_x, .y = box.bottom() - 2 } });
     try testing.expectEqual(there, read(&bench, 0));
     try app.handle(.{ .wheel = .{ .at = .{ .x = middle_x, .y = middle_y }, .lines = 3 } });
-    try testing.expectApproxEqAbs(there + usual.diurnal * 3 * usual.turn_per_wheel_line, read(&bench, 0), 1e-6);
+    try testing.expectApproxEqAbs(there + dials_constants.diurnal * 3 * dials_constants.turn_per_wheel_line, read(&bench, 0), 1e-6);
     try bench.click(app.screen.?.dials.switchBox());
     try testing.expect(!dials.on);
     const off = read(&bench, 0);
@@ -63,9 +63,9 @@ test "dials: a value is typed, pasted, dropped, and applied on leaving" {
     try app.handle(.{ .key = .enter });
     try testing.expectApproxEqAbs(250, read(&bench, 4), 1e-9);
     try bench.click(field);
-    const words = (try app.copy(testing.allocator)).?;
-    defer testing.allocator.free(words);
-    try testing.expectEqualStrings("250", words);
+    const copied = (try app.copy(testing.allocator)).?;
+    defer testing.allocator.free(copied);
+    try testing.expectEqualStrings("250", copied);
     try app.paste("99");
     try app.handle(.{ .key = .escape });
     try testing.expectApproxEqAbs(250, read(&bench, 4), 1e-9);
@@ -159,7 +159,7 @@ test "dials: turned from another thread" {
     thread.join();
     bench.player.paused = true;
     try app.advance(0.1);
-    try testing.expectApproxEqAbs(before + 1.25 * usual.diurnal, read(&bench, 7), 1e-6);
+    try testing.expectApproxEqAbs(before + 1.25 * dials_constants.diurnal, read(&bench, 7), 1e-6);
     try testing.expectApproxEqAbs(0.25, dials.dials[7].angle, 1e-9);
     // While they are off, nothing is saved up.
     dials.on = false;
@@ -167,16 +167,16 @@ test "dials: turned from another thread" {
     try app.advance(0.1);
     dials.on = true;
     try app.advance(0.1);
-    try testing.expectApproxEqAbs(before + 1.25 * usual.diurnal, read(&bench, 7), 1e-6);
+    try testing.expectApproxEqAbs(before + 1.25 * dials_constants.diurnal, read(&bench, 7), 1e-6);
 }
 
 /// Copies the new parts, as the window would show them.
-fn copyParts(shown: []u32, canvas: *const Canvas) void {
+fn copyUpdatedBoxes(window_pixels: []u32, canvas: *const Canvas) void {
     for (canvas.parts.?) |box| {
         const part = canvas.within(box);
         for (part.top..part.bottom) |y| {
             const from, const to = .{ y * canvas.width + part.left, y * canvas.width + part.right };
-            @memcpy(shown[from..to], canvas.pixels[from..to]);
+            @memcpy(window_pixels[from..to], canvas.pixels[from..to]);
         }
     }
 }
@@ -195,16 +195,16 @@ test "dials: the window gets the same picture from the parts" {
     const canvas = (try app.draw()).?;
     const before = try testing.allocator.dupe(u32, canvas.pixels);
     defer testing.allocator.free(before);
-    const shown = try testing.allocator.dupe(u32, before);
-    defer testing.allocator.free(shown);
+    const window_pixels = try testing.allocator.dupe(u32, before);
+    defer testing.allocator.free(window_pixels);
     _ = try dials.turn(&bench.player.stage, 0, 0.2, 1000);
     _ = try dials.set(&bench.player.stage, 1, 2460000);
     _ = try app.draw();
     try testing.expectEqual(3, canvas.parts.?.len);
-    copyParts(shown, canvas);
+    copyUpdatedBoxes(window_pixels, canvas);
     app.touched = true;
     _ = try app.draw();
     try testing.expectEqual(null, canvas.parts);
-    try testing.expect(!std.mem.eql(u32, before, shown));
-    try testing.expect(std.mem.eql(u32, canvas.pixels, shown));
+    try testing.expect(!std.mem.eql(u32, before, window_pixels));
+    try testing.expect(std.mem.eql(u32, canvas.pixels, window_pixels));
 }
