@@ -38,6 +38,7 @@ An option overrides the environment variable, which overrides the file. Aliases 
 | `PHOSPHOR_BEAM_SATURATION` | `--white` for `0` | `50` | Color of the beam, from `0` (white) to `100` percent (the greenest) |
 | `PHOSPHOR_STARS` | | `sao` | The star catalog: `sao` (built in), `hyg`, `gaia`, `hipparcos`, or `yale`; see [the stars](sky.md#the-stars) |
 | `PHOSPHOR_STARS_HYG`, `PHOSPHOR_STARS_GAIA`, `PHOSPHOR_STARS_HIPPARCOS`, `PHOSPHOR_STARS_YALE` | | | The file of each catalog |
+| `PHOSPHOR_DIALBOX_PORT` | | | The serial port of [the dial box](dial-box.md#using-it-with-phosphor), such as `COM3`; empty for none |
 | `PHOSPHOR_STARS_HYG_MIRRORS`, and so on | | | Download addresses of that catalog, separated by blanks and tried in order, in place of the built-in ones |
 | any other name | | | An alias: `setenv obj /dsuser/shows/objects` makes `obj:` a name for that folder |
 

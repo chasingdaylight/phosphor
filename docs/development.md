@@ -44,6 +44,7 @@ One core in Zig reads the files, runs the shows, and draws the dome for the comm
 | `src/gui/`, `src/console/`, `src/theater/` | The window, its command window, and the theater. `widgets.zig` draws boxes with words (buttons, lamps, and value boxes), value boxes being edited, choices, check boxes, and sliders on a canvas, with one inset for the text of a choice, of the rows of its list, and of a value box, `word_wrap.zig` cuts text into lines at blanks, `text_rows.zig` gives the text panes their rows from it, and `scroll_bar.zig` draws the thin bar of a scrolled pane |
 | `src/gui/doc_pictures/` | What takes the pictures of these pages |
 | `src/site/` | The settings |
+| `src/dial_box/` | The dial box on a serial port: `Reader.zig` has the thread, `Session.zig` what to do with the bytes |
 | `src/renderer/` | The process that draws: `run.zig` for the window, `Server.zig` for the Blender add-on in `blender/` |
 | `src/link/` | The renderer protocol: `message.zig` has the messages, `wire.zig` their bytes |
 | `src/cli/` | The subcommands |

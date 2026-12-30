@@ -204,6 +204,22 @@ test "site: the lines kept to scroll back to" {
     for ([_][]const u8{ "", "0", "99", "1000001", "-500", "many" }) |text| try testing.expectEqual(null, Site.readScrollback(text));
 }
 
+test "site: the port of the dial box" {
+    var bench: Bench = undefined;
+    bench.init();
+    defer bench.deinit();
+    var site: Site = try bench.site(Site.nothing);
+    try testing.expectEqualStrings("", site.dialbox_port);
+    try bench.settings.set("PHOSPHOR_DIALBOX_PORT", "COM3");
+    site = try bench.site(Site.nothing);
+    try testing.expectEqualStrings("COM3", site.dialbox_port);
+    try testing.expect(site.unreadable == null);
+    try bench.settings.set("PHOSPHOR_DIALBOX_PORT", "the left one");
+    site = try bench.site(Site.nothing);
+    try testing.expectEqualStrings("", site.dialbox_port);
+    try testing.expectEqual(.dialbox_port, site.unreadable.?);
+}
+
 test "site: the theater and the beam" {
     var bench: Bench = undefined;
     bench.init();

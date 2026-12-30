@@ -13,6 +13,7 @@ const Site = @import("../site/Site.zig");
 const Update = @import("../site/tz/Update.zig");
 const Zones = @import("../site/tz/Zones.zig");
 const Slots = @import("../sky/Slots.zig");
+const DialBox = @import("../dial_box/Reader.zig");
 const asked_every: f64 = @floatFromInt(@import("../constants/time_zone_data.zig").asked_every.toSeconds());
 const Number = @import("../theater/Settings.zig").Number;
 const version = @import("build_options").version;
@@ -45,6 +46,8 @@ slots_file: ?[]const u8,
 dialog: SettingsDialog = .{},
 editor: PlanetEditor = .{},
 theater: TheaterDialog = .{},
+/// Reads the dial box, if the settings name its port.
+dial_box: DialBox = .{},
 
 pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Site.Given, files: Files) error{OutOfMemory}!Preferences {
     var settings: Settings = try .usual(arena);
@@ -65,6 +68,7 @@ pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, enviro
 }
 
 pub fn close(preferences: *Preferences) void {
+    preferences.dial_box.stop();
     preferences.zones_update.stop();
     preferences.dialog.close();
     preferences.editor.form.close();
@@ -75,10 +79,13 @@ pub fn close(preferences: *Preferences) void {
     if (changed and preferences.unread == null) preferences.settings.save(preferences.io, file) catch {};
 }
 
-/// Writes the file the first time, and looks for newer time zones. A failed
-/// write is reported only when something is changed. `preferences` must not
-/// move from then on.
-pub fn begin(preferences: *Preferences) void {
+/// Writes the file the first time, looks for newer time zones, and reads the
+/// dial box, which then turns the dials of `app`. A failed write is reported
+/// only when something is changed. `preferences` and `app` must not move
+/// from then on.
+pub fn begin(preferences: *Preferences, app: *App) void {
+    preferences.dial_box.start(&app.dial_input);
+    preferences.dial_box.setPort(preferences.site.dialbox_port);
     preferences.zones_update.start();
     preferences.zones_due = preferences.midnightAfter(preferences.seconds() + asked_every);
     if (preferences.new) preferences.settings.save(preferences.io, preferences.file.?) catch {};
@@ -113,7 +120,7 @@ pub fn title(preferences: *const Preferences, window: *Window) error{OutOfMemory
 }
 
 pub fn openSettings(preferences: *Preferences, window: *Window) error{OutOfMemory}!void {
-    preferences.dialog.open(preferences.gpa, preferences.arena, preferences.io, preferences.environ, window.handle, window.scale(), &preferences.settings, &preferences.site, &preferences.zones, preferences.file) catch |err| switch (err) {
+    preferences.dialog.open(preferences.gpa, preferences.arena, preferences.io, preferences.environ, window.handle, window.scale(), &preferences.settings, &preferences.site, &preferences.zones, &preferences.dial_box, preferences.file) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.WindowSystem => {},
     };
@@ -138,6 +145,7 @@ pub fn update(preferences: *Preferences, window: *Window, app: *App) error{OutOf
     try preferences.dialog.update();
     try preferences.updateTheater(app);
     try preferences.updateZones(app);
+    try preferences.updateDialBox(app);
     for ([_]*Form{ &preferences.dialog.form, &preferences.editor.form }) |form| {
         const answer = form.answer;
         form.answer = .none;
@@ -194,6 +202,23 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
         },
     };
     _ = try app.past.give(.{ .say = .{ .problem = false, .text = words } });
+}
+
+/// Reports a change in the status of the dial box port.
+fn updateDialBox(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
+    const status = preferences.dial_box.pollStatus() orelse return;
+    const arena = preferences.arena;
+    const port = status.port;
+    const retry_note = "Phosphor keeps trying; File, Settings has the port.";
+    switch (status.state) {
+        .idle => return,
+        .connected => try app.console.say(.answer, try arena.print("The dial box: COM{d} is open.", .{port})),
+        .not_found => try app.console.say(.problem, try arena.print("The dial box: there is no port COM{d}. " ++ retry_note, .{port})),
+        .in_use => try app.console.say(.problem, try arena.print("The dial box: another program is using COM{d}. " ++ retry_note, .{port})),
+        .open_failed => try app.console.say(.problem, try arena.print("The dial box: COM{d} cannot be opened. " ++ retry_note, .{port})),
+        .disconnected => try app.console.say(.problem, try arena.print("The dial box: COM{d} is disconnected. " ++ retry_note, .{port})),
+    }
+    app.touched = true;
 }
 
 fn updateTheater(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
@@ -261,6 +286,7 @@ fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemor
     try app.past.startOver(.settings);
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
+    preferences.dial_box.setPort(preferences.site.dialbox_port);
     app.stale = true;
     try preferences.title(window);
     if (try preferences.site.complaint(preferences.arena)) |words| try app.console.say(.problem, words);

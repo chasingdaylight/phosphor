@@ -55,6 +55,7 @@ test {
     _ = @import("renderer/_test/server_test.zig");
     _ = @import("gui/_test/layout_test.zig");
     _ = @import("site/_test/site_test.zig");
+    _ = @import("dial_box/_test/dial_box_test.zig");
     _ = @import("site/tz/_test/time_zone_test.zig");
     _ = @import("gpu/_test/gpu_test.zig");
     _ = @import("gpu/_test/lines_test.zig");

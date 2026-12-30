@@ -269,6 +269,7 @@ Dajiangjunbei
 Dalim
 Darlugal
 DBLCLKS
+DCBlength
 dec
 decan
 defocus
@@ -663,6 +664,7 @@ NOHIDESEL
 NOINTEGRALHEIGHT
 NOMOVE
 NOPARENTNOTIFY
+NOPARITY
 NOPREFIX
 NOSIZE
 nosuch
@@ -789,6 +791,7 @@ Rufener
 Rukbah
 Rukbat
 Rutilicus
+RXCLEAR
 Rz
 Saad
 Saclateni
@@ -960,6 +963,7 @@ Tureis
 Tusizuo
 tweens
 twips
+TXCLEAR
 tzcode
 UAHDRAWMENU
 UAHDRAWMENUITEM

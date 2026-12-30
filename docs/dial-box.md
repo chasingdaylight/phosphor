@@ -208,6 +208,19 @@ Still unplugged, with the meter on continuity:
 3. Switch off, plug the dial box into its cable, and switch on.
 4. Plug the adapter into its cable and into the computer.
 
+## Using it with Phosphor
+
+1. Plug the adapter into the computer, and switch the supply on.
+2. In File, Settings, choose the port of the adapter under `Dial box: serial port`, such as `COM3`. The list has the serial ports that the computer has at that moment; Device Manager shows which one is the adapter. `None` turns the dial box off, and it is off at first.
+3. Press `Test` beside it. Phosphor asks the box to test itself, and says within a second whether a dial box replied, nothing replied (is the box switched on?), or something else did. The window keeps running meanwhile.
+4. Press OK. The command window then says `The dial box: COM3 is open.` From then on, the box turns [the dials of the window](window.md#the-dials): its left column is the left column there, from the top down.
+
+- A full turn of a dial on the box is a full turn of the dial in the window. How far that moves a value is up to the show, as with the mouse.
+- The port is saved with the other [settings](settings.md) as `PHOSPHOR_DIALBOX_PORT`, so Phosphor opens it again at the next start.
+- If the port is missing or another program has it, the command window says so, and Phosphor tries again every second. It does the same when the adapter is unplugged, so you can plug it back in at any time.
+- The box may be switched off and on while Phosphor runs. Phosphor cannot tell whether a box is on: an open port only means that the adapter is there.
+- While `Dials On` is off, or a show has the dials off, turns of the box do nothing and are not saved up.
+
 ## Serial protocol
 
 9,600 baud, 8 data bits, no parity, and 1 stop bit. The box sends by itself, without a command, and only while a dial moves, one report for each count. Each report has three bytes:
@@ -232,3 +245,7 @@ With the box upright, the dials are:
 - The second or third byte can also be `0x80` to `0x87`. To find the start of a report, wait for a pause: a report takes about 3 ms.
 
 The protocol of the box has an initialization command, the three bytes `90 00 0A` (observed on the serial line), which Phosphor sends each time it opens the port. The command makes the box collect its counts: a moving dial then sends one report about every 33 ms, with the sum of its counts since the last one, in the same format. There is no answer to the command; it only activates this scheduled aggregate mode. The box goes back to one report for each count when it is switched off and on.
+
+The box also tests itself on the command `10 00 00`. One that works answers with the two bytes `01 02`; ours took 0.2 seconds. It then reports no turns until the command `1F 00 00` resets it to how it is after switching on. The `Test` button of the settings sends these two commands, and Phosphor then sends `90 00 0A` again.
+
+Phosphor therefore sends `90 00 0A` again, at most once a second, when one dial sends more than six reports within 100 ms, which only a box that was switched off and on does. It also sends it after a byte that belongs to no report, and after a report that is cut short or has more than 1,024 counts; such a report is dropped.

@@ -8,6 +8,7 @@ const Player = @import("../show/Player.zig");
 const Settings = @import("Settings.zig");
 const Zones = @import("tz/Zones.zig");
 const places = @import("places.zig");
+const port_name = @import("../dial_box/port_name.zig");
 const Defocus = @import("../render/beam.zig").Defocus;
 const angle = @import("../show/value.zig").angle;
 const Source = @import("../sky/catalogs/source.zig").Source;
@@ -40,6 +41,8 @@ scrollback: usize = lines_kept.usual,
 /// The theater and the projector beam.
 theater: TheaterSettings = .{},
 stars: Library.StarChoice = .{},
+/// The serial port of the dial box; empty for none.
+dialbox_port: []const u8 = "",
 /// A field that cannot be read; its usual value is used.
 unreadable: ?Field = null,
 
@@ -82,6 +85,10 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
     if (std.meta.stringToEnum(seating.Plan, orUsual(&values, .theater_seats))) |plan| site.theater.seats = plan else site.unreadable = .theater_seats;
     if (std.meta.stringToEnum(Rate, orUsual(&values, .sync_fps))) |rate| site.theater.sync_fps = rate else site.unreadable = .sync_fps;
     if (readBool(orUsual(&values, .sync_dropframe))) |drops| site.theater.sync_dropframe = drops else site.unreadable = .sync_dropframe;
+    const port = values.get(.dialbox_port);
+    if (port.len > 0) {
+        if (port_name.parse(port) != null) site.dialbox_port = port else site.unreadable = .dialbox_port;
+    }
     for ([_]Field{ .latitude, .longitude }) |field| {
         const text = values.get(field);
         if (text.len == 0) continue;
@@ -138,7 +145,7 @@ pub fn option(arg: []const u8) ?Field {
         .dsuser, .ad => field,
         // `--site` is the place, as two numbers.
         .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
-        .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
+        .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale, .dialbox_port => null,
         // These have options of their own.
         .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_dark, .theater_bright, .theater_seat_reflectivity, .cove_red, .cove_green, .cove_blue, .strobe_taper, .theater_seats, .render_fps, .sync_fps, .sync_dropframe, .beam_width, .beam_brightness, .beam_saturation => null,
     };

@@ -36,7 +36,7 @@ const help_page = "docs/window.md";
 pub fn settings(session: *Session) Error!Sheet {
     const preferences = session.preferences;
     var dialog: SettingsDialog = .{};
-    try dialog.open(session.gpa, session.arena, session.io, session.environ, session.owner, 1, &preferences.settings, session.site, &preferences.zones, sizes.settings_file);
+    try dialog.open(session.gpa, session.arena, session.io, session.environ, session.owner, 1, &preferences.settings, session.site, &preferences.zones, &preferences.dial_box, sizes.settings_file);
     defer dialog.close();
     return session.captured(dialog.form.handle, .controls);
 }

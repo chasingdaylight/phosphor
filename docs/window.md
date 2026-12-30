@@ -112,6 +112,7 @@ A separate process draws the dome and the theater view, so the dome keeps moving
 - A value can be typed, copied, and pasted, unless the menu says `none`. Enter or a click elsewhere applies it, Esc cancels, and Tab goes to the next dial.
 - In a show, the `dials` commands set the menus, and `dials 1 scale 5` sets how far a turn of the first column goes. `Dials On` does the same as `dials off` and `dials on`.
 - A full `reset` puts the notches back to the top.
+- A SunDials box on a serial port turns these dials too; see [the dial box](dial-box.md#using-it-with-phosphor).
 
 ![The menu of a dial](images/dial-menu.png)
 

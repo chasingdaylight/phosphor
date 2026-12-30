@@ -41,6 +41,8 @@ pub const stars_hyg = "PHOSPHOR_STARS_HYG";
 pub const stars_gaia = "PHOSPHOR_STARS_GAIA";
 pub const stars_hipparcos = "PHOSPHOR_STARS_HIPPARCOS";
 pub const stars_yale = "PHOSPHOR_STARS_YALE";
+/// The serial port of the dial box, such as `COM3`.
+pub const dialbox_port = "PHOSPHOR_DIALBOX_PORT";
 /// Added to the variable of a star catalog: where to download it.
 pub const mirrors_suffix = "_MIRRORS";
 

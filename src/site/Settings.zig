@@ -57,6 +57,8 @@ pub const Field = enum {
     stars_gaia,
     stars_hipparcos,
     stars_yale,
+    /// The serial port of the dial box, such as `COM3`; empty for none.
+    dialbox_port,
 
     pub fn variable(field: Field) []const u8 {
         return switch (field) {
@@ -94,6 +96,7 @@ pub const Field = enum {
             .stars_gaia => variables.stars_gaia,
             .stars_hipparcos => variables.stars_hipparcos,
             .stars_yale => variables.stars_yale,
+            .dialbox_port => variables.dialbox_port,
         };
     }
 
@@ -130,8 +133,9 @@ pub const Field = enum {
             .beam_saturation => std.fmt.comptimePrint("{d}", .{usual_theater.saturation}),
             .stars => @tagName(usual_site.stars),
             .time_zone => usual_site.time_zone,
-            // Without a folder, only the built-in objects are used.
-            .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => "",
+            // Without a folder, only the built-in objects are used; without a
+            // port, there is no dial box.
+            .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale, .dialbox_port => "",
         };
     }
 };

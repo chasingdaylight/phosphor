@@ -63,7 +63,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         }
     }
     if (options.shot) |shot| return shoot(gpa, io, &app, shot, options);
-    preferences.begin();
+    preferences.begin(&app);
     leaveConsole();
     var window: Window = .{};
     try window.open("Phosphor");
