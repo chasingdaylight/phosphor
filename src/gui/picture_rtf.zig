@@ -8,7 +8,7 @@ const picture_file = @import("picture_file.zig");
 /// `room` pixels are free across: its own size at most, and its proportions.
 /// `per_inch` is the density of the screen.
 pub fn fit(size: [2]u32, room: u32, per_inch: u32) [2]u32 {
-    const most_high = @as(u64, sizes.most_twips) * per_inch / sizes.twips_per_inch;
+    const most_high = @as(u64, sizes.max_twips) * per_inch / sizes.twips_per_inch;
     var wide: u64 = @max(1, @min(size[0], room));
     var high: u64 = @max(1, (@as(u64, size[1]) * wide + size[0] / 2) / @max(1, size[0]));
     if (high > most_high) {

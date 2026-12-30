@@ -19,7 +19,7 @@ const planets_constants = @import("../constants/planets.zig");
 /// Earth stands for the middle of the Earth and the Moon.
 pub fn fromSun(name: Name, ticks: f64) ?Ellipse {
     const time = clock.centuries(ticks);
-    const far_weight = @max(planets_constants.near_from - time, time - planets_constants.near_to, 0) / planets_constants.passing;
+    const far_weight = @max(planets_constants.near_from - time, time - planets_constants.near_to, 0) / planets_constants.transition;
     if (far_weight == 0) return ellipseAt(planets_constants.near(name) orelse return null, time, planet_waves.of(name));
     const far_ellipse = ellipseAt(planets_constants.far(name) orelse return null, time, &.{});
     return if (far_weight >= 1) far_ellipse else ellipseAt(planets_constants.near(name).?, time, planet_waves.of(name)).lerp(far_ellipse, far_weight);

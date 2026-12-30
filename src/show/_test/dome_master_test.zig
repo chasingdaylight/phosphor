@@ -74,7 +74,7 @@ test "dome master: a long line is cut into pieces" {
     // Nearly from one side of the springline to the other.
     const longest = try line(.{ 1, 0.01, 0.1 }, .{ -1, 0.01, 0.1 });
     defer testing.allocator.free(longest);
-    try testing.expectEqual(sizes.most_pieces, longest.len);
+    try testing.expectEqual(sizes.max_pieces, longest.len);
 }
 
 test "dome master: dots are left out, and a move begins a new line" {

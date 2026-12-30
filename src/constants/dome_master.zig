@@ -4,4 +4,4 @@
 /// Degrees of the longest piece of a line on the dome.
 pub const piece_degrees = 2.0;
 /// The most pieces of one line.
-pub const most_pieces = 64;
+pub const max_pieces = 64;

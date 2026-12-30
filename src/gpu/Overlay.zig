@@ -23,7 +23,7 @@ pub fn fill(gpu: *Gpu, pixels: *const Buffer, picture: Picture, overlay: ?Overla
     const color: vk.ImageAspectFlags = .{ .color = true };
     var layout: vk.ImageLayout = .transfer_dst_optimal;
     Texture.barrier(gpu, picture.image, color, 0, 1, .undefined, layout);
-    gpu.d.cmdCopyBufferToImage(gpu.commands, pixels.handle, picture.image, layout, &Texture.wholeOf(picture.width, picture.height, color));
+    gpu.d.cmdCopyBufferToImage(gpu.commands, pixels.handle, picture.image, layout, &Texture.copyRegionOf(picture.width, picture.height, color));
     if (overlay) |it| {
         Texture.barrier(gpu, picture.image, color, 0, 1, layout, .color_attachment_optimal);
         layout = .color_attachment_optimal;

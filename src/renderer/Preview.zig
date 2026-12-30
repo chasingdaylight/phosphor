@@ -38,7 +38,7 @@ pub fn deinit(preview: *Preview, gpu: *Gpu) void {
 /// Collects the marks, if the picture is stale.
 pub fn paint(preview: *Preview, stage: *const Stage) error{OutOfMemory}!void {
     if (!preview.stale) return;
-    preview.raster.forget();
+    preview.raster.clearMarks();
     try preview.painter.paint(&preview.raster, stage);
 }
 

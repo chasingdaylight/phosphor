@@ -3,9 +3,9 @@
 const std = @import("std");
 
 /// A file with fewer is part of a catalog, or something else.
-pub const least_stars = 5000;
+pub const min_stars = 5000;
 /// A mirror that sends nothing for this long is given up.
-pub const patience: std.Io.Duration = .fromSeconds(60);
+pub const timeout: std.Io.Duration = .fromSeconds(60);
 /// What a packed file begins with.
 pub const gzip_signature = "\x1f\x8b";
 

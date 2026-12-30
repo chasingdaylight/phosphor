@@ -73,7 +73,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, name: []const u8, size: u32, win
 pub fn deinit(link: *Link) void {
     if (link.process != null and link.isMine()) {
         _ = link.send(.quit) catch false;
-        if (!win32.hasEnded(link.process, constants.patience.leave * std.time.ms_per_s)) _ = win32.end(link.process, constants.patience.leave * std.time.ms_per_s);
+        if (!win32.hasEnded(link.process, constants.timeouts.exit * std.time.ms_per_s)) _ = win32.end(link.process, constants.timeouts.exit * std.time.ms_per_s);
     }
     link.letGo();
     link.record.list.deinit(link.gpa);
@@ -153,7 +153,7 @@ fn look(link: *Link) Error!Look {
 /// Ends the renderer that `begin` found and starts another. False if that
 /// fails. Ask the operator first.
 pub fn replace(link: *Link) Error!bool {
-    const wait = constants.patience.leave * std.time.ms_per_s;
+    const wait = constants.timeouts.exit * std.time.ms_per_s;
     {
         const peek = try win32.open(link.gpa, link.name, Space.page) orelse return link.startAnew();
         defer peek.close();
@@ -176,13 +176,13 @@ pub fn replace(link: *Link) Error!bool {
 /// Starts with new shared memory, once the old memory is gone.
 fn startAnew(link: *Link) Error!bool {
     const from = link.now();
-    while (link.since(from) < constants.patience.answer) {
+    while (link.since(from) < constants.timeouts.reply) {
         if (try win32.create(link.gpa, link.name, Space.total(.{}), Space.head(.{}))) |mapping| {
             link.hold(mapping);
             try link.start();
             return true;
         }
-        link.io.sleep(constants.look, .awake) catch return false;
+        link.io.sleep(constants.poll_interval, .awake) catch return false;
     }
     return false;
 }
@@ -228,9 +228,9 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
     if (!(link.send(.adopt) catch false)) return false;
     const from = link.now();
     var separate: ?View.Separate = null;
-    while (link.since(from) < constants.patience.answer) {
+    while (link.since(from) < constants.timeouts.reply) {
         const bytes = (link.space.to_window.take(link.gpa, &link.room) catch return false) orelse {
-            link.io.sleep(constants.look, .awake) catch return false;
+            link.io.sleep(constants.poll_interval, .awake) catch return false;
             continue;
         };
         var reader: wire.Reader = .{ .arena = player.arena, .left = bytes };
@@ -345,7 +345,7 @@ fn watch(link: *Link, app: *App) Error!void {
         const words = app.console.arena.allocator();
         const code = win32.exitCode(link.process);
         link.state = .down;
-        if (link.since(link.begun) < constants.least_run) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press Render to begin another.", .{code}));
+        if (link.since(link.begun) < constants.min_uptime) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press Render to begin another.", .{code}));
         try app.console.say(.problem, try words.print("The renderer ended (code {d}); another begins.", .{code}));
         return link.startOrSay(app);
     }
@@ -357,9 +357,9 @@ fn watch(link: *Link, app: *App) Error!void {
             try app.console.say(.problem, try app.console.arena.allocator().print("The renderer stood still for {d:.1} s.", .{link.since(link.beaten)}));
         }
         link.beaten = link.now();
-    } else if (link.state == .draws and link.since(link.beaten) > constants.patience.picture) {
+    } else if (link.state == .draws and link.since(link.beaten) > constants.timeouts.picture) {
         link.state = .stuck;
-    } else if (link.state == .begins and link.since(link.beaten) > constants.patience.begin) {
+    } else if (link.state == .begins and link.since(link.beaten) > constants.timeouts.begin) {
         link.state = .stuck;
     }
 }
@@ -387,7 +387,7 @@ fn restart(link: *Link, app: *App) error{OutOfMemory}!void {
         link.state = .down;
         return app.console.say(.problem, "Another Phosphor window has the renderer.");
     }
-    if (link.process) |process| if (!win32.end(process, constants.patience.leave * std.time.ms_per_s)) {
+    if (link.process) |process| if (!win32.end(process, constants.timeouts.exit * std.time.ms_per_s)) {
         return app.console.say(.problem, "The renderer cannot be ended.");
     };
     return link.startOrSay(app);

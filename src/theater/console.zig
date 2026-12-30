@@ -25,7 +25,7 @@ pub fn deskDistance(settings: Settings) ?f64 {
     // The wall of the theater curves inward below the rim.
     const floor = @sqrt(@max(settings.radius() * settings.radius() - settings.rim * settings.rim, 0));
     const back = floor - size.room;
-    return if (back < size.least_away) null else back;
+    return if (back < size.min_distance) null else back;
 }
 
 const furniture = straight(size.right_end, size.bend) ++ wing() ++ chair();

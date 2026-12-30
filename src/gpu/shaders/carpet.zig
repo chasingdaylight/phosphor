@@ -1,6 +1,6 @@
 //! The walls and the floor of the pit: carpet, darker where surfaces meet.
 const carpet = @import("carpet");
-const cabinet = @import("projector");
+const projector = @import("projector");
 const io = @import("io.zig");
 const hall = @import("hall.zig");
 
@@ -19,7 +19,7 @@ export fn carpet_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const z = push.eye[2] + from_eye.*[2];
     const level = @abs(n[2]) > 0.5;
     const at: Vec2 = if (level) .{ x, y } else if (@abs(n[0]) > 0.5) .{ y, z } else .{ x, z };
-    const pixel = io.change(x) + io.change(y) + io.change(z);
+    const pixel = io.fwidth(x) + io.fwidth(y) + io.fwidth(z);
 
     var shade = n[3];
     inline for (carpet.spot_sizes, carpet.spot_depths) |size, depth| {
@@ -31,19 +31,19 @@ export fn carpet_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     // Meters to the nearest edge in x and in y.
     const side: Vec2 = .{ (1 - @abs(corner.*[0])) * half.*[0], (1 - @abs(corner.*[1])) * half.*[1] };
     if (level) {
-        const out: Vec2 = .{ @max(@abs(x) - cabinet.half_width, 0), @max(@abs(y) - cabinet.half_depth, 0) };
-        shade *= left(carpet.bottom, @min(side[0], side[1])) * left(carpet.cabinet, @sqrt(out[0] * out[0] + out[1] * out[1]));
+        const out: Vec2 = .{ @max(@abs(x) - projector.half_width, 0), @max(@abs(y) - projector.half_depth, 0) };
+        shade *= occlusionFactor(carpet.bottom, @min(side[0], side[1])) * occlusionFactor(carpet.cabinet, @sqrt(out[0] * out[0] + out[1] * out[1]));
     } else {
-        shade *= left(carpet.bottom, @max(z - push.more[2] * y, 0));
+        shade *= occlusionFactor(carpet.bottom, @max(z - push.params[2] * y, 0));
         // The other corners stand out, and only there the cap does too.
-        shade *= if (inward) left(carpet.corner, if (@abs(n[0]) > 0.5) side[1] else side[0]) else left(carpet.cap, (1 - corner.*[2]) * half.*[2]);
+        shade *= if (inward) occlusionFactor(carpet.corner, if (@abs(n[0]) > 0.5) side[1] else side[0]) else occlusionFactor(carpet.cap, (1 - corner.*[2]) * half.*[2]);
     }
-    color.* = hall.shown(hall.painted(.{ n[0], n[1], n[2] }, .{ x, y, z }, shade));
+    color.* = hall.encodeColor(hall.painted(.{ n[0], n[1], n[2] }, .{ x, y, z }, shade));
 }
 
 /// The part of the light left at a distance from where surfaces meet.
-fn left(comptime shadow: type, away: f32) f32 {
-    return 1 - @as(f32, shadow.depth) * @exp(-away / @as(f32, shadow.reach));
+fn occlusionFactor(comptime shadow: type, distance: f32) f32 {
+    return 1 - @as(f32, shadow.depth) * @exp(-distance / @as(f32, shadow.reach));
 }
 
 /// 0 to 1, smooth between random values at whole numbers.

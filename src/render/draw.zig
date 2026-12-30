@@ -16,7 +16,7 @@ pub const Placement = struct {
 
     fn light(placement: Placement, view: *const View, end: End) f32 {
         if (placement.depth == 0) return placement.gain * end.brightness;
-        return placement.gain * @as(f32, @floatCast(depth.seen(end.brightness, placement.depth, vec.length(vec.sub(end.place, view.position)))));
+        return placement.gain * @as(f32, @floatCast(depth.apparentBrightness(end.brightness, placement.depth, vec.length(vec.sub(end.place, view.position)))));
     }
 };
 

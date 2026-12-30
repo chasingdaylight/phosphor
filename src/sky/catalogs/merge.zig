@@ -49,11 +49,11 @@ const Index = struct {
     fn find(index: *const Index, star: *const Star, way: vec.Vec) ?*const Entry {
         for ([_]?u32{ index.by_hr.get(star.hr), index.by_hd.get(star.hd) }) |found| {
             const entry = &index.entries[found orelse continue];
-            if (directionDistance(entry, way) < star_matching.same_number) return entry;
+            if (directionDistance(entry, way) < star_matching.max_separation_numbered) return entry;
         }
         const dec = std.math.asin(std.math.clamp(way[2], -1, 1));
         const Search = struct { index: *const Index, dec: f64 };
-        const first = std.sort.lowerBound(u32, index.by_dec, Search{ .index = index, .dec = dec - star_matching.same_place }, struct {
+        const first = std.sort.lowerBound(u32, index.by_dec, Search{ .index = index, .dec = dec - star_matching.max_separation }, struct {
             fn compare(it: Search, i: u32) std.math.Order {
                 return it.index.order(it.dec, i);
             }
@@ -62,10 +62,10 @@ const Index = struct {
         var best_cost = std.math.inf(f64);
         for (index.by_dec[first..]) |i| {
             const entry = &index.entries[i];
-            if (entry.dec > dec + star_matching.same_place) break;
+            if (entry.dec > dec + star_matching.max_separation) break;
             const distance = directionDistance(entry, way);
             const magnitude_difference = @abs((entry.magnitude orelse continue) - star.magnitude);
-            if (distance > star_matching.same_place or magnitude_difference > star_matching.same_light) continue;
+            if (distance > star_matching.max_separation or magnitude_difference > star_matching.max_magnitude_difference) continue;
             const cost = distance / star_matching.per_magnitude + magnitude_difference;
             if (cost >= best_cost) continue;
             best_cost = cost;

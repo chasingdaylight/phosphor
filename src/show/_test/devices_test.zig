@@ -96,16 +96,16 @@ test "obstinate: +x to the right, +y up, -z to the front" {
 }
 
 test "depth: brightness falls with the logarithm of the distance" {
-    try testing.expectEqual(0.4, depth.seen(0.4, 0, 1e6));
-    try testing.expectEqual(1, depth.seen(0.4, 2, 0));
-    const near = depth.seen(0.4, 2, 10);
+    try testing.expectEqual(0.4, depth.apparentBrightness(0.4, 0, 1e6));
+    try testing.expectEqual(1, depth.apparentBrightness(0.4, 2, 0));
+    const near = depth.apparentBrightness(0.4, 2, 10);
     try testing.expect(near < 1);
     // The same step for each doubling, up to the dark.
-    const step = near - depth.seen(0.4, 2, 20);
+    const step = near - depth.apparentBrightness(0.4, 2, 20);
     try testing.expect(step > 0.1);
-    try testing.expectApproxEqAbs(near - 2 * step, depth.seen(0.4, 2, 40), 1e-9);
-    try testing.expectEqual(0, depth.seen(0.4, 2, 1e6));
-    try testing.expectApproxEqAbs(0.3, depth.seen(depth.brightnessAt(0.3, 2, 50), 2, 50), 1e-3);
+    try testing.expectApproxEqAbs(near - 2 * step, depth.apparentBrightness(0.4, 2, 40), 1e-9);
+    try testing.expectEqual(0, depth.apparentBrightness(0.4, 2, 1e6));
+    try testing.expectApproxEqAbs(0.3, depth.apparentBrightness(depth.brightnessAt(0.3, 2, 50), 2, 50), 1e-3);
     for ([_]f32{ 0.1, 0.33, 0.5, 0.95, 1 }) |brightness| {
         try testing.expectApproxEqAbs(brightness, depth.brightnessOf(depth.strength(brightness)), 1e-3);
     }

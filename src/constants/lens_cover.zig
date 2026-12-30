@@ -12,4 +12,4 @@ pub const softness = 0.03;
 /// The operator sees the lids as gray glass over the picture: how bright on
 /// the screen, and how much they hide.
 pub const lid_gray = 0.42;
-pub const lid_hides = 0.55;
+pub const lid_opacity = 0.55;

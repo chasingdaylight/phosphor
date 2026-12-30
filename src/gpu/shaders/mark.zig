@@ -39,7 +39,7 @@ export fn mark_vertex() callconv(.spirv_vertex) void {
 
 export fn mark_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const at = place.*;
-    const ends_of = peaks.*;
-    const along: f32 = if (at[2] > 0) gaussian.swept(gaussian, at[0], at[2], ends_of[0], ends_of[1]) else ends_of[0] * gaussian.at(at[0]);
+    const end_peaks = peaks.*;
+    const along: f32 = if (at[2] > 0) gaussian.swept(gaussian, at[0], at[2], end_peaks[0], end_peaks[1]) else end_peaks[0] * gaussian.at(at[0]);
     energy.* = .{ gaussian.at(at[1]) * along, 0, 0, 0 };
 }

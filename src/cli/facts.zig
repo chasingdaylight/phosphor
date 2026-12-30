@@ -31,10 +31,10 @@ pub fn run(out: *std.Io.Writer) std.Io.Writer.Error!void {
         number(message.FromRenderer, .model),
         number(message.FromRenderer, .show),
         number(message.FromRenderer, .picture),
-        theater.usual.brightness,
-        theater.usual.beam,
-        @round(100 * beam.least_width),
-        @round(100 * beam.most_width),
+        theater.defaults.brightness,
+        theater.defaults.beam,
+        @round(100 * beam.min_width),
+        @round(100 * beam.max_width),
     });
 }
 

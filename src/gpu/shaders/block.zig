@@ -22,8 +22,8 @@ const corner_out = io.out(io.Vec4, "corner", 3);
 const half_out = io.out(io.Vec4, "half_size", 4);
 const color = io.out(io.Vec4, "color", 0);
 
-const nearest = 0.05;
-const farthest = 200.0;
+const near_plane = 0.05;
+const far_plane = 200.0;
 
 export fn block_vertex() callconv(.spirv_vertex) void {
     // Six vertices for each of six sides.
@@ -62,7 +62,7 @@ export fn block_vertex() callconv(.spirv_vertex) void {
     std.spirv.position_out.* = .{
         io.dot(from, .{ push.right[0], push.right[1], push.right[2] }) / (push.eye[3] * push.right[3]),
         -io.dot(from, .{ push.up[0], push.up[1], push.up[2] }) / push.eye[3],
-        (depth - nearest) * farthest / (farthest - nearest),
+        (depth - near_plane) * far_plane / (far_plane - near_plane),
         depth,
     };
 }
@@ -77,5 +77,5 @@ export fn block_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const n = normal_in.*;
     const tint: Vec3 = .{ tint_in.*[0], tint_in.*[1], tint_in.*[2] };
     const here = Vec3{ push.eye[0], push.eye[1], push.eye[2] } + Vec3{ from_eye_in.*[0], from_eye_in.*[1], from_eye_in.*[2] };
-    color.* = hall.shown(hall.painted(.{ n[0], n[1], n[2] }, here, n[3]) * tint);
+    color.* = hall.encodeColor(hall.painted(.{ n[0], n[1], n[2] }, here, n[3]) * tint);
 }

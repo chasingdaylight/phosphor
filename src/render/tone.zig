@@ -1,11 +1,11 @@
 //! From beam energy to the color of a pixel.
 const std = @import("std");
 const beam_constants = @import("../constants/beam.zig");
-const usual = @import("../constants/theater.zig").usual;
+const defaults = @import("../constants/theater.zig").defaults;
 
 pub const Look = struct {
     /// Linear color of a saturated phosphor.
-    color: [3]f32 = phosphor(usual.saturation),
+    color: [3]f32 = phosphor(defaults.saturation),
     exposure: f32 = beam_constants.exposure,
     gamma: f32 = beam_constants.gamma,
 };

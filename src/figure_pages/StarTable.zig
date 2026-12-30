@@ -135,9 +135,9 @@ pub fn within(table: *const StarTable, ra: f64, dec: f64, reach: f64) Within {
 pub fn at(table: *const StarTable, ra: f64, dec: f64) ?*const Star {
     var best: ?*const Star = null;
     var min_cost = std.math.inf(f64);
-    var nearby = table.within(ra, dec, figure_pages_constants.near);
+    var nearby = table.within(ra, dec, figure_pages_constants.search_radius);
     while (nearby.next()) |it| {
-        const cost = it.star.mag + figure_pages_constants.off * it.distance;
+        const cost = it.star.mag + figure_pages_constants.magnitudes_per_degree * it.distance;
         if (cost >= min_cost) continue;
         min_cost = cost;
         best = it.star;

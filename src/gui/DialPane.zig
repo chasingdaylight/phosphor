@@ -209,7 +209,7 @@ pub fn wheel(pane: *DialPane, past: *ShowHistory, x: i32, y: i32, lines: i32, sh
     const player = past.player;
     // A dial that is held turns wherever the mouse is.
     if (pane.held) |held| {
-        return if (try past.turn(held.index, @as(f64, @floatFromInt(lines)) * usual.line, held.per_turn * share)) .turned else .here;
+        return if (try past.turn(held.index, @as(f64, @floatFromInt(lines)) * usual.turn_per_wheel_line, held.per_turn * share)) .turned else .here;
     }
     if (pane.choice) |*choice| {
         if (choice.list.box.holds(x, y)) {
@@ -222,7 +222,7 @@ pub fn wheel(pane: *DialPane, past: *ShowHistory, x: i32, y: i32, lines: i32, sh
     for (0..usual.count) |index| {
         if (!pane.knobBox(index).holds(x, y)) continue;
         const per_turn = dials.perTurn(&player.stage, index) * share;
-        if (try past.turn(index, @as(f64, @floatFromInt(lines)) * usual.line, per_turn)) return .turned;
+        if (try past.turn(index, @as(f64, @floatFromInt(lines)) * usual.turn_per_wheel_line, per_turn)) return .turned;
     }
     return .here;
 }

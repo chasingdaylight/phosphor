@@ -54,7 +54,7 @@ look: tone.Look,
 /// From the settings.
 defocus: Defocus = .{},
 /// Lines of text kept for scrolling back, from the settings.
-scrollback: usize = lines_kept.usual,
+scrollback: usize = lines_kept.default,
 /// Draws the dome if there is no GPU.
 fallback: ?Fallback = null,
 screen: ?Screen = null,

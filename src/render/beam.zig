@@ -7,7 +7,7 @@ const beam_constants = @import("../constants/beam.zig");
 const Image = @import("Image.zig");
 const gaussian = @import("gaussian.zig");
 
-/// The spot of an object fully out of focus, at focus `beam_constants.most_focus`.
+/// The spot of an object fully out of focus, at focus `beam_constants.max_focus`.
 /// In between, the core widens evenly.
 pub const Defocus = struct {
     /// Core sigma, in sharp sigmas of the usual width.
@@ -47,23 +47,23 @@ pub const Beam = struct {
     }
 
     /// `width` makes the spot thicker or thinner at the same brightness.
-    pub fn ofWidth(size: u32, focus: f32, width: f32, most: Defocus) Beam {
-        const usual = beam_constants.sharp_sigma * @as(f32, @floatFromInt(size));
-        const sharp = width * @max(beam_constants.coarse_sigma, usual);
+    pub fn ofWidth(size: u32, focus: f32, width: f32, full_defocus: Defocus) Beam {
+        const nominal_sigma = beam_constants.sharp_sigma * @as(f32, @floatFromInt(size));
+        const sharp = width * @max(beam_constants.coarse_sigma, nominal_sigma);
         // 0 is sharp, 1 fully out of focus.
-        const defocus = @max(0, focus - 1) / (beam_constants.most_focus - 1);
+        const defocus = @max(0, focus - 1) / (beam_constants.max_focus - 1);
         // Half the energy has moved when the two terms are equal.
-        const share = if (most.share > 0) defocus / (defocus + (1 - most.share) / most.share) else 0;
+        const share = if (full_defocus.share > 0) defocus / (defocus + (1 - full_defocus.share) / full_defocus.share) else 0;
         // Out of focus, the size and brightness of the spot on the dome do
         // not depend on the resolution or the width of the sharp beam.
-        const core = @max(beam_constants.least_sigma, std.math.lerp(sharp, most.core * usual, defocus));
+        const core = @max(beam_constants.min_sigma, std.math.lerp(sharp, full_defocus.core * nominal_sigma, defocus));
         // The core that the same width would have in focus.
-        const narrow = std.math.lerp(@max(beam_constants.least_sigma, sharp), usual, defocus);
+        const narrow = std.math.lerp(@max(beam_constants.min_sigma, sharp), nominal_sigma, defocus);
         return .{
             .core = .{ .sigma = core, .share = 1 - share },
-            .penumbra = .{ .sigma = core * most.penumbra, .share = share },
-            .dot_reference = std.math.lerp(sharp, beam_constants.defocus.dot_source * usual, defocus),
-            .line_reference = std.math.lerp(sharp, usual, defocus) * std.math.pow(f32, narrow / core, beam_constants.defocus.line_loss),
+            .penumbra = .{ .sigma = core * full_defocus.penumbra, .share = share },
+            .dot_reference = std.math.lerp(sharp, beam_constants.defocus.dot_source * nominal_sigma, defocus),
+            .line_reference = std.math.lerp(sharp, nominal_sigma, defocus) * std.math.pow(f32, narrow / core, beam_constants.defocus.line_loss),
         };
     }
 
@@ -95,9 +95,9 @@ pub const Beam = struct {
 
 const reach = beam_constants.reach;
 /// In pixels; a shorter line has no direction.
-const no_length = 1e-6;
+const min_length = 1e-6;
 /// Below this slope, a line runs along the row.
-const level = 1e-3;
+const min_slope = 1e-3;
 
 const table_steps = beam_constants.spot_steps;
 
@@ -120,7 +120,7 @@ const tables: Tables = blk: {
 };
 
 /// `gaussian.zig` from the tables.
-const quick = struct {
+const tabulated = struct {
     pub fn at(x: f32) f32 {
         return lookUp(&tables.spot, x);
     }
@@ -144,9 +144,9 @@ pub fn dotPart(image: *Image, rows: [2]u32, sigma: f32, x: f32, y: f32, peak: f3
     const inverse = 1 / sigma;
     for (@max(rows[0], near[0])..@max(@min(rows[1], near[1]), rows[0], near[0])) |j| {
         const pixels = image.row(@intCast(j));
-        const across = peak * quick.at((@as(f32, @floatFromInt(j)) + 0.5 - y) * inverse);
+        const across = peak * tabulated.at((@as(f32, @floatFromInt(j)) + 0.5 - y) * inverse);
         for (columns[0]..columns[1]) |i| {
-            pixels[i] += across * quick.at((@as(f32, @floatFromInt(i)) + 0.5 - x) * inverse);
+            pixels[i] += across * tabulated.at((@as(f32, @floatFromInt(i)) + 0.5 - x) * inverse);
         }
     }
 }
@@ -158,7 +158,7 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
     const dx = x1 - x0;
     const dy = y1 - y0;
     const len = @sqrt(dx * dx + dy * dy);
-    if (len < no_length) return;
+    if (len < min_length) return;
     const ux = dx / len;
     const uy = dy / len;
     const wide = reach * sigma;
@@ -169,7 +169,7 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
         // The part of the row within reach of the line and its ends.
         var low = @min(0, dx) - wide;
         var high = @max(0, dx) + wide;
-        if (@abs(uy) > level) {
+        if (@abs(uy) > min_slope) {
             const middle = py * ux / uy;
             const half = wide / @abs(uy);
             low = @max(low, middle - half);
@@ -182,8 +182,8 @@ pub fn linePart(image: *Image, rows: [2]u32, sigma: f32, x0: f32, y0: f32, x1: f
             const px = @as(f32, @floatFromInt(i)) + 0.5 - x0;
             const t = (px * ux + py * uy) * inverse;
             const d = (px * uy - py * ux) * inverse;
-            const beside = quick.at(d);
-            out[i] += gaussian.swept(quick, t, len * inverse, peaks[0] * beside, peaks[1] * beside);
+            const beside = tabulated.at(d);
+            out[i] += gaussian.swept(tabulated, t, len * inverse, peaks[0] * beside, peaks[1] * beside);
         }
     }
 }

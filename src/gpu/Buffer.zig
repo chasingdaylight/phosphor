@@ -18,22 +18,22 @@ pub fn reserve(buffer: *Buffer, gpu: *Gpu, size: usize) Gpu.Error!void {
     if (buffer.bytes.len >= size and size > 0) return;
     buffer.deinit(gpu);
     const d = &gpu.d;
-    const room = @max(size + size / 2, 1 << 16);
-    buffer.handle = try Gpu.check(d.createBuffer(gpu.device, &.{ .size = room, .sharing_mode = .exclusive, .usage = switch (buffer.use) {
+    const capacity = @max(size + size / 2, 1 << 16);
+    buffer.handle = try Gpu.check(d.createBuffer(gpu.device, &.{ .size = capacity, .sharing_mode = .exclusive, .usage = switch (buffer.use) {
         .vertices => .{ .vertex_buffer = true },
         .upload => .{ .transfer_src = true },
         .download => .{ .transfer_dst = true },
     } }, null));
     errdefer buffer.deinit(gpu);
-    const needs = d.getBufferMemoryRequirements(gpu.device, buffer.handle);
-    const seen: vk.MemoryPropertyFlags = .{ .host_visible = true, .host_coherent = true };
+    const requirements = d.getBufferMemoryRequirements(gpu.device, buffer.handle);
+    const required: vk.MemoryPropertyFlags = .{ .host_visible = true, .host_coherent = true };
     // Reading uncached memory is very slow.
-    const liked: vk.MemoryPropertyFlags = if (buffer.use == .download) .{ .host_cached = true } else .{ .device_local = true };
-    buffer.memory = try gpu.allocate(needs, seen, liked);
+    const preferred: vk.MemoryPropertyFlags = if (buffer.use == .download) .{ .host_cached = true } else .{ .device_local = true };
+    buffer.memory = try gpu.allocate(requirements, required, preferred);
     try Gpu.check(d.bindBufferMemory(gpu.device, buffer.handle, buffer.memory, 0));
     const start = try Gpu.check(d.mapMemory(gpu.device, buffer.memory, 0, vk.WHOLE_SIZE, .{}));
     const first: [*]align(16) u8 = @ptrCast(@alignCast(start orelse return error.GpuFailed));
-    buffer.bytes = first[0..room];
+    buffer.bytes = first[0..capacity];
 }
 
 pub fn deinit(buffer: *Buffer, gpu: *Gpu) void {

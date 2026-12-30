@@ -20,10 +20,10 @@ pub fn integral(x: anytype) @TypeOf(x) {
 /// speed while its peak changed linearly from `first` to `last`. `shape` has
 /// `at` and `integral`, like this file.
 pub fn swept(shape: type, x: f32, length: f32, first: f32, last: f32) f32 {
-    const still = shape.integral(x) - shape.integral(x - length);
-    if (first == last) return first * still;
+    const constant_part = shape.integral(x) - shape.integral(x - length);
+    if (first == last) return first * constant_part;
     const slope = (last - first) / length;
-    return (first + slope * x) * still + slope * area_inverse * (shape.at(x) - shape.at(x - length));
+    return (first + slope * x) * constant_part + slope * area_inverse * (shape.at(x) - shape.at(x - length));
 }
 
 /// 1 / sqrt(2 pi): makes the integral of the Gaussian 1.

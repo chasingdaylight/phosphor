@@ -3,7 +3,7 @@
 const std = @import("std");
 const os = @import("../os.zig");
 const seconds_per_day = @import("../constants/physical.zig").seconds_per_day;
-const max_seconds = @import("../constants/time_zone_data.zig").most_seconds;
+const max_seconds = @import("../constants/time_zone_data.zig").max_seconds;
 const Zones = @import("tz/Zones.zig");
 
 pub const Zone = union(enum) {

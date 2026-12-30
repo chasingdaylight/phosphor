@@ -55,7 +55,7 @@ fn shows(gpa: std.mem.Allocator, kept: []const u8, head: []const u8, marks: []co
     const bytes = try gpa.alloc(u8, decoder.calcSizeForSlice(coded) catch return false);
     defer gpa.free(bytes);
     decoder.decode(bytes, coded) catch return false;
-    return picture_compare.shows(gpa, bytes, picture, tolerance);
+    return picture_compare.fileMatches(gpa, bytes, picture, tolerance);
 }
 
 /// Writes a sheet with its labels to the SVG file `path`, unless the file

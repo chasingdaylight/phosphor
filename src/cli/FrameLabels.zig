@@ -26,7 +26,7 @@ render: bool,
 sync: bool,
 
 pub fn init(side: u32, codes: *const FrameCodes) FrameLabels {
-    const height = std.math.clamp(@round(@as(f32, @floatFromInt(side)) * numbers.height), numbers.least_height, numbers.most_height);
+    const height = std.math.clamp(@round(@as(f32, @floatFromInt(side)) * numbers.height), numbers.min_height, numbers.max_height);
     var buffer: FrameCodes.Buffer = undefined;
     const cell = (if (drawn) frame_text.cellWidth(height) else null) orelse return .{ .side = side, .height = height, .cell = 0, .render = false, .sync = false };
     return .{

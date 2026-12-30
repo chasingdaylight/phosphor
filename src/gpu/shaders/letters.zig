@@ -3,7 +3,7 @@ const size = @import("projector_mark").picture;
 const io = @import("io.zig");
 
 /// How much of a pixel is inside an edge that is `inside` away.
-pub fn share(inside: f32, pixel: f32) f32 {
+pub fn edgeCoverage(inside: f32, pixel: f32) f32 {
     return @min(@max(inside / pixel + 0.5, 0), 1);
 }
 

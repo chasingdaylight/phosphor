@@ -23,7 +23,7 @@ const Script = @import("Script.zig");
 const Stage = @import("Stage.zig");
 const TimeCode = @import("TimeCode.zig");
 const Theater = @import("../theater/Settings.zig");
-const usual = @import("../constants/theater.zig").usual;
+const defaults = @import("../constants/theater.zig").defaults;
 const limits = @import("../constants/limits.zig");
 
 const Player = @This();
@@ -64,13 +64,13 @@ rush: ?pace.Rush = null,
 /// Counts changes of pace.
 turns: u32 = 0,
 /// Milliseconds between two pictures.
-update: f64 = std.time.ms_per_s / @as(f64, usual.render_fps),
+update: f64 = std.time.ms_per_s / @as(f64, defaults.render_fps),
 /// The most show time, in seconds, that one picture may skip. The default is
 /// a guess.
 most_advance: f64 = 1,
 code: TimeCode = .{},
 /// Seconds in which the flash of the strobe fades.
-taper: f64 = usual.taper,
+taper: f64 = defaults.taper,
 devices: Devices = .{},
 /// The clock for `date now`: that of the system, or one that read this at
 /// show time 0.

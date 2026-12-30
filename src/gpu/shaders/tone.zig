@@ -13,13 +13,13 @@ export fn tone_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const half = push.side / 2;
     const x = pixel[0] - half;
     const y = pixel[1] - half;
-    const light = 1 - @exp(-energy * cover.past(push.lids, x / half, y / half) * push.color[3]);
+    const light = 1 - @exp(-energy * cover.transmittance(push.lids, x / half, y / half) * push.color[3]);
     const inside: f32 = if (push.round > 0 and x * x + y * y > half * half) 0 else 1;
-    const fall = 1 / push.gamma;
+    const inverse_gamma = 1 / push.gamma;
     color.* = .{
-        inside * io.power(light * push.color[0], fall),
-        inside * io.power(light * push.color[1], fall),
-        inside * io.power(light * push.color[2], fall),
+        inside * io.power(light * push.color[0], inverse_gamma),
+        inside * io.power(light * push.color[1], inverse_gamma),
+        inside * io.power(light * push.color[2], inverse_gamma),
         1,
     };
 }

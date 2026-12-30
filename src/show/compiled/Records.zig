@@ -39,7 +39,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
     var gaps: usize = 0;
     var last: f32 = 0;
     var at: usize = codes.file.header_size;
-    while (at + codes.size.least <= bytes.len) {
+    while (at + codes.size.min <= bytes.len) {
         if (recordAt(bytes, at, last)) |record| {
             try list.append(arena, record);
             last = float(record, codes.at.time);
@@ -48,7 +48,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
         }
         gaps += 1;
         at += 1;
-        while (at + codes.size.least <= bytes.len and !(recordAt(bytes, at, last) != null and follows(bytes, at, last))) at += 1;
+        while (at + codes.size.min <= bytes.len and !(recordAt(bytes, at, last) != null and follows(bytes, at, last))) at += 1;
     }
     const whole = gaps == 0 and word(bytes, codes.file.size_at) == bytes.len and word(bytes, codes.file.count_at) == list.items.len and at + codes.file.trailer_size == bytes.len;
     return .{ .list = list.items, .whole = whole, .gaps = gaps };
@@ -56,10 +56,10 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Error!Records {
 
 /// The record that begins at `at`, if one can.
 fn recordAt(bytes: []const u8, at: usize, last: f32) ?[]const u8 {
-    if (at + codes.size.least > bytes.len) return null;
+    if (at + codes.size.min > bytes.len) return null;
     const rest = bytes[at..];
     const size = word(rest, codes.at.size);
-    if (size < codes.size.least or size > codes.size.most or size % codes.size.multiple != 0 or size > rest.len) return null;
+    if (size < codes.size.min or size > codes.size.max or size % codes.size.multiple != 0 or size > rest.len) return null;
     const time = float(rest, codes.at.time);
     if (!(time >= last) or !std.math.isFinite(time)) return null;
     if (word(rest, codes.at.command) > most_command or word(rest, codes.at.zero) != 0) return null;
@@ -69,9 +69,9 @@ fn recordAt(bytes: []const u8, at: usize, last: f32) ?[]const u8 {
 /// Whether a record, or the zeros at the end, can begin there.
 fn isStart(rest: []const u8, last: f32) bool {
     if (rest.len <= codes.file.trailer_size) return std.mem.allEqual(u8, rest, 0);
-    if (rest.len < codes.size.least) return false;
+    if (rest.len < codes.size.min) return false;
     const size = word(rest, codes.at.size);
-    return size >= codes.size.least and size <= codes.size.most and size % codes.size.multiple == 0 and
+    return size >= codes.size.min and size <= codes.size.max and size % codes.size.multiple == 0 and
         float(rest, codes.at.time) >= last and word(rest, codes.at.command) <= most_command and word(rest, codes.at.zero) == 0;
 }
 

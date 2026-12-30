@@ -25,7 +25,7 @@ test "layout: the panes cover the window without overlap" {
 }
 
 test "layout: the buttons and the dials keep their size down to the smallest window" {
-    for ([_]f64{ 1, 1.5 }) |scale| for ([_][2]f64{ .{ share.least_width, share.least_height }, .{ 1600, 860 }, .{ 1920, 1000 } }) |size| {
+    for ([_]f64{ 1, 1.5 }) |scale| for ([_][2]f64{ .{ share.min_width, share.min_height }, .{ 1600, 860 }, .{ 1920, 1000 } }) |size| {
         const all = layout.of(@intFromFloat(size[0] * scale), @intFromFloat(size[1] * scale), scale);
         try testing.expectEqual(@as(i32, @intFromFloat(share.controls_width * scale)), all.buttons.width);
         try testing.expectEqual(@as(i32, @intFromFloat(share.buttons_height * scale)), all.buttons.height);

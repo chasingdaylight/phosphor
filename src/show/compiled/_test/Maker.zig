@@ -38,7 +38,7 @@ pub fn record(maker: *Maker, time: f32, command: u32, operands: []const Operand)
             try maker.bytes.append(maker.arena, 0);
         },
     };
-    while ((maker.bytes.items.len - start) % 8 != 0 or maker.bytes.items.len - start < codes.size.least) try maker.bytes.append(maker.arena, 0);
+    while ((maker.bytes.items.len - start) % 8 != 0 or maker.bytes.items.len - start < codes.size.min) try maker.bytes.append(maker.arena, 0);
     std.mem.writeInt(u32, maker.bytes.items[start..][0..4], @intCast(maker.bytes.items.len - start), .big);
     maker.count += 1;
 }

@@ -31,7 +31,7 @@ fence: vk.Fence,
 /// A frame is in progress, so the fence will be signaled.
 busy: bool = false,
 set_layout: vk.DescriptorSetLayout,
-sets: vk.DescriptorPool,
+descriptor_pool: vk.DescriptorPool,
 sampler: vk.Sampler,
 /// For energies: 32 bits if they can be blended and filtered.
 energy_format: vk.Format,
@@ -78,23 +78,23 @@ fn choose(gpu: *Gpu) Error!void {
     var best: u32 = 0;
     for (devices[0..count]) |device| {
         const properties = gpu.i.getPhysicalDeviceProperties(device);
-        const worth: u32 = switch (properties.device_type) {
+        const score: u32 = switch (properties.device_type) {
             .discrete_gpu => 4,
             .integrated_gpu => 3,
             .virtual_gpu => 2,
             else => 1,
         };
-        if (properties.api_version < needed_version or worth <= best or !gpu.hasFeatures(device)) continue;
+        if (properties.api_version < needed_version or score <= best or !gpu.hasFeatures(device)) continue;
         const family = gpu.graphicsFamily(device) orelse continue;
-        best = worth;
+        best = score;
         gpu.physical = device;
         gpu.family = family;
         gpu.name = properties.device_name;
     }
     if (best == 0) return error.NoVulkan;
     gpu.memory = gpu.i.getPhysicalDeviceMemoryProperties(gpu.physical);
-    const able = gpu.i.getPhysicalDeviceFormatProperties(gpu.physical, .r32_sfloat).optimal_tiling_features;
-    gpu.energy_format = if (able.color_attachment_blend and able.sampled_image_filter_linear) .r32_sfloat else .r16_sfloat;
+    const format_features = gpu.i.getPhysicalDeviceFormatProperties(gpu.physical, .r32_sfloat).optimal_tiling_features;
+    gpu.energy_format = if (format_features.color_attachment_blend and format_features.sampled_image_filter_linear) .r32_sfloat else .r16_sfloat;
 }
 
 fn hasFeatures(gpu: *const Gpu, device: vk.PhysicalDevice) bool {
@@ -145,7 +145,7 @@ fn prepare(gpu: *Gpu) Error!void {
     }};
     gpu.set_layout = try check(d.createDescriptorSetLayout(gpu.device, &.{ .binding_count = 1, .p_bindings = &binding }, null));
     const sizes = [_]vk.DescriptorPoolSize{.{ .type = .combined_image_sampler, .descriptor_count = max_sets }};
-    gpu.sets = try check(d.createDescriptorPool(gpu.device, &.{
+    gpu.descriptor_pool = try check(d.createDescriptorPool(gpu.device, &.{
         .flags = .{ .free_descriptor_set = true },
         .max_sets = max_sets,
         .pool_size_count = 1,
@@ -176,7 +176,7 @@ pub fn deinit(gpu: *Gpu) void {
     const d = &gpu.d;
     d.deviceWaitIdle(gpu.device) catch {};
     d.destroySampler(gpu.device, gpu.sampler, null);
-    d.destroyDescriptorPool(gpu.device, gpu.sets, null);
+    d.destroyDescriptorPool(gpu.device, gpu.descriptor_pool, null);
     d.destroyDescriptorSetLayout(gpu.device, gpu.set_layout, null);
     d.destroyFence(gpu.device, gpu.fence, null);
     d.destroyCommandPool(gpu.device, gpu.pool, null);
@@ -206,15 +206,15 @@ pub fn begin(gpu: *Gpu) Error!vk.CommandBuffer {
 }
 
 /// Also, the most surfaces that can be drawn to at once.
-pub const most_semaphores = 4;
+pub const max_semaphores = 4;
 
 /// Submits the frame. It starts after all of `after` and signals `then`, each
-/// at most `most_semaphores`.
+/// at most `max_semaphores`.
 pub fn submit(gpu: *Gpu, after: []const vk.Semaphore, then: []const vk.Semaphore) Error!void {
     try check(gpu.d.endCommandBuffer(gpu.commands));
     const every: vk.PipelineStageFlags2 = .{ .all_commands = true };
-    var waits: [most_semaphores]vk.SemaphoreSubmitInfo = undefined;
-    var signals: [most_semaphores]vk.SemaphoreSubmitInfo = undefined;
+    var waits: [max_semaphores]vk.SemaphoreSubmitInfo = undefined;
+    var signals: [max_semaphores]vk.SemaphoreSubmitInfo = undefined;
     for (waits[0..after.len], after) |*to, it| to.* = .{ .semaphore = it, .value = 0, .stage_mask = every, .device_index = 0 };
     for (signals[0..then.len], then) |*to, it| to.* = .{ .semaphore = it, .value = 0, .stage_mask = every, .device_index = 0 };
     const buffers = [_]vk.CommandBufferSubmitInfo{.{ .command_buffer = gpu.commands, .device_mask = 0 }};
@@ -230,13 +230,13 @@ pub fn submit(gpu: *Gpu, after: []const vk.Semaphore, then: []const vk.Semaphore
     gpu.busy = true;
 }
 
-/// Memory with all of `flags`, and with `liked` too if available.
-pub fn allocate(gpu: *Gpu, needs: vk.MemoryRequirements, flags: vk.MemoryPropertyFlags, liked: vk.MemoryPropertyFlags) Error!vk.DeviceMemory {
-    for ([_]vk.MemoryPropertyFlags{ flags.merge(liked), flags }) |wanted| {
+/// Memory with all of `flags`, and with `preferred` too if available.
+pub fn allocate(gpu: *Gpu, requirements: vk.MemoryRequirements, flags: vk.MemoryPropertyFlags, preferred: vk.MemoryPropertyFlags) Error!vk.DeviceMemory {
+    for ([_]vk.MemoryPropertyFlags{ flags.merge(preferred), flags }) |wanted| {
         for (gpu.memory.memory_types[0..gpu.memory.memory_type_count], 0..) |kind, index| {
-            if (needs.memory_type_bits & (@as(u32, 1) << @intCast(index)) == 0) continue;
+            if (requirements.memory_type_bits & (@as(u32, 1) << @intCast(index)) == 0) continue;
             if (!kind.property_flags.contains(wanted)) continue;
-            return gpu.d.allocateMemory(gpu.device, &.{ .allocation_size = needs.size, .memory_type_index = @intCast(index) }, null) catch continue;
+            return gpu.d.allocateMemory(gpu.device, &.{ .allocation_size = requirements.size, .memory_type_index = @intCast(index) }, null) catch continue;
         }
     }
     return error.OutOfMemory;

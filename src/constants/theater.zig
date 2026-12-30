@@ -7,7 +7,7 @@ const Rate = @import("../show/frame_rate.zig").Rate;
 /// See `../theater/Settings.zig`. The dome is 50 feet wide, as in Dayton. The
 /// rim is as high over the lens as the guide of the Digistar II says: 10
 /// degrees, seen from the lens.
-pub const usual = struct {
+pub const defaults = struct {
     pub const diameter = 15.24;
     pub const tilt = 0;
     pub const rim = 2.6;
@@ -40,7 +40,7 @@ pub const usual = struct {
     pub const sync_fps: Rate = .render;
     pub const sync_dropframe = true;
 };
-pub const least = struct {
+pub const min = struct {
     pub const diameter = 5;
     pub const tilt = 0;
     pub const rim = 0.5;
@@ -49,7 +49,7 @@ pub const least = struct {
     /// For the light and the beam brightness.
     pub const percent = 10;
 };
-pub const most = struct {
+pub const max = struct {
     pub const diameter = 40;
     pub const tilt = 30;
     /// Of the diameter.
@@ -71,8 +71,8 @@ pub const standing_eye = 1.65;
 /// Nearest the visitor gets to the dome and the floor.
 pub const elbow_room = 0.4;
 pub const walking_speed = 2.5;
-pub const least_view = 15.0;
-pub const widest_view = 110.0;
+pub const min_view = 15.0;
+pub const max_view = 110.0;
 pub const steepest = 89.0;
 /// The visitor takes the seat nearest to this: meters along x, and toward the
 /// back as a part of the radius.

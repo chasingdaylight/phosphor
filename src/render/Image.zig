@@ -25,11 +25,11 @@ pub fn row(image: *Image, y: u32) []f32 {
 
 /// Darkens a dome master with the shadow of the lens cover.
 pub fn shade(image: *Image, lids: cover.Lids) void {
-    if (lids.away > 0) return;
+    if (lids.unshadowed > 0) return;
     const half = @as(f32, @floatFromInt(image.size)) / 2;
     for (0..image.size) |y| {
         const up = (@as(f32, @floatFromInt(y)) + 0.5) / half - 1;
-        for (image.row(@intCast(y)), 0..) |*energy, x| energy.* *= cover.past(lids, (@as(f32, @floatFromInt(x)) + 0.5) / half - 1, up);
+        for (image.row(@intCast(y)), 0..) |*energy, x| energy.* *= cover.transmittance(lids, (@as(f32, @floatFromInt(x)) + 0.5) / half - 1, up);
     }
 }
 

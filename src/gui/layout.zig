@@ -10,16 +10,16 @@ pub const Layout = struct { dome: Box, messages: Box, theater: Box, buttons: Box
 pub fn of(width: u32, height: u32, scale: f64) Layout {
     const w: f64 = @floatFromInt(width);
     const h: f64 = @floatFromInt(height);
-    const dome: i32 = @intFromFloat(@max(16, @min(h * share.dome_share, w * share.dome_most)));
+    const dome: i32 = @intFromFloat(@max(16, @min(h * share.dome_share, w * share.dome_max_share)));
     const right: i32 = @intCast(width);
     const whole: i32 = @intCast(height);
     const bottom = @max(whole - @as(i32, @intFromFloat(@round(share.status_height * scale))), 0);
     const rest = @max(right - dome, 0);
     const box = @min(@as(i32, @intFromFloat(share.controls_width * scale)), rest);
     const controls = (share.buttons_height + share.dials_height) * scale;
-    const middle: i32 = @intFromFloat(@min(@max(h * share.middle_share, controls), h * share.middle_most));
+    const middle: i32 = @intFromFloat(@min(@max(h * share.middle_share, controls), h * share.middle_max_share));
     const dials: i32 = @intFromFloat(@min(share.dials_height * scale, @as(f64, @floatFromInt(middle)) * share.dials_height / (share.buttons_height + share.dials_height)));
-    const least: i32 = @intFromFloat(share.inspector_least * scale);
+    const least: i32 = @intFromFloat(share.inspector_min_width * scale);
     const inspector = @min(@max(@as(i32, @intFromFloat(@as(f64, @floatFromInt(rest)) * share.inspector_share)), least), @divTrunc(rest, 2));
     return .{
         .dome = .{ .width = dome, .height = dome },

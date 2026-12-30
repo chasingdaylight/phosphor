@@ -9,7 +9,7 @@ const Moon = @import("../sky/Moon.zig");
 const Name = @import("../sky/Name.zig").Name;
 
 /// The largest eccentricity the waves may produce.
-pub const most_eccentricity = 0.97;
+pub const max_eccentricity = 0.97;
 
 /// Null for a moon not in this table.
 pub fn of(name: Name) ?Moon {

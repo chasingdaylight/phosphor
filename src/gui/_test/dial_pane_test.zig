@@ -33,14 +33,14 @@ test "dials: dragged sideways, wheeled, and turned off" {
     // While it is held, the wheel turns it from anywhere.
     const held = read(&bench, 0);
     try app.handle(.{ .wheel = .{ .at = .{ .x = 5, .y = 5 }, .lines = 3 } });
-    try testing.expectApproxEqAbs(held + usual.diurnal * 3 * usual.line, read(&bench, 0), 1e-6);
+    try testing.expectApproxEqAbs(held + usual.diurnal * 3 * usual.turn_per_wheel_line, read(&bench, 0), 1e-6);
     // Without the button nothing turns.
     try app.handle(.up);
     const there = read(&bench, 0);
     try app.handle(.{ .move = .{ .x = middle_x, .y = box.bottom() - 2 } });
     try testing.expectEqual(there, read(&bench, 0));
     try app.handle(.{ .wheel = .{ .at = .{ .x = middle_x, .y = middle_y }, .lines = 3 } });
-    try testing.expectApproxEqAbs(there + usual.diurnal * 3 * usual.line, read(&bench, 0), 1e-6);
+    try testing.expectApproxEqAbs(there + usual.diurnal * 3 * usual.turn_per_wheel_line, read(&bench, 0), 1e-6);
     try bench.click(app.screen.?.dials.switchBox());
     try testing.expect(!dials.on);
     const off = read(&bench, 0);

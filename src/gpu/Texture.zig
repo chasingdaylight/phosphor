@@ -7,7 +7,7 @@ const Buffer = @import("Buffer.zig");
 const Texture = @This();
 
 pub const color_format: vk.Format = .b8g8r8a8_unorm;
-const light_format: vk.Format = .b8g8r8a8_srgb;
+const srgb_format: vk.Format = .b8g8r8a8_srgb;
 pub const depth_format: vk.Format = .d32_sfloat;
 
 pub const Options = struct {
@@ -42,7 +42,7 @@ pub fn init(gpu: *Gpu, options: Options) Gpu.Error!Texture {
         .aspect = if (depth) .{ .depth = true } else .{ .color = true },
     };
     errdefer texture.deinit(gpu);
-    const read_format = if (options.levels) light_format else options.format;
+    const read_format = if (options.levels) srgb_format else options.format;
     texture.image = try Gpu.check(d.createImage(gpu.device, &.{
         .flags = .{ .mutable_format = options.levels },
         .image_type = .@"2d",
@@ -63,7 +63,7 @@ pub fn init(gpu: *Gpu, options: Options) Gpu.Error!Texture {
     if (depth) return texture;
     texture.view = try viewOf(gpu, texture.image, read_format, texture.aspect, texture.levels);
     try Gpu.check(d.allocateDescriptorSets(gpu.device, &.{
-        .descriptor_pool = gpu.sets,
+        .descriptor_pool = gpu.descriptor_pool,
         .descriptor_set_count = 1,
         .p_set_layouts = &.{gpu.set_layout},
     }, (&texture.set)[0..1]));
@@ -91,7 +91,7 @@ pub fn viewOf(gpu: *Gpu, image: vk.Image, format: vk.Format, aspect: vk.ImageAsp
 
 pub fn deinit(texture: *Texture, gpu: *Gpu) void {
     const d = &gpu.d;
-    if (texture.set != .null) d.freeDescriptorSets(gpu.device, gpu.sets, &.{texture.set}) catch {};
+    if (texture.set != .null) d.freeDescriptorSets(gpu.device, gpu.descriptor_pool, &.{texture.set}) catch {};
     d.destroyImageView(gpu.device, texture.view, null);
     d.destroyImageView(gpu.device, texture.target, null);
     d.destroyImage(gpu.device, texture.image, null);
@@ -117,18 +117,18 @@ pub fn barrier(gpu: *Gpu, image: vk.Image, aspect: vk.ImageAspectFlags, first: u
     gpu.d.cmdPipelineBarrier2(gpu.commands, &.{ .image_memory_barrier_count = 1, .p_image_memory_barriers = &change });
 }
 
-/// Prepares all levels for a use. `fresh` discards the contents.
-pub fn become(texture: *Texture, gpu: *Gpu, layout: vk.ImageLayout, fresh: bool) void {
-    barrier(gpu, texture.image, texture.aspect, 0, texture.levels, if (fresh) vk.ImageLayout.undefined else texture.layout, layout);
+/// Prepares all levels for a use. `discard` discards the contents.
+pub fn transition(texture: *Texture, gpu: *Gpu, layout: vk.ImageLayout, discard: bool) void {
+    barrier(gpu, texture.image, texture.aspect, 0, texture.levels, if (discard) vk.ImageLayout.undefined else texture.layout, layout);
     texture.layout = layout;
 }
 
 pub fn drawable(texture: *Texture, gpu: *Gpu) void {
-    texture.become(gpu, if (texture.aspect.depth) vk.ImageLayout.depth_attachment_optimal else vk.ImageLayout.color_attachment_optimal, true);
+    texture.transition(gpu, if (texture.aspect.depth) vk.ImageLayout.depth_attachment_optimal else vk.ImageLayout.color_attachment_optimal, true);
 }
 
 pub fn readable(texture: *Texture, gpu: *Gpu) void {
-    texture.become(gpu, vk.ImageLayout.shader_read_only_optimal, false);
+    texture.transition(gpu, vk.ImageLayout.shader_read_only_optimal, false);
 }
 
 /// Fills the reduced copies from the first level and leaves all readable.
@@ -136,15 +136,15 @@ pub fn reduce(texture: *Texture, gpu: *Gpu) void {
     const color: vk.ImageAspectFlags = .{ .color = true };
     const source = vk.ImageLayout.transfer_src_optimal;
     const target = vk.ImageLayout.transfer_dst_optimal;
-    texture.become(gpu, target, false);
+    texture.transition(gpu, target, false);
     for (1..texture.levels) |k| {
         const level: u32 = @intCast(k);
         barrier(gpu, texture.image, color, level - 1, 1, target, source);
         gpu.d.cmdBlitImage(gpu.commands, texture.image, source, texture.image, target, &.{.{
             .src_subresource = .{ .aspect_mask = color, .mip_level = level - 1, .base_array_layer = 0, .layer_count = 1 },
-            .src_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.corner(level - 1) },
+            .src_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.levelExtent(level - 1) },
             .dst_subresource = .{ .aspect_mask = color, .mip_level = level, .base_array_layer = 0, .layer_count = 1 },
-            .dst_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.corner(level) },
+            .dst_offsets = .{ .{ .x = 0, .y = 0, .z = 0 }, texture.levelExtent(level) },
         }}, vk.Filter.linear);
     }
     const readable_layout = vk.ImageLayout.shader_read_only_optimal;
@@ -153,17 +153,17 @@ pub fn reduce(texture: *Texture, gpu: *Gpu) void {
     texture.layout = readable_layout;
 }
 
-fn corner(texture: *const Texture, level: u32) vk.Offset3D {
+fn levelExtent(texture: *const Texture, level: u32) vk.Offset3D {
     const shift: u5 = @intCast(level);
     return .{ .x = @intCast(@max(1, texture.width >> shift)), .y = @intCast(@max(1, texture.height >> shift)), .z = 1 };
 }
 
-fn whole(texture: *const Texture) [1]vk.BufferImageCopy {
-    return wholeOf(texture.width, texture.height, texture.aspect);
+fn copyRegion(texture: *const Texture) [1]vk.BufferImageCopy {
+    return copyRegionOf(texture.width, texture.height, texture.aspect);
 }
 
 /// All of an image of that size, without gaps in the buffer.
-pub fn wholeOf(width: u32, height: u32, aspect: vk.ImageAspectFlags) [1]vk.BufferImageCopy {
+pub fn copyRegionOf(width: u32, height: u32, aspect: vk.ImageAspectFlags) [1]vk.BufferImageCopy {
     return .{.{
         .buffer_offset = 0,
         .buffer_row_length = 0,
@@ -180,12 +180,12 @@ pub fn byteCount(texture: *const Texture) usize {
 }
 
 pub fn copyFrom(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
-    texture.become(gpu, vk.ImageLayout.transfer_dst_optimal, true);
-    gpu.d.cmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, &texture.whole());
+    texture.transition(gpu, vk.ImageLayout.transfer_dst_optimal, true);
+    gpu.d.cmdCopyBufferToImage(gpu.commands, buffer.handle, texture.image, texture.layout, &texture.copyRegion());
     texture.readable(gpu);
 }
 
 pub fn copyTo(texture: *Texture, gpu: *Gpu, buffer: *const Buffer) void {
-    texture.become(gpu, vk.ImageLayout.transfer_src_optimal, false);
-    gpu.d.cmdCopyImageToBuffer(gpu.commands, texture.image, texture.layout, buffer.handle, &texture.whole());
+    texture.transition(gpu, vk.ImageLayout.transfer_src_optimal, false);
+    gpu.d.cmdCopyImageToBuffer(gpu.commands, texture.image, texture.layout, buffer.handle, &texture.copyRegion());
 }

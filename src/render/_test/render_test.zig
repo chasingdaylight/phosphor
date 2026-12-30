@@ -71,7 +71,7 @@ test "beam: defocus spreads a dot, with the light of its source" {
     var soft: Marks = try .init(size);
     defer soft.deinit();
     // The width at which the sharp dot has the light of the defocused source.
-    const defocus = 2.0 / (beam_constants.most_focus - 1);
+    const defocus = 2.0 / (beam_constants.max_focus - 1);
     const width = std.math.lerp(1, beam_constants.defocus.dot_source, defocus);
     try sharp.raster.dot(.ofWidth(size, 1, width, .{}), 128, 128, 1);
     try soft.raster.dot(.init(size, 3), 128, 128, 1);
@@ -81,7 +81,7 @@ test "beam: defocus spreads a dot, with the light of its source" {
 
 test "beam: a line loses light with its blur" {
     var before: f32 = std.math.inf(f32);
-    for ([_]f32{ 1, 2, 3, beam_constants.most_focus }) |focus| {
+    for ([_]f32{ 1, 2, 3, beam_constants.max_focus }) |focus| {
         const beam: beam_mod.Beam = .init(4096, focus);
         // Of a cross section, all of it.
         var light: f32 = 0;
@@ -116,8 +116,8 @@ test "beam: a defocused spot has a penumbra beyond its core" {
 }
 
 test "beam: defocus is as wide and as bright at any size and thickness" {
-    const one: beam_mod.Beam = .ofWidth(4096, beam_constants.most_focus, 1, .{});
-    for ([_]beam_mod.Beam{ .ofWidth(4096, beam_constants.most_focus, 0.6, .{}), .ofWidth(1024, beam_constants.most_focus, 0.6, .{}) }, [_]f32{ 1, 4 }) |other, smaller| {
+    const one: beam_mod.Beam = .ofWidth(4096, beam_constants.max_focus, 1, .{});
+    for ([_]beam_mod.Beam{ .ofWidth(4096, beam_constants.max_focus, 0.6, .{}), .ofWidth(1024, beam_constants.max_focus, 0.6, .{}) }, [_]f32{ 1, 4 }) |other, smaller| {
         for (one.parts(), other.parts()) |a, b| {
             try testing.expectApproxEqRel(a.sigma, b.sigma * smaller, 1e-5);
             try testing.expectApproxEqRel(one.linePeak(a, 0.7), other.linePeak(b, 0.7), 1e-5);
@@ -131,9 +131,9 @@ test "beam: drawn twice, a line has twice the light" {
 }
 
 test "beam: the most defocus is what was asked for" {
-    const most: beam_mod.Defocus = .{ .core = 5, .penumbra = 3, .share = 0.5 };
-    const sharp: beam_mod.Beam = .ofWidth(4096, 1, 1, most);
-    const soft: beam_mod.Beam = .ofWidth(4096, beam_constants.most_focus, 1, most);
+    const full_defocus: beam_mod.Defocus = .{ .core = 5, .penumbra = 3, .share = 0.5 };
+    const sharp: beam_mod.Beam = .ofWidth(4096, 1, 1, full_defocus);
+    const soft: beam_mod.Beam = .ofWidth(4096, beam_constants.max_focus, 1, full_defocus);
     try testing.expectEqual(@as(f32, 0), sharp.penumbra.share);
     try testing.expectApproxEqRel(5 * sharp.core.sigma, soft.core.sigma, 1e-6);
     try testing.expectApproxEqRel(3 * soft.core.sigma, soft.penumbra.sigma, 1e-6);

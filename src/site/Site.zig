@@ -37,7 +37,7 @@ aliases: []const Library.Alias,
 /// The beam of an object fully out of focus.
 defocus: Defocus = .{},
 /// Lines of text that the window keeps.
-scrollback: usize = scrollback_constants.usual,
+scrollback: usize = scrollback_constants.default,
 /// The theater and the projector beam.
 theater: TheaterSettings = .{},
 stars: Library.StarChoice = .{},

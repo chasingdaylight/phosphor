@@ -4,7 +4,7 @@
 /// The dome: its share of the window height, and at most of the width, so
 /// that a narrow window keeps its right side.
 pub const dome_share = 0.75;
-pub const dome_most = 0.6;
+pub const dome_max_share = 0.6;
 /// Width of the button box and the dials.
 pub const controls_width = 420;
 /// Room for the button box, so that its height does not limit the buttons.
@@ -13,7 +13,7 @@ pub const dials_height = 240;
 /// The inspector pane, left of the command window: its share of their
 /// width, and its least width while the command window keeps as much.
 pub const inspector_share = 0.3;
-pub const inspector_least = 260;
+pub const inspector_min_width = 260;
 /// Room for each clock beside the dome, in characters.
 pub const clock_columns = 24;
 /// The status bar, at the bottom of the window.
@@ -22,10 +22,10 @@ pub const status_height = 24;
 /// window height, or lower if the buttons and the dials need it.
 pub const middle_share = 0.5;
 /// The most of the height they take in a window that is too small for them.
-pub const middle_most = 0.8;
+pub const middle_max_share = 0.8;
 /// The smallest window, inside its frame. The buttons and the dials fit.
-pub const least_width = 1100;
-pub const least_height = 700;
+pub const min_width = 1100;
+pub const min_height = 700;
 /// The two buttons that step a paused show, in the title row of the
 /// messages: the width of each, and the gap between them. The jog wheel is
 /// two gaps to their right.

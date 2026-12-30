@@ -116,7 +116,7 @@ fn southOf(_: void, a: StarDirection, b: StarDirection) bool {
     return a.direction[2] < b.direction[2];
 }
 
-const tolerance = star_matching.same;
+const tolerance = star_matching.max_separation;
 
 /// Moves the points of a model that are stars of the object library, from its
 /// star fields and constellations, to the places of the stars. What a growing
@@ -124,7 +124,7 @@ const tolerance = star_matching.same;
 pub fn correct(stars: *const Stars, model: *Model) void {
     var found: usize = 0;
     for (model.records) |*record| found += @intFromBool(stars.inLibraryAt(record.point.pos) != null);
-    if (found == 0 or found * star_matching.least_share < model.records.len) return;
+    if (found == 0 or found * star_matching.max_points_per_star < model.records.len) return;
     for (model.records) |*record| {
         if (stars.inLibraryAt(record.point.pos)) |star| record.point.pos = star.place;
     }
@@ -154,7 +154,7 @@ fn correctedDirection(way: vec.Vec) ?vec.Vec {
     const time = @mod(std.math.atan2(way[1], way[0]), std.math.tau) / per_second;
     const minute = 60 * @floor((time + star_matching.rounding) / 60);
     const seconds = time - minute;
-    if (seconds > star_matching.most_seconds) return null;
+    if (seconds > star_matching.max_seconds) return null;
     return vec.direction((minute + 10 * seconds) * per_second, std.math.asin(std.math.clamp(way[2], -1, 1)));
 }
 

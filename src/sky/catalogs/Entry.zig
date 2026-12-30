@@ -40,7 +40,7 @@ pub fn at(epoch: f64, ra: f64, dec: f64, east: ?f64, north: ?f64) Entry {
 /// From a parallax and its error in thousandths of an arc second.
 pub fn distanceFromParallax(parallax: ?f64, parallax_error: ?f64) ?f64 {
     const angle = parallax orelse return null;
-    if (!(angle > 0) or angle < star_matching.well_measured * (parallax_error orelse return null)) return null;
+    if (!(angle > 0) or angle < star_matching.min_parallax_ratio * (parallax_error orelse return null)) return null;
     return physical.parsec / physical.light_year / (angle / 1000);
 }
 

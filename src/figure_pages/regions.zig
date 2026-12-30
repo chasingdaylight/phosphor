@@ -129,7 +129,7 @@ fn capOf(corners: []const vec.Vec) ?Cap {
 fn inside(place: vec.Vec, east: vec.Vec, north: vec.Vec, corners: []const vec.Vec) bool {
     if (corners.len == 0) return false;
     for (corners) |corner| {
-        if (!(vec.dot(place, corner) > figure_pages_constants.least_cosine)) return false;
+        if (!(vec.dot(place, corner) > figure_pages_constants.min_cosine)) return false;
     }
     var winding_angle: f64 = 0;
     var last = bearing(east, north, corners[corners.len - 1]);
@@ -163,7 +163,7 @@ pub fn labels(arena: std.mem.Allocator, stars: *const StarTable, regions: []cons
         std.mem.sort(*const Star, region_stars.items, {}, brighter);
         var chosen: std.ArrayList(*const Star) = .empty;
         for (region_stars.items) |star| {
-            if (chosen.items.len >= figure_pages_constants.least_labels and star.mag > figure_pages_constants.faintest) break;
+            if (chosen.items.len >= figure_pages_constants.min_labels and star.mag > figure_pages_constants.faintest) break;
             var nearby = stars.within(star.ra, star.dec, figure_pages_constants.close);
             const crowded = while (nearby.next()) |it| {
                 if (std.mem.findScalar(*const Star, chosen.items, it.star) != null) break true;

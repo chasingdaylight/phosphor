@@ -40,11 +40,11 @@ pub fn begin(gpu: *Gpu, target: Target) void {
         .p_color_attachments = &colors,
         .p_depth_attachment = if (target.depth != .null) &depth else null,
     });
-    within(gpu, .{ .width = target.width, .height = target.height });
+    setArea(gpu, .{ .width = target.width, .height = target.height });
 }
 
 /// Limits further drawing to an area, which it fills.
-pub fn within(gpu: *Gpu, area: Area) void {
+pub fn setArea(gpu: *Gpu, area: Area) void {
     gpu.d.cmdSetViewport(gpu.commands, 0, &.{.{
         .x = @floatFromInt(area.x),
         .y = @floatFromInt(area.y),

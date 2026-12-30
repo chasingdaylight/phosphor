@@ -117,7 +117,7 @@ fn step(frames: *Frames) !bool {
 fn regain(frames: *Frames, err: Surface.Error) error{OutOfMemory}!void {
     const console = &frames.app.console;
     const words = console.arena.allocator();
-    const again = if (frames.lost) |time| time.durationTo(frames.last).toNanoseconds() > timing.least_kept else true;
+    const again = if (frames.lost) |time| time.durationTo(frames.last).toNanoseconds() > timing.min_uptime else true;
     frames.lost = frames.last;
     // Everything must be shown anew.
     frames.app.touched = true;

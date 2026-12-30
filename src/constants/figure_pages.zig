@@ -7,21 +7,21 @@ const std = @import("std");
 /// Stars to this magnitude are drawn, and can be labeled.
 pub const faintest = 6;
 /// Each region has labels for so many stars, however faint they are.
-pub const least_labels = 5;
+pub const min_labels = 5;
 /// Degrees. Of stars closer than this, only the brightest is labeled.
 pub const close = 0.05;
 /// A star is in a region only if all of its corners are nearer than a third
 /// of a turn: this is the least cosine.
-pub const least_cosine = -0.5;
+pub const min_cosine = -0.5;
 
 /// A region is searched as far as its corners reach, and this much more as
 /// a cosine, for the rounding.
 pub const cap_margin = 1e-9;
 
 /// Degrees. A star is looked for this far from a given place.
-pub const near = 0.3;
+pub const search_radius = 0.3;
 /// A degree off counts like so many magnitudes.
-pub const off = 20;
+pub const magnitudes_per_degree = 20;
 /// Within `reach` degrees of a star, one that is `brighter` magnitudes
 /// brighter is the one that is meant. The widest is last.
 pub const meant = [_]Meant{
@@ -56,7 +56,7 @@ pub const stellarium_lines = "https://raw.githubusercontent.com/Stellarium/stell
 /// Asked for the HR and HD numbers and the places of those stars.
 pub const wikidata = "https://query.wikidata.org/sparql";
 /// Stars by Hipparcos number; `{s}` is a list of these.
-pub const hipparcos_question =
+pub const hipparcos_query =
     \\SELECT ?hip ?hr ?hd ?ra ?dec WHERE {{ VALUES ?hip {{ {s} }}
     \\?it p:P528 ?s. ?s ps:P528 ?hip.
     \\OPTIONAL {{ ?it p:P528 ?a. ?a ps:P528 ?hr; pq:P972 wd:Q499138 }}
@@ -64,11 +64,11 @@ pub const hipparcos_question =
     \\OPTIONAL {{ ?it wdt:P6257 ?ra; wdt:P6258 ?dec }} }}
 ;
 /// So many stars in one question.
-pub const stars_at_once = 100;
+pub const stars_per_query = 100;
 /// The largest file that is read or fetched, in bytes.
 pub const largest_file = 64 << 20;
 /// A server that sends nothing for this long is given up.
-pub const patience: std.Io.Duration = .fromSeconds(60);
+pub const timeout: std.Io.Duration = .fromSeconds(60);
 
 /// The files in the cache folder.
 pub const cache = struct {

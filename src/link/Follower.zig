@@ -26,7 +26,7 @@ done: usize = 0,
 /// What the queued changes refer to.
 words: std.heap.ArenaAllocator,
 /// A ring of the last ticks, the newest at `tick_count - 1`.
-ticks: [constants.ticks]Tick = undefined,
+ticks: [constants.tick_capacity]Tick = undefined,
 tick_count: usize = 0,
 /// When `advance` was last called.
 clock: ?i64 = null,
@@ -82,7 +82,7 @@ pub fn takeState(follower: *Follower, reader: *wire.Reader) wire.Error!void {
 }
 
 pub fn takeTick(follower: *Follower, tick: Tick) void {
-    follower.ticks[follower.tick_count % constants.ticks] = tick;
+    follower.ticks[follower.tick_count % constants.tick_capacity] = tick;
     follower.tick_count += 1;
 }
 
@@ -90,12 +90,12 @@ pub fn takeTick(follower: *Follower, tick: Tick) void {
 fn goalAt(follower: *const Follower, clock: i64) ?f64 {
     if (follower.tick_count == 0) return null;
     const then = clock - constants.lag;
-    const oldest = follower.tick_count -| constants.ticks;
+    const oldest = follower.tick_count -| constants.tick_capacity;
     var i = follower.tick_count;
     var after: ?Tick = null;
     while (i > oldest) {
         i -= 1;
-        const tick = follower.ticks[i % constants.ticks];
+        const tick = follower.ticks[i % constants.tick_capacity];
         if (tick.clock <= then) {
             const passed: f64 = @floatFromInt(then - tick.clock);
             const next = after orelse return tick.time + passed / std.time.ns_per_s * std.math.clamp(tick.speed, 0, 1);
@@ -111,9 +111,9 @@ fn goalAt(follower: *const Follower, clock: i64) ?f64 {
 /// the stage goes on from where it is, and the window leads it to the present.
 fn wakeAt(follower: *Follower, clock: i64) i64 {
     const passed = clock - (follower.clock orelse clock);
-    if (passed < constants.asleep or follower.tick_count == 0) return passed;
-    const newest = follower.ticks[(follower.tick_count - 1) % constants.ticks];
-    if (clock - newest.clock < constants.asleep) return passed;
+    if (passed < constants.stall_threshold or follower.tick_count == 0) return passed;
+    const newest = follower.ticks[(follower.tick_count - 1) % constants.tick_capacity];
+    if (clock - newest.clock < constants.stall_threshold) return passed;
     follower.tick_count = 0;
     follower.takeTick(.{ .clock = clock - constants.lag, .time = follower.held.stage.now, .speed = newest.speed });
     return 0;
@@ -133,14 +133,14 @@ pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
         changed = true;
         switch (due.what) {
             .change => |change| {
-                if (due.time < stage.now - constants.late) follower.late = true;
+                if (due.time < stage.now - constants.late_tolerance) follower.late = true;
                 stage.advance(due.time);
                 try stage.change(change);
             },
             .state => |held| {
                 if (held.stage.now < stage.now and follower.tick_count > 0) {
                     // The show went back: the times told before do not lead there.
-                    const newest = follower.ticks[(follower.tick_count - 1) % constants.ticks];
+                    const newest = follower.ticks[(follower.tick_count - 1) % constants.tick_capacity];
                     follower.tick_count = 0;
                     follower.takeTick(.{ .clock = clock - constants.lag, .time = held.stage.now, .speed = newest.speed });
                     goal = held.stage.now;
@@ -152,7 +152,7 @@ pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
         }
     }
     const stage = &follower.held.stage;
-    if (stage.now - goal > constants.ahead) follower.late = true;
+    if (stage.now - goal > constants.max_lead) follower.late = true;
     if (goal > stage.now) {
         stage.advance(goal);
         changed = true;

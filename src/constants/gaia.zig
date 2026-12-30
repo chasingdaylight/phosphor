@@ -9,4 +9,4 @@ pub const reddest = 5.0;
 /// G - V: factors of 1, the color, its square, and its cube.
 pub const factors = [4]f64{ -0.02704, 0.01424, -0.2156, 0.01426 };
 /// For a star without a color.
-pub const usual_color = 0.7;
+pub const default_color = 0.7;

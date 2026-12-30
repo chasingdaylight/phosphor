@@ -209,7 +209,7 @@ pub fn use(pipelines: *const Pipelines, gpu: *Gpu, name: Name, constants: anytyp
 }
 
 /// Sets the lettering for all that follows in the frame.
-pub fn letter(pipelines: *const Pipelines, gpu: *Gpu, lettering: *const Texture) void {
+pub fn bindLettering(pipelines: *const Pipelines, gpu: *Gpu, lettering: *const Texture) void {
     pipelines.bind(gpu, 1, lettering);
 }
 

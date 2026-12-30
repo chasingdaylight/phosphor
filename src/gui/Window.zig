@@ -146,7 +146,7 @@ pub fn setTitle(window: *Window, title: [*:0]const u16) void {
 /// Tells the system the smallest size of the window, with its frame.
 fn limit(window: *const Window, info: *w.MINMAXINFO) void {
     const by = window.scale();
-    var rect: w.RECT = .{ .left = 0, .top = 0, .right = @intFromFloat(least.least_width * by), .bottom = @intFromFloat(least.least_height * by) };
+    var rect: w.RECT = .{ .left = 0, .top = 0, .right = @intFromFloat(least.min_width * by), .bottom = @intFromFloat(least.min_height * by) };
     _ = w.AdjustWindowRectExForDpi(&rect, extra.main_window, 1, .{}, w.GetDpiForWindow(window.handle));
     // The screen may be smaller.
     info.ptMinTrackSize = .{ .x = @min(rect.right - rect.left, info.ptMaxSize.x), .y = @min(rect.bottom - rect.top, info.ptMaxSize.y) };

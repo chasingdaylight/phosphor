@@ -60,7 +60,7 @@ fn run(download: *Download, mirrors: []const []const u8) void {
 }
 
 fn fetch(download: *Download, address: []const u8) !void {
-    const bytes = try web.get(download.gpa, download.io, address, .{ .bytes = load.max_bytes, .patience = star_catalogs.patience }, &download.received);
+    const bytes = try web.get(download.gpa, download.io, address, .{ .bytes = load.max_bytes, .patience = star_catalogs.timeout }, &download.received);
     defer download.gpa.free(bytes);
     try download.saveIfValid(bytes);
 }

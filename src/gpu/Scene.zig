@@ -14,7 +14,7 @@ const seating = @import("../theater/seating.zig");
 const Scene = @This();
 
 /// Pixels drawn per pixel shown, across; smooths the edges of the seats.
-const detail = 1.5;
+const supersampling = 1.5;
 
 /// Lamps in the theater: whether the house lights are on, and shares of the full
 /// light of the others.
@@ -33,8 +33,8 @@ pub fn deinit(scene: *Scene, gpu: *Gpu) void {
 
 /// Fits the picture to the size it is shown at. The GPU must be idle.
 pub fn resize(scene: *Scene, gpu: *Gpu, width: u32, height: u32) Gpu.Error!void {
-    const wide: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(width, 1))) * detail);
-    const high: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(height, 1))) * detail);
+    const wide: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(width, 1))) * supersampling);
+    const high: u32 = @intFromFloat(@as(f64, @floatFromInt(@max(height, 1))) * supersampling);
     if (scene.picture.width == wide and scene.picture.height == high) return;
     scene.picture.deinit(gpu);
     scene.depth.deinit(gpu);
@@ -69,14 +69,14 @@ pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *The
         .up = four(axes.up, cove[0]),
         .ahead = four(axes.ahead, cove[1]),
         .dome = four(.{ settings.radius(), settings.rim, @sin(tilt) }, @cos(tilt)),
-        .more = four(.{ std.math.degreesToRadians(settings.field / 2), settings.light / 100, settings.slope() }, @floatFromInt(dome.levels - 1)),
+        .params = four(.{ std.math.degreesToRadians(settings.field / 2), settings.light / 100, settings.slope() }, @floatFromInt(dome.levels - 1)),
         .lids = lids,
         .lamps = .{ room[0], room[1], lamps.strobe, cove[2] },
     };
     scene.picture.drawable(gpu);
     scene.depth.drawable(gpu);
     pass.begin(gpu, .{ .view = scene.picture.target, .width = scene.picture.width, .height = scene.picture.height, .depth = scene.depth.target });
-    pipelines.letter(gpu, lettering);
+    pipelines.bindLettering(gpu, lettering);
     pipelines.use(gpu, .theater, &push, dome);
     gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
     pipelines.use(gpu, .block, &push, dome);

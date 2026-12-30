@@ -17,16 +17,16 @@ pub fn alike(old: []const u8, new: []const u8, tolerance: Tolerance) bool {
     if (old.len != new.len) return false;
     const pixels = old.len / 3;
     const allowed = pixels * tolerance.pixels_per_million / 1_000_000;
-    var off: usize = 0;
+    var differing: usize = 0;
     for (0..pixels) |i| {
         const a = old[3 * i ..][0..3];
         const b = new[3 * i ..][0..3];
-        const far = for (a, b) |x, y| {
+        const differs = for (a, b) |x, y| {
             if (@max(x, y) - @min(x, y) > tolerance.channel) break true;
         } else false;
-        if (!far) continue;
-        off += 1;
-        if (off > allowed) return false;
+        if (!differs) continue;
+        differing += 1;
+        if (differing > allowed) return false;
     }
     return true;
 }
@@ -43,10 +43,10 @@ pub const Picture = struct {
     }
 };
 
-/// Whether the PNG file `kept` shows the picture. A file that cannot be
+/// Whether the PNG file `png_bytes` shows the picture. A file that cannot be
 /// read shows nothing.
-pub fn shows(gpa: std.mem.Allocator, kept: []const u8, picture: Picture, tolerance: Tolerance) error{OutOfMemory}!bool {
-    const old = png_read.decode(gpa, kept) catch |err| switch (err) {
+pub fn fileMatches(gpa: std.mem.Allocator, png_bytes: []const u8, picture: Picture, tolerance: Tolerance) error{OutOfMemory}!bool {
+    const old = png_read.decode(gpa, png_bytes) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.NotPng, error.Damaged, error.UnsupportedKind => return false,
     };
@@ -63,15 +63,15 @@ pub const Written = struct {
 /// Writes a picture to the PNG file `path`, unless the file there already
 /// shows it.
 pub fn writeIfChanged(gpa: std.mem.Allocator, io: std.Io, folder: std.Io.Dir, path: []const u8, picture: Picture, tolerance: Tolerance) !Written {
-    const kept: ?[]u8 = folder.readFileAlloc(io, path, gpa, .unlimited) catch |err| switch (err) {
+    const existing: ?[]u8 = folder.readFileAlloc(io, path, gpa, .unlimited) catch |err| switch (err) {
         error.FileNotFound => null,
         else => return err,
     };
-    defer if (kept) |it| gpa.free(it);
-    if (kept) |it| if (try shows(gpa, it, picture, tolerance)) return .{ .state = .kept, .bytes = try gpa.dupe(u8, it) };
+    defer if (existing) |it| gpa.free(it);
+    if (existing) |it| if (try fileMatches(gpa, it, picture, tolerance)) return .{ .state = .kept, .bytes = try gpa.dupe(u8, it) };
     var file: std.Io.Writer.Allocating = .init(gpa);
     defer file.deinit();
     png.encode(gpa, &file.writer, picture.width, picture.height, &picture) catch return error.OutOfMemory;
     try folder.writeFile(io, .{ .sub_path = path, .data = file.written() });
-    return .{ .state = if (kept == null) .new else .changed, .bytes = try file.toOwnedSlice() };
+    return .{ .state = if (existing == null) .new else .changed, .bytes = try file.toOwnedSlice() };
 }

@@ -20,7 +20,7 @@ const tint_in = io.in(Vec4, "tint_between", 1);
 const color = io.out(Vec4, "color", 0);
 
 /// To the right, up, and ahead of the eye.
-fn seen(point: Vec4) Vec3 {
+fn toView(point: Vec4) Vec3 {
     const off: Vec3 = .{ point[0] - push.eye[0], point[1] - push.eye[1], point[2] - push.eye[2] };
     return .{
         io.dot(off, .{ push.right[0], push.right[1], push.right[2] }),
@@ -30,13 +30,13 @@ fn seen(point: Vec4) Vec3 {
 }
 
 /// The point of the line from `a` to `b` that is `near` ahead of the eye.
-fn cut(a: Vec3, b: Vec3, near: f32) Vec3 {
+fn clipToNear(a: Vec3, b: Vec3, near: f32) Vec3 {
     const part = (near - a[2]) / (b[2] - a[2]);
     return .{ a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part, near };
 }
 
 /// Pixels from the middle of the picture, to the right and down.
-fn flat(point: Vec3) Vec2 {
+fn toScreen(point: Vec3) Vec2 {
     const focal = push.size[1] / (2 * push.eye[3]);
     return .{ focal * point[0] / point[2], -focal * point[1] / point[2] };
 }
@@ -44,13 +44,13 @@ fn flat(point: Vec3) Vec2 {
 export fn line_vertex() callconv(.spirv_vertex) void {
     const corner = std.spirv.vertex_index;
     const near = push.size[2];
-    var a = seen(from_half.*);
-    var b = seen(to.*);
+    var a = toView(from_half.*);
+    var b = toView(to.*);
     const hidden = a[2] < near and b[2] < near;
-    if (a[2] < near and !hidden) a = cut(a, b, near);
-    if (b[2] < near and !hidden) b = cut(b, a, near);
-    const start = flat(a);
-    const end = flat(b);
+    if (a[2] < near and !hidden) a = clipToNear(a, b, near);
+    if (b[2] < near and !hidden) b = clipToNear(b, a, near);
+    const start = toScreen(a);
+    const end = toScreen(b);
     const dx = end[0] - start[0];
     const dy = end[1] - start[1];
     const length = @sqrt(dx * dx + dy * dy);

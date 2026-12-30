@@ -73,7 +73,7 @@ test "lines: those added after a change of cover have it as their alpha" {
     var list: LineList = .{ .gpa = testing.allocator };
     defer list.deinit();
     try list.dot(.{ 0, 0, 1 }, 0xff0000, 2);
-    list.cover = 0.25;
+    list.opacity = 0.25;
     try list.dot(.{ 0, 0, 1 }, 0xff0000, 2);
     try testing.expectEqual([4]f32{ 1, 0, 0, 1 }, list.list.items[0].color);
     try testing.expectEqual([4]f32{ 1, 0, 0, 0.25 }, list.list.items[1].color);

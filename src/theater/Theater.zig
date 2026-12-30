@@ -176,7 +176,7 @@ pub fn look(theater: *Theater, right: f64, down: f64) void {
 }
 
 pub fn zoom(theater: *Theater, steps: f64) void {
-    theater.view = std.math.clamp(theater.view * std.math.pow(f64, sizes.zoom_step, steps), sizes.least_view, sizes.widest_view);
+    theater.view = std.math.clamp(theater.view * std.math.pow(f64, sizes.zoom_step, steps), sizes.min_view, sizes.max_view);
 }
 
 /// Walks for some seconds; ahead, right, and up are -1 to 1.

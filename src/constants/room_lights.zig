@@ -28,7 +28,7 @@ pub const cove = struct {
     /// even.
     pub const dimmer = 2.2;
     /// The dome shows just their color.
-    pub const on_screen = 1.0 / reflects.screen;
+    pub const on_screen = 1.0 / reflectance.screen;
     /// On a surface below it, as for `house`.
     pub const around = 0.3;
     pub const above = 0.4;
@@ -52,7 +52,7 @@ pub const strobe = struct {
 
 /// The share of any of them that a surface throws back. The screen is light, and
 /// the carpet on the floor and the wall are dark.
-pub const reflects = struct {
+pub const reflectance = struct {
     pub const screen = 0.6;
     pub const wall = 0.18;
     pub const floor = 0.1;

@@ -5,8 +5,8 @@
 /// Height of a line as a part of the side of the picture, and its limits in
 /// pixels. The longest label then fits beside the dome.
 pub const height = 1.0 / 48.0;
-pub const least_height = 11;
-pub const most_height = 60;
+pub const min_height = 11;
+pub const max_height = 60;
 /// In heights of a line: from the edge of the picture, between the two
 /// lines, and kept free around the dome.
 pub const margin = 0.4;

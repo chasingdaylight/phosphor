@@ -17,9 +17,9 @@ pub const file = struct {
 pub const size = struct {
     /// Without operands, except for the older ones: length, time, command, and
     /// a zero.
-    pub const least = 24;
+    pub const min = 24;
     /// A longer one counts as damage.
-    pub const most = 1024;
+    pub const max = 1024;
     pub const multiple = 8;
 };
 

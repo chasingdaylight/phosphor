@@ -1,6 +1,6 @@
 //! Writes 8-bit RGB PNG files.
 const std = @import("std");
-const format = @import("../constants/png.zig");
+const png_constants = @import("../constants/png.zig");
 const Image = @import("Image.zig");
 const tone = @import("tone.zig");
 
@@ -18,11 +18,11 @@ const Error = std.Io.Writer.Error || error{OutOfMemory};
 
 /// Writes a picture whose rows come from `source.row(y, rgb)`.
 pub fn encode(gpa: std.mem.Allocator, out: *std.Io.Writer, width: u32, height: u32, source: anytype) Error!void {
-    try out.writeAll(format.signature);
+    try out.writeAll(png_constants.signature);
     var header: [13]u8 = undefined;
     std.mem.writeInt(u32, header[0..4], width, .big);
     std.mem.writeInt(u32, header[4..8], height, .big);
-    header[8..13].* = .{ format.bits, format.rgb, 0, 0, 0 };
+    header[8..13].* = .{ png_constants.bits, png_constants.rgb, 0, 0, 0 };
     try chunk(out, "IHDR", &header);
 
     var packed_data: std.Io.Writer.Allocating = .init(gpa);

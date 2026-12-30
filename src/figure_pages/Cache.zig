@@ -16,7 +16,7 @@ pub fn text(cache: Cache, arena: std.mem.Allocator, name: []const u8, address: [
     return cache.folder.readFileAlloc(cache.io, name, arena, .limited(figure_pages_constants.largest_file)) catch |err| switch (err) {
         error.FileNotFound => {
             var received: std.atomic.Value(usize) = .init(0);
-            const bytes = web.getWith(cache.gpa, cache.io, address, headers, .{ .bytes = figure_pages_constants.largest_file, .patience = figure_pages_constants.patience }, &received) catch |problem| {
+            const bytes = web.getWith(cache.gpa, cache.io, address, headers, .{ .bytes = figure_pages_constants.largest_file, .patience = figure_pages_constants.timeout }, &received) catch |problem| {
                 std.log.err("{s}: cannot fetch {s}: {t}", .{ name, address, problem });
                 return problem;
             };

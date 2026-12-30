@@ -8,13 +8,13 @@ pub const sharp_sigma = 0.00018;
 /// Pixels that the sharp spot counts as in a picture too coarse for it.
 pub const coarse_sigma = 0.36;
 /// Narrowest core the pixels can carry; a thinner beam dims instead.
-pub const least_sigma = 0.6;
+pub const min_sigma = 0.6;
 /// Sigmas from its center to the end of a spot.
 pub const reach = 4.0;
 
 /// Range of the width that a user may set; 1 is `sharp_sigma`.
-pub const least_width = 0.2;
-pub const most_width = 5.0;
+pub const min_width = 0.2;
+pub const max_width = 5.0;
 
 /// Peak energy of a dot of brightness 1, all of it in a sharp core.
 pub const dot_peak = 14;
@@ -25,12 +25,12 @@ pub const line_peak = 1.2;
 pub const response = 2.2;
 
 /// The softest focus; 1 is sharp.
-pub const most_focus = 4.0;
+pub const max_focus = 4.0;
 /// Focus for `adjust ... focus` 0 to 3. Our guess: the defocus goes evenly
 /// with the step.
-pub const focus_levels = [4]f32{ most_focus, 3, 2, 1 };
+pub const focus_levels = [4]f32{ max_focus, 3, 2, 1 };
 
-/// The spot at `most_focus`, and the ranges a user may set.
+/// The spot at `max_focus`, and the ranges a user may set.
 pub const defocus = struct {
     /// Core sigma, in `sharp_sigma`: the width on the dome, however thin the
     /// sharp beam is set.

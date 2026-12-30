@@ -8,7 +8,7 @@ const Csv = @import("Csv.zig");
 const Name = @import("Name.zig").Name;
 const Orbit = @import("Orbit.zig");
 const places = @import("../site/places.zig");
-pub const defaults = @import("../constants/small_bodies.zig").usual;
+pub const defaults = @import("../constants/small_bodies.zig").defaults;
 
 const Slots = @This();
 

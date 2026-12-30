@@ -69,7 +69,7 @@ test "figure pages: 88 regions, and the brightest stars of each are labeled" {
     const labeled = try regions.labels(arena.allocator(), &stars, borders, &.{.{ .name = "pair", .stars = &.{ 2061, 1713 } }});
     try testing.expectEqual(89, labeled.len);
     for (labeled) |it| {
-        try testing.expect(it.stars.len >= figure_pages_constants.least_labels or std.mem.eql(u8, it.name, "pair"));
+        try testing.expect(it.stars.len >= figure_pages_constants.min_labels or std.mem.eql(u8, it.name, "pair"));
         const first = if (std.mem.eql(u8, it.name, "cma")) "sirius" else if (std.mem.eql(u8, it.name, "pair")) "rigel" else continue;
         try testing.expectEqual(stars.find(first).?, it.stars[0]);
     }

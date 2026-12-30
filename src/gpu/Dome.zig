@@ -70,7 +70,7 @@ pub fn draw(dome: *Dome, gpu: *Gpu, pipelines: *const Pipelines, raster: *Raster
         target.readable(gpu);
         first += marks.len;
     }
-    raster.forget();
+    raster.clearMarks();
 
     dome.picture.drawable(gpu);
     pass.begin(gpu, .{ .view = dome.picture.target, .width = raster.size, .height = raster.size });

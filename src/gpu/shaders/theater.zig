@@ -1,7 +1,7 @@
 //! The theater without its seats: dome, wall, and floor, by casting a ray for
 //! every pixel.
-const lit = @import("theater_light");
-const reflects = @import("room_lights").reflects;
+const theater_light = @import("theater_light");
+const reflectance = @import("room_lights").reflectance;
 const io = @import("io.zig");
 const hall = @import("hall.zig");
 
@@ -28,7 +28,7 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const hit = io.scale(from + io.scale(ray, far), 1 / radius);
     const spot = hall.project(hit);
     // The floor: z = slope * y.
-    const slope = push.more[2];
+    const slope = push.params[2];
     const falling = ray[2] - slope * ray[1];
     const down: f32 = if (falling < 0) (slope * eye[1] - eye[2]) / falling else 1e9;
     // Sampled outside the branches: neighbors decide the level of detail.
@@ -41,14 +41,14 @@ export fn theater_fragment() callconv(.{ .spirv_fragment = .{} }) void {
         const here = eye + io.scale(ray, down);
         const off = @sqrt(here[0] * here[0] + here[1] * here[1]) / radius;
         const up: Vec3 = .{ 0, 0, 1 };
-        light = io.scale(hall.fallsOn(up), lit.floor_shade * (1 - lit.floor_fall * off * off)) + io.scale(hall.lamps(up, here), reflects.floor);
-    } else if (spot.angle <= push.more[0]) {
-        light = io.scale(picture, push.more[1] * hall.past(spot)) + io.scale(hall.fallsOn(inward), lit.screen_shade) + io.scale(hall.onScreen(-hit, beyond), reflects.screen);
+        light = io.scale(hall.fallsOn(up), theater_light.floor_shade * (1 - theater_light.floor_fall * off * off)) + io.scale(hall.lamps(up, here), reflectance.floor);
+    } else if (spot.angle <= push.params[0]) {
+        light = io.scale(picture, push.params[1] * hall.transmittance(spot)) + io.scale(hall.fallsOn(inward), theater_light.screen_shade) + io.scale(hall.onScreen(-hit, beyond), reflectance.screen);
     } else {
         // Below the rim: darker toward the floor, with a bright edge on top.
-        const below = spot.angle - push.more[0];
-        const rim: f32 = if (below < lit.rim_width) lit.rim_light else 1;
-        light = io.scale(io.scale(hall.fallsOn(inward), lit.wall_shade) + io.scale(hall.onWall(-hit, beyond), reflects.wall), rim / (1 + lit.wall_fall * below));
+        const below = spot.angle - push.params[0];
+        const rim: f32 = if (below < theater_light.rim_width) theater_light.rim_light else 1;
+        light = io.scale(io.scale(hall.fallsOn(inward), theater_light.wall_shade) + io.scale(hall.onWall(-hit, beyond), reflectance.wall), rim / (1 + theater_light.wall_fall * below));
     }
-    color.* = hall.shown(light);
+    color.* = hall.encodeColor(light);
 }

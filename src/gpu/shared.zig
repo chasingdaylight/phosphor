@@ -68,7 +68,7 @@ pub const TheaterPush = extern struct {
     dome: [4]f32,
     /// Half of the dome field in radians, picture brightness, floor slope, and
     /// the coarsest level of the picture.
-    more: [4]f32,
+    params: [4]f32,
     lids: cover.Lids = .open,
     /// Light of the dark room, of the house lights, and of the strobe, and the
     /// blue light of the cove lights.
@@ -80,7 +80,7 @@ pub const TheaterPush = extern struct {
 pub const Line = extern struct {
     from: [3]f32,
     /// Half its width, in pixels.
-    half: f32,
+    half_width: f32,
     to: [3]f32,
     unused: f32 = 0,
     /// Red, green, blue, and how much it covers; each 0 to 1.

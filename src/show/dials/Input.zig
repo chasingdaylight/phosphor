@@ -38,7 +38,7 @@ pub fn apply(input: *Input, history: *History, seconds: f64) error{OutOfMemory}!
         input.still[index] += seconds;
         const moved = input.turned[index].swap(0, .monotonic);
         if (moved == 0) continue;
-        if (input.still[index] > usual.rest) input.per_turn[index] = dials.perTurn(&history.player.stage, index);
+        if (input.still[index] > usual.idle_timeout) input.per_turn[index] = dials.perTurn(&history.player.stage, index);
         input.still[index] = 0;
         const turns = @as(f64, @floatFromInt(moved)) / whole;
         if (try history.turn(index, turns, input.per_turn[index])) any = true;

@@ -10,7 +10,7 @@ const Raster = @This();
 
 pub const max_levels = 6;
 /// A level is used for spots with at least this sigma in its own pixels.
-const least_sigma = 2.5;
+const min_sigma = 2.5;
 const band_rows = 32;
 
 const Mark = @import("../gpu/shared.zig").Mark;
@@ -62,7 +62,7 @@ pub fn dot(raster: *Raster, beam: beam_mod.Beam, x: f32, y: f32, brightness: f32
 }
 
 /// A sweep shorter than this, in sigmas, does not visibly fade.
-const least_fade = 0.25;
+const min_fade_length = 0.25;
 
 /// A line between two pixel positions, with the brightness at each. The light
 /// changes linearly between them.
@@ -72,7 +72,7 @@ pub fn line(raster: *Raster, beam: beam_mod.Beam, x0: f32, y0: f32, x1: f32, y1:
     for (beam.parts()) |part| {
         if (part.share <= 0) continue;
         var peaks: [2]f32 = .{ beam.linePeak(part, brightness[0]), beam.linePeak(part, brightness[1]) };
-        if (length < least_fade * part.sigma) peaks = @splat((peaks[0] + peaks[1]) / 2);
+        if (length < min_fade_length * part.sigma) peaks = @splat((peaks[0] + peaks[1]) / 2);
         try raster.add(.{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1, .sigma = part.sigma, .peaks = peaks });
     }
 }
@@ -80,7 +80,7 @@ pub fn line(raster: *Raster, beam: beam_mod.Beam, x0: f32, y0: f32, x1: f32, y1:
 fn add(raster: *Raster, mark: Mark) error{OutOfMemory}!void {
     var k: usize = 0;
     var scale: f32 = 1;
-    while (k + 1 < max_levels and mark.sigma * scale * 0.5 >= least_sigma) : (k += 1) scale *= 0.5;
+    while (k + 1 < max_levels and mark.sigma * scale * 0.5 >= min_sigma) : (k += 1) scale *= 0.5;
     try raster.levels[k].marks.append(raster.gpa, .{
         .x0 = mark.x0 * scale,
         .y0 = mark.y0 * scale,
@@ -100,7 +100,7 @@ pub fn topLevel(raster: *const Raster) usize {
     return top;
 }
 
-pub fn forget(raster: *Raster) void {
+pub fn clearMarks(raster: *Raster) void {
     for (&raster.levels) |*level| level.marks.clearRetainingCapacity();
 }
 

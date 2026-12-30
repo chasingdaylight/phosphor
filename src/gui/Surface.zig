@@ -46,13 +46,13 @@ pub fn show(surface: *Surface, canvas: *const Canvas, changed: bool, overlay: ?O
     const gpu = &surface.gpu;
     try gpu.wait();
     const chain = &surface.chain;
-    const index = try chain.next(gpu, canvas.width, canvas.height) orelse return;
+    const index = try chain.acquireNext(gpu, canvas.width, canvas.height) orelse return;
     _ = try gpu.begin();
     const picture: Overlay.Picture = .{ .image = chain.images[index], .view = chain.views[index], .width = canvas.width, .height = canvas.height };
     Overlay.fill(gpu, &surface.upload, picture, overlay, .present_src_khr);
-    try gpu.submit(&.{chain.free}, &.{chain.drawn[index]});
-    try chain.show(gpu, index);
-    surface.owed = chain.stale;
+    try gpu.submit(&.{chain.image_available}, &.{chain.render_finished[index]});
+    try chain.present(gpu, index);
+    surface.owed = chain.out_of_date;
 }
 
 /// Copies what is new on the canvas.

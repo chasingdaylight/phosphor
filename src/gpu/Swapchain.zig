@@ -1,5 +1,5 @@
 //! The pictures a window shows in turn.
-const patience = @import("../constants/frames.zig").patience;
+const acquire_timeout = @import("../constants/frames.zig").acquire_timeout;
 const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");
 const Texture = @import("Texture.zig");
@@ -13,14 +13,14 @@ chain: vk.SwapchainKHR = .null,
 images: [max_images]vk.Image = undefined,
 views: [max_images]vk.ImageView = @splat(.null),
 /// One per picture, signaled when it is drawn.
-drawn: [max_images]vk.Semaphore = @splat(.null),
+render_finished: [max_images]vk.Semaphore = @splat(.null),
 /// Signaled when the acquired picture may be drawn to.
-free: vk.Semaphore = .null,
+image_available: vk.Semaphore = .null,
 count: u32 = 0,
 width: u32 = 0,
 height: u32 = 0,
 /// No longer fits the window.
-stale: bool = false,
+out_of_date: bool = false,
 filled: Filled,
 
 /// How its pictures are made: drawn, or copied from a buffer.
@@ -36,7 +36,7 @@ pub fn init(gpu: *Gpu, instance: ?*anyopaque, window: ?*anyopaque, filled: Fille
     errdefer chain.deinit(gpu);
     const supported = try Gpu.check(gpu.i.getPhysicalDeviceSurfaceSupportKHR(gpu.physical, gpu.family, chain.surface));
     if (supported == .false or !try chain.hasFormat(gpu)) return error.NoVulkan;
-    chain.free = try Gpu.check(gpu.d.createSemaphore(gpu.device, &.{}, null));
+    chain.image_available = try Gpu.check(gpu.d.createSemaphore(gpu.device, &.{}, null));
     return chain;
 }
 
@@ -63,14 +63,14 @@ fn hasFormat(chain: *const Swapchain, gpu: *Gpu) Gpu.Error!bool {
 
 pub fn deinit(chain: *Swapchain, gpu: *Gpu) void {
     gpu.d.deviceWaitIdle(gpu.device) catch {};
-    chain.drop(gpu);
-    gpu.d.destroySemaphore(gpu.device, chain.free, null);
+    chain.destroyImages(gpu);
+    gpu.d.destroySemaphore(gpu.device, chain.image_available, null);
     gpu.d.destroySwapchainKHR(gpu.device, chain.chain, null);
     gpu.i.destroySurfaceKHR(gpu.instance, chain.surface, null);
 }
 
-fn drop(chain: *Swapchain, gpu: *Gpu) void {
-    for (chain.views[0..chain.count], chain.drawn[0..chain.count]) |*view, *semaphore| {
+fn destroyImages(chain: *Swapchain, gpu: *Gpu) void {
+    for (chain.views[0..chain.count], chain.render_finished[0..chain.count]) |*view, *semaphore| {
         gpu.d.destroyImageView(gpu.device, view.*, null);
         gpu.d.destroySemaphore(gpu.device, semaphore.*, null);
         view.* = .null;
@@ -79,31 +79,31 @@ fn drop(chain: *Swapchain, gpu: *Gpu) void {
     chain.count = 0;
 }
 
-fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
+fn recreate(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
     try Gpu.check(gpu.d.deviceWaitIdle(gpu.device));
-    const able = try Gpu.check(gpu.i.getPhysicalDeviceSurfaceCapabilitiesKHR(gpu.physical, chain.surface));
+    const capabilities = try Gpu.check(gpu.i.getPhysicalDeviceSurfaceCapabilitiesKHR(gpu.physical, chain.surface));
     // The two may differ while a window is being resized.
-    if (able.current_extent.width != width or able.current_extent.height != height) return false;
+    if (capabilities.current_extent.width != width or capabilities.current_extent.height != height) return false;
     const usage: vk.ImageUsageFlags = switch (chain.filled) {
         .drawings => .{ .color_attachment = true },
         // Needed too, since the pictures get views.
         .copies => .{ .color_attachment = true, .transfer_dst = true },
     };
-    if (!able.supported_usage_flags.contains(usage)) return error.NoVulkan;
-    chain.drop(gpu);
+    if (!capabilities.supported_usage_flags.contains(usage)) return error.NoVulkan;
+    chain.destroyImages(gpu);
     const old = chain.chain;
-    const wanted = @max(able.min_image_count, 3);
-    const most = if (able.max_image_count == 0) max_images else @min(able.max_image_count, max_images);
+    const wanted = @max(capabilities.min_image_count, 3);
+    const max_count = if (capabilities.max_image_count == 0) max_images else @min(capabilities.max_image_count, max_images);
     chain.chain = try Gpu.check(gpu.d.createSwapchainKHR(gpu.device, &.{
         .surface = chain.surface,
-        .min_image_count = @min(wanted, most),
+        .min_image_count = @min(wanted, max_count),
         .image_format = Texture.color_format,
         .image_color_space = .srgb_nonlinear_khr,
-        .image_extent = able.current_extent,
+        .image_extent = capabilities.current_extent,
         .image_array_layers = 1,
         .image_usage = usage,
         .image_sharing_mode = .exclusive,
-        .pre_transform = able.current_transform,
+        .pre_transform = capabilities.current_transform,
         .composite_alpha = .{ .opaque_khr = true },
         .present_mode = try chain.mode(gpu),
         .clipped = .true,
@@ -115,36 +115,36 @@ fn fit(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!bool {
     for (0..count) |i| {
         chain.count = @intCast(i + 1);
         chain.views[i] = try Texture.viewOf(gpu, chain.images[i], Texture.color_format, .{ .color = true }, 1);
-        chain.drawn[i] = try Gpu.check(gpu.d.createSemaphore(gpu.device, &.{}, null));
+        chain.render_finished[i] = try Gpu.check(gpu.d.createSemaphore(gpu.device, &.{}, null));
     }
     chain.width = width;
     chain.height = height;
-    chain.stale = false;
+    chain.out_of_date = false;
     return true;
 }
 
 /// The next picture to draw to, for a window of that size; null if none is
 /// available now. The last frame must be done.
-pub fn next(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u32 {
-    if (chain.stale or chain.count == 0 or chain.width != width or chain.height != height) {
-        if (!try chain.fit(gpu, width, height)) return null;
+pub fn acquireNext(chain: *Swapchain, gpu: *Gpu, width: u32, height: u32) Gpu.Error!?u32 {
+    if (chain.out_of_date or chain.count == 0 or chain.width != width or chain.height != height) {
+        if (!try chain.recreate(gpu, width, height)) return null;
     }
-    const got = gpu.d.acquireNextImageKHR(gpu.device, chain.chain, patience, chain.free, .null) catch |err| switch (err) {
+    const acquired = gpu.d.acquireNextImageKHR(gpu.device, chain.chain, acquire_timeout, chain.image_available, .null) catch |err| switch (err) {
         error.OutOfDateKHR => {
-            chain.stale = true;
+            chain.out_of_date = true;
             return null;
         },
         else => return Gpu.failed(err),
     };
     // The other success codes mean that no picture is ready.
-    return if (got.result == .success or got.result == .suboptimal_khr) got.image_index else null;
+    return if (acquired.result == .success or acquired.result == .suboptimal_khr) acquired.image_index else null;
 }
 
 /// Shows a picture once its drawing is done.
-pub fn show(chain: *Swapchain, gpu: *Gpu, index: u32) Gpu.Error!void {
+pub fn present(chain: *Swapchain, gpu: *Gpu, index: u32) Gpu.Error!void {
     const result = gpu.d.queuePresentKHR(gpu.queue, &.{
         .wait_semaphore_count = 1,
-        .p_wait_semaphores = &.{chain.drawn[index]},
+        .p_wait_semaphores = &.{chain.render_finished[index]},
         .swapchain_count = 1,
         .p_swapchains = &.{chain.chain},
         .p_image_indices = &.{index},
@@ -152,5 +152,5 @@ pub fn show(chain: *Swapchain, gpu: *Gpu, index: u32) Gpu.Error!void {
         error.OutOfDateKHR => .suboptimal_khr,
         else => return Gpu.failed(err),
     };
-    if (result == .suboptimal_khr) chain.stale = true;
+    if (result == .suboptimal_khr) chain.out_of_date = true;
 }

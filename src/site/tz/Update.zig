@@ -110,7 +110,7 @@ fn checkedRecently(update: *const Update) bool {
     if (!std.mem.eql(u8, words.next() orelse return false, update.version)) return false;
     const now = std.Io.Clock.real.now(update.io).toSeconds();
     // A stamp from the future came from a wrong clock.
-    return then <= now and now - then < time_zone_data.asked_every.toSeconds();
+    return then <= now and now - then < time_zone_data.check_interval.toSeconds();
 }
 
 /// If this fails, the server is asked again next time.
@@ -123,11 +123,11 @@ fn saveStamp(update: *const Update, version: []const u8) error{Canceled}!void {
 }
 
 fn stampFile(update: *const Update, buffer: []u8) ?[]const u8 {
-    return std.mem.print(buffer, "{s}" ++ time_zone_data.asked_ending, .{update.file orelse return null}) catch null;
+    return std.mem.print(buffer, "{s}" ++ time_zone_data.check_file_suffix, .{update.file orelse return null}) catch null;
 }
 
 fn get(update: *Update, comptime name: []const u8, max_bytes: usize) ![]u8 {
     var buffer: [256]u8 = undefined;
     var received: std.atomic.Value(usize) = .init(0);
-    return web.get(update.gpa, update.io, try std.mem.print(&buffer, "{s}" ++ name, .{update.folder}), .{ .bytes = max_bytes, .patience = time_zone_data.patience }, &received);
+    return web.get(update.gpa, update.io, try std.mem.print(&buffer, "{s}" ++ name, .{update.folder}), .{ .bytes = max_bytes, .patience = time_zone_data.timeout }, &received);
 }

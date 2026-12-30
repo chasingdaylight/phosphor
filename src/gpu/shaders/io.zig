@@ -58,7 +58,7 @@ pub fn sampleLevel(at: Vec2, level: f32) Vec4 {
 
 /// How much a value differs between neighboring pixels. Not for use inside
 /// branches.
-pub fn change(value: f32) f32 {
+pub fn fwidth(value: f32) f32 {
     return asm volatile (
         \\%ret = OpFwidth %Result %value
         : [ret] "" (-> f32),
@@ -72,7 +72,7 @@ pub fn power(base: f32, exponent: f32) f32 {
 }
 
 /// Light to screen values, by the sRGB curve.
-pub fn coded(light: f32) f32 {
+pub fn encodeSrgb(light: f32) f32 {
     return if (light <= 0.0031308) 12.92 * light else 1.055 * power(light, 1.0 / 2.4) - 0.055;
 }
 

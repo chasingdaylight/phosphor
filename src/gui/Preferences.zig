@@ -14,7 +14,7 @@ const Update = @import("../site/tz/Update.zig");
 const Zones = @import("../site/tz/Zones.zig");
 const Slots = @import("../sky/Slots.zig");
 const DialBox = @import("../dial_box/Reader.zig");
-const asked_every: f64 = @floatFromInt(@import("../constants/time_zone_data.zig").asked_every.toSeconds());
+const asked_every: f64 = @floatFromInt(@import("../constants/time_zone_data.zig").check_interval.toSeconds());
 const Number = @import("../theater/Settings.zig").Number;
 const version = @import("build_options").version;
 

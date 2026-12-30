@@ -34,19 +34,19 @@ test "cover: the lids open from the line between east and west" {
     const closed: Lids = .at(0);
     const half: Lids = .at(0.5 * lens_cover.clear);
     for ([_][2]f32{ .{ 0, 0 }, .{ 0.9, 0 }, .{ 0, 0.9 }, .{ 0.5, -0.5 } }) |place| {
-        try testing.expectEqual(0, cover.past(closed, place[0], place[1]));
-        try testing.expectEqual(1, cover.past(.at(1), place[0], place[1]));
+        try testing.expectEqual(0, cover.transmittance(closed, place[0], place[1]));
+        try testing.expectEqual(1, cover.transmittance(.at(1), place[0], place[1]));
     }
     // The shadow is gone before the lids are down.
     const low: Lids = .at(lens_cover.clear);
-    try testing.expectEqual(1, cover.past(low, 0, 0.99));
+    try testing.expectEqual(1, cover.transmittance(low, 0, 0.99));
     try testing.expect(low.turned < Lids.open.turned);
     // Halfway: open at the zenith and toward the east, dark at the front.
-    try testing.expectEqual(1, cover.past(half, 0, 0));
-    try testing.expectEqual(1, cover.past(half, 0.9, 0));
-    try testing.expectEqual(1, cover.past(half, 0, 0.4));
-    try testing.expectEqual(0, cover.past(half, 0, 0.6));
-    try testing.expectEqual(0, cover.past(half, 0, -0.6));
+    try testing.expectEqual(1, cover.transmittance(half, 0, 0));
+    try testing.expectEqual(1, cover.transmittance(half, 0.9, 0));
+    try testing.expectEqual(1, cover.transmittance(half, 0, 0.4));
+    try testing.expectEqual(0, cover.transmittance(half, 0, 0.6));
+    try testing.expectEqual(0, cover.transmittance(half, 0, -0.6));
 }
 
 fn compare(lids: Lids) !void {

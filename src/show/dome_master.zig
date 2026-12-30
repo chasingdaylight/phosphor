@@ -61,7 +61,7 @@ fn stroke(gpa: std.mem.Allocator, list: *std.ArrayList(Piece), from: vec.Vec, to
     const far = vec.length(to);
     if (near == 0 or far == 0) return;
     const angle = std.math.acos(std.math.clamp(vec.dot(from, to) / (near * far), -1, 1));
-    const count: usize = @intFromFloat(std.math.clamp(@ceil(angle / std.math.degreesToRadians(sizes.piece_degrees)), 1, sizes.most_pieces));
+    const count: usize = @intFromFloat(std.math.clamp(@ceil(angle / std.math.degreesToRadians(sizes.piece_degrees)), 1, sizes.max_pieces));
     var last = spot(from);
     for (1..count + 1) |i| {
         const now = spot(vec.lerp(from, to, @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(count))));

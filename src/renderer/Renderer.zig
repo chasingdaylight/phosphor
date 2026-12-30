@@ -134,20 +134,20 @@ pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) G
     try renderer.prepare(frame, previewed);
     try gpu.wait();
     const Ready = struct { target: Target, index: u32 };
-    var ready: [Gpu.most_semaphores]Ready = undefined;
-    var free: [Gpu.most_semaphores]vk.Semaphore = undefined;
-    var drawn: [Gpu.most_semaphores]vk.Semaphore = undefined;
+    var ready: [Gpu.max_semaphores]Ready = undefined;
+    var free: [Gpu.max_semaphores]vk.Semaphore = undefined;
+    var drawn: [Gpu.max_semaphores]vk.Semaphore = undefined;
     var count: usize = 0;
     for (targets) |target| {
-        const index = try target.chain.next(gpu, target.sight.width, target.sight.height) orelse continue;
+        const index = try target.chain.acquireNext(gpu, target.sight.width, target.sight.height) orelse continue;
         ready[count] = .{ .target = target, .index = index };
-        free[count] = target.chain.free;
-        drawn[count] = target.chain.drawn[index];
+        free[count] = target.chain.image_available;
+        drawn[count] = target.chain.render_finished[index];
         count += 1;
     }
     if (count == 0) {
         // The marks must be prepared again.
-        renderer.raster.forget();
+        renderer.raster.clearMarks();
         return false;
     }
     _ = try gpu.begin();
@@ -162,7 +162,7 @@ pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) G
         Texture.barrier(gpu, image, color, 0, 1, drawing, vk.ImageLayout.present_src_khr);
     }
     try gpu.submit(free[0..count], drawn[0..count]);
-    for (ready[0..count]) |it| try it.target.chain.show(gpu, it.index);
+    for (ready[0..count]) |it| try it.target.chain.present(gpu, it.index);
     return true;
 }
 
@@ -219,7 +219,7 @@ fn draw(renderer: *Renderer, frame: *const Frame, sight: *const Target.Sight, ta
 fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids: Lids, glass: bool) void {
     const gpu = &renderer.gpu;
     if (picture.set == .null) return;
-    pass.within(gpu, .{ .x = box.x, .y = box.y, .width = @intCast(box.width), .height = @intCast(box.height) });
+    pass.setArea(gpu, .{ .x = box.x, .y = box.y, .width = @intCast(box.width), .height = @intCast(box.height) });
     var push: shared.PicturePush = .{ .light = if (picture.levels > 1) 1 else 0, .lids = lids, .black = if (glass) 0 else 1 };
     if (bezel) |color| {
         for (push.frame[0..3], [_]u5{ 16, 8, 0 }) |*part, shift| part.* = @as(f32, @floatFromInt((color >> shift) & 0xff)) / 255;

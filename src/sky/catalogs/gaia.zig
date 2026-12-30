@@ -20,7 +20,7 @@ pub fn read(arena: std.mem.Allocator, bytes: []const u8) Entry.ReadError![]Entry
         entry.distance = Entry.distanceFromParallax(Entry.number(&csv, &.{ "parallax", "Plx" }), Entry.number(&csv, &.{ "parallax_error", "e_Plx" }));
         entry.radial_velocity = Entry.number(&csv, &.{ "radial_velocity", "RV" });
         if (Entry.number(&csv, &.{ "phot_g_mean_mag", "Gmag" })) |g_magnitude| {
-            entry.magnitude = visualMagnitude(g_magnitude, Entry.number(&csv, &.{ "bp_rp", "BP-RP" }) orelse gaia_constants.usual_color);
+            entry.magnitude = visualMagnitude(g_magnitude, Entry.number(&csv, &.{ "bp_rp", "BP-RP" }) orelse gaia_constants.default_color);
         }
         try list.append(arena, entry);
     }

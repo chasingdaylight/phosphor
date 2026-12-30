@@ -75,7 +75,7 @@ pub fn draw(lines: *const Lines, gpu: *Gpu, views: []const View) void {
     d.cmdBindVertexBuffers(gpu.commands, 0, &.{lines.buffer.handle}, &.{0});
     for (views) |view| {
         if (view.count == 0 or view.area.width == 0 or view.area.height == 0) continue;
-        pass.within(gpu, view.area);
+        pass.setArea(gpu, view.area);
         d.cmdPushConstants(gpu.commands, lines.layout, Pipelines.push_stages, 0, @sizeOf(shared.LinePush), @ptrCast(&view.push));
         d.cmdDraw(gpu.commands, 4, view.count, 0, view.first);
     }

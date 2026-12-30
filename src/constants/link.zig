@@ -22,25 +22,25 @@ pub const sizes = struct {
 /// sends arrives before it is due.
 pub const lag = 50 * std.time.ns_per_ms;
 /// How many of the last times told are kept: more than are told in `lag`.
-pub const ticks = 64;
-/// Seconds of the show. Anything later than `late` is late, and a stage ahead
-/// by more than `ahead` is set right.
-pub const late = 0.001;
-pub const ahead = 0.1;
+pub const tick_capacity = 64;
+/// Seconds of the show. Anything later than `late_tolerance` is late, and a stage ahead
+/// by more than `max_lead` is set right.
+pub const late_tolerance = 0.001;
+pub const max_lead = 0.1;
 
 /// Seconds the renderer may take to begin, to answer a new window, and to go
 /// when told to.
-pub const patience = struct {
+pub const timeouts = struct {
     pub const begin = 20;
-    pub const answer = 3;
-    pub const leave = 2;
+    pub const reply = 3;
+    pub const exit = 2;
     /// Without a picture for so long, it counts as stuck.
     pub const picture = 2;
 };
 /// Seconds it must have run to be restarted automatically.
-pub const least_run = 10;
+pub const min_uptime = 10;
 /// Nanoseconds between two pictures after which the renderer stood still, as while
 /// the computer slept, unless the window has gone on.
-pub const asleep = 2 * std.time.ns_per_s;
+pub const stall_threshold = 2 * std.time.ns_per_s;
 /// Between two checks whether the other side has answered.
-pub const look: std.Io.Duration = .fromMilliseconds(5);
+pub const poll_interval: std.Io.Duration = .fromMilliseconds(5);

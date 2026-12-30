@@ -93,7 +93,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
                 options.given.set(field, text);
             }
         } else if (std.mem.eql(u8, arg, "--beam")) {
-            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, beam_constants.least_width, beam_constants.most_width));
+            options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, beam_constants.min_width, beam_constants.max_width));
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
         } else if (std.mem.eql(u8, arg, "--no-labels")) {

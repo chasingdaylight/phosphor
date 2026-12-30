@@ -68,8 +68,8 @@ pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Ca
                 continue;
             }
             var rgb = fallback.table.of(energy);
-            if (glass.away == 0) {
-                const covered = lens_cover.lid_hides * (1 - cover.past(glass, (@as(f32, @floatFromInt(x)) + 0.5) / radius - 1, up / radius));
+            if (glass.unshadowed == 0) {
+                const covered = lens_cover.lid_opacity * (1 - cover.transmittance(glass, (@as(f32, @floatFromInt(x)) + 0.5) / radius - 1, up / radius));
                 for (&rgb) |*part| part.* = @intFromFloat(@as(f32, @floatFromInt(part.*)) * (1 - covered) + 255 * lens_cover.lid_gray * covered);
             }
             pixel.* = (@as(u32, rgb[0]) << 16) | (@as(u32, rgb[1]) << 8) | rgb[2];

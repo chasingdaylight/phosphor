@@ -11,7 +11,7 @@ pub const room = 1.28;
 /// take 0.7 of it, and the rest is a walkway.
 pub const passage = 1.74;
 /// Smaller theaters have no desk: its least distance from the middle.
-pub const least_away = 4.5;
+pub const min_distance = 4.5;
 
 /// The wall goes from here to where it bends, at the round monitor.
 pub const right_end = -1.45;

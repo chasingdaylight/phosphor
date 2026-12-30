@@ -10,7 +10,7 @@ const Slots = @import("../sky/Slots.zig");
 /// 2011, Nature 478, 493; Sedna from Pal et al. 2012, A&A 541, L6; Hyakutake
 /// from the same database. The others
 /// are no real bodies, but what a Digistar II has there.
-pub const usual = [Slots.names.len]Slots.Slot{
+pub const defaults = [Slots.names.len]Slots.Slot{
     .{ .orbit = .{ .epoch = 2461200.5, .inclination = 43.92582795, .node = 36.00477044, .perihelion = 186.79969403, .axis = 67.93394688, .year = 559.9480644, .eccentricity = 0.4382385348, .longitude = 38.5741283, .parent = .sun }, .radius = 1163000, .notes = "Eris (2003 UB313)" },
     .{ .orbit = .{ .epoch = 2461200.5, .inclination = 11.92527583, .node = 144.50616627, .perihelion = 95.60493886, .axis = 543.71952891, .year = 12678.8503179, .eccentricity = 0.8598824585, .longitude = 94.20063326, .parent = .sun }, .radius = 500000, .notes = "Sedna" },
     .{ .orbit = .{ .epoch = physical.j2000, .inclination = 1.0000002, .node = 1.0000002, .perihelion = 2.0000004, .axis = 2.2, .year = 1.5, .eccentricity = 0.6, .longitude = 3.0000004, .parent = .sun }, .radius = 0.5, .notes = "" },

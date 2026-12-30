@@ -183,7 +183,7 @@ test "time zones: the server is asked once a day, and for each release" {
     for ([_]struct { i64, []const u8, bool }{ .{ 0, "2026f", false }, .{ 3600, "2026f", false }, .{ 3600, "2026e", true }, .{ 90000, "2026f", true }, .{ -3600, "2026f", true } }) |case| {
         const ago, const version, const asked = case;
         var stamp: [64]u8 = undefined;
-        try tmp.dir.writeFile(testing.io, .{ .sub_path = "tzdata.zi" ++ source.asked_ending, .data = try std.mem.print(&stamp, "{d} {s}\n", .{ now - ago, version }) });
+        try tmp.dir.writeFile(testing.io, .{ .sub_path = "tzdata.zi" ++ source.check_file_suffix, .data = try std.mem.print(&stamp, "{d} {s}\n", .{ now - ago, version }) });
         var update: Update = .{ .gpa = testing.allocator, .io = testing.io, .file = file, .version = "2026f", .folder = "http://" };
         update.start();
         defer update.stop();

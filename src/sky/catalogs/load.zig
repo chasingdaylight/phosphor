@@ -25,7 +25,7 @@ pub fn stars(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, sourc
 
 pub fn entries(arena: std.mem.Allocator, source: Source, bytes: []const u8) Error![]Entry {
     const list = try source.read(arena, if (std.mem.startsWith(u8, bytes, star_catalogs.gzip_signature)) try unpack(arena, bytes) else bytes);
-    return if (list.len < star_catalogs.least_stars) error.TooFewStars else list;
+    return if (list.len < star_catalogs.min_stars) error.TooFewStars else list;
 }
 
 fn unpack(arena: std.mem.Allocator, bytes: []const u8) error{ OutOfMemory, BadGzip }![]const u8 {

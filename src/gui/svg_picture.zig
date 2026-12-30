@@ -16,7 +16,7 @@ fn release(object: anytype) void {
 /// means in a file that does not say.
 pub const Colors = struct { background: u32, text: u32 };
 
-/// The file as a PNG file, at the size that `picture_rtf.fit` gives it in
+/// The file as a PNG file, at the size that `picture_rtf.recreate` gives it in
 /// `room` pixels across. Null if the system cannot read it.
 pub fn draw(arena: std.mem.Allocator, file: []const u8, room: u32, per_inch: u32, colors: Colors) error{OutOfMemory}!?[]const u8 {
     var made: *anyopaque = undefined;
@@ -106,7 +106,7 @@ fn lengthOf(root: *w.ID2D1SvgElement, name: [*:0]const u16) ?f32 {
 }
 
 fn pixelsOf(length: f32) u32 {
-    return @intFromFloat(@round(std.math.clamp(length, 1, sizes.most_svg_pixels)));
+    return @intFromFloat(@round(std.math.clamp(length, 1, sizes.max_svg_pixels)));
 }
 
 fn colorOf(rgb: u32) w.D2D_COLOR_F {

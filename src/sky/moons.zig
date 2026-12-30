@@ -33,7 +33,7 @@ pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
     const longitude = moon.longitude.at(days) + radians(perturbations.get(.longitude) + moon.quadratic * clamped_time * clamped_time);
     const on_plane = kepler.ellipse(.{
         .a = (moon.axis_km + perturbations.get(.axis)) * 1000,
-        .e = std.math.clamp(moon.eccentricity + perturbations.get(.eccentricity), 0, moons_constants.most_eccentricity),
+        .e = std.math.clamp(moon.eccentricity + perturbations.get(.eccentricity), 0, moons_constants.max_eccentricity),
         .i = radians(moon.inclination + perturbations.get(.inclination)),
         .node = moon.node.at(days) + radians(perturbations.get(.node)),
         .periapsis = periapsis,

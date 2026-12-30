@@ -68,9 +68,9 @@ pub fn stellarium(arena: std.mem.Allocator, stars: *const StarTable, cache: Cach
 
     var by_hip: std.StringHashMapUnmanaged(u32) = .empty;
     var batch: usize = 0;
-    while (batch * figure_pages_constants.stars_at_once < wanted.items.len) : (batch += 1) {
-        const first = batch * figure_pages_constants.stars_at_once;
-        const batch_numbers = wanted.items[first..@min(first + figure_pages_constants.stars_at_once, wanted.items.len)];
+    while (batch * figure_pages_constants.stars_per_query < wanted.items.len) : (batch += 1) {
+        const first = batch * figure_pages_constants.stars_per_query;
+        const batch_numbers = wanted.items[first..@min(first + figure_pages_constants.stars_per_query, wanted.items.len)];
         var csv: Csv = .init(try fetchWikidataRows(arena, cache, batch, batch_numbers));
         while (csv.next()) {
             const star = try starOfRow(stars, &csv) orelse continue;
@@ -113,7 +113,7 @@ fn fetchWikidataRows(arena: std.mem.Allocator, cache: Cache, batch: usize, batch
     for (batch_numbers, 0..) |hip, i| try list.print(arena, "{s}\"HIP {s}\"", .{ if (i > 0) " " else "", hip });
     var address: std.Io.Writer.Allocating = .init(arena);
     try address.writer.writeAll(figure_pages_constants.wikidata ++ "?query=");
-    try std.Uri.Component.percentEncode(&address.writer, try arena.print(figure_pages_constants.hipparcos_question, .{list.items}), isUnreserved);
+    try std.Uri.Component.percentEncode(&address.writer, try arena.print(figure_pages_constants.hipparcos_query, .{list.items}), isUnreserved);
     return cache.text(arena, try arena.print(figure_pages_constants.cache.hipparcos, .{batch}), address.written(), &csv_accept_headers);
 }
 

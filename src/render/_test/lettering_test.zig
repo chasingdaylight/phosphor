@@ -1,7 +1,7 @@
 const std = @import("std");
 const lettering = @import("../lettering.zig");
-const mark = @import("../../constants/projector_mark.zig");
-const size = mark.picture;
+const projector_mark = @import("../../constants/projector_mark.zig");
+const size = projector_mark.picture;
 
 const testing = std.testing;
 
@@ -10,7 +10,7 @@ test "lettering: strokes are full, and the edges of the picture are blank" {
     defer testing.allocator.destroy(covered);
     lettering.draw(covered);
     // The last letter is an upright line in the middle, between two level ones.
-    const letters = mark.letters.product;
+    const letters = projector_mark.letters.product;
     const letter = letters[letters.len - 1];
     const x = (letter.least[0] + letter.most[0]) / 2 * size.per_side;
     const y = (letter.least[1] + letter.most[1]) / 2 * size.per_side;

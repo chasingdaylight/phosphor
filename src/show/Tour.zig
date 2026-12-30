@@ -42,8 +42,8 @@ tuning: Tuning = .{},
 /// What shapes the path; see `../constants/tour.zig`.
 pub const Tuning = struct {
     handle: f64 = usual.handle,
-    most_handle: f64 = usual.most_handle,
-    most_speed: f64 = usual.most_speed,
+    most_handle: f64 = usual.max_handle,
+    most_speed: f64 = usual.max_speed,
 };
 
 /// How long the two handles at a stop are.

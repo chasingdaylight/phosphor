@@ -1,7 +1,7 @@
 //! Reads the PNG files that `png.zig` writes, and others of the same kind:
 //! 8 bits per part, with or without alpha, not interlaced.
 const std = @import("std");
-const format = @import("../constants/png.zig");
+const png_constants = @import("../constants/png.zig");
 
 pub const Error = error{ OutOfMemory, NotPng, Damaged, UnsupportedKind };
 
@@ -17,13 +17,13 @@ pub const Picture = struct {
 };
 
 pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) Error!Picture {
-    if (!std.mem.startsWith(u8, bytes, format.signature)) return error.NotPng;
+    if (!std.mem.startsWith(u8, bytes, png_constants.signature)) return error.NotPng;
     var packed_data: std.ArrayList(u8) = .empty;
     defer packed_data.deinit(gpa);
     var width: u32 = 0;
     var height: u32 = 0;
     var parts: usize = 0;
-    var at: usize = format.signature.len;
+    var at: usize = png_constants.signature.len;
     while (at + 12 <= bytes.len) {
         const length = std.mem.readInt(u32, bytes[at..][0..4], .big);
         const kind = bytes[at + 4 ..][0..4];
@@ -35,12 +35,12 @@ pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) Error!Picture {
             width = std.mem.readInt(u32, data[0..4], .big);
             height = std.mem.readInt(u32, data[4..8], .big);
             parts = switch (data[9]) {
-                format.rgb => 3,
-                format.rgb_alpha => 4,
+                png_constants.rgb => 3,
+                png_constants.rgb_alpha => 4,
                 else => return error.UnsupportedKind,
             };
             // The last is the interlace method.
-            if (data[8] != format.bits or data[12] != 0) return error.UnsupportedKind;
+            if (data[8] != png_constants.bits or data[12] != 0) return error.UnsupportedKind;
         } else if (std.mem.eql(u8, kind, "IDAT")) {
             try packed_data.appendSlice(gpa, data);
         } else if (std.mem.eql(u8, kind, "IEND")) break;
@@ -80,14 +80,14 @@ fn unfilter(filter: u8, row: []u8, above: ?[]const u8, parts: usize) error{Damag
             1 => left,
             2 => up,
             3 => @intCast((@as(u16, left) + up) / 2),
-            else => nearest(left, up, corner),
+            else => paethPredictor(left, up, corner),
         };
     }
 }
 
 /// The Paeth predictor: of the three neighbors, the one nearest to
 /// left + up - corner.
-fn nearest(left: u8, up: u8, corner: u8) u8 {
+fn paethPredictor(left: u8, up: u8, corner: u8) u8 {
     const guess = @as(i16, left) + up - corner;
     const from_left = @abs(guess - left);
     const from_up = @abs(guess - up);

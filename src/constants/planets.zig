@@ -12,7 +12,7 @@ const Name = @import("../sky/Name.zig").Name;
 /// how long the change to the other takes.
 pub const near_from = -2.0;
 pub const near_to = 0.5;
-pub const passing = 0.5;
+pub const transition = 0.5;
 
 /// JPL table 1, for 1800 to 2050. The Earth stands for the middle of the
 /// Earth and the Moon.
