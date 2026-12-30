@@ -20,7 +20,7 @@ test "renderer button: when a press starts another" {
 }
 
 test "renderer button: a fast show hides no trouble" {
-    try testing.expectEqual(State.draws, State.during(.draws, &.{}));
-    try testing.expectEqual(State.forwards, State.during(.draws, &.{ .left = 1 }));
-    try testing.expectEqual(State.stuck, State.during(.stuck, &.{ .left = 1 }));
+    try testing.expectEqual(State.draws, State.withCatchUp(.draws, &.{}));
+    try testing.expectEqual(State.forwards, State.withCatchUp(.draws, &.{ .remaining = 1 }));
+    try testing.expectEqual(State.stuck, State.withCatchUp(.stuck, &.{ .remaining = 1 }));
 }

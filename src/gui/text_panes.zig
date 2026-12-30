@@ -10,7 +10,7 @@ const At = @import("Window.zig").Event.At;
 pub const Target = enum { line, commands, messages, playing, inspector };
 
 pub fn holds(screen: *const Screen, at: At) bool {
-    return screen.messages.box.holds(at.x, at.y) or screen.console.box.holds(at.x, at.y) or screen.inspector.box.holds(at.x, at.y);
+    return screen.messages.box.contains(at.x, at.y) or screen.console.box.contains(at.x, at.y) or screen.inspector.box.contains(at.x, at.y);
 }
 
 /// Ends all selections but that of the typed line.
@@ -44,7 +44,7 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
         if (selects) beginSelection(app, screen, .inspector, at) else setDragTarget(app, .inspector, at);
     } else if (screen.console.view.press(app.commands(), at.x, at.y)) {
         setDragTarget(app, .commands, at);
-    } else if (screen.console.box.holds(at.x, at.y)) {
+    } else if (screen.console.box.contains(at.x, at.y)) {
         app.text = .line;
         if (screen.console.charAt(at.x, at.y)) |place| {
             app.pulled = at;
@@ -110,7 +110,7 @@ pub fn page(app: *App, screen: *Screen, pages: i64) void {
 }
 
 pub fn wheel(app: *App, screen: *Screen, at: At, lines: i32) void {
-    if (screen.console.box.holds(at.x, at.y)) screen.console.wheel(&app.console, at.x, at.y, lines);
-    if (screen.messages.box.holds(at.x, at.y)) screen.messages.view.scrollBy(app.messages(), lines);
-    if (screen.inspector.box.holds(at.x, at.y)) screen.inspector.view.scrollBy(screen.inspector.source(), lines);
+    if (screen.console.box.contains(at.x, at.y)) screen.console.wheel(&app.console, at.x, at.y, lines);
+    if (screen.messages.box.contains(at.x, at.y)) screen.messages.view.scrollBy(app.messages(), lines);
+    if (screen.inspector.box.contains(at.x, at.y)) screen.inspector.view.scrollBy(screen.inspector.source(), lines);
 }

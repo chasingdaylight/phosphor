@@ -181,7 +181,7 @@ pub fn present(window: *Window, canvas: *Canvas, changed: bool) Surface.Error!vo
         try surface.show(canvas, changed, null);
     } else if (changed) {
         const context = w.GetDC(window.handle);
-        if (canvas.parts) |parts| for (parts) |box| blit(context, canvas, box) else blit(context, canvas, canvas.whole());
+        if (canvas.updated_boxes) |parts| for (parts) |box| blit(context, canvas, box) else blit(context, canvas, canvas.bounds());
         _ = w.ReleaseDC(window.handle, context);
     }
 }
@@ -289,7 +289,7 @@ fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.wi
         w.WM_PAINT => {
             var paint: w.PAINTSTRUCT = undefined;
             const context = w.BeginPaint(handle, &paint);
-            if (window.surface) |*surface| surface.owed = true else if (window.shown) |canvas| blit(context, canvas, canvas.whole());
+            if (window.surface) |*surface| surface.needs_present = true else if (window.shown) |canvas| blit(context, canvas, canvas.bounds());
             _ = w.EndPaint(handle, &paint);
         },
         w.WM_KEYDOWN => {

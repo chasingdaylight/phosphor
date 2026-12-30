@@ -31,7 +31,7 @@ pixels: []u32,
 width: u32,
 height: u32,
 /// The parts drawn last; null if all was drawn.
-parts: ?[]const Box = null,
+updated_boxes: ?[]const Box = null,
 
 pub fn init(width: u32, height: u32) Error!Canvas {
     const context = w.CreateCompatibleDC(null);
@@ -69,8 +69,8 @@ pub fn deinit(canvas: *Canvas) void {
 pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
     font_files.load();
     const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(if (bold) w.FW_BOLD else w.FW_NORMAL)), 0, 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), font_files.mono) orelse return error.WindowSystem;
-    const before = w.SelectObject(canvas.context, handle);
-    defer _ = w.SelectObject(canvas.context, before);
+    const previous_font = w.SelectObject(canvas.context, handle);
+    defer _ = w.SelectObject(canvas.context, previous_font);
     var size: w.SIZE = std.mem.zeroes(w.SIZE);
     if (w.GetTextExtentPoint32A(canvas.context, "M", 1, &size) == 0) return error.WindowSystem;
     return .{ .handle = handle, .width = @max(size.cx, 1), .height = @max(size.cy, 1) };
@@ -87,11 +87,11 @@ pub fn row(canvas: *Canvas, y: u32) []u32 {
 
 pub fn fill(canvas: *Canvas, box: Box, color: Color) void {
     canvas.sync();
-    const seen = canvas.within(box);
-    for (seen.top..seen.bottom) |y| @memset(canvas.row(@intCast(y))[seen.left..seen.right], color);
+    const visible = canvas.clipToCanvas(box);
+    for (visible.top..visible.bottom) |y| @memset(canvas.row(@intCast(y))[visible.left..visible.right], color);
 }
 
-pub fn whole(canvas: *const Canvas) Box {
+pub fn bounds(canvas: *const Canvas) Box {
     return .{ .width = @intCast(canvas.width), .height = @intCast(canvas.height) };
 }
 
@@ -100,15 +100,15 @@ pub fn whole(canvas: *const Canvas) Box {
 pub fn put(canvas: *Canvas, box: Box, pixels: []const u8) void {
     canvas.sync();
     const from = std.mem.bytesAsSlice(u32, pixels);
-    const wide: usize = @intCast(box.width);
-    for (0..@intCast(box.height)) |y| @memcpy(canvas.row(@intCast(@as(usize, @intCast(box.y)) + y))[@intCast(box.x)..][0..wide], from[y * wide ..][0..wide]);
+    const row_width: usize = @intCast(box.width);
+    for (0..@intCast(box.height)) |y| @memcpy(canvas.row(@intCast(@as(usize, @intCast(box.y)) + y))[@intCast(box.x)..][0..row_width], from[y * row_width ..][0..row_width]);
 }
 
 /// In pixels; `right` and `bottom` are exclusive.
-pub const Part = struct { left: u32, top: u32, right: u32, bottom: u32 };
+pub const PixelRect = struct { left: u32, top: u32, right: u32, bottom: u32 };
 
 /// The part of a box on the canvas; zero width or height if none is.
-pub fn within(canvas: *const Canvas, box: Box) Part {
+pub fn clipToCanvas(canvas: *const Canvas, box: Box) PixelRect {
     const width: i32 = @intCast(canvas.width);
     const height: i32 = @intCast(canvas.height);
     const left = std.math.clamp(box.x, 0, width);
@@ -129,26 +129,26 @@ pub fn outline(canvas: *Canvas, box: Box, color: Color) void {
 }
 
 /// Draws one line of text, cut off at `clip`.
-pub fn text(canvas: *Canvas, face: Font, x: i32, y: i32, clip: Box, color: Color, words: []const u8) void {
-    if (words.len == 0) return;
-    const before = w.SelectObject(canvas.context, face.handle);
-    defer _ = w.SelectObject(canvas.context, before);
+pub fn text(canvas: *Canvas, font: Font, x: i32, y: i32, clip: Box, color: Color, string: []const u8) void {
+    if (string.len == 0) return;
+    const previous_font = w.SelectObject(canvas.context, font.handle);
+    defer _ = w.SelectObject(canvas.context, previous_font);
     _ = w.SetTextColor(canvas.context, extra.colorOf(color));
     const rect: w.RECT = .{ .left = clip.x, .top = clip.y, .right = clip.right(), .bottom = clip.bottom() };
-    const shown = words[0..@min(words.len, 4096)];
+    const limited = string[0..@min(string.len, 4096)];
     var from: usize = 0;
     // The lines of a tree are drawn, not written.
-    for (shown, 0..) |char, i| {
+    for (limited, 0..) |char, i| {
         if (!tree_lines.has(char)) continue;
-        canvas.write(x, y, &rect, face, shown[from..i], from);
+        canvas.write(x, y, &rect, font, limited[from..i], from);
         from = i + 1;
-        const cell: Box = .{ .x = x + @as(i32, @intCast(i)) * face.width, .y = y, .width = face.width, .height = face.height };
-        for (tree_lines.bars(char, cell)) |bar| canvas.fill(bar.within(clip), color);
+        const cell: Box = .{ .x = x + @as(i32, @intCast(i)) * font.width, .y = y, .width = font.width, .height = font.height };
+        for (tree_lines.bars(char, cell)) |bar| canvas.fill(bar.intersect(clip), color);
     }
-    canvas.write(x, y, &rect, face, shown[from..], from);
+    canvas.write(x, y, &rect, font, limited[from..], from);
 }
 
-fn write(canvas: *Canvas, x: i32, y: i32, rect: *const w.RECT, face: Font, words: []const u8, column: usize) void {
-    if (words.len == 0) return;
-    _ = w.ExtTextOutA(canvas.context, x + @as(i32, @intCast(column)) * face.width, y, w.ETO_CLIPPED, rect, @ptrCast(words.ptr), @intCast(words.len), null);
+fn write(canvas: *Canvas, x: i32, y: i32, rect: *const w.RECT, font: Font, string: []const u8, column: usize) void {
+    if (string.len == 0) return;
+    _ = w.ExtTextOutA(canvas.context, x + @as(i32, @intCast(column)) * font.width, y, w.ETO_CLIPPED, rect, @ptrCast(string.ptr), @intCast(string.len), null);
 }

@@ -2,7 +2,7 @@
 //! wheel under the dome and from Alt+Left and Alt+Right. A button that is
 //! held repeats.
 const App = @import("App.zig");
-const usual = @import("../constants/history.zig");
+const history_constants = @import("../constants/history.zig");
 
 const Stepping = @This();
 
@@ -13,28 +13,28 @@ pub const Step = struct {
 };
 
 /// The step of the button held down, and the seconds until it repeats.
-held: ?Step = null,
-wait: f64 = 0,
+repeat_step: ?Step = null,
+repeat_timer: f64 = 0,
 /// Shift is down: the buttons step by a second.
 shift: bool = false,
 /// Alt is down: the mouse wheel steps by a picture.
 alt: bool = false,
 /// The operator was told that a step leaves a wait for a time code, and
 /// where the steps back end.
-told_wait: bool = false,
-told_start: bool = false,
+wait_notice_shown: bool = false,
+start_notice_shown: bool = false,
 
 /// Does nothing unless the show stands paused.
-pub fn step(stepping: *Stepping, app: *App, wish: Step) error{OutOfMemory}!void {
-    const seconds: f64 = if (wish.long) usual.long_step else app.player.pictureSeconds();
-    switch (try app.past.step(seconds, wish.forward)) {
+pub fn step(stepping: *Stepping, app: *App, requested: Step) error{OutOfMemory}!void {
+    const seconds: f64 = if (requested.long) history_constants.long_step else app.player.pictureSeconds();
+    switch (try app.past.step(seconds, requested.forward)) {
         .not_paused => return,
-        .at_start => if (!stepping.told_start) {
-            stepping.told_start = true;
+        .at_start => if (!stepping.start_notice_shown) {
+            stepping.start_notice_shown = true;
             try app.console.appendOutput(.answer, "This is as far back as the steps go: to the last reset, or to the start of the program.");
         },
-        .moved => if (wish.forward and !stepping.told_wait and app.past.waitsForCode()) {
-            stepping.told_wait = true;
+        .moved => if (requested.forward and !stepping.wait_notice_shown and app.past.waitsForCode()) {
+            stepping.wait_notice_shown = true;
             try app.console.appendOutput(.answer, "A step forward does not end the wait for a time code.");
         },
     }
@@ -52,20 +52,20 @@ pub fn jog(stepping: *Stepping, app: *App, turns: f64) error{OutOfMemory}!void {
 
 /// A step button went down.
 pub fn press(stepping: *Stepping, app: *App, forward: bool) error{OutOfMemory}!void {
-    stepping.held = .{ .forward = forward, .long = stepping.shift };
-    stepping.wait = usual.repeat_delay;
-    try stepping.step(app, stepping.held.?);
+    stepping.repeat_step = .{ .forward = forward, .long = stepping.shift };
+    stepping.repeat_timer = history_constants.repeat_delay;
+    try stepping.step(app, stepping.repeat_step.?);
 }
 
 pub fn release(stepping: *Stepping) void {
-    stepping.held = null;
+    stepping.repeat_step = null;
 }
 
 /// `seconds` have passed: repeats the step of a button that is still down.
-pub fn pass(stepping: *Stepping, app: *App, seconds: f64) error{OutOfMemory}!void {
-    const held = stepping.held orelse return;
-    stepping.wait -= seconds;
-    if (stepping.wait > 0) return;
-    stepping.wait = usual.repeat_period;
+pub fn advance(stepping: *Stepping, app: *App, seconds: f64) error{OutOfMemory}!void {
+    const held = stepping.repeat_step orelse return;
+    stepping.repeat_timer -= seconds;
+    if (stepping.repeat_timer > 0) return;
+    stepping.repeat_timer = history_constants.repeat_period;
     try stepping.step(app, held);
 }

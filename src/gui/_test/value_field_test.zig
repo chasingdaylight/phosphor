@@ -19,5 +19,5 @@ test "value field: typing, selecting and taking away" {
     try testing.expectEqualStrings("0", field.text());
     var long: [200]u8 = @splat('9');
     field.insert(&long);
-    try testing.expectEqual(ValueField.most, field.text().len);
+    try testing.expectEqual(ValueField.max_length, field.text().len);
 }

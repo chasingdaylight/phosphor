@@ -16,7 +16,7 @@ const png = @import("../render/png.zig");
 
 pub const Error = App.Error || Gpu.Error;
 
-/// Draws the window as it is now. `back` takes the pictures of the
+/// Draws the window as it is now. `readback` takes the pictures of the
 /// renderer on their way. Null before the first `resize` of the window.
 pub fn draw(app: *App, renderer: ?*Renderer, back: *Buffer) Error!?*Canvas {
     app.touched = true;
@@ -56,7 +56,7 @@ pub fn drawOver(gpu: *Gpu, canvas: *Canvas, overlay: Overlay) Gpu.Error!void {
     texture.copyTo(gpu, &back);
     try gpu.submit(&.{}, &.{});
     try gpu.wait();
-    canvas.put(canvas.whole(), back.bytes[0..bytes.len]);
+    canvas.put(canvas.bounds(), back.bytes[0..bytes.len]);
 }
 
 pub const SaveError = std.Io.File.OpenError || std.Io.Writer.Error || error{OutOfMemory};

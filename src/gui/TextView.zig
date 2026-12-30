@@ -208,13 +208,13 @@ fn placeAt(view: *const TextView, source: anytype, x: i32, y: i32) ?Place {
 /// The mouse button went down: takes the bar or begins a selection. False if
 /// the point is on neither.
 pub fn press(view: *TextView, source: anytype, x: i32, y: i32) bool {
-    if (view.bar.holds(x, y) and view.thumb(source) != null) {
+    if (view.bar.contains(x, y) and view.thumb(source) != null) {
         view.drag_target = .bar;
         view.dragBar(source, y);
         return true;
     }
     view.clear();
-    if (!view.box.holds(x, y)) return false;
+    if (!view.box.contains(x, y)) return false;
     view.from = view.placeAt(source, x, y) orelse return false;
     view.to = view.from;
     view.drag_target = .text;

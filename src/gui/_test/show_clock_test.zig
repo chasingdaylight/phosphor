@@ -6,8 +6,8 @@ const testing = std.testing;
 
 test "clock: local time of the show date" {
     var buffer: show_clock.Buffer = undefined;
-    try testing.expectEqualStrings("December 31, 1999 18:00:00 UTC-6", show_clock.at(&buffer, physical.year_2000, -6 * 3600));
-    try testing.expectEqualStrings("January 1, 2000 05:30:00 UTC+5:30", show_clock.at(&buffer, physical.year_2000, 5.5 * 3600));
+    try testing.expectEqualStrings("December 31, 1999 18:00:00 UTC-6", show_clock.formatWithOffset(&buffer, physical.year_2000, -6 * 3600));
+    try testing.expectEqualStrings("January 1, 2000 05:30:00 UTC+5:30", show_clock.formatWithOffset(&buffer, physical.year_2000, 5.5 * 3600));
     try testing.expectEqualStrings("JD 1.000000e300", show_clock.text(&buffer, 1e300, .computer));
     try testing.expect(show_clock.text(&buffer, 0, .computer).len > 0);
 }

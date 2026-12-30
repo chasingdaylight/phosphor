@@ -10,32 +10,32 @@ test "catch up: a long gap is made up in parts, a short one at once" {
     try bench.init(1600, 900);
     defer bench.deinit();
     const app = &bench.app;
-    try CatchUp.pass(app, 0.5);
-    try testing.expect(!app.catch_up.runs());
+    try CatchUp.advance(app, 0.5);
+    try testing.expect(!app.catch_up.isRunning());
     try testing.expectApproxEqAbs(0.5, app.player.time, 1e-9);
     // Four hours.
-    try CatchUp.pass(app, 14400);
-    try testing.expect(app.catch_up.runs());
-    try testing.expect(app.catch_up.share() < 1);
-    try testing.expectApproxEqAbs(14400, app.catch_up.done + app.catch_up.left, 1e-6);
+    try CatchUp.advance(app, 14400);
+    try testing.expect(app.catch_up.isRunning());
+    try testing.expect(app.catch_up.progress() < 1);
+    try testing.expectApproxEqAbs(14400, app.catch_up.caught_up + app.catch_up.remaining, 1e-6);
     // The blinking cursor keeps to the clock.
     try testing.expectApproxEqAbs(14400.5, app.idle, 1e-6);
     // A pause stops it, and it goes on afterward.
     app.player.pauseFor(null);
-    const left = app.catch_up.left;
-    try CatchUp.pass(app, 1);
-    try testing.expectEqual(left, app.catch_up.left);
+    const left = app.catch_up.remaining;
+    try CatchUp.advance(app, 1);
+    try testing.expectEqual(left, app.catch_up.remaining);
     app.player.resumeShow();
-    app.catch_up.left = 0.1;
-    try CatchUp.pass(app, 0.01);
-    try testing.expect(!app.catch_up.runs());
-    try testing.expectEqual(1, app.catch_up.share());
+    app.catch_up.remaining = 0.1;
+    try CatchUp.advance(app, 0.01);
+    try testing.expect(!app.catch_up.isRunning());
+    try testing.expectEqual(1, app.catch_up.progress());
 }
 
 test "catch up: what the status bar says" {
     var buffer: [96]u8 = undefined;
     var out: std.Io.Writer = .fixed(&buffer);
-    const half: CatchUp = .{ .done = 3725, .left = 3725 };
+    const half: CatchUp = .{ .caught_up = 3725, .remaining = 3725 };
     try half.write(&out);
     try testing.expectEqualStrings("Fast forward to the present: 1:02:05 of 2:04:10, 50 %", out.buffered());
 }
@@ -47,7 +47,7 @@ test "catch up: the status bar fills, and is as before afterward" {
     const app = &bench.app;
     const bar = &app.screen.?.status;
     const at = bar.box.y + 1;
-    app.catch_up = .{ .done = 30, .left = 90 };
+    app.catch_up = .{ .caught_up = 30, .remaining = 90 };
     _ = try app.draw();
     try testing.expectEqual(400, bar.line.filled);
     const canvas = &app.screen.?.canvas;

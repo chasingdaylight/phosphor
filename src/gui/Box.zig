@@ -14,7 +14,7 @@ pub fn bottom(box: Box) i32 {
     return box.y + box.height;
 }
 
-pub fn holds(box: Box, x: i32, y: i32) bool {
+pub fn contains(box: Box, x: i32, y: i32) bool {
     return x >= box.x and x < box.right() and y >= box.y and y < box.bottom();
 }
 
@@ -31,12 +31,12 @@ pub fn edgeBar(box: Box, top: i32, gap: i32) Box {
 }
 
 /// The part inside another box; empty if they are apart.
-pub fn within(box: Box, other: Box) Box {
+pub fn intersect(box: Box, other: Box) Box {
     const x = @max(box.x, other.x);
     const y = @max(box.y, other.y);
     return .{ .x = x, .y = y, .width = @max(0, @min(box.right(), other.right()) - x), .height = @max(0, @min(box.bottom(), other.bottom()) - y) };
 }
 
-pub fn inset(box: Box, by: i32) Box {
-    return .{ .x = box.x + by, .y = box.y + by, .width = @max(box.width - 2 * by, 0), .height = @max(box.height - 2 * by, 0) };
+pub fn inset(box: Box, amount: i32) Box {
+    return .{ .x = box.x + amount, .y = box.y + amount, .width = @max(box.width - 2 * amount, 0), .height = @max(box.height - 2 * amount, 0) };
 }

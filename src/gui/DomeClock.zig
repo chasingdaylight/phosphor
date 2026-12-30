@@ -7,7 +7,7 @@ const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const Player = @import("../show/Player.zig");
 const Stage = @import("../show/Stage.zig");
-const share = @import("../constants/layout.zig");
+const layout_constants = @import("../constants/layout.zig");
 const show_clock = @import("show_clock.zig");
 const theme = @import("theme.zig");
 const Settings = @import("../theater/Settings.zig");
@@ -24,13 +24,13 @@ font: Canvas.Font,
 gap: i32,
 /// Of the time code that the show follows.
 rate: Rate = .render,
-drops: bool = true,
+drop_frame: bool = true,
 /// As last drawn.
 buffer: show_clock.Buffer = undefined,
 length: usize = 0,
 
 pub fn init(kind: Kind, dome: Box, font: Canvas.Font, gap: i32) DomeClock {
-    const width = @min(share.clock_columns * font.width + gap, dome.width);
+    const width = @min(layout_constants.clock_columns * font.width + gap, dome.width);
     const height = @min(switch (kind) {
         .sync => 2 * (font.height + gap),
         .render => 3 * font.height + gap,
@@ -41,9 +41,9 @@ pub fn init(kind: Kind, dome: Box, font: Canvas.Font, gap: i32) DomeClock {
     return .{ .kind = kind, .box = .{ .x = left, .y = top, .width = width, .height = height }, .font = font, .gap = gap };
 }
 
-pub fn expect(clock: *DomeClock, settings: *const Settings) void {
+pub fn setSyncRate(clock: *DomeClock, settings: *const Settings) void {
     clock.rate = settings.sync_fps;
-    clock.drops = settings.sync_dropframe;
+    clock.drop_frame = settings.sync_dropframe;
 }
 
 pub fn text(clock: *const DomeClock) []const u8 {
@@ -53,8 +53,8 @@ pub fn text(clock: *const DomeClock) []const u8 {
 /// Draws it, if it is not as last drawn.
 pub fn refresh(clock: *DomeClock, canvas: *Canvas, player: *const Player) bool {
     var buffer: show_clock.Buffer = undefined;
-    const now = clock.textOf(&buffer, player);
-    if (std.mem.eql(u8, now, clock.text())) return false;
+    const new_text = clock.textOf(&buffer, player);
+    if (std.mem.eql(u8, new_text, clock.text())) return false;
     clock.draw(canvas, player);
     return true;
 }
@@ -116,12 +116,12 @@ fn writeCode(clock: *const DomeClock, out: *std.Io.Writer, player: *const Player
     const pictures: Rate = .ofPictures(updates);
     const rate = if (sync and clock.rate != .render) clock.rate else pictures;
     try out.writeAll(if (sync) "Sync SMPTE " else "Render SMPTE ");
-    try rate.writeTitle(out, clock.drops, updates);
+    try rate.writeTitle(out, clock.drop_frame, updates);
     try out.writeByte('\n');
     if (sync and followed == null) return out.writeAll("--:--:--:--");
-    if (rate == .render) return rate.write(out, followed orelse now, clock.drops, updates);
+    if (rate == .render) return rate.write(out, followed orelse now, clock.drop_frame, updates);
     // The followed code runs at the speed of its own rate.
     const followed_rate = if (clock.rate == .render) pictures else clock.rate;
-    const real = if (followed) |it| it / followed_rate.speed(clock.drops) else now;
-    try rate.write(out, real * rate.speed(clock.drops), clock.drops, updates);
+    const real = if (followed) |it| it / followed_rate.speed(clock.drop_frame) else now;
+    try rate.write(out, real * rate.speed(clock.drop_frame), clock.drop_frame, updates);
 }

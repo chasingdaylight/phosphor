@@ -37,13 +37,13 @@ pub fn init(dials: *const Dials, stage: *const Stage, index: usize) DialChoice {
     var choice: DialChoice = .{ .index = index, .object = dial.object };
     var at: usize = 0;
     while (choice.item(stage, at)) |found| : (at += 1) {
-        if (found == .variable and found.variable == dial.variable) choice.list.picked = at;
+        if (found == .variable and found.variable == dial.variable) choice.list.highlighted = at;
     }
     return choice;
 }
 
-fn item(choice: *const DialChoice, stage: *const Stage, wanted: usize) ?Item {
-    if (wanted == 0) return if (choice.page == .variables) .of else .observer;
+fn item(choice: *const DialChoice, stage: *const Stage, position: usize) ?Item {
+    if (position == 0) return if (choice.page == .variables) .of else .observer;
     var at: usize = 0;
     switch (choice.page) {
         .variables => for (std.enums.values(Dials.Variable)) |variable| {
@@ -51,12 +51,12 @@ fn item(choice: *const DialChoice, stage: *const Stage, wanted: usize) ?Item {
             // listed.
             if (!Dials.fits(variable, choice.object == null) and !Dials.fits(variable, true)) continue;
             at += 1;
-            if (at == wanted) return .{ .variable = variable };
+            if (at == position) return .{ .variable = variable };
         },
         .objects => for (stage.bodies.items[1..]) |body| {
             if (body.name.len == 0 or body.fixed != null) continue;
             at += 1;
-            if (at == wanted) return .{ .object = .{ .name = body.name, .scope = body.owner orelse 0 } };
+            if (at == position) return .{ .object = .{ .name = body.name, .scope = body.owner orelse 0 } };
         },
     }
     return null;
@@ -69,34 +69,34 @@ fn count(choice: *const DialChoice, stage: *const Stage) usize {
 }
 
 /// Takes the picked entry. True if the list can close.
-fn take(choice: *DialChoice, past: *ShowHistory) error{OutOfMemory}!bool {
-    switch (choice.item(&past.player.stage, choice.list.picked) orelse return true) {
+fn chooseHighlighted(choice: *DialChoice, show_history: *ShowHistory) error{OutOfMemory}!bool {
+    switch (choice.item(&show_history.player.stage, choice.list.highlighted) orelse return true) {
         .of => {
             choice.page = .objects;
             choice.list.first = 0;
-            choice.list.picked = 0;
+            choice.list.highlighted = 0;
         },
         .variable => |variable| {
-            _ = try past.submit(.{ .choose = .{ .index = choice.index, .variable = variable, .object = choice.object } });
+            _ = try show_history.submit(.{ .choose = .{ .index = choice.index, .variable = variable, .object = choice.object } });
             return true;
         },
-        .observer => try choice.turnTo(past, null),
-        .object => |object| try choice.turnTo(past, object),
+        .observer => try choice.selectObject(show_history, null),
+        .object => |object| try choice.selectObject(show_history, object),
     }
     return false;
 }
 
 /// The dial keeps its variable if the object has it.
-fn turnTo(choice: *DialChoice, past: *ShowHistory, object: ?Dials.Object) error{OutOfMemory}!void {
-    const variable = past.player.devices.dials.dials[choice.index].variable;
-    const kept = Dials.fits(variable, object == null) or Dials.fits(variable, true);
+fn selectObject(choice: *DialChoice, show_history: *ShowHistory, object: ?Dials.Object) error{OutOfMemory}!void {
+    const variable = show_history.player.devices.dials.dials[choice.index].variable;
+    const keeps_variable = Dials.fits(variable, object == null) or Dials.fits(variable, true);
     choice.* = .{ .index = choice.index, .object = object };
-    _ = try past.submit(.{ .choose = .{ .index = choice.index, .variable = if (kept) variable else .none, .object = object } });
+    _ = try show_history.submit(.{ .choose = .{ .index = choice.index, .variable = if (keeps_variable) variable else .none, .object = object } });
 }
 
 /// True if the list can close.
-pub fn click(choice: *DialChoice, past: *ShowHistory, x: i32, y: i32) error{OutOfMemory}!bool {
-    return if (choice.hover(&past.player.stage, x, y)) choice.take(past) else false;
+pub fn click(choice: *DialChoice, show_history: *ShowHistory, x: i32, y: i32) error{OutOfMemory}!bool {
+    return if (choice.hover(&show_history.player.stage, x, y)) choice.chooseHighlighted(show_history) else false;
 }
 
 /// False if there is no entry at the point.
@@ -109,23 +109,23 @@ pub fn scroll(choice: *DialChoice, stage: *const Stage, lines: i32) void {
 }
 
 /// True if the list can close.
-pub fn press(choice: *DialChoice, past: *ShowHistory, key: Key) error{OutOfMemory}!bool {
-    return switch (choice.list.press(choice.count(&past.player.stage), key)) {
+pub fn press(choice: *DialChoice, show_history: *ShowHistory, key: Key) error{OutOfMemory}!bool {
+    return switch (choice.list.press(choice.count(&show_history.player.stage), key)) {
         .stays => false,
         .closes => true,
-        .takes => choice.take(past),
+        .takes => choice.chooseHighlighted(show_history),
     };
 }
 
 /// Below or above `menu`, whichever has more room, within `limits`.
 pub fn draw(choice: *DialChoice, canvas: *Canvas, stage: *const Stage, font: Canvas.Font, menu: Box, limits: Box) void {
     choice.list.open(canvas, choice.count(stage), font, menu, limits, columns * font.width);
-    for (0..choice.list.room) |index| {
+    for (0..choice.list.visible_rows) |index| {
         const row = choice.list.row(canvas, font, index);
         const line = row.line;
         const color = row.color();
         const left = row.left;
-        switch (choice.item(stage, row.at) orelse break) {
+        switch (choice.item(stage, row.entry) orelse break) {
             .of => {
                 var buffer: [columns]u8 = undefined;
                 const name = if (choice.object) |it| it.name else "observer";

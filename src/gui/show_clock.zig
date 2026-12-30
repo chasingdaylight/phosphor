@@ -14,32 +14,32 @@ const calendar_days = 1e9;
 pub fn text(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
     if (!(@abs(jd - physical.j2000) < calendar_days)) return std.mem.print(buffer, "JD {e:.6}", .{jd}) catch "";
     const offset = zone.offsetAt((jd - physical.unix_epoch) * physical.seconds_per_day);
-    return at(buffer, jd, offset);
+    return formatWithOffset(buffer, jd, offset);
 }
 
 /// The same, and the Julian date on a line of its own below.
 pub fn withJulian(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
-    const words = text(buffer, jd, zone);
-    if (std.mem.startsWith(u8, words, "JD ")) return words;
-    const more = std.mem.print(buffer[words.len..], "\nJD {d:.5}", .{jd}) catch return words;
-    return buffer[0 .. words.len + more.len];
+    const date_text = text(buffer, jd, zone);
+    if (std.mem.startsWith(u8, date_text, "JD ")) return date_text;
+    const julian_text = std.mem.print(buffer[date_text.len..], "\nJD {d:.5}", .{jd}) catch return date_text;
+    return buffer[0 .. date_text.len + julian_text.len];
 }
 
 /// The time above the date, so that both fit beside the dome, and then the
 /// Julian date if `withJulian` wrote one.
-pub fn lines(all: []const u8) [3][]const u8 {
-    const words, const julian = std.mem.cutScalar(u8, all, '\n') orelse .{ all, "" };
-    const two = timeAndDate(words);
-    return .{ two[0], two[1], julian };
+pub fn lines(clock_text: []const u8) [3][]const u8 {
+    const date_text, const julian = std.mem.cutScalar(u8, clock_text, '\n') orelse .{ clock_text, "" };
+    const time_date = timeAndDate(date_text);
+    return .{ time_date[0], time_date[1], julian };
 }
 
-fn timeAndDate(words: []const u8) [2][]const u8 {
-    const zone = std.mem.findLast(u8, words, " UTC") orelse return .{ "", words };
-    const day = std.mem.findScalarLast(u8, words[0..zone], ' ') orelse return .{ "", words };
-    return .{ words[day + 1 ..], words[0..day] };
+fn timeAndDate(date_text: []const u8) [2][]const u8 {
+    const zone = std.mem.findLast(u8, date_text, " UTC") orelse return .{ "", date_text };
+    const day = std.mem.findScalarLast(u8, date_text[0..zone], ' ') orelse return .{ "", date_text };
+    return .{ date_text[day + 1 ..], date_text[0..day] };
 }
 
-pub fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
+pub fn formatWithOffset(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
     var scratch: [64]u8 = undefined;
     var fixed: std.heap.FixedBufferAllocator = .init(&scratch);
     const date = calendar.text(fixed.allocator(), jd + offset / physical.seconds_per_day) catch return "";

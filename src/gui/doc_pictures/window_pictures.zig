@@ -23,7 +23,7 @@ pub fn window(session: *Session) Error!Sheet {
     const canvas = try session.window();
     try session.eraseTyped(typed_text.len);
     const screen = &session.app.screen.?;
-    var sheet: Sheet = try .cut(canvas, canvas.whole(), .{});
+    var sheet: Sheet = try .cut(canvas, canvas.bounds(), .{});
     const below = 3 * screen.font.height;
     sheet.labelAt("Dome master", belowTop(screen.dome, below));
     sheet.labelAt("Theater view", belowTop(screen.theater, below));
@@ -108,9 +108,9 @@ pub fn stepping(session: *Session) Error!Sheet {
     // The title row of the messages, as high as the wheel needs.
     const part: Box = .{ .x = messages.x, .y = messages.y, .width = messages.width, .height = steps.wheel.bottom() - messages.y + steps.gap };
     var sheet: Sheet = try .cut(canvas, part, .{ .bottom = row });
-    const back = steps.cell(false);
+    const back = steps.buttonBox(false);
     sheet.labelOnSide("Back", .bottom, Sheet.outsideEdge(back, .bottom), -back.width);
-    sheet.labelOnSide("Forward", .bottom, Sheet.outsideEdge(steps.cell(true), .bottom), 0);
+    sheet.labelOnSide("Forward", .bottom, Sheet.outsideEdge(steps.buttonBox(true), .bottom), 0);
     sheet.labelOnSide("Jog wheel", .bottom, Sheet.middle(steps.wheel), 2 * steps.wheel.width);
     return sheet;
 }
@@ -124,12 +124,12 @@ pub fn buttonBox(session: *Session) Error!Sheet {
     var sheet: Sheet = try .cut(canvas, pane.box, .{ .left = first.width, .top = row, .right = first.width, .bottom = row });
     const buttons_center_x = @divTrunc(first.x + pane.cellAt(3, 0).right(), 2);
     sheet.labelOnSide("Buttons of the show", .top, .{ .x = buttons_center_x, .y = first.y }, -first.width);
-    const side_cell = pane.besideCell(0, 0);
-    sheet.labelOnSide("Projector, show, and lights", .top, .{ .x = @divTrunc(side_cell.x + pane.besideCell(1, 0).right(), 2), .y = side_cell.y }, first.width);
-    sheet.labelOnSide("Previous level", .bottom, Sheet.outsideEdge(pane.turnCell(0, 0), .bottom), 0);
+    const side_cell = pane.sideCell(0, 0);
+    sheet.labelOnSide("Projector, show, and lights", .top, .{ .x = @divTrunc(side_cell.x + pane.sideCell(1, 0).right(), 2), .y = side_cell.y }, first.width);
+    sheet.labelOnSide("Previous level", .bottom, Sheet.outsideEdge(pane.levelCell(0, 0), .bottom), 0);
     // The 16th button and the arrow do the same.
     const last = pane.cellOf(ButtonBox.count);
-    sheet.labelOnSideAll("Next level", .bottom, &.{ Sheet.outsideEdge(pane.turnCell(3, 3), .bottom), Sheet.edge(last, .right) }, 2 * first.width);
+    sheet.labelOnSideAll("Next level", .bottom, &.{ Sheet.outsideEdge(pane.levelCell(3, 3), .bottom), Sheet.edge(last, .right) }, 2 * first.width);
     return sheet;
 }
 
@@ -178,7 +178,7 @@ pub fn commandWindow(session: *Session) Error!Sheet {
 pub fn inspector(session: *Session) Error!Sheet {
     {
         const pane = &session.app.screen.?.inspector;
-        pane.list = .{ .picked = @backingInt(pane.kind) };
+        pane.list = .{ .highlighted = @backingInt(pane.kind) };
     }
     const open_canvas = try session.window();
     const pane = &session.app.screen.?.inspector;

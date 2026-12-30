@@ -43,7 +43,7 @@ label_count: usize = 0,
 pub fn cut(source: *Canvas, part: Box, margins: Margins) Canvas.Error!Sheet {
     var canvas: Canvas = try .init(@intCast(part.width + margins.left + margins.right), @intCast(part.height + margins.top + margins.bottom));
     errdefer canvas.deinit();
-    canvas.fill(canvas.whole(), theme.background);
+    canvas.fill(canvas.bounds(), theme.background);
     const font: LabelFont = try .init();
     var sheet: Sheet = .{ .canvas = canvas, .part = part, .margins = margins, .font = font };
     sheet.paste(source, part, .{ .x = margins.left, .y = margins.top });

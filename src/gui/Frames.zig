@@ -88,7 +88,7 @@ fn step(frames: *Frames) !bool {
     if (seconds > 0) app.rate += (1 / seconds - app.rate) * timing.rate_share;
     if (app.walking) Steering.walk(&app.theater, &window.held, seconds);
     var stall: Stall = .begin(frames.io, now);
-    try CatchUp.pass(app, seconds);
+    try CatchUp.advance(app, seconds);
     stall.done(.show);
     const size = window.size() orelse {
         if (frames.link) |link| try link.update(app, now);

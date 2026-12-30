@@ -81,5 +81,5 @@ pub fn eraseTyped(session: *Session, count: usize) error{OutOfMemory}!void {
 pub fn captured(session: *Session, handle: ?w.HWND, steady: capture.Steady) Error!Sheet {
     var canvas = try capture.client(session.gpa, handle, steady);
     defer canvas.deinit();
-    return .cut(&canvas, canvas.whole(), .{});
+    return .cut(&canvas, canvas.bounds(), .{});
 }

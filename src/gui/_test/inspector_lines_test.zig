@@ -76,12 +76,12 @@ test "inspector: what is kept to step back, which a reset clears" {
     try testing.expectEqualStrings("No history is kept here", lines.get(0));
     const show_history: *History = try .create(testing.allocator, &bench.player);
     defer show_history.destroy();
-    lines.fill(.history, &bench.player, .{ .past = show_history });
+    lines.fill(.history, &bench.player, .{ .show_history = show_history });
     try testing.expectEqualStrings("Nothing is kept yet", lines.get(0));
 
     for (0..50) |_| try show_history.advance(bench.player.time + 0.1);
     _ = try show_history.submit(.{ .system = .pause });
-    lines.fill(.history, &bench.player, .{ .past = show_history });
+    lines.fill(.history, &bench.player, .{ .show_history = show_history });
     try testing.expectEqualStrings("Begins at 0.0 s, show time 0.0 s: program start", lines.get(0));
     try testing.expect(std.mem.startsWith(u8, lines.get(1), "Snapshots: 3, 0.0 of 256 MiB"));
     try testing.expect(std.mem.startsWith(u8, lines.get(3), "Journal: 50 pictures, 1 inputs, "));
@@ -92,11 +92,11 @@ test "inspector: what is kept to step back, which a reset clears" {
     try testing.expect(std.mem.startsWith(u8, lines.get(8), "  0.0 s, show time 0.0 s, "));
 
     for (0..3) |_| _ = try show_history.step(0.1, false);
-    lines.fill(.history, &bench.player, .{ .past = show_history });
+    lines.fill(.history, &bench.player, .{ .show_history = show_history });
     try testing.expectEqualStrings("3 pictures back, 0.30 s", lines.get(5));
 
     _ = try show_history.submit(.{ .command = "reset" });
-    lines.fill(.history, &bench.player, .{ .past = show_history });
+    lines.fill(.history, &bench.player, .{ .show_history = show_history });
     try testing.expectEqualStrings("Begins at 4.7 s, show time 4.7 s: reset", lines.get(0));
     try testing.expect(std.mem.startsWith(u8, lines.get(1), "Snapshots: 1, "));
     try testing.expect(std.mem.startsWith(u8, lines.get(3), "Journal: 0 pictures, 0 inputs, "));

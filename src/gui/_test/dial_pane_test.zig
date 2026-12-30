@@ -25,7 +25,7 @@ test "dials: dragged sideways, wheeled, and turned off" {
     const middle_x = box.x + @divTrunc(box.width, 2);
     const middle_y = box.y + @divTrunc(box.height, 2);
     // To the right, past the dial: a quarter, clockwise.
-    const quarter: i32 = @intFromFloat(dials_constants.drag_columns * @as(f64, @floatFromInt(app.screen.?.dials.face.width)) / 4);
+    const quarter: i32 = @intFromFloat(dials_constants.drag_columns * @as(f64, @floatFromInt(app.screen.?.dials.small_font.width)) / 4);
     try app.handle(.{ .down = .{ .x = middle_x, .y = box.y + 2 } });
     try app.handle(.{ .move = .{ .x = middle_x + quarter, .y = box.y - 40 } });
     try testing.expectApproxEqAbs(before + dials_constants.diurnal / 4.0, read(&bench, 0), dials_constants.diurnal * 0.02);
@@ -108,7 +108,7 @@ test "dials: the menus choose an object and a variable" {
     try testing.expectEqual(.variables, pane.choice.?.page);
     _ = try app.draw();
     const list = pane.choice.?.list.box;
-    try app.handle(.{ .down = .{ .x = list.x + 5, .y = list.y + pane.face.height + 2 } });
+    try app.handle(.{ .down = .{ .x = list.x + 5, .y = list.y + pane.small_font.height + 2 } });
     try testing.expect(pane.choice == null);
     try testing.expectEqualStrings("ship", dials.dials[1].object.?.name);
     // A click elsewhere closes it.
@@ -130,11 +130,11 @@ test "dials: what changes with each picture is drawn apart" {
     try testing.expectEqual(null, try app.draw());
     _ = try bench.player.devices.dials.set(stage, 0, 12);
     const canvas = (try app.draw()).?;
-    try testing.expectEqual(1, canvas.parts.?.len);
-    try testing.expectEqual(app.screen.?.dials.box, canvas.parts.?[0]);
+    try testing.expectEqual(1, canvas.updated_boxes.?.len);
+    try testing.expectEqual(app.screen.?.dials.box, canvas.updated_boxes.?[0]);
     // The clock follows the date.
     _ = try bench.player.devices.dials.set(stage, 1, 2460000);
-    try testing.expectEqual(2, (try app.draw()).?.parts.?.len);
+    try testing.expectEqual(2, (try app.draw()).?.updated_boxes.?.len);
     var buffer: show_clock.Buffer = undefined;
     try testing.expectEqualStrings(show_clock.withJulian(&buffer, 2460000, .computer), app.screen.?.clocks.get(.sky).text());
 }
@@ -172,8 +172,8 @@ test "dials: turned from another thread" {
 
 /// Copies the new parts, as the window would show them.
 fn copyUpdatedBoxes(window_pixels: []u32, canvas: *const Canvas) void {
-    for (canvas.parts.?) |box| {
-        const part = canvas.within(box);
+    for (canvas.updated_boxes.?) |box| {
+        const part = canvas.clipToCanvas(box);
         for (part.top..part.bottom) |y| {
             const from, const to = .{ y * canvas.width + part.left, y * canvas.width + part.right };
             @memcpy(window_pixels[from..to], canvas.pixels[from..to]);
@@ -200,11 +200,11 @@ test "dials: the window gets the same picture from the parts" {
     _ = try dials.turn(&bench.player.stage, 0, 0.2, 1000);
     _ = try dials.set(&bench.player.stage, 1, 2460000);
     _ = try app.draw();
-    try testing.expectEqual(3, canvas.parts.?.len);
+    try testing.expectEqual(3, canvas.updated_boxes.?.len);
     copyUpdatedBoxes(window_pixels, canvas);
     app.touched = true;
     _ = try app.draw();
-    try testing.expectEqual(null, canvas.parts);
+    try testing.expectEqual(null, canvas.updated_boxes);
     try testing.expect(!std.mem.eql(u32, before, window_pixels));
     try testing.expect(std.mem.eql(u32, canvas.pixels, window_pixels));
 }

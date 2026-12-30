@@ -9,7 +9,7 @@ const Error = Session.Error;
 /// The dome master alone, as F11 shows it.
 fn dome(session: *Session) Error!Sheet {
     const canvas = try session.full(.dome, doc_pictures_constants.dome_size, doc_pictures_constants.dome_size);
-    var sheet: Sheet = try .cut(canvas, canvas.whole(), .{});
+    var sheet: Sheet = try .cut(canvas, canvas.bounds(), .{});
     errdefer sheet.deinit();
     try session.leaveFull();
     return sheet;
@@ -29,7 +29,7 @@ pub fn solarSystem(session: *Session) Error!Sheet {
 fn theater(session: *Session) Error!Sheet {
     const status_height = session.app.screen.?.status.box.height;
     const canvas = try session.full(.theater, doc_pictures_constants.theater_width, doc_pictures_constants.theater_height + @as(u32, @intCast(status_height)));
-    var sheet: Sheet = try .cut(canvas, session.app.theaterBox() orelse canvas.whole(), .{});
+    var sheet: Sheet = try .cut(canvas, session.app.theaterBox() orelse canvas.bounds(), .{});
     errdefer sheet.deinit();
     try session.leaveFull();
     return sheet;

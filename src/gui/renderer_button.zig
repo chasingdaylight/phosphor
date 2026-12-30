@@ -17,7 +17,7 @@ pub const State = enum {
     no_gpu,
 
     /// What to say in place of the picture; null if there is one.
-    pub fn absent(state: State) ?[]const u8 {
+    pub fn placeholderMessage(state: State) ?[]const u8 {
         return switch (state) {
             .draws, .forwards, .stuck, .no_gpu => null,
             .none, .begins => "The renderer begins ...",
@@ -26,8 +26,8 @@ pub const State = enum {
     }
 
     /// What to show while the show may be running fast.
-    pub fn during(state: State, catch_up: *const CatchUp) State {
-        return if (state == .draws and catch_up.runs()) .forwards else state;
+    pub fn withCatchUp(state: State, catch_up: *const CatchUp) State {
+        return if (state == .draws and catch_up.isRunning()) .forwards else state;
     }
 
     pub fn lit(state: State) bool {

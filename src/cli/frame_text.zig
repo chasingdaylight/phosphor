@@ -25,8 +25,8 @@ pub fn write(pixels: []u8, side: usize, left: f32, top: f32, height: f32, gray: 
     defer font.deinit();
     var canvas = Canvas.init(@intCast(font.width * @as(i32, @intCast(text.len))), @intCast(font.height)) catch return;
     defer canvas.deinit();
-    canvas.fill(canvas.whole(), 0);
-    canvas.text(font, 0, 0, canvas.whole(), 0xffffff, text);
+    canvas.fill(canvas.bounds(), 0);
+    canvas.text(font, 0, 0, canvas.bounds(), 0xffffff, text);
     canvas.sync();
     const x: usize = @intFromFloat(@max(left, 0));
     const y: usize = @intFromFloat(@max(top, 0));

@@ -56,16 +56,16 @@ pub fn draw(pane: *MessagePane, canvas: *Canvas, player: *const Player) void {
     writePlaying(&out, player) catch {};
     pane.setPlaying(out.buffered());
     canvas.text(font, inner.x, inner.y, inner, theme.faint, "Messages");
-    const head = inner.y + font.height + pane.gap;
-    const most: usize = @intCast(@max(1, @divTrunc(inner.bottom() - head, font.height)));
-    const lines: i32 = @intCast(pane.playing.count(pane.playingLine(), inner.width, most));
-    pane.playing.draw(canvas, .{ .x = inner.x, .y = head, .width = inner.width, .height = lines * font.height }, .{}, pane.playingLine());
+    const playing_top = inner.y + font.height + pane.gap;
+    const max_rows: usize = @intCast(@max(1, @divTrunc(inner.bottom() - playing_top, font.height)));
+    const lines: i32 = @intCast(pane.playing.count(pane.playingLine(), inner.width, max_rows));
+    pane.playing.draw(canvas, .{ .x = inner.x, .y = playing_top, .width = inner.width, .height = lines * font.height }, .{}, pane.playingLine());
 
     // From the top down, until the pane is full.
-    const top = head + lines * font.height + pane.gap;
+    const top = playing_top + lines * font.height + pane.gap;
     const source: Source = .{ .player = player };
-    const room: usize = @intCast(@max(0, @divTrunc(inner.bottom() - top, font.height)));
-    const rows: i32 = @intCast(pane.view.count(source, inner.width, room));
+    const visible_rows: usize = @intCast(@max(0, @divTrunc(inner.bottom() - top, font.height)));
+    const rows: i32 = @intCast(pane.view.count(source, inner.width, visible_rows));
     pane.view.draw(canvas, .{ .x = inner.x, .y = top, .width = inner.width, .height = rows * font.height }, pane.box.edgeBar(top, pane.gap), source);
 }
 

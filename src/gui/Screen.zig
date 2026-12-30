@@ -20,7 +20,7 @@ const Player = @import("../show/Player.zig");
 const Screen = @This();
 
 /// The clocks, the status bar, the dials, and the list that opens from them.
-pub const most_parts = 6;
+pub const max_updated_boxes = 6;
 
 canvas: Canvas,
 font: Canvas.Font,
@@ -39,7 +39,7 @@ dials: DialPane,
 console: ConsolePane,
 inspector: InspectorPane,
 /// What `drawLive` drew.
-parts: [most_parts]Box = undefined,
+updated_boxes: [max_updated_boxes]Box = undefined,
 
 pub fn init(width: u32, height: u32, scale: f64) (Canvas.Error || error{OutOfMemory})!Screen {
     const panes = layout.of(width, height, scale);
@@ -85,7 +85,7 @@ pub fn lineHeight(screen: *const Screen) i32 {
 /// Draws only what changes with every picture; null if nothing changed.
 pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, catch_up: *const CatchUp, blink: bool) ?*Canvas {
     const canvas = &screen.canvas;
-    var parts: std.ArrayList(Box) = .initBuffer(&screen.parts);
+    var parts: std.ArrayList(Box) = .initBuffer(&screen.updated_boxes);
     for (&screen.clocks.values) |*clock| if (clock.refresh(canvas, player)) parts.appendAssumeCapacity(clock.box);
     var covers = false;
     if (screen.status.refresh(canvas, player, rate, catch_up)) {
@@ -100,7 +100,7 @@ pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, catch_up: *co
     }
     if (parts.items.len == 0) return null;
     canvas.sync();
-    canvas.parts = parts.items;
+    canvas.updated_boxes = parts.items;
     return canvas;
 }
 
@@ -118,19 +118,19 @@ pub fn writeClocks(screen: *Screen) void {
 }
 
 /// Shown in place of the dome while nobody draws it.
-pub fn drawAbsent(screen: *Screen, words: []const u8) void {
-    widgets.textBox(&screen.canvas, screen.font, screen.dome, words, .{ .fill = theme.bezel, .edge = null, .color = theme.faint });
+pub fn drawPlaceholder(screen: *Screen, message: []const u8) void {
+    widgets.textBox(&screen.canvas, screen.font, screen.dome, message, .{ .fill = theme.bezel, .edge = null, .color = theme.faint });
 }
 
 pub fn drawTheaterLine(screen: *Screen, has_gpu: bool, walking: bool) void {
     const canvas = &screen.canvas;
     const box = screen.theater;
     canvas.fill(box, theme.background);
-    const words = if (!has_gpu)
+    const hint = if (!has_gpu)
         "The theater view needs Vulkan 1.3."
     else if (walking)
         "W A S D E Q move, Z C or wheel zoom, Backspace resets, Esc back to typing"
     else
         "Theater: drag to look, click a seat or the floor to go there";
-    canvas.text(screen.font, box.x + screen.messages.gap, box.bottom() - screen.font.height - 2, box, if (walking) theme.phosphor else theme.faint, words);
+    canvas.text(screen.font, box.x + screen.messages.gap, box.bottom() - screen.font.height - 2, box, if (walking) theme.phosphor else theme.faint, hint);
 }

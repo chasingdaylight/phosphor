@@ -180,7 +180,7 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
         .cut, .copy, .paste, .context, .menu, .twice, .other_down, .other_up => return,
         .step => |wish| return app.stepping.step(app, wish),
         .blur => {
-            if (try screen.dials.leave(app.past)) app.stale = true;
+            if (try screen.dials.endEdit(app.past)) app.stale = true;
             app.touched = true;
             return;
         },
@@ -250,7 +250,7 @@ fn pressedAt(app: *App, screen: *Screen, at: Event.At) error{OutOfMemory}!void {
         app.stale = true;
         return;
     }
-    if (app.theaterBox()) |box| if (box.holds(at.x, at.y)) {
+    if (app.theaterBox()) |box| if (box.contains(at.x, at.y)) {
         app.walking = true;
         app.steering.press(at.x - box.x, at.y - box.y);
         return;
@@ -362,12 +362,12 @@ fn wheeled(app: *App, screen: *Screen, at: Event.At, lines: i32) error{OutOfMemo
     // With Alt, or while the jog wheel or a dial is held, the mouse wheel
     // turns that one, wherever the mouse is.
     const picture = @as(f64, @floatFromInt(std.math.sign(lines))) * app.player.pictureSeconds();
-    if (app.stepping.alt or screen.steps.dragged != null) return app.stepping.jog(app, picture);
-    if (app.full == .none and screen.dials.held != null) {
+    if (app.stepping.alt or screen.steps.drag_x != null) return app.stepping.jog(app, picture);
+    if (app.full == .none and screen.dials.dragged != null) {
         if (try screen.dials.wheel(app.past, at.x, at.y, lines, app.dial_share) == .turned) app.stale = true;
         return;
     }
-    if (app.theaterBox()) |box| if (box.holds(at.x, at.y)) return app.theater.zoom(@floatFromInt(lines));
+    if (app.theaterBox()) |box| if (box.contains(at.x, at.y)) return app.theater.zoom(@floatFromInt(lines));
     if (app.full != .none) return;
     // A step of the mouse wheel is one picture.
     if (screen.steps.onWheel(at.x, at.y)) return app.stepping.jog(app, picture);
@@ -425,7 +425,7 @@ pub fn lookNow(app: *const App) tone.Look {
 pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
     app.idle += seconds;
     try app.pull();
-    try app.stepping.pass(app, seconds);
+    try app.stepping.advance(app, seconds);
     if (try app.past.poll()) app.stale = true;
     if (try app.dial_input.apply(app.past, seconds)) app.stale = true;
     if (app.player.waitsForOperator() and !app.player.stage.roomChanges()) return;
@@ -437,7 +437,7 @@ pub fn advance(app: *App, seconds: f64) error{OutOfMemory}!void {
 /// `resize`.
 pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
     const screen = if (app.screen) |*it| it else return null;
-    screen.clocks.getPtr(.sync).expect(&app.theater.settings);
+    screen.clocks.getPtr(.sync).setSyncRate(&app.theater.settings);
     screen.steps.angle = @mod(-@as(f64, @floatFromInt(app.past.picturesBehind())) * app.player.pictureSeconds(), 1);
     const blink = @mod(app.idle, cursor_period) < cursor_period / 2.0;
     const seen: Seen = .{
@@ -454,17 +454,17 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         .house = app.player.stage.house,
         .cove = room_buttons.percent(app.player),
         .cove_up = app.player.stage.cove.up,
-        .renderer = app.renderer.during(&app.catch_up),
+        .renderer = app.renderer.withCatchUp(&app.catch_up),
     };
     const dome_here = app.fallback != null and app.stale;
     if (!app.touched and !dome_here and std.meta.eql(seen, app.drawn)) return if (app.full == .none) screen.drawLive(app.player, app.rate, &app.catch_up, blink) else null;
     app.touched = false;
     app.drawn = seen;
-    screen.steps.shown = seen.steps;
+    screen.steps.visible = seen.steps;
     const canvas = &screen.canvas;
-    canvas.parts = null;
+    canvas.updated_boxes = null;
     if (app.full != .none) {
-        canvas.fill(canvas.whole(), 0);
+        canvas.fill(canvas.bounds(), 0);
         if (app.full == .theater) screen.status.drawFull(canvas, app.player, app.rate, &app.catch_up);
     } else {
         screen.messages.view.limit = app.scrollback;
@@ -474,9 +474,9 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         screen.buttons.draw(canvas, app.player, seen.renderer, app.pressed);
         screen.status.drawWindow(canvas, app.player, app.rate, &app.catch_up);
         screen.console.draw(canvas, &app.console, seen.blink);
-        screen.inspector.draw(canvas, app.player, .{ .renderer = seen.renderer.label(), .rate = app.rate, .past = app.past });
+        screen.inspector.draw(canvas, app.player, .{ .renderer = seen.renderer.label(), .rate = app.rate, .show_history = app.past });
         screen.drawTheaterLine(app.fallback == null, app.walking);
-        if (app.fallback == null) if (app.renderer.absent()) |words| screen.drawAbsent(words);
+        if (app.fallback == null) if (app.renderer.placeholderMessage()) |words| screen.drawPlaceholder(words);
         for (&screen.clocks.values) |*clock| clock.draw(canvas, app.player);
         // Drawn last: the list of the dials covers the other panes.
         screen.dials.draw(canvas, app.player, blink);
