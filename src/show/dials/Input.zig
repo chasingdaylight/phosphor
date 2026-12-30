@@ -5,8 +5,7 @@
 //! connecting.
 const std = @import("std");
 const usual = @import("../../constants/dials.zig");
-const Dials = @import("Dials.zig");
-const Stage = @import("../Stage.zig");
+const History = @import("../History.zig");
 
 const Input = @This();
 
@@ -29,19 +28,20 @@ pub fn add(input: *Input, index: usize, counts: i32, a_turn: u16) void {
     _ = input.turned[index].fetchAdd(@divTrunc(@as(i64, counts) * whole, a_turn), .monotonic);
 }
 
-/// Turns the dials by what came in; `seconds` have passed since the last
-/// call. True if the picture changed. Input while the dials are off is
-/// dropped.
-pub fn apply(input: *Input, dials: *Dials, stage: *Stage, seconds: f64) error{OutOfMemory}!bool {
+/// Turns the dials of the player by what came in; `seconds` have passed
+/// since the last call. True if the picture changed. Input while the dials
+/// are off is dropped.
+pub fn apply(input: *Input, history: *History, seconds: f64) error{OutOfMemory}!bool {
+    const dials = &history.player.devices.dials;
     var any = false;
     for (0..usual.count) |index| {
         input.still[index] += seconds;
         const moved = input.turned[index].swap(0, .monotonic);
         if (moved == 0) continue;
-        if (input.still[index] > usual.rest) input.per_turn[index] = dials.perTurn(stage, index);
+        if (input.still[index] > usual.rest) input.per_turn[index] = dials.perTurn(&history.player.stage, index);
         input.still[index] = 0;
         const turns = @as(f64, @floatFromInt(moved)) / whole;
-        if (try dials.turn(stage, index, turns, input.per_turn[index])) any = true;
+        if (try history.turn(index, turns, input.per_turn[index])) any = true;
     }
     return any;
 }

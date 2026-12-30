@@ -38,12 +38,12 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, thread: *const WindowThread) err
 
 /// Close it first.
 pub fn deinit(set: *WindowSet, gpa: std.mem.Allocator) void {
-    set.separate.getPtr(.audience).theater.deinit(gpa);
+    set.separate.getPtr(.theater).theater.deinit(gpa);
 }
 
 /// The theater was changed.
 pub fn configure(set: *WindowSet, gpa: std.mem.Allocator, settings: Theater.Settings) error{OutOfMemory}!void {
-    return set.separate.getPtr(.audience).theater.configure(gpa, settings);
+    return set.separate.getPtr(.theater).theater.configure(gpa, settings);
 }
 
 /// Moves the surfaces to this window. `set` must not move afterward.
@@ -59,7 +59,7 @@ pub fn standAlone(set: *WindowSet, gpu: *Gpu, view: *const View) PictureWindow.E
     set.parent = null;
     set.closeSurfaces(gpu);
     if (set.open().any()) return true;
-    const picture_window = set.all.getPtr(if (view.full == .audience) .audience else .dome);
+    const picture_window = set.all.getPtr(if (view.full == .theater) .theater else .dome);
     try picture_window.standAlone(set.thread, gpu, title, picture_window.last orelse return false, view.full == .none);
     return true;
 }
@@ -75,7 +75,7 @@ pub fn close(set: *WindowSet, gpu: *Gpu) void {
 
 /// The separate windows that are open.
 pub fn open(set: *const WindowSet) View.Separate {
-    return .{ .dome = set.separate.getPtrConst(.dome).isOpen(), .audience = set.separate.getPtrConst(.audience).isOpen() };
+    return .{ .dome = set.separate.getPtrConst(.dome).isOpen(), .theater = set.separate.getPtrConst(.theater).isOpen() };
 }
 
 /// Opens and closes the separate windows as wished. The visitor of a new one
@@ -89,7 +89,7 @@ pub fn arrange(set: *WindowSet, gpu: *Gpu, wish: View.Separate, visitor: Theater
             continue;
         }
         window.theater.follow(visitor);
-        const other: Picture = if (picture == .dome) .audience else .dome;
+        const other: Picture = if (picture == .dome) .theater else .dome;
         try window.open(set.thread, gpu, &.{ set.parent, set.separate.getPtr(other).picture_window.handle });
     }
 }

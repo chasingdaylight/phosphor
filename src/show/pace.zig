@@ -64,6 +64,29 @@ pub fn updateRate(player: *const Player) f64 {
     return std.time.ms_per_s / @max(player.update, least_update);
 }
 
+/// Seconds between two pictures of the show.
+pub fn pictureSeconds(player: *const Player) f64 {
+    return 1 / updateRate(player);
+}
+
+/// Lets a paused show run on for `seconds` of operator time, and leaves it
+/// paused as it was, whatever its commands say. Does nothing if it is not
+/// paused.
+pub fn stepPaused(player: *Player, seconds: f64) error{OutOfMemory}!void {
+    return stepPausedTo(player, player.time + seconds);
+}
+
+/// The same, up to operator time `to`.
+pub fn stepPausedTo(player: *Player, to: f64) error{OutOfMemory}!void {
+    if (!player.paused) return;
+    const nap = player.nap;
+    player.paused = false;
+    player.nap = null;
+    try advance(player, to);
+    player.paused = true;
+    player.nap = nap;
+}
+
 pub fn runFast(player: *Player, goal: f64, hold: bool) void {
     player.rush = .{ .goal = goal, .hold = hold };
     player.turns += 1;

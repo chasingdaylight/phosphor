@@ -1,0 +1,46 @@
+; For the pictures in the documentation and the readme. Written for
+; Phosphor; it uses only the built-in stars, figures, and bodies.
+; scene.sfa plays it.
+
+; The winter sky, with Orion overhead. The reset file sets the focus of the
+; Milky Way, as the shows of a Digistar do first.
+0:00   date December 21, 2026 22:00
+       attitude inertial 5:50 12 0
+       draw stellar stars
+       draw stellar milkyway
+       adjust celestial brightness 25
+       draw stellar celestial
+       draw stellar ecliptic
+       adjust const88 brightness 45
+       draw stellar const88
+       draw stellar constori
+       draw stellar consttau
+       draw stellar constgem
+       draw stellar constcma
+       draw stellar constcmi
+       draw stellar constaur
+       body jupiter rendering disk
+       body saturn rendering disk
+       body mars rendering disk
+       buttons 1 object constori
+       buttons 1 label 'Orion'
+       buttons 2 object celestial
+       buttons 2 label 'Grid'
+       buttons 3 body mars orrery
+       buttons 3 label 'Mars  orbit'
+       buttons 4 pause
+       buttons 4 label 'Pause'
+       show message 'The winter sky'
+       attitude inertial rate 0.02 0 0
+
+; Clears what the next file does not show.
+0:14   erase stellar celestial
+       erase stellar ecliptic
+       erase stellar const88
+       erase stellar constori
+       erase stellar consttau
+       erase stellar constgem
+       erase stellar constcma
+       erase stellar constcmi
+       erase stellar constaur
+       attitude stop

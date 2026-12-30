@@ -1,6 +1,5 @@
 //! The letters of `../data/letters.txt`, which label the grids in the same
-//! font as on a Digistar. Show text also uses it, unless the plain font of
-//! `../constants/font.zig` is chosen.
+//! font as on a Digistar. Show text also uses it.
 const std = @import("std");
 
 /// Of a capital, in units of the points.

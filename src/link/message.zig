@@ -44,6 +44,8 @@ pub const Records = struct {
     /// Nine for each: kind as above, position in light-years, brightness, and
     /// what parameter 1 adds to the last four.
     records: []const f32,
+
+    pub const parts = 9;
 };
 
 pub const Loaded = struct {

@@ -76,6 +76,19 @@ test "date: steps, once or again and again" {
     try bench.player.advance(8.1);
     try testing.expectApproxEqAbs(2451548.5, bench.date(), 1e-6);
     try testing.expectError(error.BadValue, bench.player.command("date step 1 /clock 0"));
+    // So many steps are taken at once.
+    try bench.enter("date 2451545");
+    try bench.enter("date step 0.0000000000000001 /clock 0.0000000000000001");
+    try bench.player.advance(9.1);
+    try testing.expectApproxEqAbs(2451546, bench.date(), 0.01);
+}
+
+test "date: one far from any calendar is a number" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.enter("date 1e300");
+    try bench.expectSaid("show date", "date 1e300 JED");
 }
 
 test "date rate: days and years, shortened or not" {

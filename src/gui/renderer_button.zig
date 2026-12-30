@@ -21,7 +21,7 @@ pub const State = enum {
         return switch (state) {
             .draws, .forwards, .stuck, .no_gpu => null,
             .none, .begins => "The renderer begins ...",
-            .down => "There is no renderer: press RENDER.",
+            .down => "There is no renderer: press Render.",
         };
     }
 
@@ -42,12 +42,12 @@ pub const State = enum {
     /// Lines of text, the same size as on the system buttons.
     pub fn label(state: State) []const u8 {
         return switch (state) {
-            .none, .begins => "RENDER\nBEGINS",
-            .draws => "RENDER\nOK",
-            .forwards => "FAST\nFORWARD",
-            .stuck => "RENDER\nSTUCK",
-            .down => "RENDER\nDOWN",
-            .no_gpu => "RENDER\nBY CPU",
+            .none, .begins => "Render\nBegins",
+            .draws => "Render\nOK",
+            .forwards => "Fast\nForward",
+            .stuck => "Render\nStuck",
+            .down => "Render\nDown",
+            .no_gpu => "Render\nby CPU",
         };
     }
 

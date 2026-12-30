@@ -2,6 +2,7 @@
 //! numbers that zigwin32 lacks, and combinations used in several places.
 const std = @import("std");
 const w = @import("win32").everything;
+const font_files = @import("fonts.zig");
 
 /// WM_UAHDRAWMENU and WM_UAHDRAWMENUITEM, undocumented: Windows asks a window
 /// with a visual style to draw its menu bar, and one item of the bar.
@@ -86,10 +87,16 @@ pub fn opened(result: ?w.HINSTANCE) bool {
 /// Makes a class of windows with the arrow and the program icon. False if
 /// there is one already, or if the system refuses.
 pub fn register(comptime Char: type, name: [*:0]const Char, procedure: w.WNDPROC, background: ?w.HBRUSH) bool {
+    return registerStyled(Char, name, procedure, background, .{});
+}
+
+/// The same, with a class style, such as the one for double clicks.
+pub fn registerStyled(comptime Char: type, name: [*:0]const Char, procedure: w.WNDPROC, background: ?w.HBRUSH, class_style: w.WNDCLASS_STYLES) bool {
     const instance = w.GetModuleHandleA(null);
     const Class = if (Char == u8) w.WNDCLASSEXA else w.WNDCLASSEXW;
     var class = std.mem.zeroes(Class);
     class.cbSize = @sizeOf(Class);
+    class.style = class_style;
     class.lpfnWndProc = procedure;
     class.hInstance = instance;
     class.hIcon = w.LoadIconA(instance, program_icon);
@@ -101,5 +108,6 @@ pub fn register(comptime Char: type, name: [*:0]const Char, procedure: w.WNDPROC
 
 /// A font for the text in dialogs and lists, `height` pixels tall.
 pub fn newFont(height: i32, face: [*:0]const u8, weight: w.FONT_WEIGHT) ?w.HFONT {
+    font_files.load();
     return w.CreateFontA(-height, 0, 0, 0, @intCast(@backingInt(weight)), 0, 0, 0, @backingInt(w.DEFAULT_CHARSET), 0, 0, @backingInt(w.CLEARTYPE_QUALITY), 0, face);
 }

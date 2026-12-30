@@ -4,9 +4,11 @@
 const std = @import("std");
 const dark = @import("win32/dark.zig");
 const screens = @import("win32/screens.zig");
+const show_window = @import("win32/show.zig");
 const user_data = @import("win32/user_data.zig");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
+const font_files = @import("win32/fonts.zig");
 
 const Form = @This();
 
@@ -65,7 +67,7 @@ pub fn open(form: *Form, owner: ?w.HWND, scale: f64, title: [*:0]const u16, size
     form.handle = w.CreateWindowExW(.{}, class_name, title, style, x, y, wide, high, owner, null, w.GetModuleHandleA(null), null) orelse return error.WindowSystem;
     dark.window(form.handle);
     user_data.set(form.handle, form);
-    form.font = extra.newFont(form.at(12), "Segoe UI", w.FW_NORMAL);
+    form.font = extra.newFont(form.at(12), font_files.sans, w.FW_NORMAL);
 }
 
 /// Adds the `.ok` button, labeled `word`, and Cancel at the bottom right.
@@ -93,8 +95,8 @@ pub fn show(form: *Form, first: ?w.HWND) void {
 
 /// Shows it; the main window still takes input.
 pub fn showBeside(form: *Form, first: ?w.HWND) void {
-    _ = w.ShowWindow(form.handle, w.SW_SHOWNORMAL);
-    _ = w.SetFocus(first);
+    show_window.normal(form.handle);
+    show_window.focus(first);
 }
 
 /// Lets the main window take input again if it was blocked.

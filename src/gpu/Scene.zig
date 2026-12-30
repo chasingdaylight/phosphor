@@ -1,4 +1,4 @@
-//! The audience view: the theater with the picture on its dome.
+//! The theater view: the theater with the picture on its dome.
 const std = @import("std");
 const vk = @import("vulkan");
 const Gpu = @import("Gpu.zig");

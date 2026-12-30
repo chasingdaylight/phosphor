@@ -19,6 +19,18 @@ pub const Cue = struct {
     line: u32,
     /// From an include file; `line` then counts in that file.
     included: bool = false,
+    /// The text it is from, as its place in `files`.
+    file: u16 = 0,
+};
+
+/// A text that the cues come from.
+pub const File = struct {
+    /// As the include names it; empty for the show itself.
+    name: []const u8,
+    text: []const u8,
+    /// The text that includes it, and the line there.
+    parent: u16 = 0,
+    line: u32 = 0,
 };
 
 pub const ProblemError = parser.Error || error{ IncludeNotFound, IncludeTooDeep };
@@ -45,15 +57,22 @@ pub const Error = error{ OutOfMemory, IsBinary };
 
 cues: []const Cue,
 problems: []const Problem,
+/// The show itself, then its include files as they are read. None for a
+/// compiled file.
+files: []const File = &.{},
 
 const Builder = struct {
     arena: std.mem.Allocator,
     source: ?Source,
     cues: std.ArrayList(Cue) = .empty,
     problems: std.ArrayList(Problem) = .empty,
+    files: std.ArrayList(File) = .empty,
     clock: f64 = 0,
 
-    fn add(builder: *Builder, text: []const u8, file: []const u8, depth: usize) error{OutOfMemory}!void {
+    /// `parent` and `from` say where the text is included.
+    fn add(builder: *Builder, text: []const u8, file: []const u8, depth: usize, parent: u16, from: u32) error{OutOfMemory}!void {
+        const index: u16 = @intCast(builder.files.items.len);
+        try builder.files.append(builder.arena, .{ .name = file, .text = text, .parent = parent, .line = from });
         var number: u32 = 0;
         var lines = std.mem.splitScalar(u8, text, '\n');
         while (lines.next()) |raw| {
@@ -68,7 +87,7 @@ const Builder = struct {
             };
             if (parsed.action == .include) {
                 if (builder.source) |source| {
-                    try builder.include(source, parsed.action.include, .{ .line = number, .file = file, .err = error.IncludeNotFound, .words = "", .before = builder.cues.items.len }, depth);
+                    try builder.include(source, parsed.action.include, .{ .line = number, .file = file, .err = error.IncludeNotFound, .words = "", .before = builder.cues.items.len }, depth, index);
                     continue;
                 }
             }
@@ -79,6 +98,7 @@ const Builder = struct {
                 .action = parsed.action,
                 .line = number,
                 .included = depth > 0,
+                .file = index,
             });
             if (parsed.action == .end) return;
         }
@@ -91,11 +111,12 @@ const Builder = struct {
         return if (time.relative) builder.clock + time.seconds else time.seconds;
     }
 
-    fn include(builder: *Builder, source: Source, name: []const u8, at: Problem, depth: usize) error{OutOfMemory}!void {
+    fn include(builder: *Builder, source: Source, name: []const u8, at: Problem, depth: usize, parent: u16) error{OutOfMemory}!void {
         var problem = at;
-        if (depth >= limits.include_nesting) {
+        const many = builder.files.items.len >= limits.include_files;
+        if (many or depth >= limits.include_nesting) {
             problem.err = error.IncludeTooDeep;
-            problem.words = "include files name each other too deeply";
+            problem.words = if (many) "the show has too many include files" else "include files name each other too deeply";
             return builder.problems.append(builder.arena, problem);
         }
         const text = try source.read(source.context, builder.arena, name) orelse {
@@ -103,7 +124,7 @@ const Builder = struct {
             return builder.problems.append(builder.arena, problem);
         };
         const before = builder.cues.items.len;
-        try builder.add(text, name, depth + 1);
+        try builder.add(text, name, depth + 1, parent, at.line);
         // The `end` of an included file does not end the including one.
         if (builder.cues.items.len > before and builder.cues.items[builder.cues.items.len - 1].action == .end) {
             _ = builder.cues.pop();
@@ -116,9 +137,10 @@ const Builder = struct {
 pub fn parse(arena: std.mem.Allocator, text: []const u8, source: ?Source) Error!Script {
     if (std.mem.findScalar(u8, text[0..@min(text.len, 512)], 0) != null) return error.IsBinary;
     var builder: Builder = .{ .arena = arena, .source = source };
-    try builder.add(text, "", 0);
+    try builder.add(text, "", 0, 0, 0);
     return .{
         .cues = try builder.cues.toOwnedSlice(arena),
         .problems = try builder.problems.toOwnedSlice(arena),
+        .files = try builder.files.toOwnedSlice(arena),
     };
 }

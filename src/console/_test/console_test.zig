@@ -1,5 +1,6 @@
 const std = @import("std");
 const Console = @import("../Console.zig");
+const grammar = @import("../grammar.zig");
 const Player = @import("../../show/Player.zig");
 const Library = @import("../../show/Library.zig");
 
@@ -342,4 +343,25 @@ test "console: the folder before the line is a whole path" {
     try setup.enter("pwd");
     try setup.console.press(.enter);
     try testing.expectEqualStrings("/dsuser/park", setup.console.output.items[setup.console.output.items.len - 1].text);
+}
+
+test "console: man and help print a section of the reference, or say that there is none" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const output = &setup.console.output;
+    try setup.enter("man got");
+    try setup.console.press(.enter);
+    try testing.expectEqualStrings("goto", output.items[1].text);
+    try testing.expectEqualStrings("Moves the observer or an object.", output.items[2].text);
+    try testing.expectEqualStrings("Shortest form: g.", output.items[output.items.len - 1].text);
+    for (output.items[1..]) |line| try testing.expect(line.kind == .answer);
+    try setup.enter("help set brightness");
+    try setup.console.press(.enter);
+    try testing.expectEqualStrings("Shortest form: se.", output.items[output.items.len - 1].text);
+    try setup.enter("help nothing");
+    try setup.console.press(.enter);
+    try testing.expect(output.items[output.items.len - 1].kind == .problem);
+    try setup.enter("man ");
+    try setup.expectItems(grammar.verbs());
 }

@@ -1,4 +1,4 @@
-//! Draws the files playing and the messages of the shows.
+//! Draws the files playing and the messages of the shows, under a title.
 const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
@@ -49,18 +49,20 @@ pub const Source = struct {
 };
 
 pub fn draw(pane: *MessagePane, canvas: *Canvas, player: *const Player) void {
-    const inner = clear(canvas, pane.box, pane.gap);
-    var buffer: [2048]u8 = undefined;
     const font = pane.font;
+    const inner = clear(canvas, pane.box, pane.gap, font);
+    var buffer: [2048]u8 = undefined;
     var out: std.Io.Writer = .fixed(&buffer);
     writePlaying(&out, player) catch {};
     pane.setPlaying(out.buffered());
-    const most: usize = @intCast(@max(1, @divTrunc(inner.height, font.height)));
+    canvas.text(font, inner.x, inner.y, inner, theme.faint, "Messages");
+    const head = inner.y + font.height + pane.gap;
+    const most: usize = @intCast(@max(1, @divTrunc(inner.bottom() - head, font.height)));
     const lines: i32 = @intCast(pane.playing.count(pane.playingLine(), inner.width, most));
-    pane.playing.draw(canvas, .{ .x = inner.x, .y = inner.y, .width = inner.width, .height = lines * font.height }, .{}, pane.playingLine());
+    pane.playing.draw(canvas, .{ .x = inner.x, .y = head, .width = inner.width, .height = lines * font.height }, .{}, pane.playingLine());
 
     // From the top down, until the pane is full.
-    const top = inner.y + lines * font.height + pane.gap;
+    const top = head + lines * font.height + pane.gap;
     const source: Source = .{ .player = player };
     const room: usize = @intCast(@max(0, @divTrunc(inner.bottom() - top, font.height)));
     const rows: i32 = @intCast(pane.view.count(source, inner.width, room));

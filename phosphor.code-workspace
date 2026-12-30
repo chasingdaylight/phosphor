@@ -4,32 +4,18 @@
 			"path": "."
 		}
 	],
-  // This repository is the parent of the Cesium repositories, which are its
-  // submodules. The settings of their workspace files are repeated here, with
-  // their paths, so that opening this one workspace is enough:
-  //   cesium-src/cesium.code-workspace
-  //   cesium-src/buildtools/cesium-buildtools.code-workspace
-  //   cesiumlang.org/cesiumlang.org.code-workspace
-  //   cesiumlang.org/grammar/grammar.code-workspace
-  //   devkits/devkits.code-workspace
-  //   vscode-cesium/vscode-cesium.code-workspace
-  // A setting added to one of those belongs here too.
   "settings": {
     "files.associations": {
       // Cesium source and module interface files (cesiumlang/cesium#14)
-      "*.csm": "cesium",
-      "*.csi": "cesium",
+      // "*.csm": "cesium",
+      // "*.csi": "cesium",
       "VERSION": "plaintext",
       ".local-gitignore": "gitignore",
       ".github/workflows/exempt.txt": "gitignore",
       ".clangd": "yaml",
       "**/.claude/projects/*/memory/*.md": "plaintext",
       // devkits
-      "no-ci.txt": "gitignore",
-      "*.ssa": "plaintext",
-      // skein: Jekyll templates are Liquid, which HTML checkers cannot parse
-      "**/site/_layouts/*.html": "liquid",
-      "**/site/_includes/*.html": "liquid",
+      // "no-ci.txt": "gitignore",
     },
     "files.exclude": {
       "**/node_modules/**": true,
@@ -80,36 +66,21 @@
     // the environment that `pixi install` makes, for tools/
     "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/default/python.exe",
 
-    // LLVM is a repository of its own inside devkits; the Git extension
-    // need not open it
     "git.repositoryScanIgnoredFolders": [
       "node_modules",
-      "llvm-project",
     ],
-    // and Pylance need not index its thousands of Python files. Setting this
-    // replaces Pylance's defaults, which are the first three entries.
-    "python.analysis.exclude": [
-      "**/node_modules",
-      "**/__pycache__",
-      "**/.*",
-      // "devkits/llvm-project",
-      // "devkits/work",
-      // "devkits/dist",
-      // "cesiumlang.org/zig-out",
-    ],
+    // Setting this replaces Pylance's defaults, which are the first three entries.
+    // "python.analysis.exclude": [
+    //   "**/node_modules",
+    //   "**/__pycache__",
+    //   "**/.*",
+    // ],
 
     // cesiumlang.org
     "foam.openDailyNote.onStartup": false,
     "foam.edit.linkReferenceDefinitions": "off",
     "foam.files.exclude": [
       "**/readme.md",
-      // "cesium-src/**/*",
-      // "devkits/**/*",
-      // "dot-github/**/*",
-      // "vscode-cesium/**/*",
-      // "cesiumlang.org/zig-out/**/*",
-      // "cesiumlang.org/site/content/**/*",
-      // "cesiumlang.org/grammar/**/*",
     ],
     "foam.files.newNotePath": "currentDir",
     "foam.completion.useAlias": "whenPathDiffersFromTitle",
@@ -157,21 +128,10 @@
       "streetsidesoftware.code-spell-checker-scientific-terms",
       "streetsidesoftware.code-spell-checker-win32",
       "ltex-plus.vscode-ltex-plus",
-
-      // cesiumlang.org
-      "foam.foam-vscode",
-
-      // cesium-src
+      // "foam.foam-vscode",
       "ziglang.vscode-zig",
-      "llvm-vs-code-extensions.vscode-clangd",
       "ms-vscode.cpptools",  // windows debug
-      // "vadimcn.vscode-lldb",  // posix debug
-
-      // devkits
       "timonwong.shellcheck",
-
-      // skein
-      "sissel.shopify-liquid",
     ]
   },
   "tasks": {

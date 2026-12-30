@@ -1,6 +1,7 @@
 //! The boxes that form the desk of the operator and what is on it, for
 //! `seating.build`.
 const size = @import("../constants/console.zig");
+const desk_chair = @import("../constants/desk_chair.zig");
 const computer = @import("computer.zig").parts;
 const dials = @import("dial_box.zig").parts;
 const on = @import("on_desk.zig").on;
@@ -29,9 +30,9 @@ pub fn away(settings: Settings) ?f64 {
 
 const furniture = straight(size.right_end, size.bend) ++ wing() ++ chair();
 
-fn chair() [size.seat.pieces.len]Part {
-    var made: [size.seat.pieces.len]Part = undefined;
-    for (size.seat.pieces, &made) |piece, *part| {
+fn chair() [desk_chair.pieces.len]Part {
+    var made: [desk_chair.pieces.len]Part = undefined;
+    for (desk_chair.pieces, &made) |piece, *part| {
         part.* = .{ .back = size.seat.back + piece.back, .height = piece.height, .half = piece.half, .lean = piece.lean, .shade = piece.shade };
     }
     return made;

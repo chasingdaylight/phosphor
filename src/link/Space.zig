@@ -8,7 +8,7 @@ const Ring = @import("Ring.zig");
 
 const Space = @This();
 
-const Sizes = constants.Sizes;
+const Sizes = @import("Sizes.zig");
 
 /// Identifies a process even if its number was given to another since.
 pub const Process = extern struct {

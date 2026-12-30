@@ -8,9 +8,12 @@ const explain = @import("../show/explain.zig");
 const lex = @import("../show/lex.zig");
 const parser = @import("../show/parse.zig");
 const ls = @import("ls.zig");
+const man = @import("man.zig");
 const shell = @import("shell.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
+const ShowHistory = @import("../show/History.zig");
+const inputs = @import("../show/input.zig");
 
 const Console = @This();
 
@@ -44,6 +47,8 @@ const max_line = 512;
 
 gpa: std.mem.Allocator,
 player: *Player,
+/// If set, what goes into the player goes through it.
+past: ?*ShowHistory = null,
 /// History and output.
 arena: std.heap.ArenaAllocator,
 /// The current completion.
@@ -297,9 +302,9 @@ fn runOwn(console: *Console, own: shell.Command) error{OutOfMemory}!void {
     const player = console.player;
     switch (own) {
         .leave => console.ended = true,
-        .fade => try player.playText("fade", fade.show),
+        .fade => _ = try console.give(.{ .text = .{ .name = "fade", .bytes = fade.show } }),
         .directory => |name| {
-            if (try player.enter(name)) return console.say(.answer, player.whereLive().directory);
+            if (try console.give(.{ .enter = name })) return console.say(.answer, player.whereLive().directory);
             try console.say(.problem, if (std.mem.startsWith(u8, name, "..")) try arena.print("{s} is not in a folder that shows can use; the top is /dsuser or an alias", .{name}) else try arena.print("there is no folder {s}", .{name}));
         },
         .present => {
@@ -317,7 +322,28 @@ fn runOwn(console: *Console, own: shell.Command) error{OutOfMemory}!void {
             console.wanted = try player.library.textFile(name, player.whereLive());
             if (console.wanted == null) try console.say(.problem, try arena.print("no .sfa, .inc, .vla, or .afa file {s}; to begin one, write its extension too", .{name}));
         },
+        .manual => |name| {
+            // `say` keeps its own copy of each line.
+            var short_lived: std.heap.ArenaAllocator = .init(console.gpa);
+            defer short_lived.deinit();
+            // Only the first word counts: `man set brightness` is `man set`.
+            const found = try man.answer(short_lived.allocator(), name[0 .. std.mem.findAny(u8, name, " \t") orelse name.len]);
+            for (found.lines) |line| try console.say(if (found.found) .answer else .problem, line);
+        },
     }
+}
+
+/// Into the player, through its history if there is one.
+fn do(console: *Console, input: inputs.Input) inputs.Error!bool {
+    return if (console.past) |past| past.do(input) else inputs.perform(console.player, input);
+}
+
+/// The same for what is no typed line.
+fn give(console: *Console, input: inputs.Input) error{OutOfMemory}!bool {
+    return console.do(input) catch |err| switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => false,
+    };
 }
 
 fn run(console: *Console) error{OutOfMemory}!void {
@@ -339,7 +365,7 @@ fn runLine(console: *Console) error{OutOfMemory}!void {
     try console.output.append(arena, .{ .kind = .command, .text = text });
     if (shell.parse(text)) |own| return console.runOwn(own);
     const before = console.player.messages.items.len;
-    console.player.command(text) catch |err| switch (err) {
+    _ = console.do(.{ .command = text }) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         else => return console.say(.problem, try console.reasonFor(text, err)),
     };

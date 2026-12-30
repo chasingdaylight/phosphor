@@ -8,6 +8,7 @@ const dark = @import("win32/dark.zig");
 const user_data = @import("win32/user_data.zig");
 const Form = @import("Form.zig");
 const FullScreen = @import("win32/FullScreen.zig");
+const Step = @import("Stepping.zig").Step;
 const Surface = @import("Surface.zig");
 const menu = @import("menu.zig");
 const timing = @import("../constants/frames.zig");
@@ -30,17 +31,31 @@ pub const Event = union(enum) {
     context: At,
     /// The window lost the keyboard focus.
     blur,
-    /// F11, or Shift+F11 for the audience view.
+    /// Alt+Left or Alt+Right, with Shift for a longer step.
+    step: Step,
+    /// F11, or Shift+F11 for the theater view.
     full: Full,
     menu: menu.Command,
     move: At,
-    /// The mouse button is up: let go of anything held.
+    /// The left mouse button is up: let go of anything held.
     up,
     down: At,
+    /// The second press of a double click; its `down` comes first.
+    twice: At,
+    /// Another mouse button went down, or came up.
+    other_down: struct { button: Button, at: At },
+    other_up: Button,
     /// In lines; up is positive.
     wheel: struct { at: At, lines: i32 },
 
-    pub const At = struct { x: i32, y: i32 };
+    pub const At = struct {
+        x: i32,
+        y: i32,
+        /// Shift was down then.
+        shift: bool = false,
+    };
+
+    pub const Button = enum { middle, right };
 };
 
 const max_events = 256;
@@ -73,7 +88,7 @@ const waiting_timer = 1;
 pub fn open(window: *Window, title: [*:0]const u8) Canvas.Error!void {
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     dark.begin();
-    if (!extra.register(u8, class_name, procedure, null)) return error.WindowSystem;
+    if (!extra.registerStyled(u8, class_name, procedure, null, w.CS_DBLCLKS)) return error.WindowSystem;
     const at = w.CW_USEDEFAULT;
     window.bar = menu.make();
     window.handle = w.CreateWindowExA(.{}, class_name, title, extra.main_window, at, at, at, at, null, window.bar, w.GetModuleHandleA(null), null) orelse return error.WindowSystem;
@@ -163,7 +178,7 @@ pub fn present(window: *Window, canvas: *Canvas, changed: bool) Surface.Error!vo
     window.shown = canvas;
     if (window.surface) |*surface| {
         errdefer window.dropSurface();
-        try surface.show(canvas, changed);
+        try surface.show(canvas, changed, null);
     } else if (changed) {
         const context = w.GetDC(window.handle);
         if (canvas.parts) |parts| for (parts) |box| blit(context, canvas, box) else blit(context, canvas, canvas.whole());
@@ -240,9 +255,24 @@ fn keyOf(code: usize) ?Key {
     };
 }
 
-fn place(lparam: isize) Event.At {
+/// Where a mouse message says the mouse is, and whether Shift is down.
+fn place(wparam: usize, lparam: isize) Event.At {
     const bits: u32 = @truncate(@as(usize, @bitCast(lparam)));
-    return .{ .x = @as(i16, @bitCast(@as(u16, @truncate(bits)))), .y = @as(i16, @bitCast(@as(u16, @truncate(bits >> 16)))) };
+    const keys: w.MODIFIERKEYS_FLAGS = @bitCast(@as(u32, @truncate(wparam)));
+    return .{ .x = @as(i16, @bitCast(@as(u16, @truncate(bits)))), .y = @as(i16, @bitCast(@as(u16, @truncate(bits >> 16)))), .shift = keys.SHIFT == 1 };
+}
+
+/// A mouse button went down. The window keeps the mouse until all are up.
+fn pressed(window: *Window, handle: w.HWND, event: Event) void {
+    _ = w.SetCapture(handle);
+    window.push(event);
+}
+
+/// A mouse button came up; `wparam` tells which are still down.
+fn released(window: *Window, wparam: usize, event: Event) void {
+    const keys: w.MODIFIERKEYS_FLAGS = @bitCast(@as(u32, @truncate(wparam)));
+    if (keys.LBUTTON == 0 and keys.MBUTTON == 0 and keys.RBUTTON == 0) _ = w.ReleaseCapture();
+    window.push(event);
 }
 
 const lines_per_notch = 3;
@@ -264,14 +294,22 @@ fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.wi
         },
         w.WM_KEYDOWN => {
             window.held[wparam & 0xff] = true;
-            if (wparam == @backingInt(w.VK_F11)) window.push(.{ .full = if (w.GetKeyState(@backingInt(w.VK_SHIFT)) < 0) .audience else .dome }) else if (keyOf(wparam)) |key| window.push(if (w.GetKeyState(@backingInt(w.VK_SHIFT)) < 0 and key.moves()) .{ .mark = key } else .{ .key = key });
+            if (wparam == @backingInt(w.VK_F11)) window.push(.{ .full = if (w.GetKeyState(@backingInt(w.VK_SHIFT)) < 0) .theater else .dome }) else if (keyOf(wparam)) |key| window.push(if (w.GetKeyState(@backingInt(w.VK_SHIFT)) < 0 and key.moves()) .{ .mark = key } else .{ .key = key });
+        },
+        w.WM_SYSKEYDOWN => {
+            // Left and Right step a picture, Down and Up a second. The other
+            // keys with Alt are for the menu.
+            const back = wparam == @backingInt(w.VK_LEFT) or wparam == @backingInt(w.VK_DOWN);
+            const long = wparam == @backingInt(w.VK_UP) or wparam == @backingInt(w.VK_DOWN);
+            if (!back and !long and wparam != @backingInt(w.VK_RIGHT)) return w.DefWindowProcA(handle, id, wparam, lparam);
+            window.push(.{ .step = .{ .forward = !back, .long = long } });
         },
         w.WM_KEYUP => window.held[wparam & 0xff] = false,
         w.WM_KILLFOCUS => {
             window.held = @splat(false);
             window.push(.blur);
         },
-        w.WM_MOUSEMOVE => window.push(.{ .move = place(lparam) }),
+        w.WM_MOUSEMOVE => window.push(.{ .move = place(wparam, lparam) }),
         w.WM_CHAR => switch (wparam) {
             extra.char_cut => window.push(.cut),
             extra.char_copy => window.push(.copy),
@@ -280,23 +318,28 @@ fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.wi
             32...126 => window.push(.{ .char = @intCast(wparam) }),
             else => {},
         },
-        w.WM_RBUTTONUP => window.push(.{ .context = place(lparam) }),
-        w.WM_LBUTTONDOWN => {
-            _ = w.SetCapture(handle);
-            window.push(.{ .down = place(lparam) });
+        // The second press of a double click comes in place of a plain one.
+        w.WM_LBUTTONDOWN => window.pressed(handle, .{ .down = place(wparam, lparam) }),
+        w.WM_LBUTTONDBLCLK => {
+            window.pressed(handle, .{ .down = place(wparam, lparam) });
+            window.push(.{ .twice = place(wparam, lparam) });
         },
-        w.WM_LBUTTONUP => {
-            _ = w.ReleaseCapture();
-            window.push(.up);
+        w.WM_LBUTTONUP => window.released(wparam, .up),
+        w.WM_MBUTTONDOWN, w.WM_MBUTTONDBLCLK => window.pressed(handle, .{ .other_down = .{ .button = .middle, .at = place(wparam, lparam) } }),
+        w.WM_MBUTTONUP => window.released(wparam, .{ .other_up = .middle }),
+        w.WM_RBUTTONDOWN, w.WM_RBUTTONDBLCLK => window.pressed(handle, .{ .other_down = .{ .button = .right, .at = place(wparam, lparam) } }),
+        w.WM_RBUTTONUP => {
+            window.released(wparam, .{ .other_up = .right });
+            window.push(.{ .context = place(wparam, lparam) });
         },
         w.WM_MOUSEWHEEL => {
-            const at = place(lparam);
+            const at = place(wparam, lparam);
             var point: w.POINT = .{ .x = at.x, .y = at.y };
             _ = w.ScreenToClient(handle, &point);
             window.wheel += @as(i16, @bitCast(@as(u16, @truncate(wparam >> 16))));
             const notches = @divTrunc(window.wheel, w.WHEEL_DELTA);
             window.wheel -= notches * w.WHEEL_DELTA;
-            if (notches != 0) window.push(.{ .wheel = .{ .at = .{ .x = point.x, .y = point.y }, .lines = notches * lines_per_notch } });
+            if (notches != 0) window.push(.{ .wheel = .{ .at = .{ .x = point.x, .y = point.y, .shift = at.shift }, .lines = notches * lines_per_notch } });
         },
         else => return w.DefWindowProcA(handle, id, wparam, lparam),
     }

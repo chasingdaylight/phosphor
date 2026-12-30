@@ -5,30 +5,11 @@
 //! in `moon_waves.zig` are the means of 1900 to 2100, the others are for 1960
 //! to 2040. The planes of the moons of Mars are from JPL, "Planetary
 //! Satellite Mean Elements", <https://ssd.jpl.nasa.gov/sats/elem/>.
+const Moon = @import("../sky/Moon.zig");
 const Name = @import("../sky/Name.zig").Name;
 
 /// The largest eccentricity the waves may produce.
 pub const most_eccentricity = 0.97;
-
-/// Degrees, and degrees per day.
-pub const Angle = struct { at_j2000: f64, per_day: f64 = 0 };
-
-pub const Moon = struct {
-    parent: Name,
-    /// North pole of the plane on which the angles are measured. Their zero is a
-    /// quarter turn east of it.
-    pole_ra: f64,
-    pole_dec: f64,
-    axis_km: f64,
-    eccentricity: f64,
-    inclination: f64,
-    longitude: Angle,
-    /// Longitude of the point nearest to the planet.
-    periapsis: Angle,
-    node: Angle,
-    /// Degrees of longitude per square of the centuries: the tides speed it up.
-    square: f64 = 0,
-};
 
 /// Null for a moon not in this table.
 pub fn of(name: Name) ?Moon {

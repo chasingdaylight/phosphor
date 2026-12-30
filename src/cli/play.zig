@@ -8,6 +8,9 @@ const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 const paint = @import("../show/paint.zig");
 const frames = @import("frames.zig");
+const FrameCodes = @import("FrameCodes.zig");
+const FrameLabels = @import("FrameLabels.zig");
+const list = @import("../constants/frame_labels.zig");
 const Site = @import("../site/Site.zig");
 const Slots = @import("../sky/Slots.zig");
 const Settings = @import("../site/Settings.zig");
@@ -18,8 +21,10 @@ const path = std.Io.Dir.path;
 pub const usage =
     \\usage: phosphor play SHOW.sfa OUTDIR [--dsuser DIR] [--ad DIR] [--size N]
     \\           [--fps F] [--from S] [--to S] [--exposure E] [--white]
-    \\           [--site LAT LON] [--beam PERCENT] [--cpu]
-    \\  Writes OUTDIR/frame-NNNNNN.png. --dsuser is the user files' folder,
+    \\           [--site LAT LON] [--beam PERCENT] [--cpu] [--no-labels]
+    \\  Writes OUTDIR/frame-NNNNNN.png, and their time codes as frames.csv.
+    \\  The codes are also in the corners of the frames, beside the dome,
+    \\  unless --no-labels is given. --dsuser is the user files' folder,
     \\  --ad the standard object library. Both, and the site, are looked
     \\  for as by the window. Without --to the show runs to its end, at
     \\  most two hours. --beam is the thickness of the lines in percent,
@@ -40,6 +45,7 @@ const Options = struct {
     width: ?f32 = null,
     white: bool = false,
     gpu: bool = true,
+    labels: bool = true,
 };
 
 const ArgError = error{ MissingValue, BadNumber };
@@ -55,7 +61,10 @@ fn number(args: []const []const u8, at: *usize) ArgError!f64 {
 }
 
 pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
-    if (args.len < 2) return out.writeAll(usage);
+    if (args.len < 2) {
+        try out.writeAll(usage);
+        return error.BadUsage;
+    }
     const gpa = init.gpa;
     const io = init.io;
     var options: Options = .{};
@@ -87,9 +96,16 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
             options.width = @floatCast(std.math.clamp(try number(args, &at) / 100, beam_constants.least_width, beam_constants.most_width));
         } else if (std.mem.eql(u8, arg, "--cpu")) {
             options.gpu = false;
-        } else return out.writeAll(usage);
+        } else if (std.mem.eql(u8, arg, "--no-labels")) {
+            options.labels = false;
+        } else {
+            try out.writeAll(usage);
+            return error.BadUsage;
+        }
     }
-    if (!(options.fps > 0)) return error.BadNumber;
+    if (!(options.fps > 0) or !std.math.isFinite(options.fps)) return error.BadNumber;
+    if (options.to) |to| if (!std.math.isFinite(to)) return error.BadNumber;
+    if (!std.math.isFinite(options.from)) return error.BadNumber;
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -102,7 +118,6 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     defer library.deinit();
     library.aliases = site.aliases;
     library.star_choice = site.stars;
-    library.text_font = site.text_font;
     if (try site.complaint(arena)) |words| try out.print("{s}\n", .{words});
     const slots = try Slots.beside(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
@@ -125,8 +140,16 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const waiting = std.math.clamp(limits.waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
     var writer: frames.Writer = try .init(gpa, io, options.size, waiting);
     defer writer.deinit();
-    var painter: paint.Painter = .init(options.size);
+    var painter: paint.Painter = .init(gpa, options.size);
+    defer painter.deinit();
     painter.setBeam(options.width orelse site.theater.beamWidth(), site.defocus);
+    const codes: FrameCodes = .init(options.fps, &site.theater);
+    const labels: FrameLabels = .init(options.size, &codes);
+    var list_file = try cwd.createFile(io, try path.join(arena, &.{ args[1], list.list_name }), .{});
+    defer list_file.close(io);
+    var list_buffer: [1 << 12]u8 = undefined;
+    var list_out = list_file.writerStreaming(io, &list_buffer);
+    try list_out.interface.writeAll(list.list_heading);
     const end = options.to orelse limits.show_seconds;
     var frame: usize = 0;
     var written: usize = 0;
@@ -137,13 +160,21 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         if (time >= options.from) {
             try painter.paint(&studio.raster, &player.stage);
             const name = try arena.print("{s}/frame-{d:0>6}.png", .{ args[1], frame });
-            try studio.make(options.look, .at(player.stage.cover.opening), try writer.room());
+            const room = try writer.room();
+            try studio.make(options.look, .at(player.stage.cover.opening), room);
+            const followed = if (player.code.mode == .ignore) null else player.code.at(player.stage.now);
+            if (options.labels) labels.stamp(room, &codes, frame, followed);
+            var texts: [2]FrameCodes.Buffer = undefined;
+            const render = codes.code(&texts[0], .render, frame, followed);
+            const sync = codes.code(&texts[1], .sync, frame, followed);
+            try list_out.interface.print("{s},{d:.6},{s},{s}\n", .{ path.basename(name), time, render, sync });
             writer.send(name);
             written += 1;
         }
         if (options.to == null and player.finished()) break;
     }
     try writer.finish();
+    try list_out.interface.flush();
     try out.print("{d} frames written by {s}, {d:.2} s of show, {d} objects, {d} files playing or played\n", .{
         written, studio.maker.title(), player.stage.now, player.stage.bodies.items.len - 1, player.runners.items.len - 1,
     });

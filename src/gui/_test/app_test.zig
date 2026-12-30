@@ -5,16 +5,16 @@ const StatusBar = @import("../StatusBar.zig");
 
 const testing = std.testing;
 
-test "app: the full screen is the dome master or the audience view" {
+test "app: the full screen is the dome master or the theater view" {
     var bench: Bench = undefined;
     try bench.init(800, 600);
     defer bench.deinit();
     const app = &bench.app;
-    try app.handle(.{ .full = .audience });
-    try testing.expectEqual(.audience, app.full);
+    try app.handle(.{ .full = .theater });
+    try testing.expectEqual(.theater, app.full);
     // The keys walk, and the view fills the window except for the line below.
     try testing.expect(app.walking);
-    const box = app.audienceBox().?;
+    const box = app.theaterBox().?;
     try testing.expectEqual(800, box.width);
     try testing.expect(box.height > 500 and box.height < 600);
     try app.handle(.{ .key = .tab });
@@ -25,11 +25,11 @@ test "app: the full screen is the dome master or the audience view" {
     try testing.expectEqual(.none, app.full);
     try testing.expect(!app.walking);
     try app.handle(.{ .full = .dome });
-    try app.handle(.{ .full = .audience });
+    try app.handle(.{ .full = .theater });
     try testing.expectEqual(.none, app.full);
     // Without a GPU there is only the dome master.
     app.fallback = .init(.{});
-    try app.handle(.{ .full = .audience });
+    try app.handle(.{ .full = .theater });
     try testing.expectEqual(.dome, app.full);
 }
 

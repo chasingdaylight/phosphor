@@ -27,6 +27,13 @@ pub fn add(trail: *Trail, point: vec.Vec) void {
     trail.count = @min(trail.count + 1, most);
 }
 
+/// Replaces the points by at most `most`, counted from the oldest.
+pub fn refill(trail: *Trail, points: []const vec.Vec) void {
+    @memcpy(trail.points[0..points.len], points);
+    trail.count = points.len;
+    trail.next = points.len % most;
+}
+
 /// Counted from the oldest.
 pub fn at(trail: *const Trail, index: usize) vec.Vec {
     return trail.points[(trail.next + most - trail.count + index) % most];

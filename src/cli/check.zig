@@ -18,7 +18,10 @@ pub const usage =
 ;
 
 pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
-    if (args.len == 0) return out.writeAll(usage);
+    if (args.len == 0) {
+        try out.writeAll(usage);
+        return error.BadUsage;
+    }
     const arena = init.arena.allocator();
     const file = try places.besideProgram(arena, init.io, Settings.file_name);
     const site: Site = try .fromFile(arena, init.io, init.environ_map, Site.nothing, file);
@@ -28,11 +31,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     library.star_choice = site.stars;
     var player: Player = try .init(arena, &library, site.position);
     var count: usize = 0;
+    var refused: usize = 0;
     for (args) |name| {
         if (!std.ascii.endsWithIgnoreCase(name, ".inc")) try together(&player, out, name);
         if (std.ascii.endsWithIgnoreCase(name, Library.show_kind.compiled)) continue;
         const text = std.Io.Dir.cwd().readFileAlloc(init.io, name, arena, .limited(limits.checked_bytes)) catch |err| {
             try out.print("cannot read {s}: {t}\n", .{ name, err });
+            refused += 1;
             continue;
         };
         const flaws = try check.check(arena, text, if (std.ascii.endsWithIgnoreCase(name, ".inc")) null else player.known());
@@ -40,8 +45,10 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
             try out.print("{s}:{d}:{d}: {s}: {s}\n", .{ name, flaw.line, flaw.start + 1, if (flaw.refused) "refused" else "not on the Digistar", flaw.words });
         }
         count += flaws.len;
+        for (flaws) |flaw| refused += @intFromBool(flaw.refused);
     }
     try out.print("{d} lines to look at in {d} files\n", .{ count, args.len });
+    if (refused > 0) return error.Refused;
 }
 
 /// What the text and the compiled file give together.

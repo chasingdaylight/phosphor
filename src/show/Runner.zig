@@ -12,6 +12,9 @@ start: f64,
 rate: f64,
 next: usize = 0,
 where: Library.Where,
+/// The file that started it, as its place among the runners; null if the
+/// operator did.
+parent: ?u32 = null,
 /// The current tour, by its number on the stage; 0 if none.
 touring: u32 = 0,
 /// Not a file, but a Digistar system show built into Phosphor.

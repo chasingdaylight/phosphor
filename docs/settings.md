@@ -2,6 +2,10 @@
 
 File, Settings has the site settings. They are saved next to the program in `site_info`, in the format of the Digistar: lines of `setenv NAME value`. The first start creates the file, with the values of the Boonshoft Museum of Discovery in Dayton, Ohio. Lines that Phosphor does not know stay as they are.
 
+![The settings](images/settings-dialog.png)
+
+The theater and the beam have [a window of their own](window.md#the-theater-and-the-beam).
+
 An option overrides the environment variable, which overrides the file. Aliases and mirrors are read from the file only.
 
 | Variable | Option | Default | Meaning |
@@ -14,13 +18,12 @@ An option overrides the environment variable, which overrides the file. Aliases 
 | `PHOSPHOR_DEFOCUS_CORE` | | `30` | Beam width at full defocus, in widths of the sharp beam at 100 percent |
 | `PHOSPHOR_DEFOCUS_PENUMBRA` | | `2.5` | Width of the glow around the beam, in beam widths |
 | `PHOSPHOR_DEFOCUS_SHARE` | | `75` | Percent of the light in the glow at full defocus |
-| `PHOSPHOR_TEXT_FONT` | | `hershey` | Typeface of text in shows: `hershey`, as on the grids of a Digistar, or `plain`, with single strokes and no small letters |
 | `PHOSPHOR_SCROLLBACK` | | `10000` | Lines that the messages and the command window keep, `100` to `1000000` |
-| `PHOSPHOR_THEATER_DIAMETER` | `--theater DIAMETER TILT RIM` | `15.24` | Dome diameter in the audience view, `5` to `40` meters |
+| `PHOSPHOR_THEATER_DIAMETER` | `--theater DIAMETER TILT RIM` | `15.24` | Dome diameter in the theater view, `5` to `40` meters |
 | `PHOSPHOR_THEATER_TILT` | second value of `--theater` | `0` | Tilt of the dome to the front, up to `30` degrees |
 | `PHOSPHOR_THEATER_RIM` | third value of `--theater` | `2.6` | Height of the rim in meters, from `0.5` to 0.3 of the diameter |
 | `PHOSPHOR_THEATER_FIELD` | | `180` | Degrees of sky on the dome, `120` to `180` |
-| `PHOSPHOR_THEATER_LIGHT` | | `100` | Light of the picture in the audience view, `10` to `400` percent |
+| `PHOSPHOR_THEATER_LIGHT` | | `100` | Light of the picture in the theater view, `10` to `400` percent |
 | `PHOSPHOR_THEATER_DARK` | | `40` | Light of the room with the house lights off, from `0` (pitch black) to `100` (fully lit). It works like a fader for sound, with fine steps near the dark: the usual `40` is 2.6 percent of the full light |
 | `PHOSPHOR_THEATER_BRIGHT` | | `100` | The same with the house lights on |
 | `PHOSPHOR_THEATER_SEAT_REFLECTIVITY` | | `100` | How much light the seats throw back, `0` to `400` percent |

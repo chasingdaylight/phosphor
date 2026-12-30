@@ -22,7 +22,7 @@ __pycache__/
 *.log
 .direnv/
 
-# More figures for tools/figure_editor.py
+# More figures for `zig build figure-editor`, and its page
 /figure-sets/
 /figure-editor.html
 

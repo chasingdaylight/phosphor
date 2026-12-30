@@ -39,7 +39,7 @@ fn lessThan(_: void, a: []const u8, b: []const u8) bool {
 
 /// As `ls` does on Linux: down each column, in as few lines as fit, and each
 /// column as wide as its longest name.
-fn columns(arena: std.mem.Allocator, names: []const []const u8, width: usize) error{OutOfMemory}![]const []const u8 {
+pub fn columns(arena: std.mem.Allocator, names: []const []const u8, width: usize) error{OutOfMemory}![]const []const u8 {
     if (names.len == 0) return &.{};
     var down: usize = 1;
     while (down < names.len and widthOf(names, down) > width) down += 1;
@@ -72,21 +72,4 @@ fn longest(names: []const []const u8) usize {
     var most: usize = 0;
     for (names) |name| most = @max(most, name.len);
     return most;
-}
-
-test "ls: down the columns, each as wide as its longest name" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const names = [_][]const u8{ "a", "bb", "a_long_name", "d", "e", "f", "g" };
-    for ([_]struct { usize, []const []const u8 }{
-        .{ 80, &.{"a  bb  a_long_name  d  e  f  g"} },
-        .{ 30, &.{"a  bb  a_long_name  d  e  f  g"} },
-        .{ 29, &.{ "a   a_long_name  e  g", "bb  d            f" } },
-        .{ 20, &.{ "a            d  g", "bb           e", "a_long_name  f" } },
-        .{ 5, &names },
-    }) |case| {
-        const lines = try columns(arena.allocator(), &names, case[0]);
-        try std.testing.expectEqual(case[1].len, lines.len);
-        for (case[1], lines) |wanted, line| try std.testing.expectEqualStrings(wanted, line);
-    }
 }

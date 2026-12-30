@@ -1,6 +1,6 @@
 # Shows
 
-Phosphor runs every command of the show language. This page describes what it does with them, where it differs from the Digistar, and what is a guess.
+Phosphor runs every command of the show language. This page describes what it does with them, where it differs from the Digistar, and what is a guess. The [language reference](../src/data/reference.md) has the syntax of each command.
 
 ## Text and compiled files
 
@@ -42,7 +42,7 @@ These models are the official constellation boundaries of the International Astr
 | `ad:bound88` | The boundaries of all 88 constellations |
 | `ad:boundori`, and so on | Those of one constellation: `bound` and its IAU abbreviation |
 
-These commands control the lights of the audience view. `phosphor check` points out where a show uses them or `audio`.
+These commands control the lights of the theater view. `phosphor check` points out where a show uses them or `audio`.
 
 | Command | Effect |
 | --- | --- |
@@ -74,6 +74,7 @@ These work only when typed in [the command window](window.md#the-command-window)
 | `fade` | Fades the dome out in a second, then stops all shows and resets everything |
 | `cd`, `pwd`, `ls`, `edit` | Go through the folders and open files |
 | `exit`, `quit` | Close the window |
+| `man NAME`, `help NAME` | Explain a command or a topic from the [language reference](../src/data/reference.md); the name may be shortened as commands are. Alone, they list all commands |
 
 ## The picture
 
@@ -83,7 +84,7 @@ These work only when typed in [the command window](window.md#the-command-window)
 - **Lines:** brightness fades evenly from one point to the next, as with the beam of the Digistar, so a line between two dark points is dark.
 - **Projection:** the dome master is an ideal equidistant fisheye; lines are cut into short pieces where it bends them.
 - **Models:** right-handed, in light years, with +z at the north celestial pole.
-- **Lens cover:** `projector lenscover open` and `close` take 9.5 seconds, also while the show is paused or runs fast. The lids lie low beside the lens when open, so on closing they reach the light only after about 3 seconds, and on opening they are out of it about 3 seconds before they stop. The window shows the cover as gray glass over the dome master and as a shadow in the audience view. In full screen and in written frames, the dome master itself goes dark.
+- **Lens cover:** `projector lenscover open` and `close` take 9.5 seconds, also while the show is paused or runs fast. The lids lie low beside the lens when open, so on closing they reach the light only after about 3 seconds, and on opening they are out of it about 3 seconds before they stop. The window shows the cover as gray glass over the dome master and as a shadow in the theater view. In full screen and in written frames, the dome master itself goes dark.
 - **Projector lens:** not corrected. The output is an ideal 180-degree fisheye; the theater system slices and warps it.
 - **Output:** the usual fulldome format (IMERSA fulldome file specifications, read 2026-12-24). A square PNG frame holds the hemisphere as a circular, equidistant azimuthal fisheye, with the zenith at the center, the front at the bottom, and the rear at the top. Usual sizes are 4096 x 4096, and 8192 x 8192 for 8K theaters. The recommended rate is 30 frames a second; 60 is also common. Audio is separate.
 
@@ -94,6 +95,7 @@ Neither the vendor guides nor old show files settle these. Each is marked in the
 ### Objects and motion
 
 - Each angle of an attitude or the zenith goes the short way with `/until`.
+- An attitude given later ends an attitude rate, and a place given later ends a `goto` rate; one given at the same time as the rate does not. A guess from shows that spin or move the observer or an object and then give an attitude or a place with no stop between.
 - An attitude is Rz(ra) Ry(-dec) Rx(hdg).
 - Obstinate objects stay fixed in dome space, whatever the observer does.
 - The star field starts at full brightness, but is not seen until a show draws it.
@@ -124,7 +126,7 @@ Neither the vendor guides nor old show files settle these. Each is marked in the
 ### Light and text
 
 - The brightness of a depth-cued model falls with the logarithm of its light, as star magnitudes do; the light is the strength in its file divided by the distance in meters, or by its square.
-- The place, size, and typeface of text on the dome. The typeface is Hershey Roman Complex, as on the grids of a Digistar; File, Settings has a plainer one.
+- The place, size, and typeface of text on the dome. The typeface is Hershey Roman Complex, as on the grids of a Digistar.
 - An orbit is a line at half brightness.
 
 ## Not yet

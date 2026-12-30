@@ -5,6 +5,9 @@
 //! <https://dogemicrosystems.ca/pub/Sun/System_Handbook/Sun_syshbk_V3.4/Systems/U5/component.front.html>.
 //! The maker's sign is only hinted at.
 
+const Box = @import("../theater/ComputerBox.zig");
+const Patch = @import("../theater/ComputerPatch.zig");
+const Color = Patch.Color;
 const console = @import("console.zig");
 const shade = console.shade;
 const beige = console.beige;
@@ -23,7 +26,6 @@ pub const units_high = 118.0;
 /// How far something stands out from the front, per step.
 pub const step = 0.0006;
 
-pub const Color = enum { case, pale, line, recess, dark, violet, blue, red, lit };
 /// The shade and tint of a color.
 pub fn look(color: Color) struct { f32, [3]f32 } {
     return switch (color) {
@@ -38,9 +40,6 @@ pub fn look(color: Color) struct { f32, [3]f32 } {
         .lit => .{ shade.button_lit, console.green },
     };
 }
-
-/// `out` is in steps.
-pub const Patch = struct { x: [2]f32, y: [2]f32, out: f32 = 1, color: Color };
 
 pub const patches = [_]Patch{
     // The sign and the model.
@@ -104,10 +103,6 @@ pub const holes = struct {
     pub const half = 2.6;
 };
 
-/// Something on the front of a box, to the left and up from its middle.
-pub const Fitting = struct { at: [2]f64, half: [2]f32, shade: f32, tint: [3]f32 };
-/// A box on the computer: its middle from that of the computer.
-pub const Box = struct { at: [2]f64, half: [3]f32, shade: f32, tint: [3]f32, fittings: []const Fitting };
 pub const fitting_half_depth = 0.001;
 
 /// From the bottom to the top.

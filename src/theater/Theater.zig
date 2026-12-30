@@ -76,11 +76,23 @@ pub fn reset(theater: *Theater) void {
     theater.view = sizes.first_view;
     theater.seat = null;
     if (theater.hasDesk()) {
-        theater.pitch = console_size.seat.pitch;
-        return theater.sit(theater.seats.items.len - 1);
+        theater.sit(theater.seats.items.len - 1);
+        theater.pitch = theater.pitchOverFrontRim();
+        return;
     }
     if (theater.nearest(.{ sizes.first_place.x, sizes.first_place.back * theater.settings.radius(), 0 })) |index| return theater.sit(index);
     theater.place(.{ 0, 0, sizes.standing_eye });
+}
+
+/// Degrees up that put the front point of the springline `seat.below_rim`
+/// above the lower edge of the view.
+fn pitchOverFrontRim(theater: *const Theater) f64 {
+    const tilt = std.math.degreesToRadians(theater.settings.tilt);
+    const radius = theater.settings.radius();
+    const ahead = theater.eye[1] + radius * @cos(tilt);
+    const above = theater.settings.rim - radius * @sin(tilt) - theater.eye[2];
+    const rim = std.math.radiansToDegrees(std.math.atan2(above, ahead));
+    return @min(rim - console_size.seat.below_rim + theater.view / 2, sizes.steepest);
 }
 
 fn nearest(theater: *const Theater, to: Vec) ?usize {
@@ -118,6 +130,13 @@ pub fn sit(theater: *Theater, index: usize) void {
     theater.eye = .{ seat.x, seat.y, theater.floorAt(seat.y) + sizes.seated_eye };
     if (theater.seat != index) theater.heading = -std.math.radiansToDegrees(seat.yaw);
     theater.seat = index;
+}
+
+/// Leaves the seat for a point: x to the left, y to the back, and z up from
+/// the middle of the floor, in meters.
+pub fn stand(theater: *Theater, point: Vec) void {
+    theater.seat = null;
+    theater.place(point);
 }
 
 /// Puts the eye at a point. The dome and the wall stop it at its height over

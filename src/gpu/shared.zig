@@ -74,3 +74,27 @@ pub const TheaterPush = extern struct {
     /// blue light of the cove lights.
     lamps: [4]f32,
 };
+
+/// One straight line in space with round ends, for `Lines.zig`; a dot if both
+/// ends are the same.
+pub const Line = extern struct {
+    from: [3]f32,
+    /// Half its width, in pixels.
+    half: f32,
+    to: [3]f32,
+    unused: f32 = 0,
+    /// Red, green, blue, and how much it covers; each 0 to 1.
+    color: [4]f32,
+};
+
+/// The camera that sees the lines.
+pub const LinePush = extern struct {
+    /// The eye, and the tangent of half the vertical field.
+    eye: [4]f32,
+    right: [4]f32,
+    up: [4]f32,
+    ahead: [4]f32,
+    /// Width and height of the picture in pixels, and the distance from
+    /// the eye before which nothing is drawn.
+    size: [4]f32,
+};

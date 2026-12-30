@@ -20,6 +20,24 @@ pub const Notes = struct {
     links: []const Link,
 };
 
+/// The words at a span of a text.
+pub fn wordsOf(text: []const u8, span: Span) []const u8 {
+    return text[byteOf(text, span.start)..byteOf(text, span.end)];
+}
+
+/// The byte at which a UTF-16 unit of a text begins; the length of the text
+/// if it has no such unit.
+pub fn byteOf(text: []const u8, unit: usize) usize {
+    var at: usize = 0;
+    var units: usize = 0;
+    while (at < text.len and units < unit) {
+        const length = std.unicode.utf8ByteSequenceLength(text[at]) catch 1;
+        units += if (length == 4) 2 else 1;
+        at += length;
+    }
+    return @min(at, text.len);
+}
+
 /// A text being built, which knows its length on the screen.
 pub const Shown = struct {
     text: std.ArrayList(u8) = .empty,
@@ -100,7 +118,8 @@ pub fn find(markdown: []const u8, key: []const u8) ?usize {
     return null;
 }
 
-fn isKey(title: []const u8, key: []const u8) bool {
+/// Whether a heading has this key.
+pub fn isKey(title: []const u8, key: []const u8) bool {
     var at: usize = 0;
     for (title) |byte| {
         const letter = switch (byte) {

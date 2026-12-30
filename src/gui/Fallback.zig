@@ -23,6 +23,7 @@ pub fn deinit(fallback: *Fallback, gpa: std.mem.Allocator) void {
     if (fallback.made) |*made| {
         made.image.deinit(gpa);
         made.raster.deinit();
+        made.painter.deinit();
     }
     fallback.made = null;
 }
@@ -44,7 +45,7 @@ pub fn draw(fallback: *Fallback, gpa: std.mem.Allocator, io: std.Io, canvas: *Ca
         fallback.deinit(gpa);
         var raster: Raster = try .init(gpa, io, size);
         errdefer raster.deinit();
-        fallback.made = .{ .raster = raster, .image = try .init(gpa, size), .painter = .init(size) };
+        fallback.made = .{ .raster = raster, .image = try .init(gpa, size), .painter = .init(gpa, size) };
     }
     const made = &fallback.made.?;
     made.painter.setBeam(beam_width, defocus);

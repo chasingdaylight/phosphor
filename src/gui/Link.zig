@@ -53,6 +53,8 @@ begun: std.Io.Timestamp = .zero,
 state: State = .none,
 /// The renderer needs the whole stage.
 whole: bool = true,
+/// The whole stage did not fit, and the operator was told.
+too_large: bool = false,
 view: ?View = null,
 theater: ?Theater.Settings = null,
 visitor: ?Theater.Visitor = null,
@@ -285,6 +287,8 @@ pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
         link.state = .down;
         try app.console.say(.problem, "Another Phosphor window has taken over the renderer.");
     }
+    // After a step, the changes do not lead from the old stage to the new.
+    if (app.past.takeJumped()) link.whole = true;
     if (link.mapping != null and link.state != .down and link.state != .no_gpu) {
         try link.listen(app);
         try link.watch(app);
@@ -341,15 +345,18 @@ fn watch(link: *Link, app: *App) Error!void {
         const words = app.console.arena.allocator();
         const code = win32.exitCode(link.process);
         link.state = .down;
-        if (link.since(link.begun) < constants.least_run) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press RENDER to begin another.", .{code}));
+        if (link.since(link.begun) < constants.least_run) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press Render to begin another.", .{code}));
         try app.console.say(.problem, try words.print("The renderer ended (code {d}); another begins.", .{code}));
-        return link.start();
+        return link.startOrSay(app);
     }
     const beats = header.beats.load(.monotonic);
     if (beats != link.beats) {
         link.beats = beats;
+        if (link.state == .stuck) {
+            link.state = .draws;
+            try app.console.say(.problem, try app.console.arena.allocator().print("The renderer stood still for {d:.1} s.", .{link.since(link.beaten)}));
+        }
         link.beaten = link.now();
-        if (link.state == .stuck) link.state = .draws;
     } else if (link.state == .draws and link.since(link.beaten) > constants.patience.picture) {
         link.state = .stuck;
     } else if (link.state == .begins and link.since(link.beaten) > constants.patience.begin) {
@@ -357,16 +364,33 @@ fn watch(link: *Link, app: *App) Error!void {
     }
 }
 
-fn restart(link: *Link, app: *App) Error!void {
+/// Starts the process. If that fails, the window goes on without it.
+fn startOrSay(link: *Link, app: *App) error{OutOfMemory}!void {
+    link.start() catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => return link.notStarted(app),
+    };
+}
+
+fn notStarted(link: *Link, app: *App) error{OutOfMemory}!void {
+    link.state = .down;
+    return app.console.say(.problem, "The renderer could not be started. Press Render to try again.");
+}
+
+fn restart(link: *Link, app: *App) error{OutOfMemory}!void {
     if (link.mapping == null) {
-        if (try link.startAnew()) return;
+        const started = link.startAnew() catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => return link.notStarted(app),
+        };
+        if (started) return;
         link.state = .down;
         return app.console.say(.problem, "Another Phosphor window has the renderer.");
     }
     if (link.process) |process| if (!win32.end(process, constants.patience.leave * std.time.ms_per_s)) {
         return app.console.say(.problem, "The renderer cannot be ended.");
     };
-    return link.start();
+    return link.startOrSay(app);
 }
 
 /// Sends what is new.
@@ -374,6 +398,9 @@ fn tell(link: *Link, app: *App, clock: std.Io.Timestamp) !void {
     const player = app.player;
     if (link.whole) {
         link.whole = !try link.sendWhole(player);
+        const fits = link.space.to_renderer.fits(link.out.items.len);
+        if (!fits and !link.too_large) try app.console.say(.problem, try app.console.arena.allocator().print("The stage takes {d} MiB, too much to send to the renderer: the dome is not drawn.", .{link.out.items.len >> 20}));
+        link.too_large = !fits;
     } else for (link.record.list.items) |it| {
         if (try link.send(.{ .change = it })) continue;
         link.whole = true;

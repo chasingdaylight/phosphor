@@ -2,7 +2,9 @@
 const std = @import("std");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
+const font_files = @import("win32/fonts.zig");
 const Box = @import("Box.zig");
+const tree_lines = @import("tree_lines.zig");
 
 const Canvas = @This();
 
@@ -65,7 +67,8 @@ pub fn deinit(canvas: *Canvas) void {
 
 /// A font whose lines are `height` pixels tall.
 pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
-    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(if (bold) w.FW_BOLD else w.FW_NORMAL)), 0, 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), "Consolas") orelse return error.WindowSystem;
+    font_files.load();
+    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(if (bold) w.FW_BOLD else w.FW_NORMAL)), 0, 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), font_files.mono) orelse return error.WindowSystem;
     const before = w.SelectObject(canvas.context, handle);
     defer _ = w.SelectObject(canvas.context, before);
     var size: w.SIZE = std.mem.zeroes(w.SIZE);
@@ -132,5 +135,20 @@ pub fn text(canvas: *Canvas, face: Font, x: i32, y: i32, clip: Box, color: Color
     defer _ = w.SelectObject(canvas.context, before);
     _ = w.SetTextColor(canvas.context, extra.colorOf(color));
     const rect: w.RECT = .{ .left = clip.x, .top = clip.y, .right = clip.right(), .bottom = clip.bottom() };
-    _ = w.ExtTextOutA(canvas.context, x, y, w.ETO_CLIPPED, &rect, @ptrCast(words.ptr), @intCast(@min(words.len, 4096)), null);
+    const shown = words[0..@min(words.len, 4096)];
+    var from: usize = 0;
+    // The lines of a tree are drawn, not written.
+    for (shown, 0..) |char, i| {
+        if (!tree_lines.has(char)) continue;
+        canvas.write(x, y, &rect, face, shown[from..i], from);
+        from = i + 1;
+        const cell: Box = .{ .x = x + @as(i32, @intCast(i)) * face.width, .y = y, .width = face.width, .height = face.height };
+        for (tree_lines.bars(char, cell)) |bar| canvas.fill(bar.within(clip), color);
+    }
+    canvas.write(x, y, &rect, face, shown[from..], from);
+}
+
+fn write(canvas: *Canvas, x: i32, y: i32, rect: *const w.RECT, face: Font, words: []const u8, column: usize) void {
+    if (words.len == 0) return;
+    _ = w.ExtTextOutA(canvas.context, x + @as(i32, @intCast(column)) * face.width, y, w.ETO_CLIPPED, rect, @ptrCast(words.ptr), @intCast(words.len), null);
 }

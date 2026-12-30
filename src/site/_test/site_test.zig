@@ -174,20 +174,6 @@ test "settings: the time zone follows the system until another is chosen" {
     try testing.expectEqual(Site.Field.time_zone, site.unreadable.?);
 }
 
-test "settings: the typeface of the text in shows" {
-    var bench: Bench = undefined;
-    bench.init();
-    defer bench.deinit();
-    bench.settings = try .usual(bench.arena.allocator());
-    try testing.expectEqual(.hershey, (try bench.site(Site.nothing)).text_font);
-    try bench.settings.set("PHOSPHOR_TEXT_FONT", "plain");
-    try testing.expectEqual(.plain, (try bench.site(Site.nothing)).text_font);
-    try bench.settings.set("PHOSPHOR_TEXT_FONT", "gothic");
-    const site = try bench.site(Site.nothing);
-    try testing.expectEqual(Site.Field.text_font, site.unreadable.?);
-    try testing.expectEqual(.hershey, site.text_font);
-}
-
 test "library: without the file of a catalog, the built-in stars" {
     var library: Library = .init(testing.allocator, testing.io, "copy", "copy/ad");
     defer library.deinit();

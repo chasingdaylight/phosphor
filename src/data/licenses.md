@@ -261,6 +261,208 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
+## Arimo (SIL OFL 1.1)
+
+Arimo, <https://github.com/googlefonts/Arimo>, is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The program carries `Arimo-Regular.ttf` and `Arimo-Bold.ttf` (version 1.33) unchanged, from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the labeled pictures in `docs/images/` have outlines of its letters.
+
+```text
+Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/Arimo)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
+## RHyperCommitMono (SIL OFL 1.1)
+
+RHyperCommitMono, of the release `rhcnm-1.143-r2` of <https://github.com/chasingdaylight/fonts>, is the monospace font of the window, the editor, and the code in the help. The program carries `RHyperCommitMono-Regular.ttf` and `RHyperCommitMono-Bold.ttf` unchanged, from `rhcm-1.143-r2.zip` at <https://github.com/chasingdaylight/fonts/releases/tag/rhcnm-1.143-r2>. That archive has the license files of both parts.
+
+The font is a Modified Version, in the words of the license below, of Commit Mono 1.143, <https://github.com/eigilnikolajsen/commit-mono>, and of Atkinson Hyperlegible Mono 2.001, <https://github.com/googlefonts/atkinson-hyperlegible-next-mono>, which gives the glyphs `q`, `2`, `8`, and `9`. Neither reserves a font name.
+
+```text
+Copyright 2023 Commit Mono authors (https://github.com/eigilnikolajsen/commit-mono)
+Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
 ## IAU Catalog of Star Names (CC BY)
 
 English names in `src/data/stars.csv` are from the IAU Catalog of Star Names, by the International Astronomical Union's Working Group on Star Names, <https://exopla.net/star-names/modern-iau-star-names/>, as of December 2026. Changed: only the names are taken, matched to the stars by catalog number and joined with those of other sources. Their meanings, there and in `src/data/star_table/star_meanings.csv`, are shortened from its origins.
@@ -298,7 +500,7 @@ NASA content generally is not subject to copyright in the United States, and NAS
 The drawings acknowledge:
 
 - Maria of the Moon: NASA's Scientific Visualization Studio.
-- Craters of the Moon: Gazetteer of Planetary Nomenclature, International Astronomical Union (IAU) Working Group for Planetary System Nomenclature and U.S. Geological Survey. Public domain, by the metadata in the download.
+- Craters of the Moon: Gazetteer of Planetary Nomenclature, International Astronomical Union (IAU) Working Group for Planetary System Nomenclature and US Geological Survey. Public domain, by the metadata in the download.
 - Milky Way: COBE team, NASA. Public domain, by SkyView.
 - Gamma-ray sky: EGRET instrument team, NASA Goddard Space Flight Center. Public domain, by SkyView.
 - Infrared sky: original IRAS data NASA/JPL IPAC; Miville-Deschenes and Lagache 2005, ApJS 157, 302. Public, by SkyView.
@@ -319,10 +521,14 @@ The orbits of the planets, their moons, the asteroids, and the comets. JPL asks 
 
 - Strengths of three radio sources, which are measurements: Baars, Genzel, Pauliny-Toth, and Witzel 1977, A&A 61, 99.
 - Bright Star Catalogue, 5th edition: pairs of catalog numbers, which are facts, and names of stars from its remarks.
-- Photoelectric Catalogue: magnitudes, which are measurements, in the Publications of the United States Naval Observatory, second series, volume 21 (1968), a publication of the U.S. government.
+- Photoelectric Catalogue: magnitudes, which are measurements, in the Publications of the US Naval Observatory (US Government), second series, volume 21 (1968).
 - IAU abbreviations of the constellations and IAU precession of 2006: published standards.
 - The unnamed asteroids and comets, which are as a Digistar II has them.
+- From the Gaia magnitude G to V, a published formula: Riello et al. 2021, A&A 649, A3, table C.2.
+- The rough place of the Sun, a formula of the US Naval Observatory (US Government).
+- The error function, formula 7.1.26 of Abramowitz and Stegun, "Handbook of Mathematical Functions" (1964) (US Government).
+- The radii of Eris and Sedna, which are measurements: Sicardy et al. 2011, Nature 478, 493, and Pal et al. 2012, A&A 541, L6.
 
-The star catalogs came through VizieR, which gives no license of its own and says that commercial use depends on where each catalog is from: <https://cds.unistra.fr/vizier-org/licences_vizier.html>.
+The star catalogs came through VizieR, which gives no license of its own and says that commercial use depends on where each catalog is from: <https://web.archive.org/web/20261025102348/https://cds.unistra.fr/vizier-org/licences_vizier.html>.
 
 All terms were read in December 2026.

@@ -4,10 +4,12 @@ const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const theme = @import("theme.zig");
+const MenuList = @import("MenuList.zig");
 const Dials = @import("../show/dials/Dials.zig");
 const text = @import("../show/dials/text.zig");
 const Key = @import("../console/Console.zig").Key;
 const Stage = @import("../show/Stage.zig");
+const ShowHistory = @import("../show/History.zig");
 
 const DialChoice = @This();
 
@@ -27,12 +29,7 @@ index: usize,
 page: Page = .variables,
 /// The owner of the variables; null for the observer.
 object: ?Dials.Object,
-/// The first visible entry, and the one under the mouse or the keys.
-first: usize = 0,
-picked: usize = 0,
-/// Where it was last drawn, and how many entries fit.
-box: Box = .{},
-room: usize = 1,
+list: MenuList = .{},
 
 /// Starts with the present choice picked.
 pub fn init(dials: *const Dials, stage: *const Stage, index: usize) DialChoice {
@@ -40,7 +37,7 @@ pub fn init(dials: *const Dials, stage: *const Stage, index: usize) DialChoice {
     var choice: DialChoice = .{ .index = index, .object = dial.object };
     var at: usize = 0;
     while (choice.item(stage, at)) |found| : (at += 1) {
-        if (found == .variable and found.variable == dial.variable) choice.picked = at;
+        if (found == .variable and found.variable == dial.variable) choice.list.picked = at;
     }
     return choice;
 }
@@ -72,96 +69,63 @@ fn count(choice: *const DialChoice, stage: *const Stage) usize {
 }
 
 /// Takes the picked entry. True if the list can close.
-fn take(choice: *DialChoice, dials: *Dials, stage: *const Stage) bool {
-    switch (choice.item(stage, choice.picked) orelse return true) {
+fn take(choice: *DialChoice, past: *ShowHistory) error{OutOfMemory}!bool {
+    switch (choice.item(&past.player.stage, choice.list.picked) orelse return true) {
         .of => {
             choice.page = .objects;
-            choice.first = 0;
-            choice.picked = 0;
+            choice.list.first = 0;
+            choice.list.picked = 0;
         },
         .variable => |variable| {
-            dials.choose(choice.index, variable, choice.object);
+            _ = try past.give(.{ .choose = .{ .index = choice.index, .variable = variable, .object = choice.object } });
             return true;
         },
-        .observer => choice.turnTo(dials, null),
-        .object => |object| choice.turnTo(dials, object),
+        .observer => try choice.turnTo(past, null),
+        .object => |object| try choice.turnTo(past, object),
     }
     return false;
 }
 
 /// The dial keeps its variable if the object has it.
-fn turnTo(choice: *DialChoice, dials: *Dials, object: ?Dials.Object) void {
-    const variable = dials.dials[choice.index].variable;
+fn turnTo(choice: *DialChoice, past: *ShowHistory, object: ?Dials.Object) error{OutOfMemory}!void {
+    const variable = past.player.devices.dials.dials[choice.index].variable;
     const kept = Dials.fits(variable, object == null) or Dials.fits(variable, true);
     choice.* = .{ .index = choice.index, .object = object };
-    dials.choose(choice.index, if (kept) variable else .none, object);
+    _ = try past.give(.{ .choose = .{ .index = choice.index, .variable = if (kept) variable else .none, .object = object } });
 }
 
 /// True if the list can close.
-pub fn click(choice: *DialChoice, dials: *Dials, stage: *const Stage, x: i32, y: i32) bool {
-    return if (choice.hover(stage, x, y)) choice.take(dials, stage) else false;
+pub fn click(choice: *DialChoice, past: *ShowHistory, x: i32, y: i32) error{OutOfMemory}!bool {
+    return if (choice.hover(&past.player.stage, x, y)) choice.take(past) else false;
 }
 
 /// False if there is no entry at the point.
 pub fn hover(choice: *DialChoice, stage: *const Stage, x: i32, y: i32) bool {
-    if (!choice.box.holds(x, y)) return false;
-    const row: usize = @intCast(@divTrunc((y - choice.box.y) * @as(i32, @intCast(choice.room)), choice.box.height));
-    if (choice.first + row >= choice.count(stage)) return false;
-    choice.picked = choice.first + row;
-    return true;
+    return choice.list.hover(choice.count(stage), x, y);
 }
 
 pub fn scroll(choice: *DialChoice, stage: *const Stage, lines: i32) void {
-    const last = choice.count(stage) -| choice.room;
-    choice.first = @intCast(std.math.clamp(@as(i64, @intCast(choice.first)) - lines, 0, @as(i64, @intCast(last))));
-    choice.picked = std.math.clamp(choice.picked, choice.first, choice.first + choice.room - 1);
+    choice.list.scroll(choice.count(stage), lines);
 }
 
 /// True if the list can close.
-pub fn press(choice: *DialChoice, dials: *Dials, stage: *const Stage, key: Key) bool {
-    const last = choice.count(stage) - 1;
-    choice.picked = switch (key) {
-        .escape, .tab => return true,
-        .enter => return choice.take(dials, stage),
-        .up => choice.picked -| 1,
-        .down => @min(choice.picked + 1, last),
-        .page_up => choice.picked -| choice.room,
-        .page_down => @min(choice.picked + choice.room, last),
-        .home => 0,
-        .end => last,
-        else => return false,
+pub fn press(choice: *DialChoice, past: *ShowHistory, key: Key) error{OutOfMemory}!bool {
+    return switch (choice.list.press(choice.count(&past.player.stage), key)) {
+        .stays => false,
+        .closes => true,
+        .takes => choice.take(past),
     };
-    choice.first = std.math.clamp(choice.first, (choice.picked + 1) -| choice.room, choice.picked);
-    return false;
 }
 
 /// Below or above `menu`, whichever has more room, within `limits`.
 pub fn draw(choice: *DialChoice, canvas: *Canvas, stage: *const Stage, font: Canvas.Font, menu: Box, limits: Box) void {
-    const all = choice.count(stage);
-    const under = limits.bottom() - menu.bottom();
-    const over = menu.y - limits.y;
-    const high = @as(i32, @intCast(all)) * font.height;
-    const below = under >= high or under >= over;
-    choice.room = @intCast(std.math.clamp(@divTrunc(if (below) under else over, font.height), 1, @as(i32, @intCast(all))));
-    choice.first = @min(choice.first, all - choice.room);
-    if (choice.picked >= all) choice.picked = 0;
-    if (choice.picked < choice.first or choice.picked >= choice.first + choice.room) choice.first = @min(choice.picked, all - choice.room);
-    const width = @min(columns * font.width, limits.width);
-    const height = @as(i32, @intCast(choice.room)) * font.height;
-    choice.box = .{
-        .x = std.math.clamp(menu.x, limits.x, limits.right() - width),
-        .y = if (below) menu.bottom() else menu.y - height,
-        .width = width,
-        .height = height,
-    };
-    canvas.fill(choice.box, theme.panel);
-    for (0..choice.room) |row| {
-        const at = choice.first + row;
-        const line: Box = .{ .x = choice.box.x, .y = choice.box.y + @as(i32, @intCast(row)) * font.height, .width = width, .height = font.height };
-        if (at == choice.picked) canvas.fill(line, theme.selection);
-        const color: Canvas.Color = if (at == choice.picked) theme.phosphor else theme.text;
-        const left = line.x + font.width;
-        switch (choice.item(stage, at) orelse break) {
+    choice.list.open(canvas, choice.count(stage), font, menu, limits, columns * font.width);
+    for (0..choice.list.room) |index| {
+        const row = choice.list.row(canvas, font, index);
+        const line = row.line;
+        const color = row.color();
+        const left = row.left;
+        switch (choice.item(stage, row.at) orelse break) {
             .of => {
                 var buffer: [columns]u8 = undefined;
                 const name = if (choice.object) |it| it.name else "observer";
@@ -171,11 +135,11 @@ pub fn draw(choice: *DialChoice, canvas: *Canvas, stage: *const Stage, font: Can
                 canvas.text(font, left, line.y, line, color, variable.label());
                 const info = variable.info() orelse continue;
                 const unit = text.suffix(info.unit);
-                canvas.text(font, line.right() - @as(i32, @intCast(unit.len + 1)) * font.width, line.y, line, theme.faint, unit);
+                canvas.text(font, line.right() - (left - line.x) - @as(i32, @intCast(unit.len)) * font.width, line.y, line, theme.faint, unit);
             },
             .observer => canvas.text(font, left, line.y, line, color, "observer"),
             .object => |object| canvas.text(font, left, line.y, line, color, object.name),
         }
     }
-    canvas.outline(choice.box, theme.edge);
+    choice.list.frame(canvas);
 }

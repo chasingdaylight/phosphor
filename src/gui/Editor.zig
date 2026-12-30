@@ -3,7 +3,9 @@
 const std = @import("std");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
+const font_files = @import("win32/fonts.zig");
 const dark = @import("win32/dark.zig");
+const show_window = @import("win32/show.zig");
 const user_data = @import("win32/user_data.zig");
 const theme = @import("theme.zig");
 const Document = @import("Document.zig");
@@ -74,13 +76,13 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND
     const shown = try editor.document.shown();
     try editor.makeWindow(owner);
     errdefer editor.destroyWindow();
-    editor.edit = try .open(editor.handle, editor.fonts[0], .{});
+    editor.edit = try .open(editor.handle, editor.fonts[0], .{ .recolored = true });
     editor.edit.setText(shown);
     const back = try editor.edit.getText(gpa);
     defer gpa.free(back);
     if (!std.mem.eql(u16, back, shown)) {
         editor.edit.close();
-        editor.edit = try .open(editor.handle, editor.fonts[0], .{ .fixed = true });
+        editor.edit = try .open(editor.handle, editor.fonts[0], .{ .fixed = true, .recolored = true });
         editor.edit.setText(shown);
         editor.fixed = true;
     }
@@ -88,7 +90,7 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND
     editor.until_check = 0;
     editor.arrange();
     try editor.showTitle();
-    _ = w.ShowWindow(editor.handle, w.SW_SHOWNORMAL);
+    show_window.normal(editor.handle);
     editor.edit.select(0, 0);
     editor.edit.enableEvents(true);
     editor.setStatus(if (editor.fixed)
@@ -129,8 +131,8 @@ fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
     dark.window(editor.handle);
     user_data.set(editor.handle, editor);
     editor.fonts = .{
-        extra.newFont(editor.at(14), "Consolas", w.FW_NORMAL),
-        extra.newFont(editor.at(12), "Segoe UI", w.FW_NORMAL),
+        extra.newFont(editor.at(14), font_files.mono, w.FW_NORMAL),
+        extra.newFont(editor.at(12), font_files.sans, w.FW_NORMAL),
     };
     editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
     const drawn: u32 = if (dark.drawsRows()) extra.style.drawn_list else 0;

@@ -126,6 +126,7 @@ Archivo
 Aret
 Arided
 Aridif
+Arimo
 Arin
 Aristillus
 Aristoteles
@@ -239,7 +240,11 @@ COINIT
 comctl
 comdlg
 Consolas
+constaur
+constcma
+constcmi
 constcru
+constgem
 constorip
 constsco
 constuma
@@ -252,6 +257,7 @@ CTLCOLORSTATIC
 Cujam
 Cursa
 Cust
+CXVSCROLL
 cyg
 Cygni
 Cymbae
@@ -262,6 +268,7 @@ Dajajah
 Dajiangjunbei
 Dalim
 Darlugal
+DBLCLKS
 dec
 decan
 defocus
@@ -349,6 +356,7 @@ Flamsteed
 flate
 Fornacis
 Fracastorius
+fract
 Francou
 Freyjuvagn
 Fricke
@@ -372,6 +380,7 @@ Genam
 Genghe
 Genubi
 Genzel
+GETTEXTLENGTHEX
 Ghurab
 Gianfar
 Giansar
@@ -514,10 +523,12 @@ Kurhah
 Kursa
 Lagache
 Langrenus
+LBUTTONDBLCLK
 LBUTTONDOWN
 LBUTTONUP
 Leepwal
 Lembu
+LeMotech
 Leonis
 lerp
 Lesath
@@ -560,6 +571,9 @@ mathutils
 Matrichakra
 Maurolycus
 Max-Planck-Institut
+MBUTTONDBLCLK
+MBUTTONDOWN
+MBUTTONUP
 Meboula
 Mebsuta
 Meeus
@@ -626,6 +640,7 @@ Nath
 Navigatoria
 NAXIS
 NCACTIVATE
+NCDESTROY
 NCPAINT
 ndimage
 Neichu
@@ -669,6 +684,7 @@ Okda
 Ophiuchi
 Orientale
 Pabilsang
+Paeth
 Pagru
 Paikauhale
 Pajjekoe
@@ -692,6 +708,10 @@ Pherkad
 Phoenice
 Phurud
 Piautos
+pich
+pichgoal
+picw
+picwgoal
 Pipiri
 Pipirima
 Pitatus
@@ -717,6 +737,7 @@ pydata
 Qedty
 Qigong
 QRG
+QSPLINE
 Quarta
 ra
 Radioastronomie
@@ -736,6 +757,8 @@ Rasalhague
 Rasalnaqa
 rasterizer
 Rayet
+RBUTTONDBLCLK
+RBUTTONDOWN
 RBUTTONUP
 rcond
 rdfs
@@ -744,6 +767,8 @@ Reda
 Remenherysah
 Reret
 Revati
+rhcm
+rhcnm
 Riccioli
 Richa
 Riello
@@ -833,8 +858,10 @@ Shenqi
 Shiliak
 Shimu
 shlwapi
+SHOWNOACTIVATE
 Shugi
 Shuja
+Sicardy
 SIGDN
 Siguai
 Simmakh
@@ -855,6 +882,7 @@ Stellarium
 Stellio
 Stephanos
 Stofler
+STREAMIN
 Sualocin
 subcommand
 Subra
@@ -889,6 +917,7 @@ Tepiamenit
 Terebellum
 Tertius
 Tetouan
+TEXTMETRICA
 Thabit
 Thani
 Thorsvagn
@@ -930,6 +959,7 @@ Turais
 Tureis
 Tusizuo
 tweens
+twips
 tzcode
 UAHDRAWMENU
 UAHDRAWMENUITEM
@@ -940,6 +970,7 @@ Ulfskeptr
 unblank
 Uncancelable
 undrawn
+unfilter
 UNORM
 Unuk
 Unukalhai
@@ -967,6 +998,7 @@ Voetter
 vsop
 vtable
 Vulkan
+Wago
 Waiping
 Wasat
 Wazn
@@ -988,6 +1020,7 @@ Xam
 Xami
 Xamidimura
 Xihe
+xlink
 xray
 xsky
 Xuange

@@ -21,6 +21,7 @@ test "audio: every form is read" {
     try testing.expectEqualStrings("music/clock/space.wav", (try audioOf(a, "\taudio play music/clock/space.wav")).play.?);
     try testing.expectEqualStrings("my music/space.wav", (try audioOf(a, "\taudio play 'my music/space.wav'")).play.?);
     try testing.expectEqual(null, (try audioOf(a, "\taudio play")).play);
+    try testing.expectEqualStrings("music/clock/space.wav", (try audioOf(a, "\tau pl music/clock/space.wav")).play.?);
     for ([_]struct { []const u8, act.Audio }{
         .{ "\taudio", .status },
         .{ "\taudio status", .status },

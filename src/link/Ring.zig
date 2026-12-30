@@ -18,6 +18,11 @@ cursors: *Cursors,
 /// The length is a power of two.
 bytes: []u8,
 
+/// False for a message that is too long to be sent at all.
+pub fn fits(ring: Ring, length: usize) bool {
+    return length <= ring.bytes.len - @sizeOf(Length);
+}
+
 /// False if there is no room now; then nothing is sent.
 pub fn send(ring: Ring, message: []const u8) bool {
     const written = ring.cursors.written.raw;

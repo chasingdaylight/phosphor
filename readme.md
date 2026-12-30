@@ -5,7 +5,7 @@ Phosphor plays the original show files of an Evans & Sutherland Digistar II plan
 
 **Phosphor is an independent emulation of the Digistar II and contains none of its software. Digistar is a trademark of Evans & Sutherland, a Cosm company. Neither company made, sponsors, or endorses Phosphor, or has any part in it.**
 
-![The operator window: the dome master, the audience view, the button box, the dials, and the command window](docs/images/window.png)
+![The operator window: the dome master, the theater view, the button box, the dials, and the command window](docs/images/window.svg)
 
 ## Features
 
@@ -18,15 +18,15 @@ Phosphor plays the original show files of an Evans & Sutherland Digistar II plan
 - Writes numbered PNG frames for fulldome systems, up to 8K and beyond.
 - Has a Blender add-on that plays shows on the timeline and renders models.
 
-![The dome seen from a seat at house right, with the projector in the pit along the bottom edge](docs/images/audience.png)
+![The dome seen from a seat at house right, with the projector in the pit along the bottom edge](docs/images/theater.png)
 
 ![The dome seen from the desk of the operator](docs/images/operator.png)
 
-| A dome master | Another |
+| The winter sky | The solar system |
 | --- | --- |
-| ![A swinging ship over its audience, with defocused clouds](docs/images/dome-ship.png) | ![A ride with two arms inside a ring](docs/images/dome-ride.png) |
+| ![A dome master of the winter sky: stars, the Milky Way, constellation figures, and the ecliptic](docs/images/dome-winter-sky.png) | ![A dome master of the planets from above, with their trails](docs/images/dome-solar-system.png) |
 
-The pictures are from an amusement park show made on a Digistar II, which is not included.
+The program makes these pictures itself from what is built in.
 
 ## Requirements
 
@@ -38,8 +38,8 @@ The pictures are from an amusement park show made on a Digistar II, which is not
 ## Quick start
 
 1. Get `phosphor-vVERSION-x86_64-windows.zip` from the [releases](https://github.com/chasingdaylight/phosphor/releases) and unpack it into its own folder, since the settings are saved next to the program. It is not signed, so Windows may warn about it.
-2. Start `phosphor`, and choose the folder of your user files in File, Settings.
-3. In the command window at the bottom right, type `play` and a space, pick a show from the list, and press Enter. `stop` ends the show, `reset` clears the dome, and F11 fills the screen.
+2. Start `bin\phosphor.exe`, and choose the folder of your user files in File, Settings.
+3. In the command window, type `play` and a space, pick a show from the list, and press Enter. `stop` ends the show, `reset` clears the dome, and F11 fills the screen.
 
 Without user files, try `draw stellar stars`.
 

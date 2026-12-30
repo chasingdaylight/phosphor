@@ -116,3 +116,40 @@ test "player: stop ends the other files, not the one that says it" {
     try testing.expect(!player.paused);
     try testing.expectEqual(@as(usize, 0), player.playing());
 }
+
+test "attitude: one given later ends a spin, one given with it does not" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.enter("attitude inertial rate 0 8 0");
+    try bench.player.advance(1);
+    try bench.enter("attitude inertial 6 45 0");
+    try bench.player.advance(3);
+    // Hours are kept as degrees.
+    try testing.expectEqual([3]f64{ 90, 45, 0 }, bench.get("", .attitude));
+    try testing.expectEqual([3]f64{ 0, 0, 0 }, bench.get("", .attitude_rate));
+
+    try bench.enter("attitude inertial rate 0 0 20");
+    try bench.enter("attitude inertial 3 0 0");
+    try bench.player.advance(4);
+    try testing.expectEqual([3]f64{ 0, 0, 20 }, bench.get("", .attitude_rate));
+    try testing.expectApproxEqAbs(20, bench.get("", .attitude)[2], 1e-6);
+}
+
+test "goto: a place given later ends a drift, one given with it does not" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.enter("goto cartesian rate 1 0 0");
+    try bench.player.advance(1);
+    try bench.enter("goto cartesian 5 5 5");
+    try bench.player.advance(3);
+    try testing.expectEqual([3]f64{ 5, 5, 5 }, bench.get("", .position));
+    try testing.expectEqual([3]f64{ 0, 0, 0 }, bench.get("", .position_rate));
+
+    try bench.enter("goto cartesian rate 0 0 2");
+    try bench.enter("goto cartesian 1 1 1");
+    try bench.player.advance(4);
+    try testing.expectEqual([3]f64{ 0, 0, 2 }, bench.get("", .position_rate));
+    try testing.expectApproxEqAbs(3, bench.get("", .position)[2], 1e-6);
+}

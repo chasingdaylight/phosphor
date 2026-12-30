@@ -16,7 +16,6 @@ pub const time_zone = "PHOSPHOR_TIME_ZONE";
 pub const defocus_core = "PHOSPHOR_DEFOCUS_CORE";
 pub const defocus_penumbra = "PHOSPHOR_DEFOCUS_PENUMBRA";
 pub const defocus_share = "PHOSPHOR_DEFOCUS_SHARE";
-pub const text_font = "PHOSPHOR_TEXT_FONT";
 pub const scrollback = "PHOSPHOR_SCROLLBACK";
 pub const theater_diameter = "PHOSPHOR_THEATER_DIAMETER";
 pub const theater_tilt = "PHOSPHOR_THEATER_TILT";

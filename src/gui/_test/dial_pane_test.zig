@@ -12,7 +12,7 @@ fn read(bench: *Bench, index: usize) f64 {
     return bench.player.devices.dials.read(&bench.player.stage, index).?;
 }
 
-test "dials: dragged around, wheeled, and turned off" {
+test "dials: dragged sideways, wheeled, and turned off" {
     var bench: Bench = undefined;
     try bench.init(1600, 900);
     _ = try bench.app.draw();
@@ -24,11 +24,16 @@ test "dials: dragged around, wheeled, and turned off" {
     const box = app.screen.?.dials.knobBox(0);
     const middle_x = box.x + @divTrunc(box.width, 2);
     const middle_y = box.y + @divTrunc(box.height, 2);
-    // From the top to the right: a quarter, clockwise.
+    // To the right, past the dial: a quarter, clockwise.
+    const quarter: i32 = @intFromFloat(usual.drag_columns * @as(f64, @floatFromInt(app.screen.?.dials.face.width)) / 4);
     try app.handle(.{ .down = .{ .x = middle_x, .y = box.y + 2 } });
-    try app.handle(.{ .move = .{ .x = box.right() - 2, .y = middle_y } });
+    try app.handle(.{ .move = .{ .x = middle_x + quarter, .y = box.y - 40 } });
     try testing.expectApproxEqAbs(before + usual.diurnal / 4.0, read(&bench, 0), usual.diurnal * 0.02);
     try testing.expectApproxEqAbs(0.25, dials.dials[0].angle, 0.02);
+    // While it is held, the wheel turns it from anywhere.
+    const held = read(&bench, 0);
+    try app.handle(.{ .wheel = .{ .at = .{ .x = 5, .y = 5 }, .lines = 3 } });
+    try testing.expectApproxEqAbs(held + usual.diurnal * 3 * usual.line, read(&bench, 0), 1e-6);
     // Without the button nothing turns.
     try app.handle(.up);
     const there = read(&bench, 0);
@@ -102,7 +107,7 @@ test "dials: the menus choose an object and a variable" {
     // Then the variables of the object are listed.
     try testing.expectEqual(.variables, pane.choice.?.page);
     _ = try app.draw();
-    const list = pane.choice.?.box;
+    const list = pane.choice.?.list.box;
     try app.handle(.{ .down = .{ .x = list.x + 5, .y = list.y + pane.face.height + 2 } });
     try testing.expect(pane.choice == null);
     try testing.expectEqualStrings("ship", dials.dials[1].object.?.name);
@@ -131,7 +136,7 @@ test "dials: what changes with each picture is drawn apart" {
     _ = try bench.player.devices.dials.set(stage, 1, 2460000);
     try testing.expectEqual(2, (try app.draw()).?.parts.?.len);
     var buffer: show_clock.Buffer = undefined;
-    try testing.expectEqualStrings(show_clock.text(&buffer, 2460000, .computer), app.screen.?.clocks.get(.sky).text());
+    try testing.expectEqualStrings(show_clock.withJulian(&buffer, 2460000, .computer), app.screen.?.clocks.get(.sky).text());
 }
 
 test "dials: turned from another thread" {

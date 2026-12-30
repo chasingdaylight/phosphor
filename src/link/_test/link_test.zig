@@ -14,9 +14,10 @@ const Stage = @import("../../show/Stage.zig");
 
 const Room = @import("../../show/room_buttons.zig").Room;
 
+const Sizes = @import("../Sizes.zig");
 const testing = std.testing;
 
-const sizes: constants.Sizes = .{ .table = Space.page, .ring = 1 << 20, .store = 1 << 24 };
+const sizes: Sizes = .{ .table = Space.page, .ring = 1 << 20, .store = 1 << 24 };
 
 fn always(_: []u8) bool {
     return true;
@@ -325,10 +326,10 @@ test "wire: the wish for separate windows goes over" {
     defer pair.deinit();
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
-    try pair.writer().put(message.ToRenderer{ .separate = .{ .audience = true } }, &pair.mine);
+    try pair.writer().put(message.ToRenderer{ .separate = .{ .theater = true } }, &pair.mine);
     var reader: wire.Reader = .{ .arena = arena.allocator(), .left = pair.out.items };
     const got = try reader.get(message.ToRenderer, &pair.theirs);
-    try testing.expect(got.separate.audience and !got.separate.dome);
+    try testing.expect(got.separate.theater and !got.separate.dome);
 }
 
 test "wire: what is cut off or no message is refused" {

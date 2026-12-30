@@ -76,8 +76,8 @@ pub fn charNear(pane: *const ConsolePane, x: i32) usize {
 
 pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_on: bool) void {
     const font = pane.font;
-    const inner = clear(canvas, pane.box, pane.gap);
-    canvas.text(font, inner.x, inner.y, inner, theme.faint, "COMMANDS");
+    const inner = clear(canvas, pane.box, pane.gap, font);
+    canvas.text(font, inner.x, inner.y, inner, theme.faint, "Commands");
     const top = inner.y + font.height + pane.gap;
     const rows: usize = @intCast(@max(1, @divTrunc(inner.bottom() - top, font.height)));
     const items = console.items();

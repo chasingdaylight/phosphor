@@ -5,6 +5,7 @@ const version = @import("build_options").version;
 const web_pages = @import("../constants/web_pages.zig");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
+const font_files = @import("win32/fonts.zig");
 const Form = @import("Form.zig");
 const NotesDialog = @import("NotesDialog.zig");
 const licenses = @import("licenses.zig");
@@ -87,7 +88,7 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: 
     // A single ampersand would underline the next letter.
     const words = try std.mem.replaceOwned(u8, arena, notice, "&", "&&");
     const told = try form.child(arena, "STATIC", words, 0, .{ text_left, notice_top, width - text_left - margin, notice_height }, 0);
-    dialog.bold = extra.newFont(form.at(12), "Segoe UI", w.FW_BOLD);
+    dialog.bold = extra.newFont(form.at(12), font_files.sans, w.FW_BOLD);
     _ = w.SendMessageW(told, w.WM_SETFONT, @intFromPtr(dialog.bold), 0);
     _ = try form.child(arena, "BUTTON", "Sources...", extra.style.tab_stop, .{ margin, bottom, Form.button_width + 10, button_height }, id_sources);
     _ = try form.child(arena, "BUTTON", "Licenses...", extra.style.tab_stop, .{ margin + Form.button_width + 18, bottom, Form.button_width + 10, button_height }, id_licenses);

@@ -4,6 +4,7 @@ const std = @import("std");
 const act = @import("Action.zig");
 const Ahead = @import("Ahead.zig");
 const buttons = @import("buttons.zig");
+const Journal = @import("Journal.zig");
 const dome_text = @import("dome_text.zig");
 const lex = @import("lex.zig");
 const names = @import("names.zig");
@@ -23,6 +24,7 @@ const Stage = @import("Stage.zig");
 const TimeCode = @import("TimeCode.zig");
 const Theater = @import("../theater/Settings.zig");
 const usual = @import("../constants/theater.zig").usual;
+const limits = @import("../constants/limits.zig");
 
 const Player = @This();
 
@@ -46,6 +48,8 @@ site: Site,
 runners: std.ArrayList(Runner) = .empty,
 /// What could not be done, and how often.
 notes: std.array_hash_map.String(usize) = .empty,
+/// How many shows began at that show time.
+begun: struct { at: f64 = 0, count: usize = 0 } = .{},
 messages: std.ArrayList(Message) = .empty,
 box: ButtonBox = .{},
 /// Whether `pause` holds the show; must be false without an operator.
@@ -73,16 +77,23 @@ devices: Devices = .{},
 wall: union(enum) { system, show: Moment } = .system,
 /// Reads shapes in the background; if null, the show waits for them.
 ahead: ?*Ahead = null,
+/// Keeps what comes in from outside, or gives it back; see `History.zig`.
+journal: ?*Journal = null,
 /// How many tours have begun.
 tours: u32 = 0,
 /// The number of the file whose own objects are found first.
 scope: u32 = live,
+/// The runner whose `play` command is being carried out.
+starter: ?u32 = null,
 
 pub const advance = pace.advance;
 pub const runFast = pace.runFast;
 pub const speedOf = pace.speedOf;
 pub const pauseFor = pace.pauseFor;
 pub const goOn = pace.goOn;
+pub const stepPaused = pace.stepPaused;
+pub const stepPausedTo = pace.stepPausedTo;
+pub const pictureSeconds = pace.pictureSeconds;
 pub const press = buttons.press;
 pub const known = names.known;
 
@@ -111,7 +122,7 @@ pub fn say(player: *Player, kind: @FieldType(Message, "kind"), words: []const u8
 
 /// To the operator or, with a slot, to the audience.
 pub fn tell(player: *Player, words: []const u8, dome: ?u8) error{OutOfMemory}!void {
-    if (dome) |slot| return dome_text.put(&player.stage, player.library.text_font, slot, words);
+    if (dome) |slot| return dome_text.put(&player.stage, slot, words);
     try player.say(.message, words);
 }
 
@@ -120,6 +131,40 @@ pub fn wallClock(player: *const Player) Moment {
         .system => .now(player.library.io, player.site.zone),
         .show => |moment| moment.later(player.stage.now),
     };
+}
+
+/// The Julian date of now, or of `hours` on the present local day.
+pub fn wallDate(player: *Player, hours: ?f64) error{OutOfMemory}!f64 {
+    // Only the clock of the system is read from outside.
+    const journal = if (player.wall == .system) player.journal else null;
+    if (journal) |it| if (try it.take(player, .date)) |date| return date;
+    const clock = player.wallClock();
+    const date = if (hours) |at| clock.today(at) else clock.julianDate();
+    if (journal) |it| try it.keep(player, .{ .date = date });
+    return date;
+}
+
+/// The shape that a show names, or the promise of it.
+pub fn shapeOf(player: *Player, path: []const u8, where: Library.Where, system: bool) error{OutOfMemory}!Ahead.Answer {
+    if (player.journal) |journal| if (try journal.take(player, .shape)) |answer| return answer;
+    const reader = if (system) null else player.ahead;
+    const answer: Ahead.Answer = if (reader) |ahead| try ahead.ask(path, where, true) else .{ .known = try player.library.shape(path, where) };
+    if (player.journal) |journal| try journal.keep(player, .{ .shape = answer });
+    return answer;
+}
+
+/// A shape that was read in the background is there. True if an object was
+/// waiting for it.
+pub fn arrive(player: *Player, number: u32, shape: ?*const Stage.Shape, name: []const u8) error{OutOfMemory}!bool {
+    var changed = false;
+    for (player.stage.bodies.items, 0..) |*body, index| {
+        if (body.awaited != number) continue;
+        try player.stage.change(.{ .shape = .{ .body = @intCast(index), .shape = shape } });
+        changed = true;
+        if (shape == null) try player.note("file not found: {s}", .{name});
+    }
+    if (changed) if (player.journal) |journal| try journal.keep(player, .{ .arrival = .{ .number = number, .shape = shape, .name = name } });
+    return changed;
 }
 
 /// What the theater settings say about shows.
@@ -219,14 +264,22 @@ const Includes = struct {
 /// Starts a show file now, from its text, its compiled file, or both. False
 /// if not found or neither can be read.
 pub fn play(player: *Player, name: []const u8, where: Library.Where, rate: f64) error{OutOfMemory}!bool {
-    const found = try player.library.show(name, where) orelse {
-        const text = system_shows.find(name) orelse return false;
-        try player.playText(name, text);
-        player.runners.items[player.runners.items.len - 1].system = true;
+    if (player.begun.at != player.stage.now) player.begun = .{ .at = player.stage.now };
+    player.begun.count += 1;
+    if (player.begun.count > limits.shows_per_moment) {
+        try player.note("{d} shows began at once, so {s} does not begin", .{ limits.shows_per_moment, name });
         return true;
+    }
+    const script, const beside: Library.Where = switch (try player.find(name, where)) {
+        .missing => {
+            const text = system_shows.find(name) orelse return false;
+            try player.playText(try player.arena.dupe(u8, name), text);
+            player.runners.items[player.runners.items.len - 1].system = true;
+            return true;
+        },
+        .unreadable => return false,
+        .found => |it| .{ it.script, .{ .directory = where.directory, .beside = it.beside } },
     };
-    const beside: Library.Where = .{ .directory = where.directory, .beside = found.beside() };
-    const script = try player.scriptOf(found, beside) orelse return false;
     try player.hear();
     for (script.problems, 0..) |problem, i| {
         if (i == most_refused) {
@@ -243,9 +296,32 @@ pub fn play(player: *Player, name: []const u8, where: Library.Where, rate: f64) 
         .start = player.stage.now,
         .rate = if (rate > 0) rate else 1,
         .where = beside,
+        .parent = player.starter,
     });
     try player.readAhead(script, beside);
     return true;
+}
+
+/// What the files gave for the name of a show.
+pub const Loaded = union(enum) {
+    missing,
+    /// Neither the text nor the compiled file can be read.
+    unreadable,
+    found: struct { script: Script, beside: []const u8 },
+};
+
+/// Reads a show. A journal keeps it, so that a replay plays what was read
+/// then, not what the file says by now.
+fn find(player: *Player, name: []const u8, where: Library.Where) error{OutOfMemory}!Loaded {
+    if (player.journal) |journal| if (try journal.take(player, .script)) |loaded| return loaded;
+    const loaded: Loaded = blk: {
+        const found = try player.library.show(name, where) orelse break :blk .missing;
+        const beside = found.beside();
+        const script = try player.scriptOf(found, .{ .directory = where.directory, .beside = beside }) orelse break :blk .unreadable;
+        break :blk .{ .found = .{ .script = script, .beside = beside } };
+    };
+    if (player.journal) |journal| try journal.keep(player, .{ .script = loaded });
+    return loaded;
 }
 
 /// Queues the shapes that a show will ask for.
@@ -277,6 +353,10 @@ pub fn scriptOf(player: *Player, found: Library.Pair, where: Library.Where) erro
 
 /// Passes on the remarks of the library on the files it read.
 pub fn hear(player: *Player) error{OutOfMemory}!void {
+    if (player.journal) |journal| {
+        for (try journal.remarks(player)) |words| try player.note("{s}", .{words});
+        return;
+    }
     const said = player.library.remarks.items;
     for (said) |words| try player.note("{s}", .{words});
     player.library.remarks.clearRetainingCapacity();
@@ -316,6 +396,7 @@ pub fn playText(player: *Player, name: []const u8, bytes: []const u8) error{OutO
         .start = player.stage.now,
         .rate = 1,
         .where = player.whereLive(),
+        .parent = player.starter,
     });
 }
 

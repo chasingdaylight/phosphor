@@ -1,7 +1,7 @@
-//! Moves the visitor of an audience view with the mouse and the keys. Points
+//! Moves the visitor of a theater view with the mouse and the keys. Points
 //! are in pixels from the top left of the picture.
-const std = @import("std");
 const longest_walk = @import("../constants/frames.zig").longest_walk;
+const zoom_key_rate = @import("../constants/theater.zig").zoom_key_rate;
 const Theater = @import("Theater.zig");
 
 const Steering = @This();
@@ -38,31 +38,13 @@ pub fn release(steering: *Steering, theater: *Theater, width: i32, height: i32) 
     _ = theater.click(x, y, wide / high);
 }
 
-/// Walks with the keys that are `held`, by system code.
+/// Walks and zooms with the keys that are `held`, by system code.
 pub fn walk(theater: *Theater, held: *const [256]bool, seconds: f64) void {
-    theater.walk(@min(seconds, longest_walk), axis(held['W'], held['S']), axis(held['D'], held['A']), axis(held['E'], held['Q']));
+    const time = @min(seconds, longest_walk);
+    theater.walk(time, axis(held['W'], held['S']), axis(held['D'], held['A']), axis(held['E'], held['Q']));
+    theater.zoom(axis(held['Z'], held['C']) * zoom_key_rate * time);
 }
 
 fn axis(more: bool, less: bool) f64 {
     return @as(f64, @floatFromInt(@intFromBool(more))) - @as(f64, @floatFromInt(@intFromBool(less)));
-}
-
-test "steering: a drag turns the view, and a click goes to a place" {
-    const gpa = std.testing.allocator;
-    var theater: Theater = try .init(gpa, .{});
-    defer theater.deinit(gpa);
-    var steering: Steering = .{};
-    const eye = theater.eye;
-    steering.move(&theater, 50, 50, 400);
-    try std.testing.expectEqual(0, theater.heading);
-    steering.press(100, 100);
-    steering.move(&theater, 60, 100, 400);
-    steering.release(&theater, 600, 400);
-    try std.testing.expect(theater.heading > 0);
-    try std.testing.expectEqual(eye, theater.eye);
-    theater.reset();
-    theater.pitch = -40;
-    steering.press(300, 390);
-    steering.release(&theater, 600, 400);
-    try std.testing.expect(!std.meta.eql(eye, theater.eye));
 }

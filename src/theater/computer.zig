@@ -3,6 +3,7 @@ const size = @import("../constants/computer.zig");
 const console = @import("../constants/console.zig");
 const on = @import("on_desk.zig").on;
 const Part = @import("Part.zig");
+const Patch = @import("ComputerPatch.zig");
 
 const shade = console.shade;
 const plain = [3]f32{ 1, 1, 1 };
@@ -36,7 +37,7 @@ fn patches() [size.patches.len]Part {
     return made;
 }
 
-fn onFront(patch: size.Patch, from: f64) Part {
+fn onFront(patch: Patch, from: f64) Part {
     const light: f32, const tint = size.look(patch.color);
     const thick = patch.out * size.step;
     return on(sideOf((patch.x[0] + patch.x[1]) / 2.0), from + thick / 2, (size.units_high - patch.y[1]) * along, .{ (patch.x[1] - patch.x[0]) / 2 * across, thick / 2, (patch.y[1] - patch.y[0]) / 2 * along }, light, tint);

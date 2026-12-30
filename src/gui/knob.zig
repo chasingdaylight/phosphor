@@ -52,12 +52,3 @@ fn mix(under: Canvas.Color, over: Canvas.Color, part: f64) Canvas.Color {
     }
     return made;
 }
-
-/// Direction of a point from the middle of the box, in turns clockwise from
-/// the top; null if too near to tell.
-pub fn turnsAt(box: Box, x: i32, y: i32) ?f64 {
-    const dx = @as(f64, @floatFromInt(2 * (x - box.x) - box.width)) / 2;
-    const dy = @as(f64, @floatFromInt(2 * (y - box.y) - box.height)) / 2;
-    if (std.math.hypot(dx, dy) < 3) return null;
-    return std.math.atan2(dx, -dy) / std.math.tau;
-}

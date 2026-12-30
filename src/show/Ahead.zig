@@ -98,12 +98,7 @@ pub fn poll(ahead: *Ahead, player: *Player) error{OutOfMemory}!bool {
         const got = ahead.got[ahead.taken];
         try ahead.library.shapes.put(ahead.library.gpa, wanted.key, got.shape);
         for (got.remarks) |words| try ahead.library.remark(words);
-        for (player.stage.bodies.items, 0..) |*body, index| {
-            if (body.awaited != wanted.number) continue;
-            try player.stage.change(.{ .shape = .{ .body = @intCast(index), .shape = got.shape } });
-            changed = true;
-            if (got.shape == null) try player.note("file not found: {s}", .{wanted.name});
-        }
+        if (try player.arrive(wanted.number, got.shape, wanted.name)) changed = true;
     }
     if (ahead.taken == ahead.size) try ahead.start();
     try player.hear();

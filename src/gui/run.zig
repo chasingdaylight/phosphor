@@ -7,20 +7,21 @@ const OpenEditors = @import("OpenEditors.zig");
 const Link = @import("Link.zig");
 const Form = @import("Form.zig");
 const Frames = @import("Frames.zig");
+const HelpWindow = @import("HelpWindow.zig");
+const help_pages = @import("help_pages.zig");
 const View = @import("View.zig");
 const Window = @import("Window.zig");
 const menu = @import("menu.zig");
+const shot_picture = @import("shot.zig");
 const constellation_page = @import("constellation_page.zig");
 const cli = @import("../cli/gui.zig");
 const dials = @import("../constants/dials.zig");
 const shot_step = @import("../constants/frames.zig").shot_step;
 const web_pages = @import("../constants/web_pages.zig");
-const Rows = @import("../cli/frames.zig").Rows;
 const History = @import("../console/History.zig");
 const Buffer = @import("../gpu/Buffer.zig");
 const win32 = @import("../link/win32.zig");
 const Renderer = @import("../renderer/Renderer.zig");
-const png = @import("../render/png.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 const Ahead = @import("../show/Ahead.zig");
@@ -40,15 +41,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     defer library.deinit();
     library.aliases = preferences.site.aliases;
     library.star_choice = preferences.site.stars;
-    library.text_font = preferences.site.text_font;
     var player: Player = try .init(arena, &library, preferences.site.position);
     try player.stage.change(.{ .sky = .{ .slots = preferences.slots } });
     // A shot must not depend on earlier commands or add to them.
     const store: History = .{ .io = io, .path = if (options.shot == null) files.history else null };
     var app: App = try .init(gpa, io, &player, options.look, preferences.site.theater, store);
     defer app.deinit();
-    try app.console.say(.answer, "Type a command. Tab completes, Up and Down choose or go through earlier commands, exit quits.");
-    try app.console.say(.answer, "F11 fills the screen with the dome, Shift+F11 with the audience view; Tab changes between them, Esc goes back.");
+    try greet(&app);
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
     try preferences.complain(&app);
@@ -59,7 +58,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     // A shot must have everything loaded in time.
     if (options.shot == null) player.ahead = &ahead;
     if (options.show) |show| {
-        if (!try player.play(path.basename(show), .{ .beside = path.dirname(show) orelse "." }, 1)) {
+        if (!try app.past.give(.{ .play = .{ .name = path.basename(show), .where = .{ .beside = path.dirname(show) orelse "." } } })) {
             return out.print("cannot read {s}\n", .{show});
         }
     }
@@ -74,6 +73,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     defer about.close();
     var statistics: StatsDialog = .init(gpa);
     defer statistics.deinit();
+    var help: HelpWindow = .{};
+    defer help.close();
     var editors: OpenEditors = .{ .gpa = gpa, .io = io };
     defer editors.deinit();
     try preferences.title(&window);
@@ -100,6 +101,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
             try app.console.say(.problem, "A file being edited is not saved.");
         }
         const events = window.poll();
+        app.stepping.shift = window.held[@backingInt(w.VK_SHIFT)];
+        app.stepping.alt = w.GetKeyState(@backingInt(w.VK_MENU)) < 0;
         app.dial_share = if (window.held[@backingInt(w.VK_SHIFT)]) dials.fine else if (window.held[@backingInt(w.VK_CONTROL)]) dials.coarse else 1;
         for (events) |event| {
             switch (event) {
@@ -115,10 +118,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .paste => try paste(gpa, &window, &app),
                     .select_all => try app.handle(.select_all),
                     .full_dome => app.toggleFull(.dome),
-                    .full_audience => app.toggleFull(.audience),
+                    .full_theater => app.toggleFull(.theater),
                     .separate_dome => try toggleSeparate(&app, .dome),
-                    .separate_audience => try toggleSeparate(&app, .audience),
-                    .documentation => try Form.browse(arena, window.handle, web_pages.documentation),
+                    .separate_theater => try toggleSeparate(&app, .theater),
+                    .step_back, .step_forward => try frames.handle(.{ .step = .{ .forward = command == .step_forward } }),
+                    .documentation => try help.open(gpa, window.handle, window.scale(), help_pages.start),
+                    .reference => try help.open(gpa, window.handle, window.scale(), help_pages.reference),
                     .constellations => try constellation_page.open(arena, io, &app, window.handle),
                     .statistics => try statistics.open(window.handle, window.scale(), &.{
                         .stars = try library.starTable(),
@@ -137,15 +142,27 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         try preferences.update(&window, &app);
         try about.update(arena);
         try statistics.update();
+        if (try help.update(arena)) |file| {
+            // The page of the constellations comes with the program.
+            if (std.mem.endsWith(u8, web_pages.constellations, file)) {
+                try constellation_page.open(arena, io, &app, window.handle);
+            } else try Form.browse(arena, window.handle, try help_pages.addressOf(arena, file));
+        }
         if ((app.full != .none) != (window.before != null)) window.toggleFull();
         if (!std.meta.eql(app.separate, marked)) {
             marked = app.separate;
             menu.check(window.bar, .separate_dome, marked.dome);
-            menu.check(window.bar, .separate_audience, marked.audience);
+            menu.check(window.bar, .separate_theater, marked.theater);
         }
         try editors.update(&window, &app, frames.takePassed());
         try frames.next();
     }
+}
+
+/// What the command window says first.
+pub fn greet(app: *App) error{OutOfMemory}!void {
+    try app.console.say(.answer, "Tab completes, Up and Down pick or recall commands, exit quits.");
+    try app.console.say(.answer, "Full screen: F11 dome, Shift+F11 theater, Tab swaps, Esc ends.");
 }
 
 /// Opens a window with one picture, or closes it.
@@ -161,6 +178,7 @@ fn findRenderer(link: *Link, app: *App, window: ?w.HWND) !bool {
         .nothing => return true,
         .orphan => {
             app.separate = link.separate orelse .{};
+            try app.past.startOver(.taken_over);
             try app.console.say(.answer, "The renderer was still running after its window had gone, and goes on here. `reset` clears the dome.");
             return true;
         },
@@ -221,6 +239,7 @@ fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options:
     // Lets the typed commands take effect.
     for (0..2) |_| try app.advance(shot_step);
     app.full = shot.full;
+    if (shot.eye) |eye| app.theater.stand(eye);
     if (shot.look) |look| {
         app.theater.heading = look[0];
         app.theater.pitch = std.math.clamp(look[1], -89, 89);
@@ -228,23 +247,6 @@ fn shoot(gpa: std.mem.Allocator, io: std.Io, app: *App, shot: cli.Shot, options:
     app.rate = @round(1.0 / shot_step);
     var back: Buffer = .{ .use = .download };
     defer if (renderer) |*it| back.deinit(&it.gpu);
-    const canvas = try app.draw() orelse return;
-    if (renderer) |*it| {
-        const view = app.view();
-        var frame: Renderer.Frame = .{ .stage = &app.player.stage, .view = &view, .stale = true };
-        for (std.enums.values(View.Picture)) |picture| {
-            const box = view.box(picture) orelse continue;
-            try it.shoot(&frame, &.{ .picture = picture, .width = @intCast(box.width), .height = @intCast(box.height), .theater = &app.theater }, &back);
-            canvas.put(box, back.bytes[0..@intCast(box.width * box.height * 4)]);
-            frame.stale = false;
-        }
-        if (app.full == .none) app.screen.?.writeClocks();
-    }
-    var file = try std.Io.Dir.cwd().createFile(io, shot.file, .{});
-    defer file.close(io);
-    var buffer: [1 << 16]u8 = undefined;
-    var writer = file.writerStreaming(io, &buffer);
-    const rows: Rows = .{ .pixels = std.mem.sliceAsBytes(canvas.pixels), .width = shot.width };
-    try png.encode(gpa, &writer.interface, shot.width, shot.height, &rows);
-    try writer.interface.flush();
+    const canvas = try shot_picture.draw(app, if (renderer) |*it| it else null, &back) orelse return;
+    try shot_picture.save(gpa, io, shot.file, canvas);
 }

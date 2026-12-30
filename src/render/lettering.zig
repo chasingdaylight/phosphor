@@ -3,7 +3,7 @@
 const std = @import("std");
 const mark = @import("../constants/projector_mark.zig");
 const size = mark.picture;
-const Letter = mark.letters.Letter;
+const Letter = @import("letter");
 
 pub const pixels = size.columns * size.rows;
 

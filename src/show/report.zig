@@ -29,7 +29,7 @@ const Time = struct {
 
     pub fn format(time: Time, out: *std.Io.Writer) std.Io.Writer.Error!void {
         const whole = @max(time.seconds, 0);
-        try out.print("{d}:{d:0>5.2}", .{ @as(u64, @intFromFloat(whole / 60)), @mod(whole, 60) });
+        try out.print("{d}:{d:0>5.2}", .{ std.math.lossyCast(u64, whole / 60), @mod(whole, 60) });
     }
 };
 

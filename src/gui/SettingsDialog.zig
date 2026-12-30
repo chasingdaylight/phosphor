@@ -10,7 +10,6 @@ const StarChoices = @import("StarChoices.zig");
 const Alias = @import("../show/Library.zig").Alias;
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
-const Font = @import("../show/glyphs.zig").Font;
 const Zones = @import("../site/tz/Zones.zig");
 const Defocus = @import("../render/beam.zig").Defocus;
 
@@ -22,14 +21,13 @@ const id_field = 100;
 const id_browse = 200;
 const field_count = @typeInfo(Field).@"enum".field_names.len;
 
-const rows = [_]struct { field: Field, label: []const u8, kind: enum { text, folder, zone, font } = .text }{
+const rows = [_]struct { field: Field, label: []const u8, kind: enum { text, folder, zone } = .text }{
     .{ .field = .site, .label = "Site name" },
     .{ .field = .latitude, .label = "Latitude (dd:mm:ss, south is negative)" },
     .{ .field = .longitude, .label = "Longitude (dd:mm:ss, west is negative)" },
     .{ .field = .time_zone, .label = "Time zone", .kind = .zone },
     .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.usual(.dsuser), .kind = .folder },
     .{ .field = .ad, .label = "Object library (ad:); if empty, the built-in one", .kind = .folder },
-    .{ .field = .text_font, .label = "Show text typefaces", .kind = .font },
     .{ .field = .defocus_core, .label = "Most defocus: width, in sharp beam widths" },
     .{ .field = .defocus_penumbra, .label = "Defocus: width of the glow, in beam widths" },
     .{ .field = .defocus_share, .label = "Most defocus: light in the glow, percent" },
@@ -78,7 +76,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
         const fixed = site.fixed.contains(row.field);
         const locked = lock(site, row.field);
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
-        const box = if (row.kind == .zone or row.kind == .font)
+        const box = if (row.kind == .zone)
             // The height includes the open list.
             try form.child(arena, "COMBOBOX", "", extra.style.typed_choice | locked, .{ margin + label_width, top, room, 14 * box_height }, id_field + field_id)
         else
@@ -88,7 +86,6 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
             try fill(arena, box, &[_][]const u8{follow_system}, "");
             try fill(arena, box, try zones.list(arena), if (Site.followsSystem(text)) follow_system else text);
         }
-        if (row.kind == .font) try fill(arena, box, comptime std.meta.fieldNames(Font), if (text.len > 0) text else row.field.usual());
         if (row.kind == .folder) _ = try form.child(arena, "BUTTON", "Browse...", extra.style.tab_stop | locked, .{ width - margin - button_width, top, button_width, box_height }, id_browse + field_id);
         top += line_height;
     }
@@ -152,7 +149,6 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
                 .defocus_penumbra => comptime rangeWords(beam_constants.defocus.penumbra_range, 1),
                 else => comptime rangeWords(beam_constants.defocus.share_range, 100),
             }),
-            .text_font => if (std.meta.stringToEnum(Font, text) == null) return dialog.form.rejectInput(box, "That must be hershey or plain."),
             .scrollback => if (Site.readScrollback(text) == null) return dialog.form.rejectInput(box, comptime rangeWords(scrollback.range, 1)),
             .latitude, .longitude => if (Site.readPlace(row.field, text) == null) return dialog.form.rejectInput(box, "That is not a latitude or longitude; write 40:46:00 or -111.88."),
             .time_zone => if (!system and try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),

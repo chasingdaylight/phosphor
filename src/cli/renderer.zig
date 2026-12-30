@@ -22,7 +22,10 @@ pub const usage =
 pub fn run(process: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
     if (args.len == 3 and std.mem.eql(u8, args[0], link_option)) {
         const size = std.fmt.parseInt(u32, args[2], 10) catch 0;
-        if (size == 0 or size > limits.picture) return out.writeAll(usage);
+        if (size == 0 or size > limits.picture) {
+            try out.writeAll(usage);
+            return error.BadUsage;
+        }
         return run_renderer(process, args[1], size);
     }
     var given = Site.nothing;
@@ -30,12 +33,18 @@ pub fn run(process: std.process.Init, out: *std.Io.Writer, args: []const []const
     var at: usize = 0;
     while (at < args.len) : (at += 1) {
         const field = Site.option(args[at]) orelse {
-            if (!std.mem.eql(u8, args[at], "--cpu")) return out.writeAll(usage);
+            if (!std.mem.eql(u8, args[at], "--cpu")) {
+                try out.writeAll(usage);
+                return error.BadUsage;
+            }
             gpu = false;
             continue;
         };
         at += 1;
-        if (at == args.len) return out.writeAll(usage);
+        if (at == args.len) {
+            try out.writeAll(usage);
+            return error.BadUsage;
+        }
         given.set(field, args[at]);
     }
     const arena = process.arena.allocator();

@@ -6,6 +6,7 @@ const console_size = @import("../constants/console.zig");
 const projector = @import("projector.zig");
 const pit = @import("pit.zig");
 const console = @import("console.zig");
+const chair = @import("chair.zig");
 const mouse = @import("mouse.zig");
 const Part = @import("Part.zig");
 const Block = @import("../gpu/shared.zig").Block;
@@ -64,7 +65,7 @@ pub fn build(gpa: std.mem.Allocator, settings: Settings, seats: *std.ArrayList(S
     }
     for (seats.items) |seat| {
         const floor = settings.slope() * seat.y;
-        for (sizes.chair) |part| {
+        for (chair.parts) |part| {
             var block = part.at(seat, floor);
             for (&block.tint) |*color| color.* *= @floatCast(settings.reflectivity / 100);
             try blocks.append(gpa, block);

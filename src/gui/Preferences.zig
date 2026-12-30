@@ -189,11 +189,11 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
             };
             preferences.zones.origin = .kept;
             try preferences.site.settle(arena, &preferences.zones);
-            app.player.site.zone = preferences.site.position.zone;
+            _ = try app.past.give(.{ .site = preferences.site.position });
             break :blk try arena.print("Time zone data: release {s} is downloaded.", .{preferences.zones.version});
         },
     };
-    try app.player.say(.message, words);
+    _ = try app.past.give(.{ .say = .{ .problem = false, .text = words } });
 }
 
 fn updateTheater(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
@@ -238,7 +238,7 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
     const kept = if (preferences.slots.problem) |problem| problem == .not_read else false;
     const before = preferences.slots.problem;
     if (!try preferences.editor.take(preferences.arena, &preferences.slots)) return false;
-    try app.player.stage.change(.{ .sky = .{ .slots = preferences.slots } });
+    _ = try app.past.give(.{ .sky = &.{ .slots = preferences.slots } });
     app.touched = true;
     try app.console.say(.answer, "The asteroids and comets are changed.");
     const file = preferences.slots_file orelse return true;
@@ -256,8 +256,9 @@ fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemor
     try preferences.site.settle(preferences.arena, &preferences.zones);
     app.player.library.move(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
     app.player.library.chooseStars(preferences.site.stars);
-    app.player.library.text_font = preferences.site.text_font;
     app.player.resettle(preferences.site.position);
+    // The files may be others now: nothing before this can be played again.
+    try app.past.startOver(.settings);
     app.defocus = preferences.site.defocus;
     app.scrollback = preferences.site.scrollback;
     app.stale = true;

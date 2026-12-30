@@ -2,7 +2,6 @@
 //! slot, `dome1` to `dome4`. Position and size are guesses.
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
-const Font = @import("glyphs.zig").Font;
 const names = @import("names.zig");
 const Stage = @import("Stage.zig");
 
@@ -28,7 +27,7 @@ fn nameOf(slot: u8) ?[]const u8 {
 
 /// Leading blanks move the text to the right. Does nothing for an invalid
 /// slot.
-pub fn put(stage: *Stage, font: Font, slot: u8, text: []const u8) error{OutOfMemory}!void {
+pub fn put(stage: *Stage, slot: u8, text: []const u8) error{OutOfMemory}!void {
     const name = nameOf(slot) orelse return;
     try stage.change(.{ .declare = .{ .name = name } });
     const body = stage.find(name).?;
@@ -37,7 +36,7 @@ pub fn put(stage: *Stage, font: Font, slot: u8, text: []const u8) error{OutOfMem
     const width = @min(usual_width, most_width / count);
     const up = std.math.degreesToRadians(first_height - line_height * @as(f64, @floatFromInt(slot - 1)));
     try stage.change(.{ .builtin = body });
-    try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(stage.arena, font, line) } });
+    try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(stage.arena, line) } });
     try stage.change(.{ .draw = .{ .body = body, .frame = .obstinate } });
     try stage.change(.{ .set = .{ .body = body, .prop = .attitude, .value = .{ 0, 0, upright } } });
     // A character is one meter wide.

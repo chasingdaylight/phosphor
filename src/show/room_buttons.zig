@@ -26,9 +26,9 @@ pub const Room = enum {
     /// Lines of text, the same size as on the system buttons.
     pub fn label(button: Room, player: *const Player, space: *Space) []const u8 {
         return switch (button) {
-            .strobe => "STROBE\nFLASH",
-            .house => if (player.stage.house) "HOUSE\nLIGHTS\nON" else "HOUSE\nLIGHTS\nOFF",
-            .cove => std.mem.print(space, "COVE\nLIGHTS\n{d} %", .{percent(player)}) catch "COVE\nLIGHTS",
+            .strobe => "Strobe\nFlash",
+            .house => if (player.stage.house) "House\nLights\nOn" else "House\nLights\nOff",
+            .cove => std.mem.print(space, "Cove\nLights\n{d} %", .{percent(player)}) catch "Cove\nLights",
         };
     }
 

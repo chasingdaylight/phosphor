@@ -17,14 +17,29 @@ pub fn text(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
     return at(buffer, jd, offset);
 }
 
-/// The time above the date, so that both fit beside the dome.
-pub fn lines(words: []const u8) [2][]const u8 {
+/// The same, and the Julian date on a line of its own below.
+pub fn withJulian(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
+    const words = text(buffer, jd, zone);
+    if (std.mem.startsWith(u8, words, "JD ")) return words;
+    const more = std.mem.print(buffer[words.len..], "\nJD {d:.5}", .{jd}) catch return words;
+    return buffer[0 .. words.len + more.len];
+}
+
+/// The time above the date, so that both fit beside the dome, and then the
+/// Julian date if `withJulian` wrote one.
+pub fn lines(all: []const u8) [3][]const u8 {
+    const words, const julian = std.mem.cutScalar(u8, all, '\n') orelse .{ all, "" };
+    const two = timeAndDate(words);
+    return .{ two[0], two[1], julian };
+}
+
+fn timeAndDate(words: []const u8) [2][]const u8 {
     const zone = std.mem.findLast(u8, words, " UTC") orelse return .{ "", words };
     const day = std.mem.findScalarLast(u8, words[0..zone], ' ') orelse return .{ "", words };
     return .{ words[day + 1 ..], words[0..day] };
 }
 
-fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
+pub fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
     var scratch: [64]u8 = undefined;
     var fixed: std.heap.FixedBufferAllocator = .init(&scratch);
     const date = calendar.text(fixed.allocator(), jd + offset / physical.seconds_per_day) catch return "";
@@ -34,17 +49,4 @@ fn at(buffer: *Buffer, jd: f64, offset: f64) []const u8 {
     out.print("{s} UTC{c}{d}", .{ date, sign, minutes / 60 }) catch return "";
     if (minutes % 60 != 0) out.print(":{d:0>2}", .{minutes % 60}) catch return "";
     return out.buffered();
-}
-
-test "clock: local time of the show date" {
-    var buffer: Buffer = undefined;
-    try std.testing.expectEqualStrings("December 31, 1999 18:00:00 UTC-6", at(&buffer, physical.year_2000, -6 * 3600));
-    try std.testing.expectEqualStrings("January 1, 2000 05:30:00 UTC+5:30", at(&buffer, physical.year_2000, 5.5 * 3600));
-    try std.testing.expectEqualStrings("JD 1.000000e300", text(&buffer, 1e300, .computer));
-    try std.testing.expect(text(&buffer, 0, .computer).len > 0);
-}
-
-test "clock: two lines" {
-    try std.testing.expectEqualDeep([2][]const u8{ "06:20:49 UTC-6", "November 20, 1981" }, lines("November 20, 1981 06:20:49 UTC-6"));
-    try std.testing.expectEqualDeep([2][]const u8{ "", "JD 1.000000e300" }, lines("JD 1.000000e300"));
 }

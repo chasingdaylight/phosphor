@@ -17,7 +17,7 @@ const id_usual = 100;
 const id_cove = 101;
 
 /// The slider moves by `step`; the box takes any number.
-const rows = [_]struct { number: Number, label: []const u8, step: f64 }{
+pub const rows = [_]struct { number: Number, label: []const u8, step: f64 }{
     .{ .number = .diameter, .label = "Dome: diameter (m)", .step = 0.5 },
     .{ .number = .tilt, .label = "Dome: tilt to the front (degrees)", .step = 1 },
     .{ .number = .rim, .label = "Dome: height of the rim (m)", .step = 0.1 },
@@ -25,7 +25,7 @@ const rows = [_]struct { number: Number, label: []const u8, step: f64 }{
     .{ .number = .beam, .label = "Projector: beam width (%)", .step = 5 },
     .{ .number = .brightness, .label = "Projector: beam brightness (%)", .step = 5 },
     .{ .number = .saturation, .label = "Projector: beam saturation (%)", .step = 5 },
-    .{ .number = .light, .label = "Audience view: picture light (%)", .step = 5 },
+    .{ .number = .light, .label = "Theater view: picture light (%)", .step = 5 },
     .{ .number = .dark, .label = "Room with the house lights off (%)", .step = 1 },
     .{ .number = .bright, .label = "Room with the house lights on (%)", .step = 5 },
     .{ .number = .reflectivity, .label = "Seats: light they throw back (%)", .step = 5 },
@@ -42,7 +42,7 @@ const rates = std.enums.values(Rate);
 
 const about =
     "The projector beam is drawn that way everywhere, in the dome master too: a saturation of 0 is white, and 100 the greenest. " ++
-    "The picture light only makes the finished picture brighter or darker in the audience view, with the room that it lights. " ++
+    "The picture light only makes the finished picture brighter or darker in the theater view, with the room that it lights. " ++
     "The light of the room goes from 0, pitch black, to 100, fully lit, with fine steps near the dark. " ++
     "Red, green, and blue go from 0 to 255.";
 
@@ -239,12 +239,12 @@ pub fn update(dialog: *TheaterDialog) bool {
     return !std.meta.eql(old, dialog.settings);
 }
 
-fn placeOf(value: f64, step: f64) isize {
+pub fn placeOf(value: f64, step: f64) isize {
     return @intFromFloat(@round(value / step));
 }
 
 /// Rounds off the stray digits that steps below 1 leave.
-fn valueOf(place: isize, step: f64) f64 {
+pub fn valueOf(place: isize, step: f64) f64 {
     return @round(@as(f64, @floatFromInt(place)) * step * 100) / 100;
 }
 
@@ -259,11 +259,4 @@ fn onButton(form: *Form, button: usize) void {
         },
         else => {},
     }
-}
-
-test "theater dialog: the sliders reach every end, and their values are short" {
-    for (rows) |it| for (it.number.range()) |end| {
-        try std.testing.expectEqual(end, valueOf(placeOf(end, it.step), it.step));
-    };
-    try std.testing.expectEqual(2.4, valueOf(24, 0.1));
 }

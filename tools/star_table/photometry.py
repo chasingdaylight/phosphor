@@ -1,6 +1,6 @@
 """Magnitudes for the star table: V, on the Johnson scale.
 
-The best are from the Photoelectric Catalogue of the U.S. Naval Observatory
+The best are from the Photoelectric Catalogue of the US Naval Observatory
 (II/4 at VizieR), the middle one of all that it has of a star. Magnitudes of
 the Henry Draper Catalogue, for most of the other stars, were estimated by
 eye or from photographs; they are put on the same scale by what the two

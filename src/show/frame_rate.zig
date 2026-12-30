@@ -24,8 +24,46 @@ pub const Rate = enum {
         };
     }
 
+    /// Frames per second of the rates that are not whole.
+    pub fn exact(rate: Rate) ?f64 {
+        return switch (rate) {
+            .@"23.976" => count.ntsc * 0.8,
+            .@"29.97" => count.ntsc,
+            .@"59.94" => count.ntsc * 2,
+            else => null,
+        };
+    }
+
+    /// The rate for so many pictures per second: one that is not whole if
+    /// they come that often, so that its frames are counted, or else `render`.
+    pub fn ofPictures(per_second: f64) Rate {
+        for (std.enums.values(Rate)) |rate| {
+            const frames = rate.exact() orelse continue;
+            if (@abs(per_second - frames) < count.rate_tolerance) return rate;
+        }
+        return .render;
+    }
+
     fn canDrop(rate: Rate) bool {
         return rate == .@"29.97" or rate == .@"59.94";
+    }
+
+    /// 1 for 29.97 and 2 for 59.94.
+    fn times(rate: Rate) u64 {
+        return if (rate == .@"29.97") 1 else 2;
+    }
+
+    /// Frames that the numbers of the code count in a second.
+    fn numbered(rate: Rate, updates: f64) f64 {
+        return switch (rate) {
+            .render => updates,
+            .@"23.976", .@"24" => 24,
+            .@"25" => 25,
+            .@"29.97", .@"30" => 30,
+            .@"50" => 50,
+            .@"59.94", .@"60" => 60,
+            .@"120" => 120,
+        };
     }
 
     /// Seconds of the code in each second. Without drop-frame, a code that is
@@ -36,7 +74,7 @@ pub const Rate = enum {
     }
 
     pub fn writeTitle(rate: Rate, out: *std.Io.Writer, drops: bool, updates: f64) std.Io.Writer.Error!void {
-        if (rate == .render) return out.print("{d}", .{@round(updates * 10) / 10});
+        if (rate == .render) return out.print("{d}", .{@round(updates * 1000) / 1000});
         try out.writeAll(rate.title());
         if (rate.canDrop()) try out.writeAll(if (drops) " DF" else " NDF");
     }
@@ -44,16 +82,8 @@ pub const Rate = enum {
     /// Hours, minutes, seconds, and frames for a time by the code; from zero
     /// again after a day. A semicolon marks drop-frame.
     pub fn write(rate: Rate, out: *std.Io.Writer, seconds: f64, drops: bool, updates: f64) std.Io.Writer.Error!void {
-        if (drops and rate.canDrop()) return writeDropped(out, seconds, if (rate == .@"29.97") 1 else 2);
-        const per_second: f64 = switch (rate) {
-            .render => updates,
-            .@"23.976", .@"24" => 24,
-            .@"25" => 25,
-            .@"29.97", .@"30" => 30,
-            .@"50" => 50,
-            .@"59.94", .@"60" => 60,
-            .@"120" => 120,
-        };
+        if (drops and rate.canDrop()) return writeDropped(out, seconds, rate.times());
+        const per_second = rate.numbered(updates);
         const time = @mod(@max(seconds, 0) + count.slack / per_second, std.time.s_per_day);
         // The numbers begin anew with each second, whole rate or not.
         const frame: u64 = @intFromFloat((time - @floor(time)) * per_second);
@@ -61,7 +91,39 @@ pub const Rate = enum {
         // The same width all the time.
         return if (per_second > 100) out.print("{d:0>3}", .{frame}) else out.print("{d:0>2}", .{frame});
     }
+
+    /// The time of a code as `write` makes it, with a colon or a semicolon
+    /// before the frames; null if it is no code. Hours, or hours and minutes,
+    /// or all but the frames may be left out.
+    pub fn read(rate: Rate, code: []const u8, drops: bool, updates: f64) ?f64 {
+        var parts: [4]u64 = @splat(0);
+        var given: usize = 0;
+        var fields = std.mem.splitAny(u8, code, ":;");
+        while (fields.next()) |field| : (given += 1) {
+            if (given == parts.len) return null;
+            std.mem.copyForwards(u64, parts[0 .. parts.len - 1], parts[1..]);
+            parts[parts.len - 1] = std.fmt.parseInt(u32, field, 10) catch return null;
+        }
+        const hours, const minutes, const seconds, const frame = parts;
+        if (minutes >= 60 or seconds >= 60) return null;
+        const whole = (hours * 60 + minutes) * 60 + seconds;
+        if (drops and rate.canDrop()) return readDropped(whole, frame, rate.times());
+        const per_second = rate.numbered(updates);
+        const last: f64 = @floatFromInt(frame);
+        if (last >= per_second) return null;
+        return @as(f64, @floatFromInt(whole)) + last / per_second;
+    }
 };
+
+/// Null for a number that drop-frame leaves out.
+fn readDropped(seconds: u64, frame: u64, times: u64) ?f64 {
+    const dropped = count.dropped * times;
+    if (frame >= 30 * times) return null;
+    const minutes = seconds / 60;
+    if (seconds % 60 == 0 and minutes % 10 != 0 and frame < dropped) return null;
+    const counted = seconds * 30 * times + frame - dropped * (minutes - minutes / 10);
+    return @as(f64, @floatFromInt(counted)) / (count.ntsc * @as(f64, @floatFromInt(times)));
+}
 
 /// `times` is 1 for 29.97 and 2 for 59.94.
 fn writeDropped(out: *std.Io.Writer, seconds: f64, times: u64) std.Io.Writer.Error!void {
@@ -86,80 +148,4 @@ fn skipped(frames: u64, times: u64) u64 {
     // The first minute of the ten has them all.
     const minutes = if (rest < dropped) 0 else (rest - dropped) / (count.frames_in_minute * times);
     return dropped * (9 * tens + minutes);
-}
-
-fn expectCode(wanted: []const u8, rate: Rate, seconds: f64) !void {
-    return expectShowCode(wanted, rate, seconds, 50);
-}
-
-fn expectShowCode(wanted: []const u8, rate: Rate, seconds: f64, updates: f64) !void {
-    var buffer: [16]u8 = undefined;
-    var out: std.Io.Writer = .fixed(&buffer);
-    try rate.write(&out, seconds, true, updates);
-    try std.testing.expectEqualStrings(wanted, out.buffered());
-}
-
-test "frame rate: hours, minutes, seconds, and frames" {
-    try expectCode("00:00:00:00", .@"30", 0);
-    try expectCode("01:02:05:15", .@"30", 3725.5);
-    try expectCode("01:02:05:12", .@"24", 3725.5);
-    try expectCode("00:00:00:29", .@"30", 29.0 / 30.0);
-    try expectCode("00:00:00:24", .@"25", 24.0 / 25.0);
-    try expectCode("00:00:01:00", .@"24", std.time.s_per_day + 1);
-    try expectCode("01:02:05:25", .@"50", 3725.5);
-    try expectCode("01:02:05:30", .@"60", 3725.5);
-    try expectCode("01:02:05:060", .@"120", 3725.5);
-    try expectCode("00:00:00:003", .@"120", 0.025);
-}
-
-test "frame rate: that of the show, whole or not" {
-    try expectShowCode("00:00:01:49", .render, 1.98, 50);
-    try expectShowCode("00:00:02:00", .render, 2, 50);
-    const updates: f64 = 1000.0 / 16.6;
-    try expectShowCode("00:00:00:60", .render, 60 / updates, updates);
-    try expectShowCode("00:00:01:00", .render, 1, updates);
-    for ([_]struct { f64, []const u8 }{ .{ 50, "50" }, .{ updates, "60.2" } }) |case| {
-        var buffer: [16]u8 = undefined;
-        var out: std.Io.Writer = .fixed(&buffer);
-        try Rate.render.writeTitle(&out, true, case[0]);
-        try std.testing.expectEqualStrings(case[1], out.buffered());
-    }
-}
-
-test "frame rate: drop-frame leaves out two numbers a minute, but not every tenth" {
-    const frame = 1.0 / count.ntsc;
-    try expectCode("00:00:59;29", .@"29.97", 1799 * frame);
-    try expectCode("00:01:00;02", .@"29.97", 1800 * frame);
-    try expectCode("00:01:59;29", .@"29.97", 3597 * frame);
-    try expectCode("00:02:00;02", .@"29.97", 3598 * frame);
-    try expectCode("00:09:59;29", .@"29.97", 17981 * frame);
-    try expectCode("00:10:00;00", .@"29.97", 17982 * frame);
-    // Four at 59.94.
-    try expectCode("00:00:59;59", .@"59.94", 1799.5 * frame);
-    try expectCode("00:01:00;04", .@"59.94", 1800 * frame);
-    try expectCode("00:10:00;00", .@"59.94", 17982 * frame);
-    try expectCode("23:59:59;59", .@"59.94", (6 * 24 * 17982 - 0.5) * frame);
-    // It keeps up with the clock.
-    try expectCode("01:00:00;00", .@"29.97", 3600);
-    try expectCode("23:59:59;29", .@"29.97", (6 * 24 * 17982 - 1) * frame);
-    try expectCode("00:00:00;00", .@"29.97", 6 * 24 * 17982 * frame);
-}
-
-test "frame rate: without drop-frame, the code has all numbers and falls behind" {
-    var buffer: [16]u8 = undefined;
-    var out: std.Io.Writer = .fixed(&buffer);
-    const rate: Rate = .@"29.97";
-    // One hour: 107892 frames.
-    try rate.write(&out, 3600 * rate.speed(false), false, 50);
-    try std.testing.expectEqualStrings("00:59:56:12", out.buffered());
-    try std.testing.expectEqual(1, rate.speed(true));
-    try std.testing.expectEqual(1, Rate.@"30".speed(false));
-    // 23.976 has no drop-frame form. One hour: 86313 frames.
-    out = .fixed(&buffer);
-    const film: Rate = .@"23.976";
-    try film.write(&out, 3600 * film.speed(true), true, 50);
-    try std.testing.expectEqualStrings("00:59:56:09", out.buffered());
-    out = .fixed(&buffer);
-    try film.writeTitle(&out, true, 50);
-    try std.testing.expectEqualStrings("23.976", out.buffered());
 }

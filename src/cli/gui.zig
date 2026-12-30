@@ -21,7 +21,7 @@ pub const Files = struct {
 };
 
 /// What fills the window.
-pub const Full = enum { none, dome, audience };
+pub const Full = enum { none, dome, theater };
 
 pub const usage =
     \\usage: phosphor [SHOW.sfa] [--dsuser DIR] [--ad DIR] [--site LAT LON]
@@ -29,7 +29,9 @@ pub const usage =
     \\           [--theater DIAMETER TILT RIM] [--seats rows|rings|none]
     \\           [--beam PERCENT]
     \\           [--shot OUT.png [--size W H] [--at S] [--type TEXT]
-    \\           [--full dome|audience] [--look HEADING PITCH]]
+    \\           [--full dome|theater] [--look HEADING PITCH]
+    \\           [--eye X Y Z]]
+    \\           [--link NAME]
     \\  Opens the operator window. --dsuser is the folder of the user
     \\  files; without it PHOSPHOR_DSUSER, the saved settings (File,
     \\  Settings), or ../dsuser. --dome is the size the dome master is
@@ -38,11 +40,12 @@ pub const usage =
     \\  brightness, 1 for 100 percent; without them what View, Theater
     \\  saved. --shot draws the window
     \\  at --at seconds, after typing TEXT, into a file instead of opening
-    \\  it.
+    \\  it. --link names the renderer: windows with different names run
+    \\  side by side.
     \\
 ;
 
-pub const Shot = struct { file: []const u8, width: u32 = 1920, height: u32 = 1017, at: f64 = 0, text: []const u8 = "", full: Full = .none, look: ?[2]f64 = null };
+pub const Shot = struct { file: []const u8, width: u32 = 1920, height: u32 = 1017, at: f64 = 0, text: []const u8 = "", full: Full = .none, look: ?[2]f64 = null, eye: ?[3]f64 = null };
 
 pub const Options = struct {
     show: ?[]const u8 = null,
@@ -88,7 +91,7 @@ const Reader = struct {
     }
 };
 
-fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || error{OutOfMemory})!Options {
+pub fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || error{OutOfMemory})!Options {
     var options: Options = .{};
     var shot: Shot = .{ .file = "" };
     var reader: Reader = .{ .args = args };
@@ -125,9 +128,12 @@ fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || erro
         } else if (std.mem.eql(u8, arg, "--beam")) {
             try options.setTheater(arena, .beam, try reader.number());
         } else if (std.mem.eql(u8, arg, "--full")) {
-            shot.full = std.meta.stringToEnum(Full, try reader.value()) orelse return error.UnknownOption;
+            const view = try reader.value();
+            shot.full = if (std.mem.eql(u8, view, "dome")) .dome else if (std.mem.eql(u8, view, "theater")) .theater else return error.UnknownOption;
         } else if (std.mem.eql(u8, arg, "--look")) {
             shot.look = .{ try reader.number(), try reader.number() };
+        } else if (std.mem.eql(u8, arg, "--eye")) {
+            shot.eye = .{ try reader.number(), try reader.number(), try reader.number() };
         } else if (std.mem.eql(u8, arg, "--at")) {
             shot.at = try reader.number();
         } else if (std.mem.eql(u8, arg, "--type")) {
@@ -151,7 +157,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     const arena = init.arena.allocator();
     const options = parse(arena, args) catch |err| {
         try out.print("{t}\n", .{err});
-        return out.writeAll(usage);
+        try out.writeAll(usage);
+        return error.BadUsage;
     };
     return run_window(init, out, options, .{
         .history = try places.state(arena, init.environ_map, "history.txt"),
@@ -163,20 +170,4 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
 
 fn unavailable(_: std.process.Init, out: *std.Io.Writer, _: Options, _: Files) !void {
     try out.writeAll("The window needs Windows for now; `phosphor play` works here.\n");
-}
-
-test "window options" {
-    var state: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer state.deinit();
-    const arena = state.allocator();
-    const options = try parse(arena, &.{ "main.sfa", "--site", "30", "-95", "--shot", "a.png", "--at", "2", "--exposure", "0.5", "--theater", "20", "10", "3.5", "--beam", "9000" });
-    try std.testing.expectEqualStrings("main.sfa", options.show.?);
-    try std.testing.expectEqualStrings("-95", options.given.get(.longitude).?);
-    try std.testing.expectEqual(@as(f64, 2), options.shot.?.at);
-    try std.testing.expectEqualStrings("50", options.given.get(.beam_brightness).?);
-    try std.testing.expectEqualStrings("3.5", options.given.get(.theater_rim).?);
-    try std.testing.expectEqualStrings("500", options.given.get(.beam_width).?);
-    try std.testing.expect(options.given.get(.theater_light) == null);
-    try std.testing.expectError(error.UnknownOption, parse(arena, &.{"--rot"}));
-    try std.testing.expect(!wanted(&.{ "play", "x" }));
 }

@@ -35,24 +35,11 @@ pub const desk = struct {
     pub const thickness = 0.04;
 };
 
-/// The operator sits here, `back` from the wall of the desk, and first looks
-/// this many degrees up, to have the monitors and the dome in view.
+/// The operator sits here, `back` from the wall of the desk, and first sees
+/// this many degrees below the front of the springline: the top of the desk.
 pub const seat = struct {
     pub const back = 0.98;
-    pub const pitch = 10;
-
-    /// The boxes of the chair: the middle, up from the floor and toward the
-    /// back from that of the seat.
-    pub const Piece = struct { back: f64 = 0, height: f64, half: [3]f32, lean: f32 = 0, shade: f32 };
-    pub const pieces = [_]Piece{
-        // The foot, a cross, and the post.
-        .{ .height = 0.03, .half = .{ 0.25, 0.03, 0.03 }, .shade = shade.dark },
-        .{ .height = 0.03, .half = .{ 0.03, 0.25, 0.03 }, .shade = shade.dark },
-        .{ .height = 0.22, .half = .{ 0.03, 0.03, 0.18 }, .shade = shade.dark },
-        // The seat and the back.
-        .{ .height = 0.44, .half = .{ 0.25, 0.23, 0.05 }, .shade = shade.fabric },
-        .{ .back = 0.27, .height = 0.78, .half = .{ 0.24, 0.05, 0.32 }, .lean = 0.15, .shade = shade.fabric },
-    };
+    pub const below_rim = 15;
 };
 
 /// The round monitor that previews the dome: a tube with a white phosphor and

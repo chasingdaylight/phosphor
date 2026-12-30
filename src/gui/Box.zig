@@ -30,6 +30,13 @@ pub fn edgeBar(box: Box, top: i32, gap: i32) Box {
     return .{ .x = box.right() - gap + thin, .y = top, .width = gap - 2 * thin, .height = @max(0, box.bottom() - gap - top) };
 }
 
+/// The part inside another box; empty if they are apart.
+pub fn within(box: Box, other: Box) Box {
+    const x = @max(box.x, other.x);
+    const y = @max(box.y, other.y);
+    return .{ .x = x, .y = y, .width = @max(0, @min(box.right(), other.right()) - x), .height = @max(0, @min(box.bottom(), other.bottom()) - y) };
+}
+
 pub fn inset(box: Box, by: i32) Box {
     return .{ .x = box.x + by, .y = box.y + by, .width = @max(box.width - 2 * by, 0), .height = @max(box.height - 2 * by, 0) };
 }

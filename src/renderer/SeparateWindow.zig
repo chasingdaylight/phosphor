@@ -57,7 +57,7 @@ pub fn open(it: *SeparateWindow, thread: *const WindowThread, gpu: *Gpu, others:
     it.picture_window.taker = .{ .context = it, .call = take };
     const title = switch (it.picture) {
         .dome => "Phosphor dome master (F11 fills the screen)",
-        .audience => "Phosphor theater (drag to look, click a seat, F11 fills the screen)",
+        .theater => "Phosphor theater (drag to look, click a seat, F11 fills the screen)",
     };
     try it.picture_window.standAlone(thread, gpu, title, it.firstPlace(others), true);
     const handle = it.picture_window.handle;
@@ -75,7 +75,7 @@ fn firstPlace(it: *const SeparateWindow, others: []const ?w.HWND) w.RECT {
     const high: i32 = @intFromFloat(@as(f64, @floatFromInt(work.bottom - work.top)) * share.height_share);
     const wide = switch (it.picture) {
         .dome => high,
-        .audience => @min(@divTrunc(high * share.aspect[0], share.aspect[1]), work.right - work.left),
+        .theater => @min(@divTrunc(high * share.aspect[0], share.aspect[1]), work.right - work.left),
     };
     const rest = work.right - work.left - wide;
     const left = work.left + if (free == null) @divTrunc(rest * 9, 10) else @divTrunc(rest, 2);
@@ -95,7 +95,7 @@ pub fn close(it: *SeparateWindow, thread: *const WindowThread, gpu: *Gpu) void {
 /// Moves the visitor as the input says. `seconds` have passed since the last
 /// call.
 pub fn steer(it: *SeparateWindow, seconds: f64) void {
-    if (it.picture != .audience) return;
+    if (it.picture != .theater) return;
     var events: [64]Event = undefined;
     it.lock.lockUncancelable(it.io);
     const count = it.count;

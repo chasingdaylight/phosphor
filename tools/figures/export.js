@@ -1,4 +1,5 @@
 // A page of its own with the finished figures, to look at and to share.
+// `page` in src/figure_pages/viewer.zig makes the same page of the first set.
 
 function exportPage() {
   const values = {

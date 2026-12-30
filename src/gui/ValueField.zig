@@ -7,7 +7,7 @@ const Key = @import("../console/Console.zig").Key;
 
 const ValueField = @This();
 
-const most = 63;
+pub const most = 63;
 
 buffer: [most + 1]u8 = undefined,
 length: usize = 0,
@@ -116,24 +116,4 @@ pub fn draw(field: *ValueField, canvas: *Canvas, font: Canvas.Font, box: Box, co
     }
     canvas.text(font, box.x, box.y, box, color, field.text()[field.from..]);
     if (cursor_on) canvas.fill(.{ .x = columnOf(field, font, box, field.cursor), .y = box.y, .width = @max(2, @divTrunc(font.width, 6)), .height = box.height }, color);
-}
-
-test "value field: typing, selecting and taking away" {
-    const testing = std.testing;
-    var field: ValueField = .init("12.5");
-    try testing.expectEqualStrings("12.5", field.selected());
-    field.insert("-7\n");
-    try testing.expectEqualStrings("-7", field.text());
-    field.press(.home, false);
-    field.press(.right, true);
-    try testing.expectEqualStrings("-", field.selected());
-    field.press(.delete, false);
-    field.press(.end, false);
-    field.insert("0");
-    field.press(.left, false);
-    field.press(.backspace, false);
-    try testing.expectEqualStrings("0", field.text());
-    var long: [200]u8 = @splat('9');
-    field.insert(&long);
-    try testing.expectEqual(most, field.text().len);
 }

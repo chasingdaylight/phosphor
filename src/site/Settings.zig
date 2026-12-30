@@ -11,7 +11,6 @@ const variables = @import("../constants/variables.zig");
 const files = @import("../files.zig");
 const Library = @import("../show/Library.zig");
 const Alias = Library.Alias;
-const Font = @import("../show/glyphs.zig").Font;
 const Source = @import("../sky/catalogs/source.zig").Source;
 const Number = @import("../theater/Settings.zig").Number;
 
@@ -29,8 +28,6 @@ pub const Field = enum {
     defocus_core,
     defocus_penumbra,
     defocus_share,
-    /// For text in shows, by its name in `Font`.
-    text_font,
     /// Lines of text that the window keeps.
     scrollback,
     theater_diameter,
@@ -72,7 +69,6 @@ pub const Field = enum {
             .defocus_core => variables.defocus_core,
             .defocus_penumbra => variables.defocus_penumbra,
             .defocus_share => variables.defocus_share,
-            .text_font => variables.text_font,
             .scrollback => variables.scrollback,
             .theater_diameter => variables.theater_diameter,
             .theater_tilt => variables.theater_tilt,
@@ -112,7 +108,6 @@ pub const Field = enum {
             .defocus_core => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.core}),
             .defocus_penumbra => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.penumbra}),
             .defocus_share => std.fmt.comptimePrint("{d}", .{100 * beam_constants.defocus.share}),
-            .text_font => @tagName(Font.hershey),
             .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
             .theater_diameter => std.fmt.comptimePrint("{d}", .{usual_theater.diameter}),
             .theater_tilt => std.fmt.comptimePrint("{d}", .{usual_theater.tilt}),

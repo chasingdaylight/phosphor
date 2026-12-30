@@ -9,7 +9,6 @@ const Animation = @import("../anim/Animation.zig");
 const lists = @import("../anim/join.zig");
 const solids = @import("../model/join.zig");
 const file_pairs = @import("../file_pairs.zig");
-const Font = @import("glyphs.zig").Font;
 const Shape = @import("Stage.zig").Shape;
 const Stars = @import("../sky/Stars.zig");
 const Source = @import("../sky/catalogs/source.zig").Source;
@@ -83,8 +82,9 @@ ad: []const u8,
 /// Those of the site, besides `ad:`.
 aliases: []const Alias = &.{},
 star_choice: StarChoice = .{},
-/// For `definition characters` and text on the dome.
-text_font: Font = .hershey,
+/// Whether the stars in a model are moved to their true places
+/// (`Stars.correct`); if not, a model is shown as its file has it.
+correct_stars: bool = true,
 /// Null until asked for.
 stars: ?Stars = null,
 shapes: std.StringHashMapUnmanaged(?*const Shape) = .empty,
@@ -424,7 +424,7 @@ fn keep(library: *Library, model: Model) error{OutOfMemory}!*Model {
 /// A shape of one frame, from a file.
 fn still(library: *Library, model: Model) error{OutOfMemory}!*const Shape {
     const kept = try library.keep(model);
-    (try library.starTable()).correct(kept);
+    if (library.correct_stars) (try library.starTable()).correct(kept);
     return library.oneFrame(kept);
 }
 

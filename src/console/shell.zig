@@ -14,10 +14,12 @@ pub const Command = union(enum) {
     edit: []const u8,
     /// `fade`: dark, stopped, and reset.
     fade,
+    /// `man` and `help`; empty for the list of commands.
+    manual: []const u8,
 };
 
 /// For the list of commands. `end` is in the show language too.
-pub const names = [_][]const u8{ "cd", "edit", "exit", "fade", "ls", "pwd", "quit" };
+pub const names = [_][]const u8{ "cd", "edit", "exit", "fade", "help", "ls", "man", "pwd", "quit" };
 
 pub fn parse(line: []const u8) ?Command {
     const text = std.mem.trim(u8, line, " \t");
@@ -26,6 +28,7 @@ pub fn parse(line: []const u8) ?Command {
     if (is(text[0..end], "cd")) return .{ .directory = rest };
     if (is(text[0..end], "ls")) return .{ .list = rest };
     if (is(text[0..end], "edit")) return .{ .edit = rest };
+    if (is(text[0..end], "man") or is(text[0..end], "help")) return .{ .manual = rest };
     if (is(text, "pwd")) return .present;
     if (is(text, "fade")) return .fade;
     for ([_][]const u8{ "end", "exit", "quit" }) |word| if (is(text, word)) return .leave;

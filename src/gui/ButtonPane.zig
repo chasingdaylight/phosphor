@@ -5,6 +5,7 @@ const std = @import("std");
 const Box = @import("Box.zig");
 const Canvas = @import("Canvas.zig");
 const theme = @import("theme.zig");
+const widgets = @import("widgets.zig");
 const RendererState = @import("renderer_button.zig").State;
 const ButtonBox = @import("../show/ButtonBox.zig");
 const Player = @import("../show/Player.zig");
@@ -58,13 +59,13 @@ pub fn deinit(pane: ButtonPane) void {
     pane.system_face.deinit();
 }
 
-fn cellOf(pane: *const ButtonPane, number: u8) Box {
+pub fn cellOf(pane: *const ButtonPane, number: u8) Box {
     const index: i32 = number - 1;
     return pane.cellAt(@mod(index, across), @divTrunc(index, across));
 }
 
 /// A cell in the columns beside the box.
-fn besideCell(pane: *const ButtonPane, column: usize, row: usize) Box {
+pub fn besideCell(pane: *const ButtonPane, column: usize, row: usize) Box {
     var cell = pane.cellAt(across + @as(i32, @intCast(column)), @intCast(row));
     cell.x += pane.gap * (apart - 1);
     return cell;
@@ -75,7 +76,7 @@ fn turnHeight(pane: *const ButtonPane) i32 {
 }
 
 /// A cell in the level row, below columns `first` to `last` of the box.
-fn turnCell(pane: *const ButtonPane, first: i32, last: i32) Box {
+pub fn turnCell(pane: *const ButtonPane, first: i32, last: i32) Box {
     const left = pane.cellAt(first, down - 1);
     return .{
         .x = left.x,
@@ -130,7 +131,7 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, ren
         const last = number == ButtonBox.count;
         var level_label: [ButtonBox.label_columns * ButtonBox.label_rows]u8 = undefined;
         const button: ButtonBox.Button = if (last)
-            .{ .label = std.mem.print(&level_label, "LEVEL       {d: ^6}", .{buttons.level}) catch "LEVEL" }
+            .{ .label = std.mem.print(&level_label, "Level       {d: ^6}", .{buttons.level}) catch "Level" }
         else
             buttons.get(number);
         const used = last or button.label.len > 0 or button.job != .none;
@@ -151,7 +152,7 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, ren
         const down_now = if (pressed) |it| std.meta.eql(it, button) else false;
         // The other buttons show the effect of a press at once.
         switch (button) {
-            .system => |it| pane.drawBeside(canvas, cell, it.lit(player) or (it == .stop and down_now), theme.system_lamps, it.label(player)),
+            .system => |it| pane.drawBeside(canvas, cell, it.lit(player) or (it == .stop and down_now), if (it == .stop) theme.stop_lamps else theme.system_lamps, it.label(player)),
             .room => |it| {
                 var space: room_buttons.Space = undefined;
                 pane.drawBeside(canvas, cell, it.lit(player) or (it == .strobe and down_now), theme.room_lamps, it.label(player, &space));
@@ -164,29 +165,16 @@ pub fn draw(pane: *const ButtonPane, canvas: *Canvas, player: *const Player, ren
         const cell = pane.turnCell(turn.first, turn.last);
         const button = turn.button orelse {
             var buffer: [32]u8 = undefined;
-            const level = std.mem.print(&buffer, "LEVEL {d} OF {d}", .{ buttons.level, buttons.levels() }) catch "";
+            const level = std.mem.print(&buffer, "Level {d} of {d}", .{ buttons.level, buttons.levels() }) catch "";
             const fits = @as(i32, @intCast(level.len)) * pane.head.width <= cell.width;
-            write(canvas, pane.head, cell, theme.text, if (fits) level else level[@min("LEVEL ".len, level.len)..]);
+            widgets.textBox(canvas, pane.head, cell, if (fits) level else level[@min("Level ".len, level.len)..], .{ .fill = null, .edge = null });
             continue;
         };
         const down_now = if (pressed) |it| std.meta.eql(it, button) else false;
-        canvas.fill(cell, if (down_now) theme.lamp_pressed else theme.lamp);
-        write(canvas, pane.head, cell, theme.on_lamp, if (button == .previous) "<" else ">");
+        widgets.textBox(canvas, pane.head, cell, if (button == .previous) "<" else ">", .{ .fill = if (down_now) theme.lamp_pressed else theme.lamp, .edge = null, .color = theme.on_lamp });
     }
 }
 
 fn drawBeside(pane: *const ButtonPane, canvas: *Canvas, cell: Box, lit: bool, lamps: theme.Lamps, label: []const u8) void {
-    canvas.fill(cell, if (lit) lamps.lit else lamps.dark);
-    write(canvas, pane.system_face, cell, if (lit) lamps.on_lit else lamps.on_dark, label);
-}
-
-/// Writes lines of text in the middle of a cell.
-fn write(canvas: *Canvas, face: Canvas.Font, cell: Box, ink: Canvas.Color, text: []const u8) void {
-    const rows: i32 = @intCast(std.mem.countScalar(u8, text, '\n') + 1);
-    var y = cell.y + @divTrunc(cell.height - rows * face.height, 2);
-    var lines = std.mem.splitScalar(u8, text, '\n');
-    while (lines.next()) |line| : (y += face.height) {
-        const width = @as(i32, @intCast(line.len)) * face.width;
-        canvas.text(face, cell.x + @divTrunc(cell.width - width, 2), y, cell, ink, line);
-    }
+    widgets.textBox(canvas, pane.system_face, cell, label, .{ .fill = if (lit) lamps.lit else lamps.dark, .edge = null, .color = if (lit) lamps.on_lit else lamps.on_dark });
 }

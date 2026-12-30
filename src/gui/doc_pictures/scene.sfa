@@ -1,0 +1,13 @@
+; The scene of the pictures in the documentation and the readme. Written
+; for Phosphor; it uses only the built-in stars, figures, and bodies.
+; `phosphor doc-pictures` plays it. The times of the pictures are in
+; src/constants/doc_pictures.zig: the first part is for the window and the
+; theater, the second for a dome master. Each part is a file of
+; its own, so that the inspector shows files that play files. The time
+; code is for the clocks; without one, the sync clock has only dashes.
+
+0:00   synchronize 1:00:00
+       play /digistar/bin/reset
+       play winter_sky
+0:14   play solar_system
+0:40   end

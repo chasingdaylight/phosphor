@@ -23,7 +23,7 @@ stale: bool = true,
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, gpu: *Gpu) Gpu.Error!Preview {
     const raster: Raster = .collector(gpa, io, size.pixels);
-    var painter: Painter = .init(size.pixels);
+    var painter: Painter = .init(gpa, size.pixels);
     // Sharp at every focus.
     painter.beams = @splat(Beam.init(size.pixels, 1));
     return .{ .raster = raster, .painter = painter, .dome = try .init(gpu, &raster, true) };
@@ -32,6 +32,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, gpu: *Gpu) Gpu.Error!Preview {
 pub fn deinit(preview: *Preview, gpu: *Gpu) void {
     preview.dome.deinit(gpu);
     preview.raster.deinit();
+    preview.painter.deinit();
 }
 
 /// Collects the marks, if the picture is stale.

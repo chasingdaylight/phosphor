@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1330 790" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1a1a1a">
+  <title>Wiring of the dial box, its power supply, and the USB adapter</title>
+  <!-- The source of dial-box-wiring.png. -->
+  <rect width="1330" height="790" fill="#ffffff"/>
+  <rect x="165" y="40" width="415" height="470" rx="10" fill="#f7f7f7" stroke="#777" stroke-width="2" stroke-dasharray="8 5"/>
+  <text x="180" y="497" fill="#555">Closed plastic enclosure</text>
+  <rect x="20" y="95" width="105" height="130" rx="8" fill="#eee" stroke="#333" stroke-width="2"/>
+  <text x="72" y="155" text-anchor="middle">Wall plug</text>
+  <text x="72" y="175" text-anchor="middle">120 V AC</text>
+  <g fill="none" stroke-width="4">
+    <path d="M125 115H255" stroke="#111"/><path d="M380 115H440" stroke="#111"/><path d="M125 160H360" stroke="#aaa"/><path d="M420 160H440" stroke="#aaa"/><path d="M125 205H440" stroke="#16803c"/>
+  </g>
+  <g font-size="13"><text x="184" y="109">black: line</text><text x="184" y="154">white: neutral</text><text x="184" y="199">green: earth</text></g>
+  <rect x="250" y="48" width="175" height="40" rx="6" fill="#fde2e2" stroke="#333" stroke-width="2"/>
+  <text x="337" y="64" text-anchor="middle" font-weight="bold" font-size="13">Power switch, lit</text>
+  <g font-size="11" text-anchor="middle"><text x="270" y="82">blue</text><text x="330" y="82">blue</text><text x="365" y="82">red</text><text x="405" y="82">black</text></g>
+  <g fill="none" stroke-width="3"><path d="M270 88V103" stroke="#2563eb"/><path d="M330 88V103" stroke="#2563eb"/><path d="M365 88V103" stroke="#dc2626"/><path d="M405 88V109a6 6 0 0 1 0 12V148" stroke="#111"/></g>
+  <g fill="#fb923c" stroke="#7c2d12" stroke-width="2"><rect x="255" y="103" width="30" height="24" rx="4"/><rect x="315" y="103" width="65" height="24" rx="4"/><rect x="360" y="148" width="60" height="24" rx="4"/></g>
+  <g text-anchor="middle" font-size="13" font-weight="bold"><text x="270" y="120">W6</text><text x="347" y="120">W7</text><text x="390" y="165">W8</text></g>
+  <g font-size="12" fill="#555"><text x="184" y="268">blue pair: the switch contact</text><text x="184" y="284">red and black: its lamp, 110 to 220 V AC</text><text x="184" y="300">yellow pair: no use, insulate each wire</text></g>
+  <g transform="translate(150 0)">
+  <rect x="290" y="90" width="120" height="385" rx="6" fill="#dfe6ee" stroke="#333" stroke-width="2"/>
+  <text x="350" y="497" text-anchor="middle" font-weight="bold">RT-50B</text>
+  <text x="300" y="120">1  AC/L</text><text x="300" y="165">2  AC/N</text><text x="300" y="210">3  FG</text><text x="300" y="255" fill="#777">4  not used</text>
+  <text x="300" y="305">5  -12 V</text><text x="300" y="355">6  +12 V</text><text x="300" y="405">7  COM</text><text x="300" y="455">8  +5 V</text>
+  <g fill="none" stroke-width="4" stroke="#8a94a0"><path d="M410 300H600"/><path d="M410 350H600"/><path d="M410 400H640"/><path d="M410 450H600"/></g>
+  <g fill="none" stroke-width="4">
+    <path d="M600 300H612a6 6 0 0 1 12 0H644a6 6 0 0 1 12 0H910" stroke="#16803c"/><path d="M600 350H644a6 6 0 0 1 12 0H910" stroke="#111"/><path d="M640 400H910" stroke="#ea7a0c"/>
+    <path d="M600 450H631a9 9 0 0 1 18 0H910" stroke="#dc2626"/>
+    <path d="M640 400V715H910" stroke="#d9a900" /><path d="M910 540H770V592" stroke="#d9a900"/><path d="M770 618V645H910" stroke="#7a4a21"/><path d="M910 500H710V592" stroke="#6b7280"/><path d="M710 618V680H910" stroke="#dc2626"/>
+  </g>
+  <g fill="#fff" stroke="#333" stroke-width="2"><rect x="455" y="287" width="66" height="26" rx="5"/><rect x="455" y="337" width="66" height="26" rx="5"/><rect x="455" y="437" width="66" height="26" rx="5"/></g>
+  <g text-anchor="middle" font-size="13"><text x="488" y="305">1 A fuse</text><text x="488" y="355">1 A fuse</text><text x="488" y="455">1 A fuse</text></g>
+  <g fill="#fb923c" stroke="#7c2d12" stroke-width="2"><rect x="565" y="287" width="40" height="26" rx="4"/><rect x="565" y="337" width="66" height="26" rx="4"/><rect x="565" y="437" width="40" height="26" rx="4"/><rect x="615" y="385" width="50" height="30" rx="4"/><rect x="750" y="592" width="40" height="26" rx="4"/><rect x="690" y="592" width="40" height="26" rx="4"/></g>
+  <g text-anchor="middle" font-size="13" font-weight="bold"><text x="585" y="305">W1</text><text x="585" y="355">W2</text><text x="585" y="455">W3</text><text x="640" y="405">W4</text><text x="770" y="610">W5</text><text x="710" y="610">W9</text></g>
+  <g fill="#fdf6e3" stroke="#333" stroke-width="2"><rect x="470" y="40" width="130" height="70" rx="8"/><rect x="640" y="40" width="130" height="70" rx="8"/></g>
+  <g text-anchor="middle"><text x="535" y="70" font-weight="bold">Fan 1</text><text x="535" y="92" font-size="13">12 V DC, 0.05 A</text><text x="705" y="70" font-weight="bold">Fan 2</text><text x="705" y="92" font-size="13">12 V DC, 0.05 A</text></g>
+  <g fill="none" stroke-width="5" stroke="#8a94a0"><path d="M535 110V155"/><path d="M705 110V155"/></g>
+  <rect x="500" y="155" width="240" height="30" rx="5" fill="#fff" stroke="#333" stroke-width="2"/>
+  <text x="620" y="175" text-anchor="middle" font-size="13">fan power splitter</text>
+  <g fill="none" stroke-width="3"><path d="M618 185V337" stroke="#dc2626"/><path d="M650 185V385" stroke="#111"/></g>
+  <g font-size="13"><text x="608" y="225" text-anchor="end">jumper wire: +</text><text x="660" y="225">jumper wire: -</text></g>
+  <text x="800" y="270" text-anchor="middle" font-weight="bold">box cable</text><text x="800" y="745" text-anchor="middle" font-weight="bold">adapter cable</text>
+  <g font-size="13" text-anchor="end"><text x="900" y="294">green</text><text x="900" y="344">black</text><text x="900" y="394">orange</text><text x="900" y="444">red</text><text x="900" y="494">gray</text><text x="900" y="534">yellow</text><text x="900" y="639">brown</text><text x="900" y="674">red</text><text x="900" y="709">yellow</text></g>
+  <rect x="910" y="245" width="250" height="340" rx="8" fill="#e7f3ea" stroke="#333" stroke-width="2"/>
+  <text x="1035" y="272" text-anchor="middle" font-weight="bold">Dial box, male DB-9</text>
+  <text x="920" y="305">6</text><text x="945" y="305">-12 V</text><text x="920" y="355">1</text><text x="945" y="355">+12 V</text><text x="920" y="405">4</text><text x="945" y="405">ground</text><text x="920" y="455">3</text><text x="945" y="455">+5 V</text><text x="920" y="505">8</text><text x="945" y="505">serial in</text><text x="920" y="545">5</text><text x="945" y="545">serial out</text>
+  <text x="920" y="573" fill="#666" font-size="13">2, 7, 9: insulate each wire</text>
+  <rect x="910" y="600" width="250" height="165" rx="8" fill="#ece9f8" stroke="#333" stroke-width="2"/>
+  <text x="1035" y="623" text-anchor="middle" font-weight="bold">USB adapter, male DB-9</text>
+  <text x="920" y="650">2</text><text x="945" y="650">receive (RXD)</text><text x="920" y="685">3</text><text x="945" y="685">transmit (TXD)</text><text x="920" y="720">5</text><text x="945" y="720">ground</text>
+  <text x="920" y="752" fill="#666" font-size="13">1, 4, 6 to 9: insulate each wire</text>
+  </g>
+  <text x="20" y="560" font-size="13" fill="#555">W1 to W9 are lever connectors. The fans and the power switch are in the enclosure wall.</text><text x="20" y="580" font-size="13" fill="#555">Lines that cross with a hump are not joined.</text><text x="20" y="600" font-size="13" fill="#555">The cable colors are those of our cables. Check yours.</text>
+</svg>

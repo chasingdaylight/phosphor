@@ -29,7 +29,7 @@ pub const Name = enum {
 layout: vk.PipelineLayout,
 all: std.EnumArray(Name, vk.Pipeline),
 
-const Kind = struct {
+pub const Kind = struct {
     vertex: [*:0]const u8 = "cover_vertex",
     fragment: [*:0]const u8,
     format: vk.Format = Texture.color_format,
@@ -107,9 +107,9 @@ pub fn deinit(pipelines: *Pipelines, gpu: *Gpu) void {
     gpu.d.destroyPipelineLayout(gpu.device, pipelines.layout, null);
 }
 
-const push_stages: vk.ShaderStageFlags = .{ .vertex = true, .fragment = true };
+pub const push_stages: vk.ShaderStageFlags = .{ .vertex = true, .fragment = true };
 
-fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kind) Gpu.Error!vk.Pipeline {
+pub fn make(gpu: *Gpu, module: vk.ShaderModule, layout: vk.PipelineLayout, kind: Kind) Gpu.Error!vk.Pipeline {
     const stages = [_]vk.PipelineShaderStageCreateInfo{
         .{ .stage = .{ .vertex = true }, .module = module, .p_name = kind.vertex },
         .{ .stage = .{ .fragment = true }, .module = module, .p_name = kind.fragment },

@@ -1,6 +1,5 @@
 //! Carries out the commands of show files and those typed live.
 const std = @import("std");
-const Ahead = @import("Ahead.zig");
 const attitude = @import("attitude.zig");
 const buttons = @import("buttons.zig");
 const physical = @import("../constants/physical.zig");
@@ -30,9 +29,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         .declare => |it| try names.declare(player, it.name, it.global),
         .picture => |it| {
             const body = try names.object(player, it.name) orelse return;
-            const reader = if (runner.system) null else player.ahead;
-            const answer: Ahead.Answer = if (reader) |ahead| try ahead.ask(it.path, runner.where, true) else .{ .known = try player.library.shape(it.path, runner.where) };
-            const shape = switch (answer) {
+            const shape = switch (try player.shapeOf(it.path, runner.where, runner.system)) {
                 .known => |known| known,
                 .later => |number| {
                     return stage.change(.{ .awaited = .{ .body = body, .number = number } });
@@ -113,7 +110,7 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             try stage.change(.{ .face_stop = body });
         },
         .characters => |it| if (try names.object(player, it.name)) |body| {
-            try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(player.arena, player.library.text_font, it.text) } });
+            try stage.change(.{ .shape = .{ .body = body, .shape = try names.textShape(player.arena, it.text) } });
         },
         .blink => |it| if (try names.object(player, it.name)) |body| {
             try stage.change(.{ .blink = .{ .body = body, .group = it.group } });
@@ -164,10 +161,13 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
         } else {
             try stage.change(.reset_all);
             player.devices.dials.home();
+            if (player.journal) |journal| journal.reset = true;
         },
         .directory => |directory| player.runners.items[index].where.directory = directory,
-        .play => |it| if (!try player.play(it.path, runner.where, it.clock * runner.rate)) {
-            try player.note("show not found: {s}", .{it.path});
+        .play => |it| {
+            player.starter = if (index == Player.live) null else @intCast(index);
+            defer player.starter = null;
+            if (!try player.play(it.path, runner.where, it.clock * runner.rate)) try player.note("show not found: {s}", .{it.path});
         },
         .include => |name| try player.note("include not read: {s}", .{name}),
         .message => |it| try player.tell(it.text, it.dome),
@@ -196,8 +196,8 @@ pub fn apply(player: *Player, index: usize, cue: Script.Cue) error{OutOfMemory}!
             .stop => null,
             .run => |it| .{ .from = it.seconds orelse 0, .continuous = it.continuous, .began = stage.now },
         },
-        .date_now => try setDate(stage, player.wallClock().julianDate(), until),
-        .date_today => |hours| try setDate(stage, player.wallClock().today(hours), until),
+        .date_now => try setDate(stage, try player.wallDate(null), until),
+        .date_today => |hours| try setDate(stage, try player.wallDate(hours), until),
         .date_step => |it| {
             const every = it.every orelse
                 return stage.change(.{ .set = .{ .body = Stage.observer, .prop = .date, .value = .{ it.days, 0, 0 }, .relative = true, .until = until } });

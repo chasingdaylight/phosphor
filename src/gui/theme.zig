@@ -2,6 +2,8 @@
 pub const background = 0x0c0f0d;
 pub const panel = 0x141916;
 pub const edge = 0x2a332d;
+/// Behind the title of a text pane.
+pub const title_bar = 0x1d2621;
 /// Around the dome master: a beige monitor in a dark room.
 pub const bezel = 0x2d2b26;
 pub const text = 0xc4d2c8;
@@ -34,4 +36,6 @@ pub const system_lamps: Lamps = .{ .lit = 0x5ab4f0, .dark = 0x16303f, .on_lit = 
 pub const renderer_lamps: Lamps = .{ .lit = 0x6fd39a, .dark = 0x17352a, .on_lit = 0x08160f, .on_dark = 0x74a98f };
 pub const forward_lamps: Lamps = .{ .lit = 0xf0c050, .dark = 0x3a2c10, .on_lit = 0x1a1206, .on_dark = 0xb09860 };
 pub const room_lamps: Lamps = .{ .lit = 0xf4ecd6, .dark = 0x34302a, .on_lit = 0x16130c, .on_dark = 0xaaa08c };
+/// Stop and reset: dark red, and bright while pressed.
+pub const stop_lamps: Lamps = .{ .lit = 0xe83a30, .dark = 0x5a1410, .on_lit = 0x1c0606, .on_dark = 0xe0a8a0 };
 pub const warning_lamps: Lamps = .{ .lit = 0xf06a4a, .dark = 0x40190f, .on_lit = 0x1c0a06, .on_dark = 0xc08070 };

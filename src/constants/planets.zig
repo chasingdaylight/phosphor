@@ -5,6 +5,7 @@
 //! <https://ssd.jpl.nasa.gov/planets/approx_pos.html>: both tables, the
 //! formula, and the rows for Pluto; see `../data/sources.md`. The values of
 //! `planet_waves.zig` are added to the first table.
+const Elements = @import("../sky/Elements.zig");
 const Name = @import("../sky/Name.zig").Name;
 
 /// Centuries from J2000: the range in which only the first table is used, and
@@ -12,34 +13,6 @@ const Name = @import("../sky/Name.zig").Name;
 pub const near_from = -2.0;
 pub const near_to = 0.5;
 pub const passing = 0.5;
-
-/// A value at J2000, and its change per century.
-pub const Moving = struct {
-    at_j2000: f64,
-    per_century: f64 = 0,
-
-    pub fn at(moving: Moving, time: f64) f64 {
-        return moving.at_j2000 + moving.per_century * time;
-    }
-};
-
-/// Degrees and astronomical units, on the ecliptic and equinox of J2000.
-pub const Elements = struct {
-    axis: Moving,
-    eccentricity: Moving,
-    inclination: Moving,
-    /// Mean longitude.
-    longitude: Moving,
-    /// Longitude of the perihelion.
-    perihelion: Moving,
-    /// Longitude of the ascending node.
-    node: Moving,
-    sway: Sway = .{},
-};
-
-/// The effect of the great planets on one another, in degrees of longitude:
-/// `square` times the square of the centuries, and a slow swing.
-const Sway = struct { square: f64 = 0, cosine: f64 = 0, sine: f64 = 0, degrees_per_century: f64 = 0 };
 
 /// JPL table 1, for 1800 to 2050. The Earth stands for the middle of the
 /// Earth and the Moon.

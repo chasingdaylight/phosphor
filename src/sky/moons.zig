@@ -29,13 +29,13 @@ pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
     const slow = clock.limited(time);
     const days = time * physical.days_per_century;
     const more = Wave.sum(moon_waves.of(name), days);
-    const periapsis = angleAt(moon.periapsis, days) + radians(more.get(.periapsis));
-    const longitude = angleAt(moon.longitude, days) + radians(more.get(.longitude) + moon.square * slow * slow);
+    const periapsis = moon.periapsis.at(days) + radians(more.get(.periapsis));
+    const longitude = moon.longitude.at(days) + radians(more.get(.longitude) + moon.square * slow * slow);
     const on_plane = kepler.ellipse(.{
         .a = (moon.axis_km + more.get(.axis)) * 1000,
         .e = std.math.clamp(moon.eccentricity + more.get(.eccentricity), 0, table.most_eccentricity),
         .i = radians(moon.inclination + more.get(.inclination)),
-        .node = angleAt(moon.node, days) + radians(more.get(.node)),
+        .node = moon.node.at(days) + radians(more.get(.node)),
         .periapsis = periapsis,
         .anomaly = longitude - periapsis,
     });
@@ -43,8 +43,4 @@ pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
     const zero: vec.Vec = .{ -@sin(ra), @cos(ra), 0 };
     const pole = vec.direction(ra, dec);
     return on_plane.turned(mat.transpose(.{ zero, vec.cross(pole, zero), pole }));
-}
-
-fn angleAt(angle: table.Angle, days: f64) f64 {
-    return std.math.degreesToRadians(@mod(angle.at_j2000 + angle.per_day * days, 360));
 }

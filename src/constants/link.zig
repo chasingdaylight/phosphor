@@ -10,12 +10,12 @@ pub const magic: u64 = 0x6b6e_694c_726f_6850;
 
 /// Bytes of the parts of the shared memory. Only used parts take memory,
 /// except for the rings.
-pub const Sizes = struct {
+pub const sizes = struct {
     /// Eight bytes for each model or animation.
-    table: usize = 1 << 20,
+    pub const table = 1 << 20;
     /// For each of the two rings.
-    ring: usize = 1 << 24,
-    store: usize = 1 << 32,
+    pub const ring = 1 << 24;
+    pub const store = 1 << 32;
 };
 
 /// Nanoseconds the renderer is behind the window, so that what the window

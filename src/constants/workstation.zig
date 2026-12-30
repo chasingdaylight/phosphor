@@ -8,19 +8,16 @@ const cream = console.cream;
 const plain = [3]f32{ 1, 1, 1 };
 const gray = [3]f32{ 0.9, 0.9, 1 };
 
-/// A box: to the left of the operator, toward him from the front of the
-/// monitor, and up from the desk to its bottom.
-pub const Piece = struct { side: f64 = 0, out: f64, up: f64, half: [3]f32, shade: f32, tint: [3]f32 };
-/// Something flat on the front, from the middle of the screen: to the left and
-/// up. Those of a higher `level` cover the others.
-pub const Pane = struct { level: f64, at: [2]f64, half: [2]f32, shade: f32, tint: [3]f32 };
+const Piece = @import("../theater/MonitorPiece.zig");
+const Behind = @import("../theater/MonitorBehind.zig");
+const Pane = @import("../theater/MonitorPane.zig");
 
 pub const monitor = struct {
     /// Of its front.
     pub const back = 0.39;
     /// The front, and what is behind it: how deep, and how much narrower.
     pub const half = [3]f32{ 0.205, 0.04, 0.18 };
-    pub const behind = [_]struct { depth: f32, inset: f32 }{
+    pub const behind = [_]Behind{
         .{ .depth = 0.12, .inset = 0.014 },
         .{ .depth = 0.12, .inset = 0.055 },
         .{ .depth = 0.06, .inset = 0.085 },
@@ -53,8 +50,9 @@ pub const monitor = struct {
         .{ .level = 0, .at = .{ 0, 0 }, .half = .{ screen[0] + slope, screen[1] + slope }, .shade = 0.45 * shade.case, .tint = cream },
         .{ .level = 0.2, .at = .{ 0, -screen[1] - slope / 2.0 }, .half = .{ screen[0] + slope, slope / 2.0 }, .shade = 1.3 * shade.case, .tint = cream },
         .{ .level = 1, .at = .{ 0, 0 }, .half = screen, .shade = shade.screen, .tint = plain },
-        // The command window: its frame, title, text, and cursor.
-        frame(.{ 0.055, 0.028 }, .{ 0.097, 0.076 }),
+        // The command window: its frame, title, text, and cursor. A frame is
+        // behind its window.
+        .{ .level = 1.5, .at = .{ 0.055, 0.028 }, .half = .{ 0.097 + frame_width, 0.076 + frame_width }, .shade = shade.title, .tint = gray },
         .{ .level = 2, .at = .{ 0.055, 0.028 }, .half = .{ 0.097, 0.076 }, .shade = shade.window, .tint = gray },
         .{ .level = 3, .at = .{ 0.055, 0.098 }, .half = .{ 0.097, 0.0065 }, .shade = shade.title, .tint = gray },
         .{ .level = 3, .at = .{ 0.092, 0.074 }, .half = .{ 0.046, 0.0025 }, .shade = shade.text, .tint = console.green },
@@ -63,7 +61,7 @@ pub const monitor = struct {
         .{ .level = 3, .at = .{ 0.083, 0.031 }, .half = .{ 0.055, 0.0025 }, .shade = shade.text, .tint = console.green },
         .{ .level = 3, .at = .{ 0.133, 0.016 }, .half = .{ 0.0045, 0.0045 }, .shade = shade.text, .tint = console.green },
         // The panel of the projector: beam, lens cover, power, and phosphor.
-        frame(.{ -0.101, 0.016 }, .{ 0.051, 0.088 }),
+        .{ .level = 1.5, .at = .{ -0.101, 0.016 }, .half = .{ 0.051 + frame_width, 0.088 + frame_width }, .shade = shade.title, .tint = gray },
         .{ .level = 2, .at = .{ -0.101, 0.016 }, .half = .{ 0.051, 0.088 }, .shade = shade.window, .tint = gray },
         .{ .level = 3, .at = .{ -0.101, 0.098 }, .half = .{ 0.051, 0.0065 }, .shade = shade.title, .tint = gray },
         .{ .level = 3, .at = .{ -0.078, -0.016 }, .half = .{ 0.0165, 0.0105 }, .shade = shade.button_lit, .tint = console.green },
@@ -71,17 +69,12 @@ pub const monitor = struct {
         .{ .level = 3, .at = .{ -0.078, -0.052 }, .half = .{ 0.0165, 0.0105 }, .shade = shade.button_lit, .tint = console.blue },
         .{ .level = 3, .at = .{ -0.124, -0.052 }, .half = .{ 0.0165, 0.0105 }, .shade = shade.button_lit, .tint = console.green },
         // The window below.
-        frame(.{ 0.055, -0.08 }, .{ 0.097, 0.024 }),
+        .{ .level = 1.5, .at = .{ 0.055, -0.08 }, .half = .{ 0.097 + frame_width, 0.024 + frame_width }, .shade = shade.title, .tint = gray },
         .{ .level = 2, .at = .{ 0.055, -0.08 }, .half = .{ 0.097, 0.024 }, .shade = shade.window, .tint = gray },
     };
 
-    /// Width of the frames around the windows.
+    /// How much wider the frame behind a window is, on each side.
     const frame_width = 0.0025;
-
-    /// Behind a window of that place and size.
-    fn frame(at: [2]f64, inner: [2]f32) Pane {
-        return .{ .level = 1.5, .at = at, .half = .{ inner[0] + frame_width, inner[1] + frame_width }, .shade = shade.title, .tint = gray };
-    }
 };
 
 pub const keyboard = struct {

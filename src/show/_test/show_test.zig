@@ -110,6 +110,15 @@ test "script: clock, until and includes" {
     try testing.expect(script.cues[6].action == .end);
     try testing.expectEqual(@as(usize, 1), script.problems.len);
     try testing.expectEqual(@as(u32, 6), script.problems[0].line);
+    // Each cue knows its text: the show, and the file each time it is read.
+    try testing.expectEqual(@as(usize, 3), script.files.len);
+    try testing.expectEqualStrings(text, script.files[0].text);
+    try testing.expectEqualStrings("rain", script.files[2].name);
+    try testing.expectEqual(@as(u32, 4), script.files[1].line);
+    try testing.expectEqual(@as(u32, 5), script.files[2].line);
+    try testing.expectEqual(@as(u16, 0), script.files[2].parent);
+    for (script.cues, [_]u16{ 0, 0, 1, 1, 2, 2, 0 }) |cue, file| try testing.expectEqual(file, cue.file);
+    try testing.expectEqual(@as(u32, 1), script.cues[4].line);
 }
 
 test "lex: a file name goes on to the next blank" {

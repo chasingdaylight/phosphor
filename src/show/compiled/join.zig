@@ -82,7 +82,7 @@ pub fn join(arena: std.mem.Allocator, input: Input) error{OutOfMemory}!Joined {
     else
         null;
     if (weaver.taken == 0) return .{ .script = input.script, .said = said };
-    return .{ .script = .{ .cues = weaver.cues.items, .problems = weaver.problems.items }, .said = said };
+    return .{ .script = .{ .cues = weaver.cues.items, .problems = weaver.problems.items, .files = input.script.files }, .said = said };
 }
 
 /// Goes through both in step. Between two matching commands is a stretch of

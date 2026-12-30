@@ -109,8 +109,8 @@ pub fn actor(player: *Player, target: ?[]const u8) error{OutOfMemory}!?u32 {
     return if (target) |name| object(player, name) else Stage.observer;
 }
 
-pub fn textShape(arena: std.mem.Allocator, font: glyphs.Font, text: []const u8) error{OutOfMemory}!*const Stage.Shape {
-    return shapeOf(arena, try glyphs.model(arena, font, text));
+pub fn textShape(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}!*const Stage.Shape {
+    return shapeOf(arena, try glyphs.model(arena, text));
 }
 
 pub fn shapeOf(arena: std.mem.Allocator, model: Model) error{OutOfMemory}!*const Stage.Shape {

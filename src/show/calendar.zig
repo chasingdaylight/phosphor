@@ -1,6 +1,7 @@
 //! Calendar dates as show files write them: `November 20, 1981 06:20:49`,
 //! optionally with `ad` or `bc` after the year.
 const std = @import("std");
+const limits = @import("../constants/limits.zig");
 const physical = @import("../constants/physical.zig");
 const value = @import("value.zig");
 const count = physical.calendar_count;
@@ -58,6 +59,7 @@ pub fn midnight(year: f64, month: u8, day: f64) f64 {
 
 /// A Julian date as `November 20, 1981 06:20:49`.
 pub fn text(arena: std.mem.Allocator, jd: f64) error{OutOfMemory}![]const u8 {
+    if (!(@abs(jd) < limits.date_days)) return arena.print("{e} JED", .{jd});
     const seconds = @round((jd + 0.5) * physical.seconds_per_day);
     const day_number = @floor(seconds / physical.seconds_per_day);
     const time: u32 = @intFromFloat(@mod(seconds, physical.seconds_per_day));

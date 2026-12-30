@@ -1,7 +1,7 @@
 //! The menu bar of the window.
 const w = @import("win32").everything;
 
-pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_audience, separate_dome, separate_audience, documentation, constellations, statistics, about, cut, copy, paste, select_all, _ };
+pub const Command = enum(u16) { settings = 100, planets, theater, exit, full_dome, full_theater, separate_dome, separate_theater, documentation, constellations, statistics, about, cut, copy, paste, select_all, reference, step_back, step_forward, _ };
 
 /// Index of the Edit menu in the bar.
 pub const edit_place = 1;
@@ -25,12 +25,15 @@ pub fn make() ?w.HMENU {
     add(bar, "&View", &.{
         .{ .command = .theater, .text = "&Theater..." },
         .{ .command = .full_dome, .text = "Full screen, &dome master\tF11" },
-        .{ .command = .full_audience, .text = "Full screen, &audience view\tShift+F11" },
+        .{ .command = .full_theater, .text = "Full screen, theater &view\tShift+F11" },
         .{ .command = .separate_dome, .text = "Separate window, dome &master" },
-        .{ .command = .separate_audience, .text = "Separate window, t&heater" },
+        .{ .command = .separate_theater, .text = "Separate window, t&heater" },
+        .{ .command = .step_back, .text = "Step &back while paused\tAlt+Left" },
+        .{ .command = .step_forward, .text = "Step &forward while paused\tAlt+Right" },
     });
     add(bar, "&Help", &.{
-        .{ .command = .documentation, .text = "&Documentation" },
+        .{ .command = .documentation, .text = "&Documentation..." },
+        .{ .command = .reference, .text = "&Language reference..." },
         .{ .command = .constellations, .text = "&Constellations" },
         .{ .command = .statistics, .text = "&Statistics..." },
         .{ .command = .about, .text = "&About Phosphor..." },

@@ -80,3 +80,14 @@ test "a text that was edited here stands alone" {
     try testing.expectEqual(30, try bench.brightness("park"));
     try testing.expectEqual(0, bench.player.notes.count());
 }
+
+test "a show that plays itself ends" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    try bench.write("loop.sfa", "0:00\tplay loop\n\tend\n");
+    try testing.expect(try bench.player.play("loop", bench.player.whereLive(), 1));
+    try bench.player.advance(bench.player.time + 1);
+    try testing.expectEqual(1, bench.player.notes.count());
+    try testing.expect(std.mem.endsWith(u8, bench.player.notes.keys()[0], "shows began at once, so loop does not begin"));
+}

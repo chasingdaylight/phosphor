@@ -153,9 +153,31 @@ jobs:
             exit 1
           fi
 
+      # The build makes the pictures of the documentation again (see
+      # docs/development.md). Another graphics driver may draw them a little
+      # differently, so a picture that differs only warns for now.
+      - name: Documentation pictures
+        id: pictures
+        run: |
+          zig build || echo "::warning::The pictures of the documentation could not be made"
+          mkdir "$RUNNER_TEMP/pictures"
+          git status --porcelain -- docs/images | cut -c4- | while read -r picture; do
+            echo "::warning file=$picture::The build makes another $picture than the one checked in"
+            cp "$picture" "$RUNNER_TEMP/pictures/"
+          done
+          if [ -n "$(ls "$RUNNER_TEMP/pictures")" ]; then echo "differ=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Keep the pictures that differ
+        if: steps.pictures.outputs.differ == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doc-pictures
+          path: ${{ runner.temp }}/pictures/
+          retention-days: 7
+
       - name: The program runs
         run: |
-          zig build
+          zig build -Dno-doc-pictures
           source .github/workflows/shipped.sh
           test "$(./zig-out/bin/phosphor --version)" = "phosphor $(version)"
 
@@ -206,7 +228,10 @@ jobs:
             name="phosphor-v$VERSION-${target%-musl}"
             zig build -Dtarget="$target" -Doptimize=fast --prefix "out/$name"
             rm -f "out/$name/bin/"*.pdb
-            cp LICENSE readme.md src/data/sources.csv src/data/sources.md src/data/licenses.md "out/$name/"
+            cp LICENSE readme.md "out/$name/"
+            # where the links of the readme and the docs lead
+            mkdir -p "out/$name/src/data"
+            cp src/data/sources.csv src/data/sources.md src/data/licenses.md src/data/stars.csv "out/$name/src/data/"
             cp -r docs "out/$name/"
             case "$target" in
               *windows) (cd out && zip -q -r "../dist/$name.zip" "$name") ;;
@@ -322,7 +347,7 @@ jobs:
           tag_name: v${{ needs.version.outputs.version }}
           name: phosphor v${{ needs.version.outputs.version }}
           files: dist/*
-          body: For Windows (x86_64) only for now. The program is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; the readme says how to install it.
+          body: For Windows (x86_64) only for now. The program is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; docs/blender.md says how to install it.
           generate_release_notes: true
           make_latest: true
 

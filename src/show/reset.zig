@@ -1,5 +1,6 @@
 //! Returns objects and the observer to how a show finds them: `reset` and
 //! `initialize`.
+const std = @import("std");
 const Body = @import("Body.zig");
 const Stage = @import("Stage.zig");
 
@@ -15,6 +16,8 @@ pub fn resetBody(stage: *Stage, index: u32) void {
     body.facing = null;
     body.blink = null;
     body.rides = null;
+    body.spun_at = -std.math.inf(f64);
+    body.moved_at = -std.math.inf(f64);
     if (body.star) |star| body.values.set(.position, stage.sky.position(star, stage.date()));
     if (body.fixed) |place| body.values.set(.position, place);
     if (index == Stage.observer) body.values.set(.date, .{ Stage.default_date, 0, 0 });

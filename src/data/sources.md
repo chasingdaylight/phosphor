@@ -140,9 +140,13 @@ The 10,500 strongest sources of the catalog, made with the 91-meter telescope at
 
 ## Typefaces
 
-`src/data/letters.txt`, Hershey Roman Complex, is on the grids and is the default for show text. The alternate, `src/constants/font.zig`, is for show text only.
+`src/data/letters.txt`, Hershey Roman Complex, is on the grids and in show text. `tools/letters.py` makes it from `hershey.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>.
 
-`src/constants/projector_mark_letters.zig`, a few letters of Archivo, is on the projector in the theater.
+`src/constants/projector_mark_letters.zig`, a few letters of Archivo 2.001, is on the projector in the theater. `tools/projector_mark.py` makes it from `archivo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>.
+
+Arimo is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The build takes its files from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the program carries them unchanged.
+
+RHyperCommitMono is the monospace font of the window, the editor, and the code in the help. It is Commit Mono 1.143 with the glyphs `q`, `2`, `8`, and `9` of Atkinson Hyperlegible Mono 2.001. The build takes its regular and bold files from `rhcm-1.143-r2.zip` of the release `rhcnm-1.143-r2` of the same repository, and the program carries them unchanged. It is not on the dome.
 
 ## Standard objects
 

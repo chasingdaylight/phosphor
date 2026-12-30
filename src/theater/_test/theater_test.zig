@@ -2,6 +2,7 @@ const std = @import("std");
 const Theater = @import("../Theater.zig");
 const Settings = @import("../Settings.zig");
 const pit = @import("../../constants/pit.zig");
+const console = @import("../../constants/console.zig");
 
 const testing = std.testing;
 
@@ -13,6 +14,17 @@ test "theater: starts behind the middle, facing the front" {
     const to = theater.axes();
     try testing.expect(to.ahead[1] < -0.5);
     try testing.expectApproxEqAbs(@as(f64, -1), to.right[0], 1e-9);
+}
+
+test "theater: at the desk, the front of the springline is near the lower edge" {
+    var theater: Theater = try .init(testing.allocator, .{ .tilt = 10 });
+    defer theater.deinit(testing.allocator);
+    try testing.expect(theater.hasDesk());
+    const tilt = std.math.degreesToRadians(10.0);
+    const radius = theater.settings.radius();
+    const rim: [2]f64 = .{ -radius * @cos(tilt), theater.settings.rim - radius * @sin(tilt) };
+    const low = std.math.degreesToRadians(theater.pitch - theater.view / 2 + console.seat.below_rim);
+    try testing.expectApproxEqAbs(@tan(low), (rim[1] - theater.eye[2]) / (theater.eye[1] - rim[0]), 1e-9);
 }
 
 test "theater: the room light is a fader, and the seats have a factor of their own" {

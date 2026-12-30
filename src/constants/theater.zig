@@ -1,5 +1,6 @@
-//! The theater in the audience view, for `../theater/`. Meters and degrees.
+//! The theater that the theater view shows, for `../theater/`. Meters and degrees.
 const seating = @import("../theater/seating.zig");
+const BackPart = @import("../theater/BackPart.zig");
 const Part = @import("../theater/Part.zig");
 const Rate = @import("../show/frame_rate.zig").Rate;
 
@@ -28,7 +29,7 @@ pub const usual = struct {
     /// Percent: how green the beam is, from `white` to `green` in `beam.zig`.
     pub const saturation = 50;
     /// Percent: thickness of the beam, and its brightness. The Blender add-on
-    /// also has them, in `settings.py`.
+    /// asks for them with `phosphor facts`.
     pub const beam = 100;
     pub const brightness = 60;
     pub const seats: seating.Plan = .rows;
@@ -84,6 +85,15 @@ pub const first_pitch = 26;
 pub const first_view = 88;
 /// Each step of the wheel narrows the view by this factor.
 pub const zoom_step = 0.95;
+/// Steps a second while a zoom key is held.
+pub const zoom_key_rate = 20;
+/// A camera that goes around a point; see `../theater/Orbit.zig`.
+pub const orbit = struct {
+    /// Degrees that a drag as long as the picture is high turns it.
+    pub const turn = 180.0;
+    /// Nearest it gets to its point.
+    pub const nearest = 0.05;
+};
 
 // The seats.
 
@@ -111,49 +121,38 @@ pub const middle_room = 2.3;
 pub const first_ring = 0.5;
 pub const ring_aisle = 0.65;
 
-/// Blue, as the seats in Dayton were at the time of the Digistar II. The shape
-/// is that of the newer ones, which the photos show better.
-const blue = [3]f32{ 0.45, 0.7, 1.3 };
-const wood = [3]f32{ 1.3, 0.6, 0.4 };
-/// From upright, in radians: 40 degrees, for looking up at the dome.
-const recline = 0.7;
-/// Where the back of the seat begins: toward the back, and up.
-const hinge = [2]f64{ 0.2, 0.4 };
+/// A seat of the audience; `../theater/chair.zig` makes its boxes.
+pub const chair = struct {
+    /// Blue, as the seats in Dayton were at the time of the Digistar II. The
+    /// shape is that of the newer ones, which the photos show better.
+    pub const blue = [3]f32{ 0.45, 0.7, 1.3 };
+    const wood = [3]f32{ 1.3, 0.6, 0.4 };
+    /// From upright, in radians: 40 degrees, for looking up at the dome.
+    pub const recline = 0.7;
+    /// Where the back of the seat begins: toward the back, and up.
+    pub const hinge = [2]f64{ 0.2, 0.4 };
 
-pub const chair = [_]Part{
-    // The foot and the post.
-    .{ .height = 0.01, .half = .{ 0.05, 0.16, 0.01 }, .shade = 0.2 },
-    .{ .height = 0.18, .half = .{ 0.03, 0.05, 0.17 }, .shade = 0.10 },
-    // The shell and the cushion.
-    .{ .height = 0.37, .half = .{ 0.225, 0.22, 0.03 }, .lean = -0.08, .shade = 0.12, .tint = blue },
-    .{ .back = -0.01, .height = 0.44, .half = .{ 0.215, 0.23, 0.045 }, .lean = -0.08, .shade = 0.28, .tint = blue },
-    // The shell of the back, its cushion, and the headrest.
-    backrest(0.38, 0, .{ 0.235, 0.02, 0.4 }, 0.14),
-    backrest(0.27, 0.05, .{ 0.215, 0.03, 0.25 }, 0.26),
-    backrest(0.655, 0.05, .{ 0.215, 0.04, 0.12 }, 0.36),
-    // The armrests and their supports. Neighbors share them.
-    arm(-1),
-    arm(1),
-    support(-1),
-    support(1),
-};
-
-/// A part of the back, `along` it from the hinge and `out` toward the visitor.
-fn backrest(along: f64, out: f64, half: [3]f32, shade: f32) Part {
-    return .{
-        .back = hinge[0] + along * @sin(recline) - out * @cos(recline),
-        .height = hinge[1] + along * @cos(recline) + out * @sin(recline),
-        .half = half,
-        .lean = recline,
-        .shade = shade,
-        .tint = blue,
+    pub const base = [_]Part{
+        // The foot and the post.
+        .{ .height = 0.01, .half = .{ 0.05, 0.16, 0.01 }, .shade = 0.2 },
+        .{ .height = 0.18, .half = .{ 0.03, 0.05, 0.17 }, .shade = 0.10 },
+        // The shell and the cushion.
+        .{ .height = 0.37, .half = .{ 0.225, 0.22, 0.03 }, .lean = -0.08, .shade = 0.12, .tint = blue },
+        .{ .back = -0.01, .height = 0.44, .half = .{ 0.215, 0.23, 0.045 }, .lean = -0.08, .shade = 0.28, .tint = blue },
     };
-}
 
-fn arm(toward: f64) Part {
-    return .{ .side = toward * seat_width / 2.0, .back = 0.02, .height = 0.62, .half = .{ 0.03, 0.2, 0.015 }, .shade = 0.3, .tint = wood };
-}
+    /// The shell of the back, its cushion, and the headrest.
+    pub const back = [_]BackPart{
+        .{ .along = 0.38, .out = 0, .half = .{ 0.235, 0.02, 0.4 }, .shade = 0.14 },
+        .{ .along = 0.27, .out = 0.05, .half = .{ 0.215, 0.03, 0.25 }, .shade = 0.26 },
+        .{ .along = 0.655, .out = 0.05, .half = .{ 0.215, 0.04, 0.12 }, .shade = 0.36 },
+    };
 
-fn support(toward: f64) Part {
-    return .{ .side = toward * seat_width / 2.0, .back = 0.08, .height = 0.44, .half = .{ 0.022, 0.12, 0.165 }, .shade = 0.12, .tint = blue };
-}
+    /// The armrests and their supports. Neighbors share them.
+    pub const sides = [_]Part{
+        .{ .side = -seat_width / 2.0, .back = 0.02, .height = 0.62, .half = .{ 0.03, 0.2, 0.015 }, .shade = 0.3, .tint = wood },
+        .{ .side = seat_width / 2.0, .back = 0.02, .height = 0.62, .half = .{ 0.03, 0.2, 0.015 }, .shade = 0.3, .tint = wood },
+        .{ .side = -seat_width / 2.0, .back = 0.08, .height = 0.44, .half = .{ 0.022, 0.12, 0.165 }, .shade = 0.12, .tint = blue },
+        .{ .side = seat_width / 2.0, .back = 0.08, .height = 0.44, .half = .{ 0.022, 0.12, 0.165 }, .shade = 0.12, .tint = blue },
+    };
+};

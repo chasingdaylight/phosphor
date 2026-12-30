@@ -7,6 +7,7 @@ const App = @import("App.zig");
 const CatchUp = @import("CatchUp.zig");
 const Link = @import("Link.zig");
 const Pace = @import("Pace.zig");
+const Stall = @import("Stall.zig");
 const Surface = @import("Surface.zig");
 const Window = @import("Window.zig");
 const timing = @import("../constants/frames.zig");
@@ -86,21 +87,28 @@ fn step(frames: *Frames) !bool {
     frames.passed += seconds;
     if (seconds > 0) app.rate += (1 / seconds - app.rate) * timing.rate_share;
     if (app.walking) Steering.walk(&app.theater, &window.held, seconds);
+    var stall: Stall = .begin(frames.io, now);
     try CatchUp.pass(app, seconds);
+    stall.done(.show);
     const size = window.size() orelse {
         if (frames.link) |link| try link.update(app, now);
         return false;
     };
     window.shown = null;
     try app.resize(size[0], size[1], window.scale());
+    stall.done(.drawing);
     if (frames.link) |link| {
         try link.update(app, now);
     }
+    stall.done(.renderer);
     const changed = try app.draw() != null;
+    stall.done(.drawing);
     window.present(&app.screen.?.canvas, changed) catch |err| {
         if (err == error.OutOfMemory) return error.OutOfMemory;
         try frames.regain(err);
     };
+    stall.done(.showing);
+    if (try stall.report(app.console.arena.allocator())) |words| try app.console.say(.problem, words);
     return frames.pace.wait(std.Io.Clock.awake.now(frames.io).toNanoseconds());
 }
 

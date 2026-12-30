@@ -2,7 +2,7 @@
 //!
 //! Source: our own fit to positions and speeds of 1800 to 2050 from JPL's
 //! Horizons, <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.md`.
-//! Made by the script that fits them: do not edit.
+//! Fitted values: do not edit by hand.
 const Name = @import("../sky/Name.zig").Name;
 const Wave = @import("../sky/Wave.zig");
 

@@ -31,7 +31,11 @@ length: usize = 0,
 
 pub fn init(kind: Kind, dome: Box, font: Canvas.Font, gap: i32) DomeClock {
     const width = @min(share.clock_columns * font.width + gap, dome.width);
-    const height = @min(if (kind == .sync) 2 * (font.height + gap) else 3 * font.height + gap, dome.height);
+    const height = @min(switch (kind) {
+        .sync => 2 * (font.height + gap),
+        .render => 3 * font.height + gap,
+        .sky => 4 * font.height + gap,
+    }, dome.height);
     const left = if (kind == .sky) dome.right() - width else dome.x;
     const top = if (kind == .sync) dome.y else dome.bottom() - height;
     return .{ .kind = kind, .box = .{ .x = left, .y = top, .width = width, .height = height }, .font = font, .gap = gap };
@@ -64,14 +68,14 @@ pub fn draw(clock: *DomeClock, canvas: *Canvas, player: *const Player) void {
 /// Only the words, over what is there.
 pub fn write(clock: *const DomeClock, canvas: *Canvas) void {
     const font = clock.font;
-    const lines: [3][]const u8 = switch (clock.kind) {
+    const lines: [4][]const u8 = switch (clock.kind) {
         .render, .sync => blk: {
             const label, const code = std.mem.cutScalar(u8, clock.text(), '\n') orelse .{ "", "" };
-            break :blk .{ "", label, code };
+            break :blk .{ "", "", label, code };
         },
         .sky => blk: {
             const parts = show_clock.lines(clock.text());
-            break :blk .{ "SKY", parts[0], parts[1] };
+            break :blk .{ "Sky", parts[0], parts[1], parts[2] };
         },
     };
     // From the bottom up, without the empty ones.
@@ -86,7 +90,7 @@ pub fn write(clock: *const DomeClock, canvas: *Canvas) void {
             .render, .sync => clock.box.x + clock.gap,
             .sky => clock.box.right() - clock.gap - @as(i32, @intCast(line.len)) * font.width,
         };
-        const faint = i + 1 < lines.len and (clock.kind != .sky or i == 0);
+        const faint = if (clock.kind == .sky) i == 0 else i + 1 < lines.len;
         canvas.text(font, x, y, clock.box, if (faint) theme.faint else theme.text, line);
     }
 }
@@ -98,7 +102,7 @@ fn textOf(clock: *const DomeClock, buffer: *show_clock.Buffer, player: *const Pl
         return out.buffered();
     }
     const date = player.stage.bodies.items[Stage.observer].values.get(.date)[0];
-    return show_clock.text(buffer, date, player.site.zone);
+    return show_clock.withJulian(buffer, date, player.site.zone);
 }
 
 /// The label and, on the next line, the code. For the pictures, it is the time
@@ -108,10 +112,16 @@ fn writeCode(clock: *const DomeClock, out: *std.Io.Writer, player: *const Player
     const now = player.stage.now;
     const followed = if (player.code.mode == .ignore) null else player.code.at(now);
     const sync = clock.kind == .sync;
-    const rate = if (sync) clock.rate else .render;
+    // 29.97 pictures a second are counted as that, not as about 30.
+    const pictures: Rate = .ofPictures(updates);
+    const rate = if (sync and clock.rate != .render) clock.rate else pictures;
     try out.writeAll(if (sync) "Sync SMPTE " else "Render SMPTE ");
     try rate.writeTitle(out, clock.drops, updates);
     try out.writeByte('\n');
     if (sync and followed == null) return out.writeAll("--:--:--:--");
-    try rate.write(out, followed orelse now, clock.drops, updates);
+    if (rate == .render) return rate.write(out, followed orelse now, clock.drops, updates);
+    // The followed code runs at the speed of its own rate.
+    const followed_rate = if (clock.rate == .render) pictures else clock.rate;
+    const real = if (followed) |it| it / followed_rate.speed(clock.drops) else now;
+    try rate.write(out, real * rate.speed(clock.drops), clock.drops, updates);
 }

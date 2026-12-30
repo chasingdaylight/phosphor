@@ -1,0 +1,194 @@
+//! The pictures of the window and its panes. Every crop and label is
+//! placed by the boxes that the panes themselves are drawn in.
+const std = @import("std");
+const Box = @import("../Box.zig");
+const DialChoice = @import("../DialChoice.zig");
+const DomeClock = @import("../DomeClock.zig");
+const Session = @import("Session.zig");
+const Sheet = @import("Sheet.zig");
+const dials = @import("../../constants/dials.zig");
+const sizes = @import("../../constants/doc_pictures.zig");
+const ButtonBox = @import("../../show/ButtonBox.zig");
+
+const Error = Session.Error;
+const row = sizes.label.row;
+
+/// What is typed for the list of the command window; short forms, to show
+/// that the list follows them too.
+const typed = "adj star ";
+
+/// The whole window, with the names of its parts.
+pub fn window(session: *Session) Error!Sheet {
+    try session.typeWords(typed);
+    const canvas = try session.window();
+    try session.eraseWords(typed.len);
+    const screen = &session.app.screen.?;
+    var sheet: Sheet = try .cut(canvas, canvas.whole(), .{});
+    const below = 3 * screen.font.height;
+    sheet.name("Dome master", under(screen.dome, below));
+    sheet.name("Theater view", under(screen.theater, below));
+    // Between the second and the third row of buttons.
+    const first = screen.buttons.cellAt(0, 1);
+    const last = screen.buttons.cellAt(3, 2);
+    sheet.name("Button box", .{ .x = @divTrunc(first.x + last.right(), 2), .y = @divTrunc(first.bottom() + last.y, 2) });
+    const turn = screen.dials.switchBox();
+    sheet.name("Dials", .{ .x = screen.dials.box.x + 4 * screen.font.width, .y = Sheet.middle(turn).y });
+    sheet.name("Inspector", over(screen.inspector.box, below));
+    // Right of the list.
+    const console = screen.console.box;
+    sheet.name("Command window", .{ .x = console.right() - @divTrunc(console.width, 4), .y = console.bottom() - below });
+    sheet.name("Messages", Sheet.middle(screen.messages.box));
+    const bar = Sheet.middle(screen.status.box);
+    sheet.lead("Status bar", .{ .x = screen.messages.box.x + @divTrunc(screen.messages.box.width, 2), .y = screen.status.box.y - row }, &.{.{ .x = screen.messages.box.x + @divTrunc(screen.messages.box.width, 3), .y = bar.y }});
+    return sheet;
+}
+
+/// A point in the middle of a box, `by` pixels below its top.
+fn under(box: Box, by: i32) Sheet.Point {
+    return .{ .x = Sheet.middle(box).x, .y = box.y + by };
+}
+
+/// The same above its bottom.
+fn over(box: Box, by: i32) Sheet.Point {
+    return .{ .x = Sheet.middle(box).x, .y = box.bottom() - by };
+}
+
+/// The dome master, with what each clock tells.
+pub fn clocks(session: *Session) Error!Sheet {
+    const canvas = try session.window();
+    const screen = &session.app.screen.?;
+    var sheet: Sheet = try .cut(canvas, screen.dome, .{});
+    const sync = wordsOf(screen.clocks.getPtrConst(.sync));
+    const render = wordsOf(screen.clocks.getPtrConst(.render));
+    const sky = wordsOf(screen.clocks.getPtrConst(.sky));
+    const reach = 2 * row;
+    {
+        const words = "Time code that the show follows";
+        const to = Sheet.edge(sync, .right);
+        sheet.lead(words, .{ .x = to.x + reach + @divTrunc(sheet.widthOf(words), 2), .y = to.y }, &.{to});
+    }
+    {
+        const words = "Time code of the pictures";
+        sheet.lead(words, .{ .x = render.x + @divTrunc(sheet.widthOf(words), 2), .y = render.y - reach }, &.{Sheet.edge(render, .top)});
+    }
+    {
+        const words = "Date and time of the sky";
+        sheet.lead(words, .{ .x = sky.right() - @divTrunc(sheet.widthOf(words), 2), .y = sky.y - reach }, &.{Sheet.edge(sky, .top)});
+    }
+    return sheet;
+}
+
+/// Where the words of a clock are in its box.
+fn wordsOf(clock: *const DomeClock) Box {
+    var lines: i32 = if (clock.kind == .sky) 1 else 0;
+    var longest: usize = 0;
+    var parts = std.mem.splitScalar(u8, clock.text(), '\n');
+    while (parts.next()) |part| {
+        lines += 1;
+        longest = @max(longest, part.len);
+    }
+    const width = @as(i32, @intCast(longest)) * clock.font.width;
+    const height = lines * clock.font.height;
+    return .{
+        .x = if (clock.kind == .sky) clock.box.right() - clock.gap - width else clock.box.x + clock.gap,
+        .y = clock.box.bottom() - clock.gap - height,
+        .width = width,
+        .height = height,
+    };
+}
+
+/// The row of the step buttons and the jog wheel, in a pause.
+pub fn stepping(session: *Session) Error!Sheet {
+    _ = try session.app.past.give(.{ .system = .pause });
+    const canvas = try session.window();
+    _ = try session.app.past.give(.{ .system = .pause });
+    const screen = &session.app.screen.?;
+    const steps = &screen.steps;
+    const messages = screen.messages.box;
+    // The title row of the messages, as high as the wheel needs.
+    const part: Box = .{ .x = messages.x, .y = messages.y, .width = messages.width, .height = steps.wheel.bottom() - messages.y + steps.gap };
+    var sheet: Sheet = try .cut(canvas, part, .{ .bottom = row });
+    const back = steps.cell(false);
+    sheet.point("Back", .bottom, Sheet.beside(back, .bottom), -back.width);
+    sheet.point("Forward", .bottom, Sheet.beside(steps.cell(true), .bottom), 0);
+    sheet.point("Jog wheel", .bottom, Sheet.middle(steps.wheel), 2 * steps.wheel.width);
+    return sheet;
+}
+
+/// The button box, with the buttons beside it and the row of the levels.
+pub fn buttonBox(session: *Session) Error!Sheet {
+    const canvas = try session.window();
+    const pane = &session.app.screen.?.buttons;
+    const first = pane.cellAt(0, 0);
+    // Room at the sides for the two labels above.
+    var sheet: Sheet = try .cut(canvas, pane.box, .{ .left = first.width, .top = row, .right = first.width, .bottom = row });
+    const own = @divTrunc(first.x + pane.cellAt(3, 0).right(), 2);
+    sheet.point("Buttons of the show", .top, .{ .x = own, .y = first.y }, -first.width);
+    const beside = pane.besideCell(0, 0);
+    sheet.point("Projector, show, and lights", .top, .{ .x = @divTrunc(beside.x + pane.besideCell(1, 0).right(), 2), .y = beside.y }, first.width);
+    sheet.point("Previous level", .bottom, Sheet.beside(pane.turnCell(0, 0), .bottom), 0);
+    // The 16th button and the arrow do the same.
+    const last = pane.cellOf(ButtonBox.count);
+    sheet.pointAll("Next level", .bottom, &.{ Sheet.beside(pane.turnCell(3, 3), .bottom), Sheet.edge(last, .right) }, 2 * first.width);
+    return sheet;
+}
+
+/// The dials, with the menu and the value of each.
+pub fn dialPane(session: *Session) Error!Sheet {
+    const canvas = try session.window();
+    const pane = &session.app.screen.?.dials;
+    const left = 4 * row;
+    var sheet: Sheet = try .cut(canvas, pane.box, .{ .left = left, .top = row, .bottom = row });
+    {
+        // Left of the switch, so that the line slants.
+        const words = "All dials on or off";
+        sheet.point(words, .top, Sheet.edge(pane.switchBox(), .left), -@divTrunc(sheet.widthOf(words), 2) - row);
+    }
+    sheet.point("What it turns", .left, Sheet.edge(pane.menuBox(0), .left), 0);
+    sheet.point("Value", .left, Sheet.edge(pane.valueBox(1), .left), 0);
+    sheet.point("Dial", .bottom, Sheet.middle(pane.knobBox(dials.rows - 1)), 0);
+    return sheet;
+}
+
+/// The dials with the list of one menu open.
+pub fn dialMenu(session: *Session) Error!Sheet {
+    const player = session.app.player;
+    {
+        const pane = &session.app.screen.?.dials;
+        pane.choice = DialChoice.init(&player.devices.dials, &player.stage, 0);
+    }
+    const canvas = try session.window();
+    const pane = &session.app.screen.?.dials;
+    const list = pane.listBox() orelse pane.box;
+    pane.choice = null;
+    const bottom = @min(@max(pane.box.bottom(), list.bottom() + pane.gap), @as(i32, @intCast(canvas.height)));
+    return .cut(canvas, .{ .x = pane.box.x, .y = pane.box.y, .width = pane.box.width, .height = bottom - pane.box.y }, .{});
+}
+
+/// The command window, with the list of what can come next.
+pub fn commandWindow(session: *Session) Error!Sheet {
+    try session.typeWords(typed);
+    const canvas = try session.window();
+    try session.eraseWords(typed.len);
+    const box = session.app.screen.?.console.box;
+    return .cut(canvas, box, .{});
+}
+
+/// The inspector with its menu open.
+pub fn inspector(session: *Session) Error!Sheet {
+    {
+        const pane = &session.app.screen.?.inspector;
+        pane.list = .{ .picked = @backingInt(pane.kind) };
+    }
+    const open = try session.window();
+    const pane = &session.app.screen.?.inspector;
+    const list = if (pane.list) |it| it.box else pane.choice;
+    pane.list = null;
+    const bottom = @min(list.bottom() + pane.gap, pane.box.bottom());
+    const part: Box = .{ .x = pane.box.x, .y = pane.box.y, .width = pane.box.width, .height = bottom - pane.box.y };
+    // The menu hides what is shown, so the pane is there twice.
+    var sheet: Sheet = try .cut(open, part, .{ .left = part.width + row });
+    errdefer sheet.deinit();
+    sheet.paste(try session.window(), part, .{ .x = 0, .y = 0 });
+    return sheet;
+}

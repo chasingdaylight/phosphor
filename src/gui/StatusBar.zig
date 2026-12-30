@@ -1,5 +1,5 @@
 //! The line at the bottom of the window: the pictures per second and what the
-//! show does. Below the audience view in the full screen, it has the latest
+//! show does. Below the theater view in the full screen, it has the latest
 //! message and what the keys and the mouse do. After a long gap, it is a
 //! progress bar too: it fills below the text, and the text in the filled part
 //! has the colors swapped.
@@ -9,10 +9,11 @@ const Canvas = @import("Canvas.zig");
 const CatchUp = @import("CatchUp.zig");
 const Player = @import("../show/Player.zig");
 const theme = @import("theme.zig");
+const widgets = @import("widgets.zig");
 
 const StatusBar = @This();
 
-const keys = "drag to look, click to sit or stand, W A S D walk, E Q up and down, wheel zooms, Backspace resets, Tab dome, Esc back";
+const keys = "drag to look, click to sit or stand, W A S D walk, E Q up and down, Z C or wheel zoom, Backspace resets, Tab dome, Esc back";
 
 box: Box,
 font: Canvas.Font,
@@ -84,7 +85,7 @@ fn clear(bar: *const StatusBar, canvas: *Canvas, color: Canvas.Color, filled: i3
 
 /// Text from `x` to `end` at most, dark where the bar is filled.
 fn write(bar: *const StatusBar, canvas: *Canvas, filled: i32, x: i32, end: i32, color: Canvas.Color, words: []const u8) void {
-    const y = bar.box.y + @divTrunc(bar.box.height - bar.font.height, 2);
+    const y = widgets.textTop(bar.font, bar.box);
     const edge = bar.box.x + filled;
     canvas.text(bar.font, x, y, bar.box.clipped(edge, end), color, words);
     canvas.text(bar.font, x, y, bar.box.clipped(bar.box.x, @min(edge, end)), theme.on_progress, words);
@@ -113,8 +114,8 @@ fn writeRate(out: *std.Io.Writer, rate: f64) std.Io.Writer.Error!void {
 fn writeState(out: *std.Io.Writer, player: *const Player, rate: f64) std.Io.Writer.Error!void {
     try writeRate(out, rate);
     try out.writeAll(if (player.paused) "Paused" else if (player.rush != null) "Fast" else if (player.playing() > 0) "Playing" else "Ready");
-    if (!player.stage.beam_on) try out.writeAll("  BEAM OFF");
-    if (player.stage.cover.wanted == .closed) try out.writeAll("  LENS CLOSED");
+    if (!player.stage.beam_on) try out.writeAll("  Beam off");
+    if (player.stage.cover.wanted == .closed) try out.writeAll("  Lens closed");
 }
 
 /// In the full screen.

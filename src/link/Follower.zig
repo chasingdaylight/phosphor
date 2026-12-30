@@ -124,7 +124,7 @@ pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
     const passed = follower.wakeAt(clock);
     follower.clock = clock;
     var changed = false;
-    const goal = follower.goalAt(clock) orelse follower.held.stage.now;
+    var goal = follower.goalAt(clock) orelse follower.held.stage.now;
     while (follower.done < follower.queue.items.len) {
         const due = follower.queue.items[follower.done];
         const stage = &follower.held.stage;
@@ -138,6 +138,13 @@ pub fn advance(follower: *Follower, clock: i64) error{OutOfMemory}!bool {
                 try stage.change(change);
             },
             .state => |held| {
+                if (held.stage.now < stage.now and follower.tick_count > 0) {
+                    // The show went back: the times told before do not lead there.
+                    const newest = follower.ticks[(follower.tick_count - 1) % constants.ticks];
+                    follower.tick_count = 0;
+                    follower.takeTick(.{ .clock = clock - constants.lag, .time = held.stage.now, .speed = newest.speed });
+                    goal = held.stage.now;
+                }
                 drop(follower.gpa, follower.held);
                 follower.held = held;
                 follower.late = false;

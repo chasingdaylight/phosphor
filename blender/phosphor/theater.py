@@ -1,4 +1,4 @@
-"""The audience view: a scene with a dome that shows the dome master
+"""The theater view: a scene with a dome that shows the dome master
 of another scene, to look around in with the viewport."""
 
 import math

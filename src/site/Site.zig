@@ -5,7 +5,6 @@ const beam_constants = @import("../constants/beam.zig");
 const lines_kept = @import("../constants/scrollback.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
-const Font = @import("../show/glyphs.zig").Font;
 const Settings = @import("Settings.zig");
 const Zones = @import("tz/Zones.zig");
 const places = @import("places.zig");
@@ -41,8 +40,6 @@ scrollback: usize = lines_kept.usual,
 /// The theater and the projector beam.
 theater: TheaterSettings = .{},
 stars: Library.StarChoice = .{},
-/// For text in shows.
-text_font: Font = .hershey,
 /// A field that cannot be read; its usual value is used.
 unreadable: ?Field = null,
 
@@ -77,7 +74,6 @@ pub fn of(arena: std.mem.Allocator, settings: *const Settings, environ: *const s
             else => site.defocus.share = number / 100,
         }
     }
-    if (std.meta.stringToEnum(Font, orUsual(&values, .text_font))) |font| site.text_font = font else site.unreadable = .text_font;
     if (readScrollback(orUsual(&values, .scrollback))) |lines| site.scrollback = lines else site.unreadable = .scrollback;
     for (std.enums.values(TheaterSettings.Number)) |number| {
         const field = Settings.theaterField(number);
@@ -141,7 +137,7 @@ pub fn option(arg: []const u8) ?Field {
     return switch (field) {
         .dsuser, .ad => field,
         // `--site` is the place, as two numbers.
-        .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .text_font, .scrollback => null,
+        .site, .latitude, .longitude, .time_zone, .defocus_core, .defocus_penumbra, .defocus_share, .scrollback => null,
         .stars, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale => null,
         // These have options of their own.
         .theater_diameter, .theater_tilt, .theater_rim, .theater_field, .theater_light, .theater_dark, .theater_bright, .theater_seat_reflectivity, .cove_red, .cove_green, .cove_blue, .strobe_taper, .theater_seats, .render_fps, .sync_fps, .sync_dropframe, .beam_width, .beam_brightness, .beam_saturation => null,

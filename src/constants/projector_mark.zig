@@ -1,12 +1,13 @@
-//! The maker's mark on the projector: a red square with initials, the name
+//! The nameplate on the projector: a red square with initials, the name
 //! beside it, and the product below. Meters, on the door; the shaders import
-//! it by the name that `build.zig` gives it. Size and place are from a photo of
-//! a Digistar II, whose mark this one is a parody of.
+//! it by the name that `build.zig` gives it. It is a parody of the mark on a
+//! Digistar II, not the mark of our actual company. No rights are claimed to
+//! the original mark or intended use of it for purposes other than parody here.
 
 pub const letters = @import("projector_mark_letters.zig");
 
 /// Which side door has it, as the sign of x: -1 is the right of the audience,
-/// as in the photo.
+/// as on a Digistar II.
 pub const toward = -1;
 
 /// The upper left corner of the square: from the left edge of the cabinet, and

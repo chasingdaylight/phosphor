@@ -81,6 +81,7 @@ pub fn after(before: []const []const u8) Next {
     const rest = before[1..];
     if (shell.is(before[0], "cd") or shell.is(before[0], "ls")) return if (rest.len == 0) .{ .files = .folders } else .{};
     if (shell.is(before[0], "edit")) return if (rest.len == 0) .{ .files = .texts } else .{};
+    if (shell.is(before[0], "man") or shell.is(before[0], "help")) return if (rest.len == 0) .{ .keywords = verbs(), .hint = "<command or topic>" } else .{};
     const verb = words.match(words.Verb, before[0]) catch return .{};
     return switch (verb) {
         .adjust => adjust(rest),

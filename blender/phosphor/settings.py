@@ -36,6 +36,7 @@ class PhosphorPreferences(bpy.types.AddonPreferences):
     program: StringProperty(
         name='Phosphor program',
         subtype='FILE_PATH',
+        update=lambda self, context: program_changed(self, context),
         description='The phosphor program from the release, or its folder',
     )
     dsuser: StringProperty(
@@ -76,25 +77,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
         update=changed,
         description='The frame at which the show begins',
     )
-    # These two match src/constants/theater.zig.
-    exposure: FloatProperty(
-        name='Brightness',
-        default=60,
-        min=0,
-        soft_max=400,
-        subtype='PERCENTAGE',
-        update=changed,
-        description='The brightness of the beam',
-    )
-    width: FloatProperty(
-        name='Beam Width',
-        default=100,
-        min=10,
-        max=400,
-        subtype='PERCENTAGE',
-        update=changed,
-        description='The thickness of the lines',
-    )
+    # `exposure` and `width` are added by `beam_properties`.
     color: EnumProperty(
         name='Light',
         update=changed,
@@ -129,13 +112,61 @@ class PhosphorObject(bpy.types.PropertyGroup):
     )
 
 
+def beam_properties():
+    """The beam, with the defaults and the range that the program has.
+    Without the program there are none yet, and nothing can be drawn."""
+    try:
+        beam = client.facts()['beam']
+    except client.PhosphorError:
+        beam = None
+    exposure = {'default': beam['brightness']} if beam else {}
+    width = {
+        'default': beam['width'],
+        'min': beam['least_width'],
+        'max': beam['most_width'],
+    } if beam else {}
+    return {
+        'exposure': FloatProperty(
+            name='Brightness',
+            min=0,
+            soft_max=400,
+            subtype='PERCENTAGE',
+            update=changed,
+            description='The brightness of the beam',
+            **exposure,
+        ),
+        'width': FloatProperty(
+            name='Beam Width',
+            subtype='PERCENTAGE',
+            update=changed,
+            description='The thickness of the lines',
+            **width,
+        ),
+    }
+
+
+def register_scene():
+    PhosphorScene.__annotations__.update(beam_properties())
+    bpy.utils.register_class(PhosphorScene)
+    bpy.types.Scene.phosphor = PointerProperty(type=PhosphorScene)
+
+
+def program_changed(_self, _context):
+    """Another program may have another beam."""
+    client.stop_all()
+    del bpy.types.Scene.phosphor
+    bpy.utils.unregister_class(PhosphorScene)
+    register_scene()
+
+
 CLASSES = (PhosphorPreferences, PhosphorScene, PhosphorObject)
 
 
 def register():
-    for cls in CLASSES:
-        bpy.utils.register_class(cls)
-    bpy.types.Scene.phosphor = PointerProperty(type=PhosphorScene)
+    # The preferences first: they say where the program is.
+    bpy.utils.register_class(PhosphorPreferences)
+    register_scene()
+    bpy.utils.register_class(PhosphorObject)
     bpy.types.Object.phosphor = PointerProperty(type=PhosphorObject)
 
 

@@ -28,6 +28,10 @@ pub const frames = 25.0;
 /// Seconds without movement until a dial outside the program rests.
 pub const rest = 0.5;
 
+/// A dial or the jog wheel is dragged sideways: columns of text that the
+/// mouse moves for one turn, clockwise to the right.
+pub const drag_columns = 28.0;
+
 /// Part of a turn for one line of the mouse wheel; a notch is three lines.
 pub const line = 1.0 / 192.0;
 /// Factors on a turn with Shift and Ctrl.

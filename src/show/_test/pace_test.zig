@@ -190,3 +190,44 @@ test "projector: the cover travels, and only the beam is the light" {
     try bench.enter("projector beam on");
     try testing.expectEqual(1, stage.light());
 }
+
+test "stepPaused: a paused show goes on by one picture and stays paused" {
+    var bench: Bench = undefined;
+    try bench.init();
+    defer bench.deinit();
+    const player = &bench.player;
+    try bench.enter("set update 25");
+    try bench.show("steps",
+        \\0:00 declare global a
+        \\ adjust a brightness 0
+        \\ adjust a brightness 60 /until +1
+        \\0:02 continue
+        \\0:03 pause 5
+        \\0:09 end
+    );
+    try player.advance(0.5);
+    // Not paused: nothing to do.
+    try player.stepPaused(1);
+    try testing.expectEqual(0.5, player.stage.now);
+    try bench.enter("pause");
+    try player.advance(4);
+    try testing.expectEqual(0.5, player.stage.now);
+    const picture = player.pictureSeconds();
+    try testing.expectEqual(0.025, picture);
+    try player.stepPaused(picture);
+    try testing.expect(player.stands());
+    try testing.expectApproxEqAbs(0.5 + picture, player.stage.now, 1e-12);
+    try testing.expectApproxEqAbs(60 * (0.5 + picture), bench.get("a", .brightness)[0], 1e-9);
+    try testing.expectApproxEqAbs(4 + picture, player.time, 1e-12);
+    // The commands of the show do not end the pause of the operator.
+    try player.stepPaused(3);
+    try testing.expect(player.stands());
+    try testing.expectApproxEqAbs(3, player.stage.now, 1e-9);
+    try player.advance(20);
+    try testing.expectApproxEqAbs(3, player.stage.now, 1e-9);
+    // A pause for a time is kept through a step.
+    try bench.enter("pause 2");
+    try player.stepPaused(picture);
+    try testing.expectEqual(2, player.nap.?);
+    try testing.expectApproxEqAbs(3 + picture, player.stage.now, 1e-9);
+}

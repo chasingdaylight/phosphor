@@ -51,6 +51,11 @@ drawn: ?act.Frame = null,
 /// out and go on with members they then light.
 lit: bool = false,
 facing: ?Facing = null,
+/// Show time at which a spin was last set. An attitude given later ends the
+/// spin; one given at the same time does not.
+spun_at: f64 = -std.math.inf(f64),
+/// The same for a drift and a place.
+moved_at: f64 = -std.math.inf(f64),
 /// Attitude at the start of a gradual relative turn.
 turn_base: [3]f64 = .{ 0, 0, 0 },
 blink: ?u8 = null,

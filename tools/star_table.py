@@ -10,7 +10,7 @@ each fetched once into the cache folder:
 - the SAO Star Catalog J2000 (I/131A at VizieR): position, proper motion,
   and the SAO and GC numbers; the spectral type where Wikidata has none,
   and the magnitude where nothing better is known
-- the Photoelectric Catalogue of the U.S. Naval Observatory (II/4 at
+- the Photoelectric Catalogue of the US Naval Observatory (II/4 at
   VizieR): the magnitudes of two stars in three
 - the Henry Draper Catalogue (III/135A at VizieR): most other magnitudes,
   corrected (star_table/photometry.py), and positions for the few stars that
@@ -64,7 +64,7 @@ from star_table import (
 
 HEADER = """\
 # The stars of the Bright Star Catalogue, from the SAO Star Catalog (J2000
-# edition), the Photoelectric Catalogue of the U.S. Naval Observatory, the
+# edition), the Photoelectric Catalogue of the US Naval Observatory, the
 # Henry Draper Catalogue, Jenkins' catalog of parallaxes, Wilson's of radial
 # velocities and Wikidata; most distances are estimates. The names, the one to
 # show first, are from the IAU Catalog of Star Names, the catalog's remarks and

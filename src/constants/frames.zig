@@ -27,6 +27,8 @@ pub const rate_share = 0.05;
 pub const longest_step = 1;
 pub const catch_up_step = 0.25;
 pub const catch_up_work = 10 * std.time.ns_per_ms;
+/// Seconds that a frame may take before the window says that it stood still.
+pub const longest_frame = 1;
 /// Longest step walked in the theater, in seconds: after a stall, the visitor
 /// must not run into the wall.
 pub const longest_walk = 0.1;

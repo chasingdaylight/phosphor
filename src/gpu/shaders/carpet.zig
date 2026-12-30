@@ -22,10 +22,10 @@ export fn carpet_fragment() callconv(.{ .spirv_fragment = .{} }) void {
     const pixel = io.change(x) + io.change(y) + io.change(z);
 
     var shade = n[3];
-    inline for (carpet.spots) |spots| {
+    inline for (carpet.spot_sizes, carpet.spot_depths) |size, depth| {
         // Spots smaller than a pixel would flicker.
-        const seen = @min(@max(1.5 - pixel / spots.size, 0), 1);
-        shade *= 1 + spots.depth * seen * (2 * noise(.{ at[0] / spots.size, at[1] / spots.size }) - 1);
+        const seen = @min(@max(1.5 - pixel / size, 0), 1);
+        shade *= 1 + depth * seen * (2 * noise(.{ at[0] / size, at[1] / size }) - 1);
     }
     const inward = n[0] * x + n[1] * y < 0;
     // Meters to the nearest edge in x and in y.
@@ -42,8 +42,8 @@ export fn carpet_fragment() callconv(.{ .spirv_fragment = .{} }) void {
 }
 
 /// The part of the light left at a distance from where surfaces meet.
-fn left(shadow: carpet.Shadow, away: f32) f32 {
-    return 1 - shadow.depth * @exp(-away / shadow.reach);
+fn left(comptime shadow: type, away: f32) f32 {
+    return 1 - @as(f32, shadow.depth) * @exp(-away / @as(f32, shadow.reach));
 }
 
 /// 0 to 1, smooth between random values at whole numbers.

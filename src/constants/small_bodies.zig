@@ -6,7 +6,9 @@ const Slots = @import("../sky/Slots.zig");
 /// The defaults. The orbits of those with a name are from the JPL Small-Body
 /// Database (solutions 103, 51, and 73),
 /// <https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html>; see
-/// `../data/sources.csv`. Their radii are rough published values. The others
+/// `../data/sources.csv`. Their radii are rounded: Eris from Sicardy et al.
+/// 2011, Nature 478, 493; Sedna from Pal et al. 2012, A&A 541, L6; Hyakutake
+/// from the same database. The others
 /// are no real bodies, but what a Digistar II has there.
 pub const usual = [Slots.names.len]Slots.Slot{
     .{ .orbit = .{ .epoch = 2461200.5, .inclination = 43.92582795, .node = 36.00477044, .perihelion = 186.79969403, .axis = 67.93394688, .year = 559.9480644, .eccentricity = 0.4382385348, .longitude = 38.5741283, .parent = .sun }, .radius = 1163000, .notes = "Eris (2003 UB313)" },

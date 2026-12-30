@@ -15,8 +15,13 @@ pub const Limits = struct {
 /// Fetches `address`; the caller frees the result. `received` counts the
 /// bytes as they arrive.
 pub fn get(gpa: std.mem.Allocator, io: std.Io, address: []const u8, limits: Limits, received: *std.atomic.Value(usize)) ![]u8 {
+    return getWith(gpa, io, address, &.{}, limits, received);
+}
+
+/// The same, with more headers for the server.
+pub fn getWith(gpa: std.mem.Allocator, io: std.Io, address: []const u8, headers: []const std.http.Header, limits: Limits, received: *std.atomic.Value(usize)) ![]u8 {
     received.store(0, .monotonic);
-    var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .most = limits.bytes, .received = received };
+    var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .headers = headers, .most = limits.bytes, .received = received };
     var work = try io.concurrent(Attempt.make, .{&attempt});
     errdefer if (attempt.result) |bytes| gpa.free(bytes) else |_| {};
     defer work.cancel(io);
@@ -39,6 +44,7 @@ const Attempt = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
     address: []const u8,
+    headers: []const std.http.Header,
     most: usize,
     received: *std.atomic.Value(usize),
     ended: std.atomic.Value(bool) = .init(false),
@@ -54,7 +60,7 @@ const Attempt = struct {
         var client: std.http.Client = .{ .allocator = attempt.gpa, .io = connect.telling(attempt.io, &table) };
         defer client.deinit();
         // As stored: a packed file stays packed.
-        var request = try client.request(.GET, try .parse(attempt.address), .{ .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });
+        var request = try client.request(.GET, try .parse(attempt.address), .{ .extra_headers = attempt.headers, .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });
         defer request.deinit();
         try request.sendBodiless();
         var redirects: [8 * 1024]u8 = undefined;

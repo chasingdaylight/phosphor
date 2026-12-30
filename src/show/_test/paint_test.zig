@@ -9,7 +9,8 @@ const testing = std.testing;
 fn widest(bench: *Bench) !f32 {
     var raster: Raster = .collector(testing.allocator, testing.io, 1000);
     defer raster.deinit();
-    const painter: Painter = .init(1000);
+    var painter: Painter = .init(testing.allocator, 1000);
+    defer painter.deinit();
     try painter.paint(&raster, &bench.player.stage);
     var most: f32 = 0;
     for (raster.levels, 0..) |level, k| for (level.marks.items) |mark| {

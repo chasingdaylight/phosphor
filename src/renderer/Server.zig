@@ -13,7 +13,7 @@ const paint = @import("../show/paint.zig");
 const Sky = @import("../sky/Sky.zig");
 const Site = @import("../site/Site.zig");
 const frames = @import("../cli/frames.zig");
-const readModel = @import("../cli/render.zig").readModel;
+const readModel = @import("../cli/still.zig").readModel;
 const Pipe = @import("../link/Pipe.zig");
 const message = @import("../link/message.zig");
 const wire = @import("../link/wire.zig");
@@ -59,12 +59,14 @@ fn openLibrary(gpa: std.mem.Allocator, io: std.Io, site: *const Site) Library {
     var library: Library = .init(gpa, io, site.dsuser, site.ad);
     library.aliases = site.aliases;
     library.star_choice = site.stars;
-    library.text_font = site.text_font;
     return library;
 }
 
 pub fn deinit(server: *Server) void {
-    if (server.studio) |*studio| studio.deinit();
+    if (server.studio) |*studio| {
+        studio.deinit();
+        server.painter.deinit();
+    }
     server.records.deinit(server.gpa);
     server.said.deinit(server.gpa);
     server.arena.deinit();
@@ -106,7 +108,7 @@ fn carryOut(server: *Server, asked: []const u8) !void {
 fn model(server: *Server, arena: std.mem.Allocator, file: []const u8) !void {
     var read = try readModel(server.gpa, server.io, file);
     defer read.deinit();
-    const numbers = try arena.alloc([9]f32, read.records.len);
+    const numbers = try arena.alloc([message.Records.parts]f32, read.records.len);
     for (numbers, read.records) |*to, record| {
         const delta: Model.Point = record.delta orelse .{ .pos = .{ 0, 0, 0 }, .brightness = 0 };
         to[0] = switch (record.kind) {
@@ -217,11 +219,12 @@ fn picture(server: *Server, request: message.Frame) !void {
     if (request.white) look.color = .{ 1, 1, 1 };
     if (server.studio) |*studio| if (server.painter.view.size != request.size) {
         studio.deinit();
+        server.painter.deinit();
         server.studio = null;
     };
     if (server.studio == null) {
         server.studio = try .init(server.gpa, server.io, request.size, look, server.gpu);
-        server.painter = .init(request.size);
+        server.painter = .init(server.gpa, request.size);
     }
     const studio = &server.studio.?;
     server.painter.setBeam(request.width, server.site.defocus);

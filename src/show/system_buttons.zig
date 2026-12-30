@@ -33,10 +33,10 @@ pub const System = enum {
     pub fn label(button: System, player: *const Player) []const u8 {
         const on = button.lit(player);
         return switch (button) {
-            .lens => if (on) "LENS\nCOVER\nCLOSED" else "LENS\nCOVER\nOPEN",
-            .beam => if (on) "BEAM\nON" else "BEAM\nOFF",
-            .pause => if (on) "PAUSED" else "RUNNING",
-            .stop => "STOP &\nRESET",
+            .lens => if (on) "Lens\nCover\nClosed" else "Lens\nCover\nOpen",
+            .beam => if (on) "Beam\nOn" else "Beam\nOff",
+            .pause => if (on) "Paused" else "Running",
+            .stop => "Stop &\nReset",
         };
     }
 

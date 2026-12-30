@@ -1,5 +1,5 @@
 //! Draws the pictures of the show on the GPU: the dome master and the
-//! audience view. Of the operator window it knows only how large each is
+//! theater view. Of the operator window it knows only how large each is
 //! there.
 const std = @import("std");
 const Box = @import("../gui/Box.zig");
@@ -50,7 +50,7 @@ pub const Target = struct {
         picture: View.Picture,
         width: u32,
         height: u32,
-        /// Has the visitor for the audience view.
+        /// Has the visitor for the theater view.
         theater: *Theater,
         kind: Kind = .shared,
 
@@ -58,7 +58,7 @@ pub const Target = struct {
         pub const Kind = enum { shared, separate, separate_full };
 
         fn seesPreview(sight: *const Sight) bool {
-            return sight.picture == .audience and sight.theater.seesPreview();
+            return sight.picture == .theater and sight.theater.seesPreview();
         }
     };
 };
@@ -91,7 +91,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, for_window: bool) Gpu
     var preview: Preview = try .init(gpa, io, &gpu);
     errdefer preview.deinit(&gpu);
     drawn.await(io);
-    return .{ .letters = try lettering.load(&gpu, covered), .gpu = gpu, .pipelines = pipelines, .raster = raster, .painter = .init(size), .dome = dome, .preview = preview };
+    return .{ .letters = try lettering.load(&gpu, covered), .gpu = gpu, .pipelines = pipelines, .raster = raster, .painter = .init(gpa, size), .dome = dome, .preview = preview };
 }
 
 pub fn deinit(renderer: *Renderer) void {
@@ -102,6 +102,7 @@ pub fn deinit(renderer: *Renderer) void {
     renderer.preview.deinit(gpu);
     renderer.letters.deinit(gpu);
     renderer.raster.deinit();
+    renderer.painter.deinit();
     renderer.pipelines.deinit(gpu);
     gpu.deinit();
 }
@@ -193,7 +194,7 @@ fn draw(renderer: *Renderer, frame: *const Frame, sight: *const Target.Sight, ta
     const gpu = &renderer.gpu;
     const width, const height = .{ sight.width, sight.height };
     const scene = &renderer.scenes[@intFromBool(sight.kind != .shared)];
-    if (sight.picture == .audience) {
+    if (sight.picture == .theater) {
         try scene.resize(gpu, width, height);
         try scene.draw(gpu, &renderer.pipelines, sight.theater, &renderer.dome.picture, &renderer.preview.dome.picture, &renderer.letters, frame.lids(), .{ .house = frame.stage.house, .cove = frame.stage.cove.light(), .strobe = frame.stage.strobe.light() });
     }
@@ -208,7 +209,7 @@ fn draw(renderer: *Renderer, frame: *const Frame, sight: *const Target.Sight, ta
             };
             renderer.put(&renderer.dome.picture, square(width, height), bezel, lids, glass);
         },
-        .audience => renderer.put(&scene.picture, .{ .width = @intCast(width), .height = @intCast(height) }, null, .open, true),
+        .theater => renderer.put(&scene.picture, .{ .width = @intCast(width), .height = @intCast(height) }, null, .open, true),
     }
     pass.end(gpu);
 }

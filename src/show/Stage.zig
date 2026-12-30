@@ -185,17 +185,28 @@ pub fn set(stage: *Stage, body: u32, prop: Prop, value: [3]f64, relative: bool, 
         .brightness => stage.ownBrightness(body),
         .position => if (!relative) {
             item.rides = null;
+            // As for a spin, below.
+            if (item.moved_at < stage.now) for ([_]Prop{ .position_rate, .slide_rate }) |drift| stage.halt(body, drift);
         },
         .attitude => {
             item.facing = null;
             stage.dropTweens(body, .turn);
+            // A guess: shows spin a body, then give its attitude with no stop
+            // between, and expect it to hold still.
+            if (!relative and item.spun_at < stage.now) for ([_]Prop{ .attitude_rate, .turn_rate }) |spin| stage.halt(body, spin);
         },
         // One kind of spin or drift replaces the others.
-        .attitude_rate, .turn_rate => for ([_]Prop{ .attitude_rate, .turn_rate }) |other| {
-            if (other != prop) stage.halt(body, other);
+        .attitude_rate, .turn_rate => {
+            item.spun_at = stage.now;
+            for ([_]Prop{ .attitude_rate, .turn_rate }) |other| {
+                if (other != prop) stage.halt(body, other);
+            }
         },
-        .position_rate, .slide_rate => for ([_]Prop{ .position_rate, .slide_rate }) |other| {
-            if (other != prop) stage.halt(body, other);
+        .position_rate, .slide_rate => {
+            item.moved_at = stage.now;
+            for ([_]Prop{ .position_rate, .slide_rate }) |other| {
+                if (other != prop) stage.halt(body, other);
+            }
         },
         .date_rate => stage.date_step = null,
         else => {},
@@ -329,7 +340,7 @@ const max_step = 1.0 / 60.0;
 pub fn advance(stage: *Stage, to: f64) void {
     const begin = stage.now;
     if (to <= begin) return;
-    const count: usize = @intFromFloat(@max(1, @ceil((to - begin) / max_step)));
+    const count: usize = @intFromFloat(std.math.clamp(@ceil((to - begin) / max_step), 1, limits.advance_steps));
     for (1..count + 1) |i| {
         const part = @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(count));
         stage.move(if (i == count) to else begin + (to - begin) * part);
@@ -340,8 +351,11 @@ fn move(stage: *Stage, to: f64) void {
     const step = to - stage.now;
     stage.now = to;
     for (stage.bodies.items) |*body| motion.move(body, step);
-    if (stage.date_step) |*it| while (it.next <= to) : (it.next += it.every) {
-        stage.bodies.items[observer].values.getPtr(.date)[0] += it.days;
+    if (stage.date_step) |*it| if (it.next <= to) {
+        // All steps at once: a tiny `every` would never get there one by one.
+        const steps = @floor((to - it.next) / it.every) + 1;
+        stage.bodies.items[observer].values.getPtr(.date)[0] += it.days * steps;
+        it.next = @max(it.next + steps * it.every, std.math.nextAfter(f64, to, std.math.inf(f64)));
     };
     var i: usize = 0;
     while (i < stage.tweens.items.len) {

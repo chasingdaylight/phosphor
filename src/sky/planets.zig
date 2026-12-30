@@ -7,6 +7,7 @@ const std = @import("std");
 const physical = @import("../constants/physical.zig");
 const clock = @import("clock.zig");
 const ecliptic = @import("ecliptic.zig");
+const Elements = @import("Elements.zig");
 const Ellipse = @import("Ellipse.zig");
 const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
@@ -24,7 +25,7 @@ pub fn fromSun(name: Name, ticks: f64) ?Ellipse {
     return if (outside >= 1) there else at(tables.near(name).?, time, planet_waves.of(name)).between(there, outside);
 }
 
-fn at(elements: tables.Elements, time: f64, waves: []const Wave) Ellipse {
+fn at(elements: Elements, time: f64, waves: []const Wave) Ellipse {
     const radians = std.math.degreesToRadians;
     const slow = clock.limited(time);
     const more = Wave.sum(waves, time * physical.days_per_century);
