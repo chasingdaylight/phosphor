@@ -2,14 +2,14 @@
 const std = @import("std");
 const connect = @import("connect.zig");
 
-const glance: std.Io.Duration = .fromMilliseconds(100);
-const piece = 1 << 16;
+const poll_interval: std.Io.Duration = .fromMilliseconds(100);
+const chunk_size = 1 << 16;
 
 pub const Limits = struct {
     /// A larger file is an error.
     bytes: usize,
     /// Gives up on a server that sends nothing for this long.
-    patience: std.Io.Duration,
+    idle_timeout: std.Io.Duration,
 };
 
 /// Fetches `address`; the caller frees the result. `received` counts the
@@ -21,20 +21,20 @@ pub fn get(gpa: std.mem.Allocator, io: std.Io, address: []const u8, limits: Limi
 /// The same, with more headers for the server.
 pub fn getWith(gpa: std.mem.Allocator, io: std.Io, address: []const u8, headers: []const std.http.Header, limits: Limits, received: *std.atomic.Value(usize)) ![]u8 {
     received.store(0, .monotonic);
-    var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .headers = headers, .most = limits.bytes, .received = received };
-    var work = try io.concurrent(Attempt.make, .{&attempt});
+    var attempt: Attempt = .{ .gpa = gpa, .io = io, .address = address, .headers = headers, .max_bytes = limits.bytes, .received = received };
+    var work = try io.concurrent(Attempt.run, .{&attempt});
     errdefer if (attempt.result) |bytes| gpa.free(bytes) else |_| {};
     defer work.cancel(io);
-    var seen: usize = 0;
-    var since = std.Io.Clock.awake.now(io);
-    while (!attempt.ended.load(.acquire)) {
-        try io.sleep(glance, .awake);
+    var last_count: usize = 0;
+    var last_progress = std.Io.Clock.awake.now(io);
+    while (!attempt.finished.load(.acquire)) {
+        try io.sleep(poll_interval, .awake);
         const count = received.load(.monotonic);
         const now = std.Io.Clock.awake.now(io);
-        if (count != seen) {
-            seen = count;
-            since = now;
-        } else if (since.durationTo(now).toNanoseconds() > limits.patience.toNanoseconds()) return error.NoAnswer;
+        if (count != last_count) {
+            last_count = count;
+            last_progress = now;
+        } else if (last_progress.durationTo(now).toNanoseconds() > limits.idle_timeout.toNanoseconds()) return error.NoAnswer;
     }
     return attempt.result;
 }
@@ -45,19 +45,19 @@ const Attempt = struct {
     io: std.Io,
     address: []const u8,
     headers: []const std.http.Header,
-    most: usize,
+    max_bytes: usize,
     received: *std.atomic.Value(usize),
-    ended: std.atomic.Value(bool) = .init(false),
+    finished: std.atomic.Value(bool) = .init(false),
     result: anyerror![]u8 = error.NoAnswer,
 
-    fn make(attempt: *Attempt) void {
+    fn run(attempt: *Attempt) void {
         attempt.result = attempt.fetch();
-        attempt.ended.store(true, .release);
+        attempt.finished.store(true, .release);
     }
 
     fn fetch(attempt: *Attempt) ![]u8 {
         var table: std.Io.VTable = undefined;
-        var client: std.http.Client = .{ .allocator = attempt.gpa, .io = connect.telling(attempt.io, &table) };
+        var client: std.http.Client = .{ .allocator = attempt.gpa, .io = connect.withConnectErrors(attempt.io, &table) };
         defer client.deinit();
         // As stored: a packed file stays packed.
         var request = try client.request(.GET, try .parse(attempt.address), .{ .extra_headers = attempt.headers, .headers = .{ .accept_encoding = .{ .override = "identity" }, .user_agent = .{ .override = "phosphor" } } });
@@ -71,11 +71,11 @@ const Attempt = struct {
         var bytes: std.Io.Writer.Allocating = .init(attempt.gpa);
         defer bytes.deinit();
         while (true) {
-            const count = reader.stream(&bytes.writer, .limited(piece)) catch |err| switch (err) {
+            const count = reader.stream(&bytes.writer, .limited(chunk_size)) catch |err| switch (err) {
                 error.EndOfStream => break,
                 else => |other| return other,
             };
-            if (attempt.received.fetchAdd(count, .monotonic) + count > attempt.most) return error.StreamTooLong;
+            if (attempt.received.fetchAdd(count, .monotonic) + count > attempt.max_bytes) return error.StreamTooLong;
         }
         return bytes.toOwnedSlice();
     }

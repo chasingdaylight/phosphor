@@ -94,13 +94,13 @@ pub fn begin(preferences: *Preferences, app: *App) void {
 
 /// Reports problems with the settings in the command window.
 pub fn complain(preferences: *const Preferences, app: *App) error{OutOfMemory}!void {
-    if (preferences.unread) |err| try app.console.say(.problem, try preferences.arena.print("Cannot read {s}: {t}", .{ preferences.file.?, err }));
-    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.say(.problem, words);
-    if (preferences.slots.problem) |problem| try app.console.say(.problem, try preferences.arena.print("{f}", .{problem}));
+    if (preferences.unread) |err| try app.console.appendOutput(.problem, try preferences.arena.print("Cannot read {s}: {t}", .{ preferences.file.?, err }));
+    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.appendOutput(.problem, words);
+    if (preferences.slots.problem) |problem| try app.console.appendOutput(.problem, try preferences.arena.print("{f}", .{problem}));
     if (!preferences.isFolder(preferences.site.dsuser)) {
-        try app.console.say(.problem, try preferences.arena.print("No folder {s} with the user files; set it in File, Settings, or with --dsuser.", .{preferences.site.dsuser}));
+        try app.console.appendOutput(.problem, try preferences.arena.print("No folder {s} with the user files; set it in File, Settings, or with --dsuser.", .{preferences.site.dsuser}));
     } else if (preferences.site.ad.len > 0 and !preferences.isFolder(preferences.site.ad)) {
-        try app.console.say(.problem, try preferences.arena.print("No folder {s} with the object library (ad:); set it in File, Settings, or with --ad.", .{preferences.site.ad}));
+        try app.console.appendOutput(.problem, try preferences.arena.print("No folder {s} with the object library (ad:); set it in File, Settings, or with --ad.", .{preferences.site.ad}));
     }
 }
 
@@ -212,11 +212,11 @@ fn updateDialBox(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     const retry_note = "Phosphor keeps trying; File, Settings has the port.";
     switch (status.state) {
         .idle => return,
-        .connected => try app.console.say(.answer, try arena.print("The dial box: COM{d} is open.", .{port})),
-        .not_found => try app.console.say(.problem, try arena.print("The dial box: there is no port COM{d}. " ++ retry_note, .{port})),
-        .in_use => try app.console.say(.problem, try arena.print("The dial box: another program is using COM{d}. " ++ retry_note, .{port})),
-        .open_failed => try app.console.say(.problem, try arena.print("The dial box: COM{d} cannot be opened. " ++ retry_note, .{port})),
-        .disconnected => try app.console.say(.problem, try arena.print("The dial box: COM{d} is disconnected. " ++ retry_note, .{port})),
+        .connected => try app.console.appendOutput(.answer, try arena.print("The dial box: COM{d} is open.", .{port})),
+        .not_found => try app.console.appendOutput(.problem, try arena.print("The dial box: there is no port COM{d}. " ++ retry_note, .{port})),
+        .in_use => try app.console.appendOutput(.problem, try arena.print("The dial box: another program is using COM{d}. " ++ retry_note, .{port})),
+        .open_failed => try app.console.appendOutput(.problem, try arena.print("The dial box: COM{d} cannot be opened. " ++ retry_note, .{port})),
+        .disconnected => try app.console.appendOutput(.problem, try arena.print("The dial box: COM{d} is disconnected. " ++ retry_note, .{port})),
     }
     app.touched = true;
 }
@@ -265,13 +265,13 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
     if (!try preferences.editor.take(preferences.arena, &preferences.slots)) return false;
     _ = try app.past.give(.{ .sky = &.{ .slots = preferences.slots } });
     app.touched = true;
-    try app.console.say(.answer, "The asteroids and comets are changed.");
+    try app.console.appendOutput(.answer, "The asteroids and comets are changed.");
     const file = preferences.slots_file orelse return true;
     if (kept) {
         preferences.slots.problem = before;
-        try app.console.say(.problem, "They hold for this run only: their file could not be read, and is left as it is.");
+        try app.console.appendOutput(.problem, "They hold for this run only: their file could not be read, and is left as it is.");
     } else preferences.slots.save(preferences.io, file) catch |err| {
-        try app.console.say(.problem, try preferences.arena.print("They hold for this run only: cannot write {s}: {t}", .{ file, err }));
+        try app.console.appendOutput(.problem, try preferences.arena.print("They hold for this run only: cannot write {s}: {t}", .{ file, err }));
     };
     return true;
 }
@@ -289,15 +289,15 @@ fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemor
     preferences.dial_box.setPort(preferences.site.dialbox_port);
     app.stale = true;
     try preferences.title(window);
-    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.say(.problem, words);
-    try app.console.say(.answer, "The settings are changed.");
+    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.appendOutput(.problem, words);
+    try app.console.appendOutput(.answer, "The settings are changed.");
     app.touched = true;
 }
 
 fn save(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     const file = preferences.file orelse return;
-    if (preferences.unread != null) return app.console.say(.problem, "They hold for this run only: the settings file could not be read, and is left as it is.");
+    if (preferences.unread != null) return app.console.appendOutput(.problem, "They hold for this run only: the settings file could not be read, and is left as it is.");
     preferences.settings.save(preferences.io, file) catch |err| {
-        try app.console.say(.problem, try preferences.arena.print("They hold for this run only: cannot write {s}: {t}", .{ file, err }));
+        try app.console.appendOutput(.problem, try preferences.arena.print("They hold for this run only: cannot write {s}: {t}", .{ file, err }));
     };
 }

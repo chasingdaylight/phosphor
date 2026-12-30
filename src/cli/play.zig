@@ -10,7 +10,7 @@ const paint = @import("../show/paint.zig");
 const frames = @import("frames.zig");
 const FrameCodes = @import("FrameCodes.zig");
 const FrameLabels = @import("FrameLabels.zig");
-const list = @import("../constants/frame_labels.zig");
+const frame_labels_constants = @import("../constants/frame_labels.zig");
 const Site = @import("../site/Site.zig");
 const Slots = @import("../sky/Slots.zig");
 const Settings = @import("../site/Settings.zig");
@@ -134,22 +134,22 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     try cwd.createDirPath(io, args[1]);
     var studio: frames.Studio = try .init(gpa, io, options.size, options.look, options.gpu);
     defer studio.deinit();
-    if (studio.refused) |err| try out.print("drawing without the GPU: {t}\n", .{err});
+    if (studio.gpu_error) |err| try out.print("drawing without the GPU: {t}\n", .{err});
     // Memory for frames waiting to be written.
     const pixels: usize = @as(usize, options.size) * options.size;
-    const waiting = std.math.clamp(limits.waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
-    var writer: frames.Writer = try .init(gpa, io, options.size, waiting);
+    const queued_frames = std.math.clamp(limits.waiting_pixels / pixels, 2, std.Thread.getCpuCount() catch 4);
+    var writer: frames.Writer = try .init(gpa, io, options.size, queued_frames);
     defer writer.deinit();
     var painter: paint.Painter = .init(gpa, options.size);
     defer painter.deinit();
     painter.setBeam(options.width orelse site.theater.beamWidth(), site.defocus);
     const codes: FrameCodes = .init(options.fps, &site.theater);
     const labels: FrameLabels = .init(options.size, &codes);
-    var list_file = try cwd.createFile(io, try path.join(arena, &.{ args[1], list.list_name }), .{});
+    var list_file = try cwd.createFile(io, try path.join(arena, &.{ args[1], frame_labels_constants.list_name }), .{});
     defer list_file.close(io);
     var list_buffer: [1 << 12]u8 = undefined;
     var list_out = list_file.writerStreaming(io, &list_buffer);
-    try list_out.interface.writeAll(list.list_heading);
+    try list_out.interface.writeAll(frame_labels_constants.list_heading);
     const end = options.to orelse limits.show_seconds;
     var frame: usize = 0;
     var written: usize = 0;
@@ -160,15 +160,15 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         if (time >= options.from) {
             try painter.paint(&studio.raster, &player.stage);
             const name = try arena.print("{s}/frame-{d:0>6}.png", .{ args[1], frame });
-            const room = try writer.room();
-            try studio.make(options.look, .at(player.stage.cover.opening), room);
+            const frame_pixels = try writer.nextPixels();
+            try studio.render(options.look, .at(player.stage.cover.opening), frame_pixels);
             const followed = if (player.code.mode == .ignore) null else player.code.at(player.stage.now);
-            if (options.labels) labels.stamp(room, &codes, frame, followed);
+            if (options.labels) labels.stamp(frame_pixels, &codes, frame, followed);
             var texts: [2]FrameCodes.Buffer = undefined;
             const render = codes.code(&texts[0], .render, frame, followed);
             const sync = codes.code(&texts[1], .sync, frame, followed);
             try list_out.interface.print("{s},{d:.6},{s},{s}\n", .{ path.basename(name), time, render, sync });
-            writer.send(name);
+            writer.submit(name);
             written += 1;
         }
         if (options.to == null and player.finished()) break;

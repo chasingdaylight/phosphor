@@ -33,7 +33,7 @@ pub const Frame = struct {
     stage: *const Stage,
     view: *const View,
     /// The dome master differs from that of the last frame shown.
-    stale: bool,
+    needs_redraw: bool,
 
     fn lids(frame: *const Frame) Lids {
         return .at(frame.stage.cover.opening);
@@ -42,11 +42,11 @@ pub const Frame = struct {
 
 /// A surface that a picture is shown on.
 pub const Target = struct {
-    chain: *Swapchain,
-    sight: Sight,
+    swapchain: *Swapchain,
+    display: Display,
 
     /// What it shows, and how.
-    pub const Sight = struct {
+    pub const Display = struct {
         picture: View.Picture,
         width: u32,
         height: u32,
@@ -57,8 +57,8 @@ pub const Target = struct {
         /// In the operator window, or in a window of its own.
         pub const Kind = enum { shared, separate, separate_full };
 
-        fn seesPreview(sight: *const Sight) bool {
-            return sight.picture == .theater and sight.theater.seesPreview();
+        fn seesPreview(display: *const Display) bool {
+            return display.picture == .theater and display.theater.seesPreview();
         }
     };
 };
@@ -76,11 +76,11 @@ scenes: [2]Scene = .{ .{}, .{} },
 
 /// `size` is that of the dome master, whatever size it is shown at.
 pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, for_window: bool) Gpu.Error!Renderer {
-    const covered = try gpa.create([letter_drawing.pixels]u8);
-    defer gpa.destroy(covered);
+    const letter_pixels = try gpa.create([letter_drawing.pixels]u8);
+    defer gpa.destroy(letter_pixels);
     // While the driver starts, which takes longer.
-    var drawn = io.async(letter_drawing.draw, .{covered});
-    defer drawn.await(io);
+    var letters_task = io.async(letter_drawing.draw, .{letter_pixels});
+    defer letters_task.await(io);
     var gpu: Gpu = try .init(for_window);
     errdefer gpu.deinit();
     var pipelines: Pipelines = try .init(&gpu, io);
@@ -90,8 +90,8 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, for_window: bool) Gpu
     errdefer dome.deinit(&gpu);
     var preview: Preview = try .init(gpa, io, &gpu);
     errdefer preview.deinit(&gpu);
-    drawn.await(io);
-    return .{ .letters = try lettering.load(&gpu, covered), .gpu = gpu, .pipelines = pipelines, .raster = raster, .painter = .init(gpa, size), .dome = dome, .preview = preview };
+    letters_task.await(io);
+    return .{ .letters = try lettering.load(&gpu, letter_pixels), .gpu = gpu, .pipelines = pipelines, .raster = raster, .painter = .init(gpa, size), .dome = dome, .preview = preview };
 }
 
 pub fn deinit(renderer: *Renderer) void {
@@ -108,30 +108,30 @@ pub fn deinit(renderer: *Renderer) void {
 }
 
 /// The work of the processor, the marks on the dome, while the GPU may still
-/// be busy with the last frame. `previewed`: someone sees the monitor.
-fn prepare(renderer: *Renderer, frame: *const Frame, previewed: bool) error{OutOfMemory}!void {
-    if (frame.stale) renderer.preview.stale = true;
-    if (!previewed) return renderer.paint(frame);
+/// be busy with the last frame. `preview_visible`: someone sees the monitor.
+fn prepare(renderer: *Renderer, frame: *const Frame, preview_visible: bool) error{OutOfMemory}!void {
+    if (frame.needs_redraw) renderer.preview.needs_redraw = true;
+    if (!preview_visible) return renderer.paint(frame);
     const io = renderer.raster.io;
-    var other = io.async(Preview.paint, .{ &renderer.preview, frame.stage });
+    var preview_task = io.async(Preview.paint, .{ &renderer.preview, frame.stage });
     const result = renderer.paint(frame);
-    try other.await(io);
+    try preview_task.await(io);
     return result;
 }
 
 fn paint(renderer: *Renderer, frame: *const Frame) error{OutOfMemory}!void {
-    if (!frame.stale) return;
+    if (!frame.needs_redraw) return;
     renderer.painter.setBeam(frame.view.beam_width, frame.view.defocus);
     try renderer.painter.paint(&renderer.raster, frame.stage);
 }
 
 /// Shows a frame on the surfaces that accept one now. False if none does;
-/// then the frame is still `stale`.
+/// then the frame is still `needs_redraw`.
 pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) Gpu.Error!bool {
     const gpu = &renderer.gpu;
-    var previewed = false;
-    for (targets) |target| previewed = previewed or target.sight.seesPreview();
-    try renderer.prepare(frame, previewed);
+    var preview_visible = false;
+    for (targets) |target| preview_visible = preview_visible or target.display.seesPreview();
+    try renderer.prepare(frame, preview_visible);
     try gpu.wait();
     const Ready = struct { target: Target, index: u32 };
     var ready: [Gpu.max_semaphores]Ready = undefined;
@@ -139,10 +139,10 @@ pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) G
     var drawn: [Gpu.max_semaphores]vk.Semaphore = undefined;
     var count: usize = 0;
     for (targets) |target| {
-        const index = try target.chain.acquireNext(gpu, target.sight.width, target.sight.height) orelse continue;
+        const index = try target.swapchain.acquireNext(gpu, target.display.width, target.display.height) orelse continue;
         ready[count] = .{ .target = target, .index = index };
-        free[count] = target.chain.image_available;
-        drawn[count] = target.chain.render_finished[index];
+        free[count] = target.swapchain.image_available;
+        drawn[count] = target.swapchain.render_finished[index];
         count += 1;
     }
     if (count == 0) {
@@ -151,72 +151,72 @@ pub fn show(renderer: *Renderer, frame: *const Frame, targets: []const Target) G
         return false;
     }
     _ = try gpu.begin();
-    try renderer.drawDome(frame, previewed);
+    try renderer.drawDome(frame, preview_visible);
     const color: vk.ImageAspectFlags = .{ .color = true };
     const drawing = vk.ImageLayout.color_attachment_optimal;
     for (ready[0..count]) |it| {
         const target = it.target;
-        const image = target.chain.images[it.index];
+        const image = target.swapchain.images[it.index];
         Texture.barrier(gpu, image, color, 0, 1, vk.ImageLayout.undefined, drawing);
-        try renderer.draw(frame, &target.sight, target.chain.views[it.index]);
+        try renderer.draw(frame, &target.display, target.swapchain.views[it.index]);
         Texture.barrier(gpu, image, color, 0, 1, drawing, vk.ImageLayout.present_src_khr);
     }
     try gpu.submit(free[0..count], drawn[0..count]);
-    for (ready[0..count]) |it| try it.target.chain.present(gpu, it.index);
+    for (ready[0..count]) |it| try it.target.swapchain.present(gpu, it.index);
     return true;
 }
 
-/// Draws a picture into `back` instead, four bytes per pixel.
-pub fn shoot(renderer: *Renderer, frame: *const Frame, sight: *const Target.Sight, back: *Buffer) Gpu.Error!void {
+/// Draws a picture into `readback` instead, four bytes per pixel.
+pub fn renderToBuffer(renderer: *Renderer, frame: *const Frame, display: *const Target.Display, readback: *Buffer) Gpu.Error!void {
     const gpu = &renderer.gpu;
-    const previewed = sight.seesPreview();
-    try renderer.prepare(frame, previewed);
-    var target: Texture = try .init(gpu, .{ .width = sight.width, .height = sight.height });
+    const preview_visible = display.seesPreview();
+    try renderer.prepare(frame, preview_visible);
+    var target: Texture = try .init(gpu, .{ .width = display.width, .height = display.height });
     defer target.deinit(gpu);
-    try back.reserve(gpu, target.byteCount());
+    try readback.reserve(gpu, target.byteCount());
     _ = try gpu.begin();
-    try renderer.drawDome(frame, previewed);
+    try renderer.drawDome(frame, preview_visible);
     target.drawable(gpu);
-    try renderer.draw(frame, sight, target.target);
-    target.copyTo(gpu, back);
+    try renderer.draw(frame, display, target.target);
+    target.copyTo(gpu, readback);
     try gpu.submit(&.{}, &.{});
     try gpu.wait();
 }
 
 /// Both pictures are made from the dome master.
-fn drawDome(renderer: *Renderer, frame: *const Frame, previewed: bool) Gpu.Error!void {
-    if (previewed) try renderer.preview.draw(&renderer.gpu, &renderer.pipelines);
-    if (frame.stale) try renderer.dome.draw(&renderer.gpu, &renderer.pipelines, &renderer.raster, frame.view.look, .round, frame.view.onPicture(frame.lids()));
+fn drawDome(renderer: *Renderer, frame: *const Frame, preview_visible: bool) Gpu.Error!void {
+    if (preview_visible) try renderer.preview.draw(&renderer.gpu, &renderer.pipelines);
+    if (frame.needs_redraw) try renderer.dome.draw(&renderer.gpu, &renderer.pipelines, &renderer.raster, frame.view.look, .round, frame.view.onPicture(frame.lids()));
 }
 
 /// The dome is centered if the surface is not square.
-fn draw(renderer: *Renderer, frame: *const Frame, sight: *const Target.Sight, target: vk.ImageView) Gpu.Error!void {
+fn draw(renderer: *Renderer, frame: *const Frame, display: *const Target.Display, target: vk.ImageView) Gpu.Error!void {
     const gpu = &renderer.gpu;
-    const width, const height = .{ sight.width, sight.height };
-    const scene = &renderer.scenes[@intFromBool(sight.kind != .shared)];
-    if (sight.picture == .theater) {
+    const width, const height = .{ display.width, display.height };
+    const scene = &renderer.scenes[@intFromBool(display.kind != .shared)];
+    if (display.picture == .theater) {
         try scene.resize(gpu, width, height);
-        try scene.draw(gpu, &renderer.pipelines, sight.theater, &renderer.dome.picture, &renderer.preview.dome.picture, &renderer.letters, frame.lids(), .{ .house = frame.stage.house, .cove = frame.stage.cove.light(), .strobe = frame.stage.strobe.light() });
+        try scene.draw(gpu, &renderer.pipelines, display.theater, &renderer.dome.picture, &renderer.preview.dome.picture, &renderer.letters, frame.lids(), .{ .house = frame.stage.house, .cove = frame.stage.cove.light(), .strobe = frame.stage.strobe.light() });
     }
     pass.begin(gpu, .{ .view = target, .width = width, .height = height, .clear = true });
-    switch (sight.picture) {
+    switch (display.picture) {
         .dome => {
-            const bezel, const lids: Lids, const glass = switch (sight.kind) {
+            const bezel, const lids: Lids, const glass = switch (display.kind) {
                 .shared => .{ frame.view.bezel, frame.view.asGlass(frame.lids()), true },
                 .separate => .{ theme.bezel, frame.lids(), true },
                 // It may be the picture of a projector.
                 .separate_full => .{ null, frame.lids(), false },
             };
-            renderer.put(&renderer.dome.picture, square(width, height), bezel, lids, glass);
+            renderer.drawPicture(&renderer.dome.picture, square(width, height), bezel, lids, glass);
         },
-        .theater => renderer.put(&scene.picture, .{ .width = @intCast(width), .height = @intCast(height) }, null, .open, true),
+        .theater => renderer.drawPicture(&scene.picture, .{ .width = @intCast(width), .height = @intCast(height) }, null, .open, true),
     }
     pass.end(gpu);
 }
 
 /// `bezel` is the color outside the circle of a round picture; `lids` are
 /// shown over it, as glass or black.
-fn put(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids: Lids, glass: bool) void {
+fn drawPicture(renderer: *Renderer, picture: *const Texture, box: Box, bezel: ?u32, lids: Lids, glass: bool) void {
     const gpu = &renderer.gpu;
     if (picture.set == .null) return;
     pass.setArea(gpu, .{ .x = box.x, .y = box.y, .width = @intCast(box.width), .height = @intCast(box.height) });

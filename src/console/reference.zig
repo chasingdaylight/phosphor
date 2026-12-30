@@ -35,14 +35,14 @@ pub const Section = struct {
 };
 
 /// The whole reference as plain text.
-pub fn shown(arena: std.mem.Allocator) error{OutOfMemory}!notes.Notes {
+pub fn plainText(arena: std.mem.Allocator) error{OutOfMemory}!notes.Notes {
     return notes.plain(arena, markdown, false);
 }
 
 /// The sections in the order of the file. The text is plain ASCII, so a
 /// place on the screen is a byte.
 pub fn sections(arena: std.mem.Allocator) error{OutOfMemory}![]const Section {
-    const all = try shown(arena);
+    const all = try plainText(arena);
     const list = try arena.alloc(Section, all.heads.len);
     for (list, all.heads, 0..) |*section, head, index| {
         const end = if (index + 1 < all.heads.len) all.heads[index + 1].start else all.text.len;

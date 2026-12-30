@@ -8,7 +8,7 @@ const net = std.Io.net;
 test "connect: a server on this computer, one that is not there, and no network" {
     if (sysinfo.target.os.tag != .windows) return error.SkipZigTest;
     var table: std.Io.VTable = undefined;
-    const io = connect.telling(testing.io, &table);
+    const io = connect.withConnectErrors(testing.io, &table);
     const here: net.IpAddress = .{ .ip4 = .loopback(0) };
     var server = try here.listen(io, .{});
     const stream = try server.socket.address.connect(io, .{ .mode = .stream });

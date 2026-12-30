@@ -29,24 +29,24 @@ test "ring: messages come out as they went in, around its end" {
     const ring: Ring = .{ .cursors = &cursors, .bytes = &bytes };
     var room: std.ArrayList(u8) = .empty;
     defer room.deinit(testing.allocator);
-    try testing.expectEqual(null, try ring.take(testing.allocator, &room));
+    try testing.expectEqual(null, try ring.receive(testing.allocator, &room));
     for (0..50) |i| {
         var words: [23]u8 = undefined;
         for (&words, 0..) |*char, k| char.* = @truncate(i * 7 + k);
         const length = i % words.len;
         try testing.expect(ring.send(words[0..length]));
         try testing.expect(ring.send("x"));
-        try testing.expectEqualSlices(u8, words[0..length], (try ring.take(testing.allocator, &room)).?);
-        try testing.expectEqualStrings("x", (try ring.take(testing.allocator, &room)).?);
+        try testing.expectEqualSlices(u8, words[0..length], (try ring.receive(testing.allocator, &room)).?);
+        try testing.expectEqualStrings("x", (try ring.receive(testing.allocator, &room)).?);
     }
     // What does not fit is not sent, and the ring still works.
     try testing.expect(ring.send(&@as([40]u8, @splat(1))));
     try testing.expect(!ring.send(&@as([40]u8, @splat(2))));
-    try testing.expectEqual(40, (try ring.take(testing.allocator, &room)).?.len);
+    try testing.expectEqual(40, (try ring.receive(testing.allocator, &room)).?.len);
     // An impossible length.
     try testing.expect(ring.send("abcd"));
     @memset(&bytes, 0xff);
-    try testing.expectError(error.BadMessage, ring.take(testing.allocator, &room));
+    try testing.expectError(error.BadMessage, ring.receive(testing.allocator, &room));
 }
 
 /// A window and a renderer in one process.
@@ -114,15 +114,15 @@ const Pair = struct {
     }
 
     fn hear(pair: *Pair) !void {
-        while (try pair.space.to_renderer.take(testing.allocator, &pair.room)) |bytes| {
-            var reader: wire.Reader = .{ .arena = undefined, .left = bytes };
+        while (try pair.space.to_renderer.receive(testing.allocator, &pair.room)) |bytes| {
+            var reader: wire.Reader = .{ .arena = undefined, .remaining = bytes };
             switch (try reader.get(std.meta.Tag(message.ToRenderer), &pair.theirs)) {
-                .state => try pair.follower.takeState(&reader),
-                .change => try pair.follower.takeChange(&reader),
-                .tick => pair.follower.takeTick(try reader.get(message.Tick, &pair.theirs)),
+                .state => try pair.follower.queueState(&reader),
+                .change => try pair.follower.queueChange(&reader),
+                .tick => pair.follower.addTick(try reader.get(message.Tick, &pair.theirs)),
                 else => return error.TestUnexpectedResult,
             }
-            try testing.expectEqual(0, reader.left.len);
+            try testing.expectEqual(0, reader.remaining.len);
         }
     }
 
@@ -215,7 +215,7 @@ test "link: a whole stage in the middle of a show goes over, and goes on alike" 
     var third: Shapes = .init(testing.allocator, pair.space, always);
     defer third.deinit();
     var copies: Copies = .{ .shapes = &third, .arena = arena.allocator() };
-    var reader: wire.Reader = .{ .arena = arena.allocator(), .left = pair.out.items };
+    var reader: wire.Reader = .{ .arena = arena.allocator(), .remaining = pair.out.items };
     const back = try state.read(&reader, &copies);
     try pair.expectSame(&back, 1e-9);
     try testing.expectEqual(count, blk: {
@@ -327,7 +327,7 @@ test "wire: the wish for separate windows goes over" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     try pair.writer().put(message.ToRenderer{ .separate = .{ .theater = true } }, &pair.mine);
-    var reader: wire.Reader = .{ .arena = arena.allocator(), .left = pair.out.items };
+    var reader: wire.Reader = .{ .arena = arena.allocator(), .remaining = pair.out.items };
     const got = try reader.get(message.ToRenderer, &pair.theirs);
     try testing.expect(got.separate.theater and !got.separate.dome);
 }
@@ -342,9 +342,9 @@ test "wire: what is cut off or no message is refused" {
     defer arena.deinit();
     var length: usize = 0;
     while (length < pair.out.items.len) : (length += 1 + pair.out.items.len / 200) {
-        var reader: wire.Reader = .{ .arena = arena.allocator(), .left = pair.out.items[0..length] };
+        var reader: wire.Reader = .{ .arena = arena.allocator(), .remaining = pair.out.items[0..length] };
         try testing.expectError(error.BadMessage, state.read(&reader, &pair.theirs));
     }
-    var reader: wire.Reader = .{ .arena = arena.allocator(), .left = &.{ 0xff, 0xff, 0, 0 } };
+    var reader: wire.Reader = .{ .arena = arena.allocator(), .remaining = &.{ 0xff, 0xff, 0, 0 } };
     try testing.expectError(error.BadMessage, reader.get(message.ToRenderer, &pair.theirs));
 }

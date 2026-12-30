@@ -129,5 +129,5 @@ fn stampFile(update: *const Update, buffer: []u8) ?[]const u8 {
 fn get(update: *Update, comptime name: []const u8, max_bytes: usize) ![]u8 {
     var buffer: [256]u8 = undefined;
     var received: std.atomic.Value(usize) = .init(0);
-    return web.get(update.gpa, update.io, try std.mem.print(&buffer, "{s}" ++ name, .{update.folder}), .{ .bytes = max_bytes, .patience = time_zone_data.timeout }, &received);
+    return web.get(update.gpa, update.io, try std.mem.print(&buffer, "{s}" ++ name, .{update.folder}), .{ .bytes = max_bytes, .idle_timeout = time_zone_data.timeout }, &received);
 }

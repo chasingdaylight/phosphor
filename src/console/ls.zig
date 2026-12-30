@@ -8,7 +8,7 @@ const gap = 2;
 
 /// The lines that list the folder `name`, or the folder of `where` if there
 /// is no name, at most `width` characters across if possible. Null if there is no such folder.
-pub fn of(arena: std.mem.Allocator, library: *Library, name: []const u8, where: Library.Where, width: usize) error{OutOfMemory}!?[]const []const u8 {
+pub fn listFolder(arena: std.mem.Allocator, library: *Library, name: []const u8, where: Library.Where, width: usize) error{OutOfMemory}!?[]const []const u8 {
     if (library.onlyBuiltIn() and std.ascii.eqlIgnoreCase(std.mem.trimEnd(u8, name, "/"), "ad:")) {
         const names = try arena.dupe([]const u8, catalog.names());
         std.mem.sort([]const u8, names, {}, lessThan);
@@ -41,35 +41,35 @@ fn lessThan(_: void, a: []const u8, b: []const u8) bool {
 /// column as wide as its longest name.
 pub fn columns(arena: std.mem.Allocator, names: []const []const u8, width: usize) error{OutOfMemory}![]const []const u8 {
     if (names.len == 0) return &.{};
-    var down: usize = 1;
-    while (down < names.len and widthOf(names, down) > width) down += 1;
-    const lines = try arena.alloc(std.ArrayList(u8), down);
+    var rows: usize = 1;
+    while (rows < names.len and widthOf(names, rows) > width) rows += 1;
+    const lines = try arena.alloc(std.ArrayList(u8), rows);
     @memset(lines, .empty);
     var start: usize = 0;
     var column: usize = 0;
-    while (column < names.len) : (column += down) {
-        const part = names[column..@min(column + down, names.len)];
+    while (column < names.len) : (column += rows) {
+        const part = names[column..@min(column + rows, names.len)];
         for (part, lines[0..part.len]) |name, *line| {
             try line.appendNTimes(arena, ' ', start - line.items.len);
             try line.appendSlice(arena, name);
         }
         start += longest(part) + gap;
     }
-    const result = try arena.alloc([]const u8, down);
+    const result = try arena.alloc([]const u8, rows);
     for (result, lines) |*text, line| text.* = line.items;
     return result;
 }
 
-/// The characters across for columns of `down` names.
-fn widthOf(names: []const []const u8, down: usize) usize {
+/// The characters across for columns of `rows` names.
+fn widthOf(names: []const []const u8, rows: usize) usize {
     var width: usize = 0;
     var column: usize = 0;
-    while (column < names.len) : (column += down) width += longest(names[column..@min(column + down, names.len)]) + gap;
+    while (column < names.len) : (column += rows) width += longest(names[column..@min(column + rows, names.len)]) + gap;
     return width - gap;
 }
 
 fn longest(names: []const []const u8) usize {
-    var most: usize = 0;
-    for (names) |name| most = @max(most, name.len);
-    return most;
+    var max_length: usize = 0;
+    for (names) |name| max_length = @max(max_length, name.len);
+    return max_length;
 }

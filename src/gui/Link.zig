@@ -73,7 +73,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, name: []const u8, size: u32, win
 pub fn deinit(link: *Link) void {
     if (link.process != null and link.isMine()) {
         _ = link.send(.quit) catch false;
-        if (!win32.hasEnded(link.process, constants.timeouts.exit * std.time.ms_per_s)) _ = win32.end(link.process, constants.timeouts.exit * std.time.ms_per_s);
+        if (!win32.hasEnded(link.process, constants.timeouts.exit * std.time.ms_per_s)) _ = win32.terminate(link.process, constants.timeouts.exit * std.time.ms_per_s);
     }
     link.letGo();
     link.record.list.deinit(link.gpa);
@@ -102,12 +102,12 @@ fn letGo(link: *Link) void {
 fn hold(link: *Link, mapping: win32.Mapping) void {
     link.mapping = mapping;
     link.space = .of(mapping.memory, .{});
-    link.shapes = .init(link.gpa, link.space, win32.back);
+    link.shapes = .init(link.gpa, link.space, win32.commit);
 }
 
 /// False if another window has taken over the renderer.
 fn isMine(link: *const Link) bool {
-    return link.mapping != null and link.space.header.window.is(win32.thisProcess());
+    return link.mapping != null and link.space.header.window.eql(win32.thisProcess());
 }
 
 /// Looks for a renderer, and starts one if there is none. After `taken` and
@@ -125,7 +125,7 @@ pub fn begin(link: *Link, player: *Player) Error!Found {
         .found => |it| .{ it.renderer, it.has_window },
     };
     if (has_window) return .taken;
-    const renderer = win32.running(process) orelse return .strange;
+    const renderer = win32.openIfRunning(process) orelse return .strange;
     const mapping = win32.open(link.gpa, link.name, Space.total(.{})) catch null orelse {
         _ = win32.CloseHandle(renderer);
         return .strange;
@@ -144,8 +144,8 @@ fn look(link: *Link) Error!Look {
     const peek = try win32.open(link.gpa, link.name, Space.page) orelse return .gone;
     defer peek.close();
     const header: *const Space.Header = @ptrCast(peek.memory.ptr);
-    if (header.magic != constants.magic or header.build != version.number(link.gpa, link.io)) return .strange;
-    const other = win32.running(header.window);
+    if (header.magic != constants.magic or header.build != version.buildId(link.gpa, link.io)) return .strange;
+    const other = win32.openIfRunning(header.window);
     if (other) |handle| _ = win32.CloseHandle(handle);
     return .{ .found = .{ .renderer = header.renderer, .has_window = other != null } };
 }
@@ -159,11 +159,11 @@ pub fn replace(link: *Link) Error!bool {
         defer peek.close();
         const header: *const Space.Header = @ptrCast(peek.memory.ptr);
         if (header.magic != constants.magic) return false;
-        if (win32.running(header.renderer)) |process| {
+        if (win32.openIfRunning(header.renderer)) |process| {
             defer _ = win32.CloseHandle(process);
-            if (!win32.end(process, wait)) return false;
+            if (!win32.terminate(process, wait)) return false;
         }
-        if (header.build == version.number(link.gpa, link.io)) {
+        if (header.build == version.buildId(link.gpa, link.io)) {
             // Another window may still hold it, and will see that it lost it.
             link.hold(try win32.open(link.gpa, link.name, Space.total(.{})) orelse return false);
             try link.start();
@@ -191,8 +191,8 @@ fn startAnew(link: *Link) Error!bool {
 fn start(link: *Link) Error!void {
     if (link.process) |process| _ = win32.CloseHandle(process);
     link.process = null;
-    link.space.header.* = .{ .build = version.number(link.gpa, link.io), .window = win32.thisProcess() };
-    link.shapes.forget();
+    link.space.header.* = .{ .build = version.buildId(link.gpa, link.io), .window = win32.thisProcess() };
+    link.shapes.clear();
     link.begun = link.now();
     link.state = .down;
     const file = std.process.executablePathAlloc(link.io, link.gpa) catch return error.WindowSystem;
@@ -229,11 +229,11 @@ fn adopt(link: *Link, player: *Player) error{OutOfMemory}!bool {
     const from = link.now();
     var separate: ?View.Separate = null;
     while (link.since(from) < constants.timeouts.reply) {
-        const bytes = (link.space.to_window.take(link.gpa, &link.room) catch return false) orelse {
+        const bytes = (link.space.to_window.receive(link.gpa, &link.room) catch return false) orelse {
             link.io.sleep(constants.poll_interval, .awake) catch return false;
             continue;
         };
-        var reader: wire.Reader = .{ .arena = player.arena, .left = bytes };
+        var reader: wire.Reader = .{ .arena = player.arena, .remaining = bytes };
         const tag = reader.get(std.meta.Tag(message.FromRenderer), &link.shapes) catch return false;
         if (tag == .separate) separate = reader.get(View.Separate, &link.shapes) catch return false;
         // Other messages are from before.
@@ -285,7 +285,7 @@ pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
     if (link.mapping != null and !link.isMine()) {
         link.letGo();
         link.state = .down;
-        try app.console.say(.problem, "Another Phosphor window has taken over the renderer.");
+        try app.console.appendOutput(.problem, "Another Phosphor window has taken over the renderer.");
     }
     // After a step, the changes do not lead from the old stage to the new.
     if (app.past.takeJumped()) link.whole = true;
@@ -295,7 +295,7 @@ pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
         link.tell(app, clock) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.StoreFull => {
-                try app.console.say(.problem, "The memory for models is full: the renderer begins again without the old ones.");
+                try app.console.appendOutput(.problem, "The memory for models is full: the renderer begins again without the old ones.");
                 try link.restart(app);
             },
         };
@@ -308,17 +308,17 @@ pub fn update(link: *Link, app: *App, clock: std.Io.Timestamp) Error!void {
 fn listen(link: *Link, app: *App) Error!void {
     var brief: std.heap.ArenaAllocator = .init(link.gpa);
     defer brief.deinit();
-    while (link.space.to_window.take(link.gpa, &link.room) catch |err| return link.misread(app, err)) |bytes| {
-        var reader: wire.Reader = .{ .arena = brief.allocator(), .left = bytes };
+    while (link.space.to_window.receive(link.gpa, &link.room) catch |err| return link.misread(app, err)) |bytes| {
+        var reader: wire.Reader = .{ .arena = brief.allocator(), .remaining = bytes };
         switch (reader.get(message.FromRenderer, &link.shapes) catch |err| return link.misread(app, err)) {
             .ready => link.state = .draws,
             // It worked before: `watch` starts another.
             .refused => |why| if (link.shows()) {
-                try app.console.say(.problem, try app.console.arena.allocator().print("The renderer failed: {s}", .{why}));
+                try app.console.appendOutput(.problem, try app.console.arena.allocator().print("The renderer failed: {s}", .{why}));
             } else {
                 link.state = .no_gpu;
                 app.fallback = .init(app.look);
-                try app.console.say(.problem, try app.console.arena.allocator().print("Drawing without the GPU: {s}", .{why}));
+                try app.console.appendOutput(.problem, try app.console.arena.allocator().print("Drawing without the GPU: {s}", .{why}));
             },
             .late => link.whole = true,
             .separate => |windows| {
@@ -333,7 +333,7 @@ fn listen(link: *Link, app: *App) Error!void {
 
 fn misread(link: *Link, app: *App, err: wire.Error) Error!void {
     if (err == error.OutOfMemory) return error.OutOfMemory;
-    try app.console.say(.problem, "The renderer cannot be understood: it begins again.");
+    try app.console.appendOutput(.problem, "The renderer cannot be understood: it begins again.");
     try link.restart(app);
 }
 
@@ -345,8 +345,8 @@ fn watch(link: *Link, app: *App) Error!void {
         const words = app.console.arena.allocator();
         const code = win32.exitCode(link.process);
         link.state = .down;
-        if (link.since(link.begun) < constants.min_uptime) return app.console.say(.problem, try words.print("The renderer ended soon after it began (code {d}). Press Render to begin another.", .{code}));
-        try app.console.say(.problem, try words.print("The renderer ended (code {d}); another begins.", .{code}));
+        if (link.since(link.begun) < constants.min_uptime) return app.console.appendOutput(.problem, try words.print("The renderer ended soon after it began (code {d}). Press Render to begin another.", .{code}));
+        try app.console.appendOutput(.problem, try words.print("The renderer ended (code {d}); another begins.", .{code}));
         return link.startOrSay(app);
     }
     const beats = header.beats.load(.monotonic);
@@ -354,7 +354,7 @@ fn watch(link: *Link, app: *App) Error!void {
         link.beats = beats;
         if (link.state == .stuck) {
             link.state = .draws;
-            try app.console.say(.problem, try app.console.arena.allocator().print("The renderer stood still for {d:.1} s.", .{link.since(link.beaten)}));
+            try app.console.appendOutput(.problem, try app.console.arena.allocator().print("The renderer stood still for {d:.1} s.", .{link.since(link.beaten)}));
         }
         link.beaten = link.now();
     } else if (link.state == .draws and link.since(link.beaten) > constants.timeouts.picture) {
@@ -374,7 +374,7 @@ fn startOrSay(link: *Link, app: *App) error{OutOfMemory}!void {
 
 fn notStarted(link: *Link, app: *App) error{OutOfMemory}!void {
     link.state = .down;
-    return app.console.say(.problem, "The renderer could not be started. Press Render to try again.");
+    return app.console.appendOutput(.problem, "The renderer could not be started. Press Render to try again.");
 }
 
 fn restart(link: *Link, app: *App) error{OutOfMemory}!void {
@@ -385,10 +385,10 @@ fn restart(link: *Link, app: *App) error{OutOfMemory}!void {
         };
         if (started) return;
         link.state = .down;
-        return app.console.say(.problem, "Another Phosphor window has the renderer.");
+        return app.console.appendOutput(.problem, "Another Phosphor window has the renderer.");
     }
-    if (link.process) |process| if (!win32.end(process, constants.timeouts.exit * std.time.ms_per_s)) {
-        return app.console.say(.problem, "The renderer cannot be ended.");
+    if (link.process) |process| if (!win32.terminate(process, constants.timeouts.exit * std.time.ms_per_s)) {
+        return app.console.appendOutput(.problem, "The renderer cannot be ended.");
     };
     return link.startOrSay(app);
 }
@@ -399,7 +399,7 @@ fn tell(link: *Link, app: *App, clock: std.Io.Timestamp) !void {
     if (link.whole) {
         link.whole = !try link.sendWhole(player);
         const fits = link.space.to_renderer.fits(link.out.items.len);
-        if (!fits and !link.too_large) try app.console.say(.problem, try app.console.arena.allocator().print("The stage takes {d} MiB, too much to send to the renderer: the dome is not drawn.", .{link.out.items.len >> 20}));
+        if (!fits and !link.too_large) try app.console.appendOutput(.problem, try app.console.arena.allocator().print("The stage takes {d} MiB, too much to send to the renderer: the dome is not drawn.", .{link.out.items.len >> 20}));
         link.too_large = !fits;
     } else for (link.record.list.items) |it| {
         if (try link.send(.{ .change = it })) continue;

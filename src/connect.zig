@@ -11,7 +11,7 @@ const net = std.Io.net;
 const Threaded = std.Io.Threaded;
 
 /// `io` with such connections; `table` must outlive their use.
-pub fn telling(io: std.Io, table: *std.Io.VTable) std.Io {
+pub fn withConnectErrors(io: std.Io, table: *std.Io.VTable) std.Io {
     table.* = io.vtable.*;
     if (sysinfo.target.os.tag == .windows) table.netConnectIp = connectIp;
     return .{ .userdata = io.userdata, .vtable = table };

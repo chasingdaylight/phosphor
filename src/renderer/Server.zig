@@ -41,14 +41,14 @@ studio: ?frames.Studio = null,
 painter: paint.Painter = undefined,
 records: std.ArrayList(Model.Record) = .empty,
 /// The answer.
-said: std.ArrayList(u8) = .empty,
+response: std.ArrayList(u8) = .empty,
 
 /// Runs until the other program closes the pipe.
 pub fn run(server: *Server, in: *std.Io.Reader, out: *std.Io.Writer) !void {
-    const pipe: Pipe = .{ .in = in, .out = out, .most = limits.request_bytes };
-    var room: std.ArrayList(u8) = .empty;
-    defer room.deinit(server.gpa);
-    while (try pipe.take(server.gpa, &room)) |asked| try pipe.send(try server.answer(asked));
+    const pipe: Pipe = .{ .in = in, .out = out, .max_length = limits.request_bytes };
+    var buffer: std.ArrayList(u8) = .empty;
+    defer buffer.deinit(server.gpa);
+    while (try pipe.receive(server.gpa, &buffer)) |request| try pipe.send(try server.handleRequest(request));
 }
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, site: Site, gpu: bool) Server {
@@ -68,39 +68,39 @@ pub fn deinit(server: *Server) void {
         server.painter.deinit();
     }
     server.records.deinit(server.gpa);
-    server.said.deinit(server.gpa);
+    server.response.deinit(server.gpa);
     server.arena.deinit();
     server.library.deinit();
 }
 
 /// The answer to a message, valid until the next. Fails only if out of
 /// memory.
-pub fn answer(server: *Server, asked: []const u8) error{OutOfMemory}![]const u8 {
-    server.said.clearRetainingCapacity();
-    server.carryOut(asked) catch |err| {
-        server.said.clearRetainingCapacity();
-        try server.say(.{ .refused = @errorName(err) });
+pub fn handleRequest(server: *Server, request: []const u8) error{OutOfMemory}![]const u8 {
+    server.response.clearRetainingCapacity();
+    server.dispatch(request) catch |err| {
+        server.response.clearRetainingCapacity();
+        try server.writeResponse(.{ .refused = @errorName(err) });
     };
-    return server.said.items;
+    return server.response.items;
 }
 
-fn say(server: *Server, what: message.FromRenderer) error{OutOfMemory}!void {
-    const writer: wire.Writer = .{ .gpa = server.gpa, .out = &server.said };
+fn writeResponse(server: *Server, what: message.FromRenderer) error{OutOfMemory}!void {
+    const writer: wire.Writer = .{ .gpa = server.gpa, .out = &server.response };
     return writer.put(what, wire.no_shapes);
 }
 
-fn carryOut(server: *Server, asked: []const u8) !void {
-    var brief: std.heap.ArenaAllocator = .init(server.gpa);
-    defer brief.deinit();
-    const arena = brief.allocator();
-    var reader: wire.Reader = .{ .arena = arena, .left = asked };
+fn dispatch(server: *Server, request: []const u8) !void {
+    var request_arena: std.heap.ArenaAllocator = .init(server.gpa);
+    defer request_arena.deinit();
+    const arena = request_arena.allocator();
+    var reader: wire.Reader = .{ .arena = arena, .remaining = request };
     switch (try reader.get(std.meta.Tag(message.ToRenderer), wire.no_shapes)) {
         .model => try server.model(arena, try reader.get([]const u8, wire.no_shapes)),
         .show => {
             const seconds = try server.load(try reader.get([]const u8, wire.no_shapes));
-            try server.say(.{ .show = .{ .seconds = seconds, .problems = try server.problems(arena) } });
+            try server.writeResponse(.{ .show = .{ .seconds = seconds, .problems = try server.problems(arena) } });
         },
-        .frame => try server.picture(try reader.get(message.Frame, wire.no_shapes)),
+        .frame => try server.renderFrame(try reader.get(message.Frame, wire.no_shapes)),
         else => return error.BadMessage,
     }
 }
@@ -121,7 +121,7 @@ fn model(server: *Server, arena: std.mem.Allocator, file: []const u8) !void {
             to[4 + 4 * i] = point.brightness;
         }
     }
-    try server.say(.{ .model = .{ .parametric = read.parametric, .records = @ptrCast(numbers) } });
+    try server.writeResponse(.{ .model = .{ .parametric = read.parametric, .records = @ptrCast(numbers) } });
 }
 
 /// Reloads the show and all its files, and finds its length.
@@ -177,7 +177,7 @@ fn problems(server: *Server, arena: std.mem.Allocator) ![]const u8 {
 }
 
 /// Keeps the records that can be drawn.
-fn take(server: *Server, numbers: []const f32) error{OutOfMemory}!void {
+fn setRecords(server: *Server, numbers: []const f32) error{OutOfMemory}!void {
     server.records.clearRetainingCapacity();
     try server.records.ensureTotalCapacity(server.gpa, numbers.len / message.Frame.parts);
     var at: usize = 0;
@@ -193,7 +193,7 @@ fn take(server: *Server, numbers: []const f32) error{OutOfMemory}!void {
 
 /// Turns the rows of the maker, blue first and from the top, into those that
 /// are sent.
-fn order(bytes: []u8, size: usize) void {
+fn toRgbaBottomUp(bytes: []u8, size: usize) void {
     const pixels: [][4]u8 = @ptrCast(bytes);
     for (pixels) |*pixel| {
         std.mem.swap(u8, &pixel[0], &pixel[2]);
@@ -205,15 +205,15 @@ fn order(bytes: []u8, size: usize) void {
     }
 }
 
-fn isSound(request: *const message.Frame) bool {
+fn isValid(request: *const message.Frame) bool {
     if (request.time) |seconds| if (!(seconds >= 0 and seconds <= 10 * limits.show_seconds)) return false;
     if (request.size < 16 or request.size > limits.picture or request.records.len % message.Frame.parts != 0) return false;
     return request.exposure >= 0 and request.width > 0;
 }
 
-fn picture(server: *Server, request: message.Frame) !void {
-    if (!isSound(&request)) return error.BadMessage;
-    try server.take(request.records);
+fn renderFrame(server: *Server, request: message.Frame) !void {
+    if (!isValid(&request)) return error.BadMessage;
+    try server.setRecords(request.records);
     if (request.time) |time| try server.seek(time);
     var look: tone.Look = .{ .exposure = request.exposure };
     if (request.white) look.color = .{ 1, 1, 1 };
@@ -234,10 +234,10 @@ fn picture(server: *Server, request: message.Frame) !void {
     try draw.model(&studio.raster, &server.painter.view, server.painter.beams[3], &scene, 0, .{});
     // Drawn right into the message, which is that of a slice, without a copy.
     const count = @as(u32, request.size) * request.size * 4;
-    try server.say(.{ .picture = "" });
-    const head = server.said.items.len;
-    std.mem.writeInt(u32, server.said.items[head - 4 ..][0..4], count, .little);
-    const pixels = try server.said.addManyAsSlice(server.gpa, count);
-    try studio.make(look, if (request.time != null) .at(server.show.?.player.stage.cover.opening) else .open, pixels);
-    order(pixels, request.size);
+    try server.writeResponse(.{ .picture = "" });
+    const head = server.response.items.len;
+    std.mem.writeInt(u32, server.response.items[head - 4 ..][0..4], count, .little);
+    const pixels = try server.response.addManyAsSlice(server.gpa, count);
+    try studio.render(look, if (request.time != null) .at(server.show.?.player.stage.cover.opening) else .open, pixels);
+    toRgbaBottomUp(pixels, request.size);
 }

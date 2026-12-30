@@ -83,7 +83,7 @@ test "console: nothing is picked until an arrow key is used" {
     for ([_][]const u8{ "cd park", "cd park/" }) |line| {
         try setup.enter(line);
         try testing.expect(console.items().len > 0);
-        try testing.expectEqual(null, console.picked);
+        try testing.expectEqual(null, console.highlighted_item);
         try console.press(.enter);
         try testing.expectEqualStrings("", console.line.items);
         try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
@@ -94,11 +94,11 @@ test "console: nothing is picked until an arrow key is used" {
     try setup.enter("cd pa");
     try console.press(.tab);
     try testing.expectEqualStrings("cd park/", console.line.items);
-    try testing.expectEqual(null, console.picked);
+    try testing.expectEqual(null, console.highlighted_item);
     try console.press(.down);
-    try testing.expectEqual(0, console.picked);
+    try testing.expectEqual(0, console.highlighted_item);
     try console.press(.up);
-    try testing.expectEqual(null, console.picked);
+    try testing.expectEqual(null, console.highlighted_item);
     try console.press(.down);
     try console.press(.enter);
     try testing.expectEqualStrings("cd park/rides/", console.line.items);
@@ -163,9 +163,9 @@ test "console: exit, quit and end leave" {
         for (line[0..2]) |char| try setup.console.insert(char);
         try testing.expect(setup.console.items().len > 0);
         for (line[2..]) |char| try setup.console.insert(char);
-        try testing.expect(!setup.console.ended);
+        try testing.expect(!setup.console.exit_requested);
         try setup.console.press(.enter);
-        try testing.expect(setup.console.ended);
+        try testing.expect(setup.console.exit_requested);
     }
 }
 
@@ -218,16 +218,16 @@ test "console: cd changes where names start, edit names a file" {
     try say(&setup, "cd park/rides");
     try testing.expectEqualStrings("/dsuser/park/rides", setup.player.whereLive().directory);
     try say(&setup, "edit wheel");
-    try testing.expect(std.mem.endsWith(u8, console.wanted.?, "wheel.sfa"));
+    try testing.expect(std.mem.endsWith(u8, console.edit_file.?, "wheel.sfa"));
     try say(&setup, "cd ..");
     try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
     try say(&setup, "cd nowhere");
     try testing.expectEqualStrings("/dsuser/park", setup.player.whereLive().directory);
     // A new file needs an extension.
     try say(&setup, "edit fresh");
-    try testing.expectEqual(null, console.wanted);
+    try testing.expectEqual(null, console.edit_file);
     try say(&setup, "edit fresh.sfa");
-    try testing.expect(std.mem.endsWith(u8, console.wanted.?, "fresh.sfa"));
+    try testing.expect(std.mem.endsWith(u8, console.edit_file.?, "fresh.sfa"));
     try setup.enter("edit ma");
     try setup.expectItems(&.{ "main.sfa", "map.sfa" });
     try console.press(.escape);
@@ -307,8 +307,8 @@ test "console: selecting in the line, and pasting" {
     defer setup.deinit();
     const console = &setup.console;
     try setup.enter("play map");
-    try console.extend(.left);
-    try console.extend(.left);
+    try console.extendSelection(.left);
+    try console.extendSelection(.left);
     try testing.expectEqual([2]usize{ 6, 8 }, console.selected().?);
     try setup.enter("ain");
     try testing.expectEqualStrings("play main", console.line.items);

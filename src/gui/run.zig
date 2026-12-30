@@ -86,7 +86,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         app.renderer = .no_gpu;
         app.fallback = .init(options.look);
     }
-    if (linked) window.useGpu() catch |err| try app.console.say(.problem, try app.console.arena.allocator().print("The GPU cannot show the panes ({t}): they may lag.", .{err}));
+    if (linked) window.useGpu() catch |err| try app.console.appendOutput(.problem, try app.console.arena.allocator().print("The GPU cannot show the panes ({t}): they may lag.", .{err}));
     var frames: Frames = .init(io, &app, &window, if (linked) &link else null);
     defer frames.deinit();
     frames.goOnWaiting();
@@ -94,11 +94,11 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
     // As the menu shows it.
     var marked: View.Separate = .{};
     while (true) {
-        if (window.closed or app.console.ended) {
+        if (window.closed or app.console.exit_requested) {
             if (try editors.leave()) break;
             window.closed = false;
-            app.console.ended = false;
-            try app.console.say(.problem, "A file being edited is not saved.");
+            app.console.exit_requested = false;
+            try app.console.appendOutput(.problem, "A file being edited is not saved.");
         }
         const events = window.poll();
         app.stepping.shift = window.held[@backingInt(w.VK_SHIFT)];
@@ -161,13 +161,13 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
 
 /// What the command window says first.
 pub fn greet(app: *App) error{OutOfMemory}!void {
-    try app.console.say(.answer, "Tab completes, Up and Down pick or recall commands, exit quits.");
-    try app.console.say(.answer, "Full screen: F11 dome, Shift+F11 theater, Tab swaps, Esc ends.");
+    try app.console.appendOutput(.answer, "Tab completes, Up and Down pick or recall commands, exit quits.");
+    try app.console.appendOutput(.answer, "Full screen: F11 dome, Shift+F11 theater, Tab swaps, Esc ends.");
 }
 
 /// Opens a window with one picture, or closes it.
 fn toggleSeparate(app: *App, picture: View.Picture) error{OutOfMemory}!void {
-    if (app.fallback != null) return app.console.say(.problem, "A separate window needs the renderer, and so Vulkan 1.3.");
+    if (app.fallback != null) return app.console.appendOutput(.problem, "A separate window needs the renderer, and so Vulkan 1.3.");
     app.separate.toggle(picture);
 }
 
@@ -179,17 +179,17 @@ fn findRenderer(link: *Link, app: *App, window: ?w.HWND) !bool {
         .orphan => {
             app.separate = link.separate orelse .{};
             try app.past.startOver(.taken_over);
-            try app.console.say(.answer, "The renderer was still running after its window had gone, and goes on here. `reset` clears the dome.");
+            try app.console.appendOutput(.answer, "The renderer was still running after its window had gone, and goes on here. `reset` clears the dome.");
             return true;
         },
         .taken => w.L("Another Phosphor window is using the renderer, and there can be only one.\n\nEnd it and begin a new one for this window? The other window then has no picture."),
         .strange => w.L("A renderer of Phosphor is running, but this window cannot connect to it.\n\nEnd it and begin a new one?"),
     };
-    if (win32.ask(window, w.L("Phosphor"), question)) {
+    if (win32.confirm(window, w.L("Phosphor"), question)) {
         if (try link.replace()) return true;
-        try app.console.say(.problem, "The renderer that is running cannot be replaced. Close the other Phosphor windows and start again.");
+        try app.console.appendOutput(.problem, "The renderer that is running cannot be replaced. Close the other Phosphor windows and start again.");
     }
-    try app.console.say(.problem, "This window draws the dome itself, without the GPU.");
+    try app.console.appendOutput(.problem, "This window draws the dome itself, without the GPU.");
     return false;
 }
 
@@ -199,7 +199,7 @@ fn startRenderer(gpa: std.mem.Allocator, io: std.Io, app: *App, size: u32) ?Rend
     if (Renderer.init(gpa, io, size, false)) |made| return made else |err| {
         const arena = app.console.arena.allocator();
         const words = arena.print("Drawing without the GPU: {t}", .{err}) catch "Drawing without the GPU.";
-        app.console.say(.problem, words) catch {};
+        app.console.appendOutput(.problem, words) catch {};
         return null;
     }
 }

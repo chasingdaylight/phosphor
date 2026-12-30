@@ -61,18 +61,18 @@ pub const Writer = struct {
         }
         switch (@typeInfo(T)) {
             .void => {},
-            .bool => try writer.bytes(&.{@intFromBool(value)}),
-            .int, .float => try writer.bytes(std.mem.asBytes(&value)),
+            .bool => try writer.writeBytes(&.{@intFromBool(value)}),
+            .int, .float => try writer.writeBytes(std.mem.asBytes(&value)),
             .@"enum" => try writer.put(@as(u32, @intCast(@backingInt(value))), shapes),
             .optional => {
                 try writer.put(value != null, shapes);
                 if (value) |it| try writer.put(it, shapes);
             },
-            .array => |info| if (comptime isNumber(info.child)) try writer.bytes(std.mem.asBytes(&value)) else for (value) |it| try writer.put(it, shapes),
+            .array => |info| if (comptime isNumber(info.child)) try writer.writeBytes(std.mem.asBytes(&value)) else for (value) |it| try writer.put(it, shapes),
             .pointer => |info| {
                 comptime std.debug.assert(info.size == .slice);
                 try writer.put(@as(u32, @intCast(value.len)), shapes);
-                if (comptime isNumber(info.child)) try writer.bytes(std.mem.sliceAsBytes(value)) else for (value) |it| try writer.put(it, shapes);
+                if (comptime isNumber(info.child)) try writer.writeBytes(std.mem.sliceAsBytes(value)) else for (value) |it| try writer.put(it, shapes);
             },
             .@"struct" => if (comptime isList(T)) try writer.put(value.items, shapes) else inline for (@typeInfo(T).@"struct".field_names) |name| {
                 try writer.put(@field(value, name), shapes);
@@ -87,7 +87,7 @@ pub const Writer = struct {
         }
     }
 
-    pub fn bytes(writer: Writer, all: []const u8) error{OutOfMemory}!void {
+    pub fn writeBytes(writer: Writer, all: []const u8) error{OutOfMemory}!void {
         try writer.out.appendSlice(writer.gpa, all);
     }
 };
@@ -95,12 +95,12 @@ pub const Writer = struct {
 /// Everything it makes lives in `arena`.
 pub const Reader = struct {
     arena: std.mem.Allocator,
-    left: []const u8,
+    remaining: []const u8,
 
-    fn take(reader: *Reader, count: usize) Error![]const u8 {
-        if (count > reader.left.len) return error.BadMessage;
-        defer reader.left = reader.left[count..];
-        return reader.left[0..count];
+    fn readBytes(reader: *Reader, count: usize) Error![]const u8 {
+        if (count > reader.remaining.len) return error.BadMessage;
+        defer reader.remaining = reader.remaining[count..];
+        return reader.remaining[0..count];
     }
 
     pub fn get(reader: *Reader, comptime T: type, shapes: anytype) Error!T {
@@ -124,12 +124,12 @@ pub const Reader = struct {
         }
         switch (@typeInfo(T)) {
             .void => return {},
-            .bool => return switch ((try reader.take(1))[0]) {
+            .bool => return switch ((try reader.readBytes(1))[0]) {
                 0 => false,
                 1 => true,
                 else => error.BadMessage,
             },
-            .int, .float => return std.mem.bytesToValue(T, try reader.take(@sizeOf(T))),
+            .int, .float => return std.mem.bytesToValue(T, try reader.readBytes(@sizeOf(T))),
             .@"enum" => {
                 const number = try reader.get(u32, shapes);
                 for (std.enums.values(T)) |tag| if (@backingInt(tag) == number) return tag;
@@ -137,7 +137,7 @@ pub const Reader = struct {
             },
             .optional => |info| return if (try reader.get(bool, shapes)) try reader.get(info.child, shapes) else null,
             .array => |info| {
-                if (comptime isNumber(info.child)) return std.mem.bytesToValue(T, try reader.take(@sizeOf(T)));
+                if (comptime isNumber(info.child)) return std.mem.bytesToValue(T, try reader.readBytes(@sizeOf(T)));
                 var value: T = undefined;
                 for (&value) |*slot| slot.* = try reader.get(info.child, shapes);
                 return value;
@@ -145,13 +145,13 @@ pub const Reader = struct {
             .pointer => |info| {
                 const count = try reader.get(u32, shapes);
                 if (comptime isNumber(info.child)) {
-                    const from = try reader.take(std.math.mul(usize, count, @sizeOf(info.child)) catch return error.BadMessage);
+                    const from = try reader.readBytes(std.math.mul(usize, count, @sizeOf(info.child)) catch return error.BadMessage);
                     const list = try reader.arena.alloc(info.child, count);
                     @memcpy(std.mem.sliceAsBytes(list), from);
                     return list;
                 }
                 // Every item takes at least one byte.
-                if (count > reader.left.len) return error.BadMessage;
+                if (count > reader.remaining.len) return error.BadMessage;
                 const list = try reader.arena.alloc(info.child, count);
                 for (list) |*slot| slot.* = try reader.get(info.child, shapes);
                 return list;

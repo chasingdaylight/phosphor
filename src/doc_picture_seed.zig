@@ -4,7 +4,7 @@
 //!
 //! usage: doc_picture_seed PICTURE_FOLDER
 const std = @import("std");
-const sizes = @import("constants/doc_pictures.zig");
+const doc_pictures_constants = @import("constants/doc_pictures.zig");
 const file_ending = @import("gui/doc_pictures/file_ending.zig");
 const png = @import("render/png.zig");
 
@@ -23,7 +23,7 @@ pub fn main(init: std.process.Init) !void {
     if (args.len != 2) return error.NoPictureFolder;
     var folder = try std.Io.Dir.cwd().openDir(init.io, args[1], .{});
     defer folder.close(init.io);
-    for (sizes.names) |name| {
+    for (doc_pictures_constants.names) |name| {
         const ending = file_ending.of(name);
         const file = try arena.print("{s}{s}", .{ name, ending });
         folder.access(init.io, file, .{}) catch |err| switch (err) {

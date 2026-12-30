@@ -2,7 +2,7 @@
 //! it to make the pictures of the documentation again.
 const std = @import("std");
 const sysinfo = @import("builtin");
-const make = if (sysinfo.target.os.tag == .windows) @import("../gui/doc_pictures/run.zig").run else unavailable;
+const run_doc_pictures = if (sysinfo.target.os.tag == .windows) @import("../gui/doc_pictures/run.zig").run else unavailable;
 
 pub const command = "doc-pictures";
 pub const usage =
@@ -17,15 +17,15 @@ pub const usage =
 pub fn run(init: std.process.Init, args: []const []const u8) !void {
     var buffer: [512]u8 = undefined;
     var writer = std.Io.File.stderr().writerStreaming(init.io, &buffer);
-    const notes = &writer.interface;
-    defer notes.flush() catch {};
+    const stderr = &writer.interface;
+    defer stderr.flush() catch {};
     if (args.len != 2) {
-        try notes.writeAll(usage);
+        try stderr.writeAll(usage);
         return error.BadUsage;
     }
-    return make(init, notes, args[0], args[1]);
+    return run_doc_pictures(init, stderr, args[0], args[1]);
 }
 
-fn unavailable(_: std.process.Init, notes: *std.Io.Writer, _: []const u8, _: []const u8) !void {
-    try notes.writeAll("The pictures need Windows for now.\n");
+fn unavailable(_: std.process.Init, stderr: *std.Io.Writer, _: []const u8, _: []const u8) !void {
+    try stderr.writeAll("The pictures need Windows for now.\n");
 }

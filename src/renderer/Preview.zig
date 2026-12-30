@@ -2,7 +2,7 @@
 //! II has a white phosphor and no defocus, and the lens cover does not matter
 //! to it, so it needs a picture of its own.
 const std = @import("std");
-const size = @import("../constants/console.zig").preview;
+const preview_constants = @import("../constants/console.zig").preview;
 const Dome = @import("../gpu/Dome.zig");
 const Gpu = @import("../gpu/Gpu.zig");
 const Pipelines = @import("../gpu/Pipelines.zig");
@@ -13,19 +13,19 @@ const Stage = @import("../show/Stage.zig");
 
 const Preview = @This();
 
-const color = @as(@Vector(3, f32), size.white) * @as(@Vector(3, f32), @splat(size.brightness));
+const color = @as(@Vector(3, f32), preview_constants.white) * @as(@Vector(3, f32), @splat(preview_constants.brightness));
 
 raster: Raster,
 painter: Painter,
 dome: Dome,
 /// The show went on since the picture was drawn.
-stale: bool = true,
+needs_redraw: bool = true,
 
 pub fn init(gpa: std.mem.Allocator, io: std.Io, gpu: *Gpu) Gpu.Error!Preview {
-    const raster: Raster = .collector(gpa, io, size.pixels);
-    var painter: Painter = .init(gpa, size.pixels);
+    const raster: Raster = .collector(gpa, io, preview_constants.pixels);
+    var painter: Painter = .init(gpa, preview_constants.pixels);
     // Sharp at every focus.
-    painter.beams = @splat(Beam.init(size.pixels, 1));
+    painter.beams = @splat(Beam.init(preview_constants.pixels, 1));
     return .{ .raster = raster, .painter = painter, .dome = try .init(gpu, &raster, true) };
 }
 
@@ -37,14 +37,14 @@ pub fn deinit(preview: *Preview, gpu: *Gpu) void {
 
 /// Collects the marks, if the picture is stale.
 pub fn paint(preview: *Preview, stage: *const Stage) error{OutOfMemory}!void {
-    if (!preview.stale) return;
+    if (!preview.needs_redraw) return;
     preview.raster.clearMarks();
     try preview.painter.paint(&preview.raster, stage);
 }
 
 /// Draws what `paint` collected.
 pub fn draw(preview: *Preview, gpu: *Gpu, pipelines: *const Pipelines) Gpu.Error!void {
-    if (!preview.stale) return;
-    try preview.dome.draw(gpu, pipelines, &preview.raster, .{ .color = color, .exposure = size.exposure }, .round, .open);
-    preview.stale = false;
+    if (!preview.needs_redraw) return;
+    try preview.dome.draw(gpu, pipelines, &preview.raster, .{ .color = color, .exposure = preview_constants.exposure }, .round, .open);
+    preview.needs_redraw = false;
 }

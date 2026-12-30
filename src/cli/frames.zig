@@ -27,7 +27,7 @@ pub const Maker = union(enum) {
     gpu: OnGpu,
     processor: OnProcessor,
 
-    const OnGpu = struct { gpu: Gpu, pipelines: Pipelines, dome: Dome, back: Buffer };
+    const OnGpu = struct { gpu: Gpu, pipelines: Pipelines, dome: Dome, readback: Buffer };
     const OnProcessor = struct { gpa: std.mem.Allocator, image: Image, look: tone.Look, table: tone.Table };
 
     pub fn initGpu(raster: *const Raster) Gpu.Error!Maker {
@@ -37,9 +37,9 @@ pub const Maker = union(enum) {
         errdefer pipelines.deinit(&gpu);
         var dome: Dome = try .init(&gpu, raster, false);
         errdefer dome.deinit(&gpu);
-        var back: Buffer = .{ .use = .download };
-        try back.reserve(&gpu, dome.picture.byteCount());
-        return .{ .gpu = .{ .gpu = gpu, .pipelines = pipelines, .dome = dome, .back = back } };
+        var readback: Buffer = .{ .use = .download };
+        try readback.reserve(&gpu, dome.picture.byteCount());
+        return .{ .gpu = .{ .gpu = gpu, .pipelines = pipelines, .dome = dome, .readback = readback } };
     }
 
     pub fn initProcessor(gpa: std.mem.Allocator, size: u32, look: tone.Look) error{OutOfMemory}!Maker {
@@ -49,7 +49,7 @@ pub const Maker = union(enum) {
     pub fn deinit(maker: *Maker) void {
         switch (maker.*) {
             .gpu => |*it| {
-                it.back.deinit(&it.gpu);
+                it.readback.deinit(&it.gpu);
                 it.dome.deinit(&it.gpu);
                 it.pipelines.deinit(&it.gpu);
                 it.gpu.deinit();
@@ -66,15 +66,15 @@ pub const Maker = union(enum) {
     }
 
     /// Fills `pixels` in the layout of `Rows`.
-    pub fn make(maker: *Maker, raster: *Raster, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
+    pub fn render(maker: *Maker, raster: *Raster, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
         switch (maker.*) {
             .gpu => |*it| {
                 _ = try it.gpu.begin();
                 try it.dome.draw(&it.gpu, &it.pipelines, raster, look, .round, lids);
-                it.dome.picture.copyTo(&it.gpu, &it.back);
+                it.dome.picture.copyTo(&it.gpu, &it.readback);
                 try it.gpu.submit(&.{}, &.{});
                 try it.gpu.wait();
-                @memcpy(pixels, it.back.bytes[0..pixels.len]);
+                @memcpy(pixels, it.readback.bytes[0..pixels.len]);
             },
             .processor => |*it| {
                 raster.finish(&it.image, .round);
@@ -97,18 +97,18 @@ pub const Studio = struct {
     raster: Raster,
     maker: Maker,
     /// Why the GPU is not used.
-    refused: ?Gpu.Error = null,
+    gpu_error: ?Gpu.Error = null,
 
     pub fn init(gpa: std.mem.Allocator, io: std.Io, size: u32, look: tone.Look, gpu: bool) error{OutOfMemory}!Studio {
-        var refused: ?Gpu.Error = null;
+        var gpu_error: ?Gpu.Error = null;
         if (gpu) {
             var raster: Raster = .collector(gpa, io, size);
-            if (Maker.initGpu(&raster)) |maker| return .{ .raster = raster, .maker = maker } else |err| refused = err;
+            if (Maker.initGpu(&raster)) |maker| return .{ .raster = raster, .maker = maker } else |err| gpu_error = err;
             raster.deinit();
         }
         var raster: Raster = try .init(gpa, io, size);
         errdefer raster.deinit();
-        return .{ .raster = raster, .maker = try .initProcessor(gpa, size, look), .refused = refused };
+        return .{ .raster = raster, .maker = try .initProcessor(gpa, size, look), .gpu_error = gpu_error };
     }
 
     pub fn deinit(studio: *Studio) void {
@@ -116,8 +116,8 @@ pub const Studio = struct {
         studio.raster.deinit();
     }
 
-    pub fn make(studio: *Studio, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
-        return studio.maker.make(&studio.raster, look, lids, pixels);
+    pub fn render(studio: *Studio, look: tone.Look, lids: Lids, pixels: []u8) Gpu.Error!void {
+        return studio.maker.render(&studio.raster, look, lids, pixels);
     }
 };
 
@@ -157,7 +157,7 @@ pub const Writer = struct {
     }
 
     /// Waits for room for the next frame.
-    pub fn room(writer: *Writer) WriteError![]u8 {
+    pub fn nextPixels(writer: *Writer) WriteError![]u8 {
         const slot = &writer.slots[writer.next];
         if (slot.task) |*task| {
             defer slot.task = null;
@@ -166,8 +166,8 @@ pub const Writer = struct {
         return slot.pixels;
     }
 
-    /// Starts writing what was put in `room`. `name` must live until it is done.
-    pub fn send(writer: *Writer, name: []const u8) void {
+    /// Starts writing what was put in `nextPixels`. `name` must live until it is done.
+    pub fn submit(writer: *Writer, name: []const u8) void {
         const slot = &writer.slots[writer.next];
         slot.name = name;
         slot.task = writer.io.async(write, .{ writer.gpa, writer.io, name, slot.pixels, writer.size });
@@ -176,7 +176,7 @@ pub const Writer = struct {
 
     pub fn finish(writer: *Writer) WriteError!void {
         for (0..writer.slots.len) |_| {
-            _ = try writer.room();
+            _ = try writer.nextPixels();
             writer.next = (writer.next + 1) % writer.slots.len;
         }
     }

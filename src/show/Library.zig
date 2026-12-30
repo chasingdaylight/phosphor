@@ -284,7 +284,7 @@ fn wasEdited(library: *Library, text_file: []const u8, compiled_file: []const u8
     const cwd = std.Io.Dir.cwd();
     const ours = cwd.statFile(library.io, text_file, .{}) catch return false;
     const theirs = cwd.statFile(library.io, compiled_file, .{}) catch return false;
-    return ours.mtime.nanoseconds - theirs.mtime.nanoseconds > file_pairs.clearly_newer;
+    return ours.mtime.nanoseconds - theirs.mtime.nanoseconds > file_pairs.newer_threshold_ns;
 }
 
 /// The first candidate that exists, as text or compiled. An extension in the

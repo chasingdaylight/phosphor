@@ -108,7 +108,7 @@ fn step(frames: *Frames) !bool {
         try frames.regain(err);
     };
     stall.done(.showing);
-    if (try stall.report(app.console.arena.allocator())) |words| try app.console.say(.problem, words);
+    if (try stall.report(app.console.arena.allocator())) |words| try app.console.appendOutput(.problem, words);
     return frames.pace.wait(std.Io.Clock.awake.now(frames.io).toNanoseconds());
 }
 
@@ -122,7 +122,7 @@ fn regain(frames: *Frames, err: Surface.Error) error{OutOfMemory}!void {
     // Everything must be shown anew.
     frames.app.touched = true;
     if (again) if (frames.window.useGpu()) {
-        return console.say(.problem, try words.print("The GPU failed to show the panes ({t}), and was started again.", .{err}));
+        return console.appendOutput(.problem, try words.print("The GPU failed to show the panes ({t}), and was started again.", .{err}));
     } else |_| {};
-    try console.say(.problem, try words.print("The GPU no longer shows the panes ({t}): they may lag.", .{err}));
+    try console.appendOutput(.problem, try words.print("The GPU no longer shows the panes ({t}): they may lag.", .{err}));
 }

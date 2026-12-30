@@ -1,7 +1,7 @@
 //! For `phosphor scan`: how well texts and their compiled files match.
 const std = @import("std");
-const lists = @import("../anim/join.zig");
-const models = @import("../model/join.zig");
+const animation_join = @import("../anim/join.zig");
+const model_join = @import("../model/join.zig");
 const Library = @import("../show/Library.zig");
 const Player = @import("../show/Player.zig");
 const Site = @import("../site/Site.zig");
@@ -21,46 +21,46 @@ pub const Tally = struct {
     site: Site,
     pairs: usize = 0,
     /// Compiled files without a text.
-    alone: usize = 0,
+    compiled_only: usize = 0,
     remarks: usize = 0,
 
     /// Adds a compiled file and prints any remarks.
     pub fn add(tally: *Tally, root: []const u8, name: []const u8) !void {
-        var state: std.heap.ArenaAllocator = .init(tally.gpa);
-        defer state.deinit();
-        const arena = state.allocator();
+        var arena_state: std.heap.ArenaAllocator = .init(tally.gpa);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
         var library: Library = .init(tally.gpa, tally.io, tally.site.dsuser, tally.site.ad);
         defer library.deinit();
         library.star_choice = tally.site.stars;
         const found = try library.at(try std.Io.Dir.path.join(arena, &.{ root, name })) orelse return;
-        if (found.text == null) tally.alone += 1 else tally.pairs += 1;
+        if (found.text == null) tally.compiled_only += 1 else tally.pairs += 1;
         if (std.mem.eql(u8, found.kind.text, Library.show_kind.text)) {
             var player: Player = try .init(arena, &library, tally.site.position);
             _ = try player.scriptOf(found, .{ .beside = found.beside() });
-            for (library.remarks.items) |words| try tally.tell(name, words);
+            for (library.remarks.items) |remark| try tally.printRemark(name, remark);
         } else if (std.mem.eql(u8, found.kind.text, Library.model_kind.text)) {
-            const joined = try models.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);
+            const joined = try model_join.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);
             if (joined.model) |it| {
                 var model = it;
                 model.deinit();
             }
-            if (joined.message) |words| try tally.tell(name, words);
+            if (joined.message) |remark| try tally.printRemark(name, remark);
         } else {
-            const joined = try lists.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);
+            const joined = try animation_join.join(tally.gpa, arena, found.name(), found.text, found.compiled, found.edited);
             if (joined.animation) |it| {
                 var animation = it;
                 animation.deinit();
             }
-            if (joined.message) |words| try tally.tell(name, words);
+            if (joined.message) |remark| try tally.printRemark(name, remark);
         }
     }
 
-    fn tell(tally: *Tally, name: []const u8, words: []const u8) !void {
+    fn printRemark(tally: *Tally, name: []const u8, remark: []const u8) !void {
         tally.remarks += 1;
-        try tally.out.print("{s}: {s}\n", .{ name, words });
+        try tally.out.print("{s}: {s}\n", .{ name, remark });
     }
 
     pub fn finish(tally: *const Tally) !void {
-        try tally.out.print("{d} files are there as a text and compiled, {d} only compiled; {d} remarks\n", .{ tally.pairs, tally.alone, tally.remarks });
+        try tally.out.print("{d} files are there as a text and compiled, {d} only compiled; {d} remarks\n", .{ tally.pairs, tally.compiled_only, tally.remarks });
     }
 };

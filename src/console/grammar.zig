@@ -2,7 +2,7 @@
 //! the parser decides what is accepted.
 const std = @import("std");
 const shell = @import("shell.zig");
-const act = @import("../show/Action.zig");
+const Action = @import("../show/Action.zig");
 const words = @import("../show/words.zig");
 const DiscProjector = @import("../show/DiscProjector.zig");
 
@@ -23,7 +23,7 @@ pub const Next = struct {
     hint: []const u8 = "",
 };
 
-const frames = [_][]const u8{ "stellar", "obstinate", "galactic", "precess" };
+const frame_keys = [_][]const u8{ "stellar", "obstinate", "galactic", "precess" };
 
 const adjust_keys = [_][]const u8{
     "animate", "blink", "brightness", "definition", "depth",
@@ -53,7 +53,7 @@ const light_keys = [_][]const u8{ "cove", "house", "status", "strobe" };
 const audio_keys = [_][]const u8{ "goto", "pause", "play", "source", "status", "stop", "volume" };
 
 /// `text` as one of `keys`, by the abbreviation rule of the language.
-fn key(comptime keys: []const []const u8, text: []const u8) ?[]const u8 {
+fn matchKey(comptime keys: []const []const u8, text: []const u8) ?[]const u8 {
     var found: ?[]const u8 = null;
     for (keys) |name| {
         if (std.ascii.eqlIgnoreCase(name, text)) return name;
@@ -91,12 +91,12 @@ pub fn after(before: []const []const u8) Next {
         .play => if (rest.len == 0) .{ .files = .shows } else .{},
         .include => if (rest.len == 0) .{ .files = .shows } else .{},
         .draw => switch (rest.len) {
-            0 => .{ .keywords = &frames },
+            0 => .{ .keywords = &frame_keys },
             1 => .{ .objects = true },
             else => .{},
         },
         .erase => switch (rest.len) {
-            0 => .{ .keywords = &(frames ++ .{"all"}) },
+            0 => .{ .keywords = &(frame_keys ++ .{"all"}) },
             1 => .{ .objects = true },
             else => .{},
         },
@@ -112,7 +112,7 @@ pub fn after(before: []const []const u8) Next {
         .body => switch (rest.len) {
             0 => .{ .objects = true },
             1 => .{ .keywords = &.{ "rendering", "trail" } },
-            2 => .{ .keywords = if (is(key(&.{ "rendering", "trail" }, rest[1]), "trail")) &.{ "off", "on" } else words.namesOf(act.Rendering) },
+            2 => .{ .keywords = if (is(matchKey(&.{ "rendering", "trail" }, rest[1]), "trail")) &.{ "off", "on" } else words.namesOf(Action.Rendering) },
             else => .{},
         },
         .diurnal => if (rest.len == 0) .{ .hint = "<times as fast as the Earth turns>" } else .{},
@@ -124,7 +124,7 @@ pub fn after(before: []const []const u8) Next {
         .psun, .pmoon => disc(rest),
         .lights => switch (rest.len) {
             0 => .{ .keywords = &light_keys },
-            1 => .{ .keywords = if (is(key(&light_keys, rest[0]), "house") or is(key(&light_keys, rest[0]), "cove")) &.{ "off", "on" } else &.{} },
+            1 => .{ .keywords = if (is(matchKey(&light_keys, rest[0]), "house") or is(matchKey(&light_keys, rest[0]), "cove")) &.{ "off", "on" } else &.{} },
             else => .{},
         },
         .audio => audio(rest),
@@ -134,7 +134,7 @@ pub fn after(before: []const []const u8) Next {
         .buttons => buttons(rest),
         .projector => switch (rest.len) {
             0 => .{ .keywords = &.{ "beam", "lenscover" } },
-            1 => .{ .keywords = if (is(key(&.{ "beam", "lenscover" }, rest[0]), "beam")) &.{ "off", "on" } else &.{ "close", "open" } },
+            1 => .{ .keywords = if (is(matchKey(&.{ "beam", "lenscover" }, rest[0]), "beam")) &.{ "off", "on" } else &.{ "close", "open" } },
             else => .{},
         },
         else => .{},
@@ -143,8 +143,8 @@ pub fn after(before: []const []const u8) Next {
 
 fn audio(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &audio_keys };
-    const what = key(&audio_keys, rest[0]);
-    if (rest.len == 2 and is(what, "goto") and is(key(&.{"code"}, rest[1]), "code")) return .{ .hint = "<time code>" };
+    const what = matchKey(&audio_keys, rest[0]);
+    if (rest.len == 2 and is(what, "goto") and is(matchKey(&.{"code"}, rest[1]), "code")) return .{ .hint = "<time code>" };
     if (rest.len > 1) return .{};
     if (is(what, "play")) return .{ .hint = "<audio file>, or nothing to go on" };
     if (is(what, "goto")) return .{ .keywords = &.{"code"}, .hint = "<time in the file>" };
@@ -155,7 +155,7 @@ fn audio(rest: []const []const u8) Next {
 
 fn date(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &date_keys, .hint = "<month> <day>, <year> [<time>], or a Julian date" };
-    const what = key(&date_keys, rest[0]);
+    const what = matchKey(&date_keys, rest[0]);
     if (is(what, "now")) return .{};
     if (is(what, "today")) return if (rest.len == 1) .{ .hint = "<local time as hh:mm>, or nothing for midnight" } else .{};
     if (is(what, "rate")) return .{ .hint = "<days per second>, or <years>y" };
@@ -174,12 +174,12 @@ fn disc(rest: []const []const u8) Next {
 fn adjust(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .objects = true };
     if (rest.len == 1) return .{ .keywords = &adjust_keys };
-    const what = key(&adjust_keys, rest[1]);
+    const what = matchKey(&adjust_keys, rest[1]);
     if (is(what, "definition")) {
         const kinds = [_][]const u8{ "characters", "ibid", "null", "picture" };
         if (rest.len == 2) return .{ .keywords = &kinds };
         if (rest.len > 3) return .{};
-        const kind = key(&kinds, rest[2]);
+        const kind = matchKey(&kinds, rest[2]);
         if (is(kind, "picture")) return .{ .files = .pictures };
         if (is(kind, "ibid")) return .{ .objects = true };
         return if (is(kind, "characters")) .{ .hint = "'<text>'" } else .{};
@@ -192,7 +192,7 @@ fn adjust(rest: []const []const u8) Next {
     if (is(what, "scale")) {
         const kinds = [_][]const u8{ "scalar", "vector" };
         if (rest.len == 2) return .{ .keywords = &kinds };
-        return .{ .hint = if (is(key(&kinds, rest[2]), "scalar")) "<factor>" else "<x> <y> <z>" };
+        return .{ .hint = if (is(matchKey(&kinds, rest[2]), "scalar")) "<factor>" else "<x> <y> <z>" };
     }
     if (rest.len > 2) return .{};
     if (is(what, "sharp") or is(what, "blink")) return .{ .keywords = &.{ "on", "off" } };
@@ -206,7 +206,7 @@ fn adjust(rest: []const []const u8) Next {
 fn attitude(rest: []const []const u8) Next {
     const kinds = [_][]const u8{ "celestial", "inertial", "relative", "stop", "terrestrial" };
     if (rest.len == 0) return .{ .keywords = &kinds };
-    const kind = key(&kinds, rest[0]);
+    const kind = matchKey(&kinds, rest[0]);
     if (is(kind, "stop")) return .{};
     if (is(kind, "terrestrial")) {
         return if (rest.len == 1) .{ .keywords = &.{"here"}, .hint = "<latitude> <longitude> <heading>" } else .{ .hint = "<latitude> <longitude> <heading>" };
@@ -218,7 +218,7 @@ fn attitude(rest: []const []const u8) Next {
 fn goto(rest: []const []const u8) Next {
     const kinds = [_][]const u8{ "cartesian", "object", "relative", "spherical", "stop" };
     if (rest.len == 0) return .{ .keywords = &kinds };
-    const kind = key(&kinds, rest[0]);
+    const kind = matchKey(&kinds, rest[0]);
     if (is(kind, "stop")) return .{};
     if (is(kind, "object")) return if (rest.len == 1) .{ .objects = true } else .{};
     const hint = if (is(kind, "relative")) "<forward> <left> <up>" else if (is(kind, "spherical")) "<ra hours> <dec> <distance>" else "<x> <y> <z>";
@@ -228,7 +228,7 @@ fn goto(rest: []const []const u8) Next {
 fn face(rest: []const []const u8) Next {
     const kinds = [_][]const u8{ "cartesian", "inertial", "object", "observer", "spherical", "stop" };
     if (rest.len == 0) return .{ .keywords = &kinds };
-    const kind = key(&kinds, rest[0]);
+    const kind = matchKey(&kinds, rest[0]);
     if (is(kind, "object")) return if (rest.len == 1) .{ .objects = true } else .{};
     if (is(kind, "cartesian")) return .{ .hint = "<x> <y> <z>" };
     if (is(kind, "inertial")) return .{ .hint = "<ra hours> <dec> <heading>" };
@@ -238,7 +238,7 @@ fn face(rest: []const []const u8) Next {
 
 fn set(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &set_keys };
-    const what = key(&set_keys, rest[0]);
+    const what = matchKey(&set_keys, rest[0]);
     if (is(what, "directory")) return if (rest.len == 1) .{ .files = .folders } else .{};
     if (is(what, "brightness")) return if (rest.len == 1) .{ .keywords = &.{"trails"}, .hint = "<percent>" } else .{ .hint = "<percent>" };
     if (is(what, "advance")) return .{ .hint = "<seconds>" };
@@ -251,8 +251,8 @@ fn set(rest: []const []const u8) Next {
 
 fn show(rest: []const []const u8) Next {
     if (rest.len == 0) return .{ .keywords = &show_keys };
-    const what = key(&show_keys, rest[0]) orelse return .{};
-    if (std.meta.stringToEnum(act.StarReport, what) != null) return if (rest.len == 1) .{ .keywords = &.{"star"} } else .{ .hint = "<star, as vega or tau cet>" };
+    const what = matchKey(&show_keys, rest[0]) orelse return .{};
+    if (std.meta.stringToEnum(Action.StarReport, what) != null) return if (rest.len == 1) .{ .keywords = &.{"star"} } else .{ .hint = "<star, as vega or tau cet>" };
     if (rest.len > 1) return .{};
     if (is(what, "message")) return .{ .hint = "'<text>'" };
     if (is(what, "date")) return .{ .keywords = &.{"rate"} };
@@ -269,12 +269,12 @@ fn buttons(rest: []const []const u8) Next {
     while (numbers < rest.len and std.ascii.isDigit(rest[numbers][0])) numbers += 1;
     if (numbers == 0) return if (std.ascii.eqlIgnoreCase(rest[0], "all") and rest.len == 1) .{ .keywords = &.{"clear"} } else .{};
     if (rest.len == numbers) return .{ .keywords = &jobs, .hint = if (numbers == 1) "<button>" else "" };
-    const job = key(&jobs, rest[numbers]);
+    const job = matchKey(&jobs, rest[numbers]);
     const more = rest.len - numbers - 1;
     if (is(job, "play") and more == 0) return .{ .files = .shows };
     if (is(job, "label") and more == 0) return .{ .hint = "'<three rows of six characters>'" };
     if (is(job, "body")) return if (more == 0) .{ .objects = true } else if (more == 1) .{ .keywords = &.{ "dot", "orrery", "trail" } } else .{};
-    if (is(job, "object")) return if (more == 0) .{ .objects = true } else if (more == 1) .{ .keywords = &frames } else .{};
+    if (is(job, "object")) return if (more == 0) .{ .objects = true } else if (more == 1) .{ .keywords = &frame_keys } else .{};
     return .{};
 }
 
@@ -303,7 +303,7 @@ pub fn qualifiers(first: []const u8) []const []const u8 {
 /// What follows a qualifier.
 pub fn afterQualifier(name: []const u8) Next {
     const all = [_][]const u8{ "until", "object", "dome", "terminal", "clock", "roll", "relative", "pause", "wait", "continuous" };
-    const what = key(&all, name);
+    const what = matchKey(&all, name);
     if (is(what, "object")) return .{ .objects = true };
     if (is(what, "until")) return .{ .hint = "+<seconds>" };
     if (is(what, "clock")) return .{ .hint = "<speed, 1 is normal>, or for date step <seconds>" };

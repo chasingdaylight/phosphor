@@ -56,7 +56,7 @@ pub fn complete(arena: std.mem.Allocator, player: *Player, text: []const u8) err
     const place = placeOf(before.items, word);
     var list: List = .{ .arena = arena, .typed = place.typed, .prefix = place.prefix };
     for (place.next.keywords) |name| try list.add(name, name, if (place.prefix.len > 0) .qualifier else .keyword);
-    if (place.next.objects) try objects(&list, player);
+    if (place.next.objects) try listObjects(&list, player);
     if (place.next.files) |files| try listFiles(&list, player, files);
     return .{ .start = word.start, .items = try list.ranked(), .hint = place.next.hint };
 }
@@ -99,22 +99,22 @@ const List = struct {
     arena: std.mem.Allocator,
     typed: []const u8,
     prefix: []const u8,
-    /// Items that start with the typed text; `rest` has those that contain it.
-    first: std.ArrayList(Item) = .empty,
-    rest: std.ArrayList(Item) = .empty,
+    /// Items that start with the typed text; `other_matches` has those that contain it.
+    prefix_matches: std.ArrayList(Item) = .empty,
+    other_matches: std.ArrayList(Item) = .empty,
 
     fn add(list: *List, name: []const u8, label: []const u8, kind: @FieldType(Item, "kind")) error{OutOfMemory}!void {
         const found = std.ascii.findIgnoreCase(name, list.typed) orelse return;
         const text = if (list.prefix.len > 0) try std.mem.concat(list.arena, u8, &.{ list.prefix, name }) else name;
-        const into = if (found == 0) &list.first else &list.rest;
+        const into = if (found == 0) &list.prefix_matches else &list.other_matches;
         try into.append(list.arena, .{ .text = text, .label = label, .kind = kind });
     }
 
     fn ranked(list: *List) error{OutOfMemory}![]const Item {
         // Nothing to offer once the only candidate is typed in full.
-        if (list.first.items.len == 1 and std.ascii.eqlIgnoreCase(list.first.items[0].label, list.typed)) return &.{};
-        try list.first.appendSlice(list.arena, list.rest.items);
-        return list.first.items;
+        if (list.prefix_matches.items.len == 1 and std.ascii.eqlIgnoreCase(list.prefix_matches.items[0].label, list.typed)) return &.{};
+        try list.prefix_matches.appendSlice(list.arena, list.other_matches.items);
+        return list.prefix_matches.items;
     }
 };
 
@@ -130,7 +130,7 @@ const Folder = struct {
     folders: []const []const u8 = &.{},
 };
 
-fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []const []const u8, whole: bool) error{OutOfMemory}!Folder {
+fn readFolder(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []const []const u8, keep_extension: bool) error{OutOfMemory}!Folder {
     var dir = std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true }) catch return .{};
     defer dir.close(io);
     var files: std.ArrayList([]const u8) = .empty;
@@ -145,7 +145,7 @@ fn read(arena: std.mem.Allocator, io: std.Io, path: []const u8, extensions: []co
         }
         for (extensions) |extension| {
             if (!std.ascii.endsWithIgnoreCase(entry.name, extension)) continue;
-            const stem = try arena.dupe(u8, if (whole) entry.name else entry.name[0 .. entry.name.len - extension.len]);
+            const stem = try arena.dupe(u8, if (keep_extension) entry.name else entry.name[0 .. entry.name.len - extension.len]);
             // Many files exist both as text and compiled.
             if (!(try seen.getOrPut(arena, stem)).found_existing) try files.append(arena, stem);
             break;
@@ -174,7 +174,7 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
     list.typed = typed[inside..];
     list.prefix = written;
     if (base) |folder| {
-        const found = try read(list.arena, library.io, folder, switch (files) {
+        const found = try readFolder(list.arena, library.io, folder, switch (files) {
             .shows => &.{ ".sfa", ".sf" },
             .pictures => &.{ ".vla", ".vl", ".afa", ".af" },
             .folders => &.{},
@@ -195,7 +195,7 @@ fn listFiles(list: *List, player: *Player, files: grammar.Files) error{OutOfMemo
 
 /// Objects in use first, then the standard ones: from the library folder
 /// and built in.
-fn objects(list: *List, player: *Player) error{OutOfMemory}!void {
+fn listObjects(list: *List, player: *Player) error{OutOfMemory}!void {
     var names: std.ArrayList([]const u8) = .empty;
     for (player.stage.bodies.items[1..]) |body| {
         const theirs = body.owner != null and body.owner != Player.live;
@@ -203,7 +203,7 @@ fn objects(list: *List, player: *Player) error{OutOfMemory}!void {
     }
     std.mem.sort([]const u8, names.items, {}, Lower.lessThan);
     for (names.items) |name| try list.add(name, name, .object);
-    const standard = try read(list.arena, player.library.io, player.library.ad, &.{ ".vla", ".vl" }, false);
+    const standard = try readFolder(list.arena, player.library.io, player.library.ad, &.{ ".vla", ".vl" }, false);
     var all: std.ArrayList([]const u8) = .empty;
     var found: std.StringHashMapUnmanaged(void) = .empty;
     for ([_][]const []const u8{ standard.files, catalog.names() }) |each| for (each) |name| {

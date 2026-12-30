@@ -7,7 +7,7 @@
 //!   folder. Each text file in the sets folder, and each SET, is one more set
 //!   like `data/figures.txt`, named after its file.
 const std = @import("std");
-const tunable = @import("constants/figure_pages.zig");
+const figure_pages_constants = @import("constants/figure_pages.zig");
 const editor = @import("figure_pages/editor.zig");
 const gallery = @import("figure_pages/gallery.zig");
 
@@ -38,7 +38,7 @@ pub fn main(init: std.process.Init) !void {
     var folder = try cwd.openDir(init.io, args[2], .{});
     defer folder.close(init.io);
     var own: std.ArrayList(editor.UserSet) = .empty;
-    for (try inFolder(arena, init.io, args[4])) |file| try own.append(arena, try read(arena, init.io, file));
+    for (try listSetFiles(arena, init.io, args[4])) |file| try own.append(arena, try read(arena, init.io, file));
     for (args[5..]) |file| try own.append(arena, try read(arena, init.io, file));
     const page = try editor.page(arena, .{ .gpa = init.gpa, .io = init.io, .folder = folder }, own.items);
     try cwd.writeFile(init.io, .{ .sub_path = args[3], .data = page.text });
@@ -48,7 +48,7 @@ pub fn main(init: std.process.Init) !void {
 }
 
 /// The set files of a folder, by name; none if the folder is missing.
-fn inFolder(arena: std.mem.Allocator, io: std.Io, path: []const u8) ![]const []const u8 {
+fn listSetFiles(arena: std.mem.Allocator, io: std.Io, path: []const u8) ![]const []const u8 {
     var files: std.ArrayList([]const u8) = .empty;
     var folder = std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true }) catch |err| switch (err) {
         error.FileNotFound => return &.{},
@@ -71,6 +71,6 @@ fn before(_: void, a: []const u8, b: []const u8) bool {
 fn read(arena: std.mem.Allocator, io: std.Io, file: []const u8) !editor.UserSet {
     return .{
         .name = std.Io.Dir.path.stem(file),
-        .text = try std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(tunable.largest_file)),
+        .text = try std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(figure_pages_constants.largest_file)),
     };
 }

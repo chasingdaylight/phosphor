@@ -31,11 +31,11 @@ pub fn step(stepping: *Stepping, app: *App, wish: Step) error{OutOfMemory}!void 
         .not_paused => return,
         .at_start => if (!stepping.told_start) {
             stepping.told_start = true;
-            try app.console.say(.answer, "This is as far back as the steps go: to the last reset, or to the start of the program.");
+            try app.console.appendOutput(.answer, "This is as far back as the steps go: to the last reset, or to the start of the program.");
         },
         .moved => if (wish.forward and !stepping.told_wait and app.past.waitsForCode()) {
             stepping.told_wait = true;
-            try app.console.say(.answer, "A step forward does not end the wait for a time code.");
+            try app.console.appendOutput(.answer, "A step forward does not end the wait for a time code.");
         },
     }
     app.stale = true;

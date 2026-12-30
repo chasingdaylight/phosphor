@@ -59,7 +59,7 @@ pub fn at(pane: *const ConsolePane, console: *const Console, x: i32, y: i32) ?us
 }
 
 pub fn wheel(pane: *ConsolePane, console: *Console, x: i32, y: i32, by: i32) void {
-    if (pane.list.holds(x, y)) return console.select(-by);
+    if (pane.list.holds(x, y)) return console.moveHighlight(-by);
     pane.view.scrollBy(Output{ .console = console }, by);
 }
 
@@ -120,7 +120,7 @@ pub fn draw(pane: *ConsolePane, canvas: *Canvas, console: *const Console, blink_
         canvas.fill(.{ .x = x, .y = line_y, .width = @max(2, @divTrunc(font.width, 6)), .height = font.height }, theme.phosphor);
     }
     pane.list = .{};
-    if (open) pane.drawList(canvas, console, left + @as(i32, @intCast(@max(console.found.start, from) - from)) * font.width, line_y + font.height, inner);
+    if (open) pane.drawList(canvas, console, left + @as(i32, @intCast(@max(console.completion.start, from) - from)) * font.width, line_y + font.height, inner);
 }
 
 fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32, y: i32, inner: Box) void {
@@ -133,7 +133,7 @@ fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32
     const room: usize = @intCast(@max(0, @divTrunc(inner.bottom() - y, font.height)));
     const hint_rows: usize = @intFromBool(hint.len > 0 or items.len > list_rows);
     const shown = @min(items.len, list_rows, room -| hint_rows);
-    const picked = console.picked orelse 0;
+    const picked = console.highlighted_item orelse 0;
     if (picked < pane.first) pane.first = picked;
     if (picked >= pane.first + shown) pane.first = picked + 1 - shown;
     pane.first = @min(pane.first, items.len - shown);
@@ -142,7 +142,7 @@ fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32
     canvas.fill(whole, theme.panel);
     for (items[pane.first..][0..shown], pane.first..) |item, index| {
         const row: Box = .{ .x = start, .y = y + @as(i32, @intCast(index - pane.first)) * font.height, .width = width, .height = font.height };
-        const selected = index == console.picked;
+        const selected = index == console.highlighted_item;
         if (selected) canvas.fill(row, theme.selection);
         const kind = @tagName(item.kind);
         const kind_x = row.right() - @as(i32, @intCast(kind.len + 1)) * font.width;
@@ -153,7 +153,7 @@ fn drawList(pane: *ConsolePane, canvas: *Canvas, console: *const Console, x: i32
     pane.list = .{ .x = start, .y = y, .width = width, .height = @as(i32, @intCast(shown)) * font.height };
     if (hint_rows > 0) {
         var buffer: [32]u8 = undefined;
-        const words = if (hint.len > 0) hint else if (console.picked == null)
+        const words = if (hint.len > 0) hint else if (console.highlighted_item == null)
             std.mem.print(&buffer, "{d} in all", .{items.len}) catch ""
         else
             std.mem.print(&buffer, "{d} of {d}", .{ picked + 1, items.len }) catch "";

@@ -15,12 +15,12 @@ pub fn save(io: std.Io, file: []const u8, bytes: []const u8, folders: Folders) !
 
 /// `content` has `write(content, *std.Io.Writer) std.Io.Writer.Error!void`.
 pub fn saveFrom(io: std.Io, file: []const u8, content: anytype, folders: Folders) !void {
-    var made = try std.Io.Dir.cwd().createFileAtomic(io, file, .{ .make_path = folders == .make, .replace = true });
-    defer made.deinit(io);
+    var atomic_file = try std.Io.Dir.cwd().createFileAtomic(io, file, .{ .make_path = folders == .make, .replace = true });
+    defer atomic_file.deinit(io);
     var buffer: [4096]u8 = undefined;
-    var writer = made.file.writerStreaming(io, &buffer);
+    var writer = atomic_file.file.writerStreaming(io, &buffer);
     fill(&writer.interface, content) catch return writer.err.?;
-    try made.replace(io);
+    try atomic_file.replace(io);
 }
 
 fn fill(out: *std.Io.Writer, content: anytype) std.Io.Writer.Error!void {

@@ -5,7 +5,7 @@ const explain = @import("../show/explain.zig");
 const words = @import("../show/words.zig");
 const reference = @import("reference.zig");
 
-pub const Answer = struct {
+pub const Lookup = struct {
     /// False if there is no such section.
     found: bool = true,
     lines: []const []const u8,
@@ -21,10 +21,10 @@ const groups = [_]struct { reference.Kind, []const u8 }{
 /// Where the summaries begin in the list.
 const summary_column = 16;
 
-const closing = "Type man NAME for all about a command or topic, as man goto. The name may be shortened as commands are. Help, Language reference has everything in one window.";
+const footer = "Type man NAME for all about a command or topic, as man goto. The name may be shortened as commands are. Help, Language reference has everything in one window.";
 
 /// The lines for `name`, which may be empty for the list.
-pub fn answer(arena: std.mem.Allocator, name: []const u8) error{OutOfMemory}!Answer {
+pub fn lookup(arena: std.mem.Allocator, name: []const u8) error{OutOfMemory}!Lookup {
     const all = try reference.sections(arena);
     if (name.len == 0) return .{ .lines = try list(arena, all) };
     const section = reference.find(all, name) catch |err| return .{ .found = false, .lines = try arena.dupe([]const u8, &.{switch (err) {
@@ -51,6 +51,6 @@ fn list(arena: std.mem.Allocator, all: []const reference.Section) error{OutOfMem
             try lines.append(arena, line.items);
         }
     }
-    try lines.append(arena, closing);
+    try lines.append(arena, footer);
     return lines.items;
 }

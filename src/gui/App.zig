@@ -101,7 +101,7 @@ pub fn init(gpa: std.mem.Allocator, io: std.Io, player: *Player, look: tone.Look
     const past: *ShowHistory = try .create(gpa, player);
     errdefer past.destroy();
     var app: App = .{ .gpa = gpa, .io = io, .player = player, .past = past, .theater = theater, .console = try .init(gpa, player, history), .look = look };
-    app.console.past = past;
+    app.console.show_history = past;
     return app;
 }
 
@@ -212,7 +212,7 @@ pub fn handle(app: *App, event: Event) error{OutOfMemory}!void {
         },
         .mark => |key| if (!app.walking and app.full == .none) {
             app.typing(screen);
-            try app.console.extend(key);
+            try app.console.extendSelection(key);
         },
         .select_all => if (app.full == .none) text_panes.selectAll(app, screen),
         .up => {

@@ -3,7 +3,7 @@
 //! it. The renderer writes only the ring back, its own part of the header, and
 //! how far it has read.
 const std = @import("std");
-const constants = @import("../constants/link.zig");
+const link_constants = @import("../constants/link.zig");
 const Ring = @import("Ring.zig");
 
 const Space = @This();
@@ -17,14 +17,14 @@ pub const Process = extern struct {
     /// Start time, as the system counts it.
     began: u64 = 0,
 
-    pub fn is(process: Process, other: Process) bool {
+    pub fn eql(process: Process, other: Process) bool {
         return process.number == other.number and process.began == other.began;
     }
 };
 
 /// The first four must stay in place: other versions read them.
 pub const Header = extern struct {
-    magic: u64 = constants.magic,
+    magic: u64 = link_constants.magic,
     /// Equal for two processes of the same program file.
     build: u64 = 0,
     renderer: Process = .{},

@@ -3,7 +3,7 @@
 const std = @import("std");
 const sysinfo = @import("builtin");
 const win32 = @import("win32").everything;
-const count = @import("constants/windows_time.zig");
+const windows_time_constants = @import("constants/windows_time.zig");
 
 const windows = sysinfo.target.os.tag == .windows;
 
@@ -19,18 +19,18 @@ pub fn findSymbol(library: [*:0]const u8, symbol: [*:0]const u8) ?*const anyopaq
 /// of that year as far as the system knows them; 0 if unknown.
 pub fn localTimeOffsetAt(seconds: f64) f64 {
     if (!windows) return 0;
-    const ticks = (seconds + count.seconds_to_1970) * count.ticks_per_second;
-    if (!(ticks > count.first_ticks and ticks < count.last_ticks)) return standardOffset();
+    const ticks = (seconds + windows_time_constants.seconds_to_1970) * windows_time_constants.ticks_per_second;
+    if (!(ticks > windows_time_constants.first_ticks and ticks < windows_time_constants.last_ticks)) return standardOffset();
     const universal: win32.FILETIME = .{ .dwLowDateTime = @truncate(@as(u64, @intFromFloat(ticks))), .dwHighDateTime = @intCast(@as(u64, @intFromFloat(ticks)) >> 32) };
     var utc: win32.SYSTEMTIME = undefined;
     var local: win32.SYSTEMTIME = undefined;
-    var there: win32.FILETIME = undefined;
+    var local_file_time: win32.FILETIME = undefined;
     if (win32.FileTimeToSystemTime(&universal, &utc) == 0) return standardOffset();
     if (win32.SystemTimeToTzSpecificLocalTimeEx(null, &utc, &local) == 0) return standardOffset();
-    if (win32.SystemTimeToFileTime(&local, &there) == 0) return standardOffset();
-    // Both are in whole milliseconds, or `there` is.
-    const way = (@as(f64, @floatFromInt(ticksOf(there))) - ticks) / count.ticks_per_second;
-    return @round(way / std.time.s_per_min) * std.time.s_per_min;
+    if (win32.SystemTimeToFileTime(&local, &local_file_time) == 0) return standardOffset();
+    // Both are in whole milliseconds, or `local_file_time` is.
+    const offset_seconds = (@as(f64, @floatFromInt(ticksOf(local_file_time))) - ticks) / windows_time_constants.ticks_per_second;
+    return @round(offset_seconds / std.time.s_per_min) * std.time.s_per_min;
 }
 
 /// In units of 100 nanoseconds.

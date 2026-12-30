@@ -27,15 +27,15 @@ fn start(editors: *OpenEditors, window: *const Window, app: *App, file: []const 
             error.CannotRead => "the file cannot be read",
             error.WindowSystem => "the system has no window for it",
         };
-        return app.console.say(.problem, words);
+        return app.console.appendOutput(.problem, words);
     };
     editors.open.appendAssumeCapacity(editor);
 }
 
 /// Opens the file the console asked for, and runs a step of every editor.
 pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: f64) error{OutOfMemory}!void {
-    if (app.console.wanted) |file| {
-        app.console.wanted = null;
+    if (app.console.edit_file) |file| {
+        app.console.edit_file = null;
         try editors.start(window, app, file);
     }
     var index: usize = 0;
@@ -43,7 +43,7 @@ pub fn update(editors: *OpenEditors, window: *const Window, app: *App, seconds: 
         const editor = editors.open.items[index];
         if (try editor.step(app.player, seconds)) {
             try app.player.library.changed(editor.document.file);
-            try app.console.say(.answer, try app.console.arena.allocator().print("Saved {s}; load it again to see it.", .{editor.document.file}));
+            try app.console.appendOutput(.answer, try app.console.arena.allocator().print("Saved {s}; load it again to see it.", .{editor.document.file}));
             app.touched = true;
         }
         if (editor.done) {

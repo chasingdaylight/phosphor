@@ -23,12 +23,12 @@ pub fn draw(app: *App, renderer: ?*Renderer, back: *Buffer) Error!?*Canvas {
     const canvas = try app.draw() orelse return null;
     const it = renderer orelse return canvas;
     const view = app.view();
-    var frame: Renderer.Frame = .{ .stage = &app.player.stage, .view = &view, .stale = true };
+    var frame: Renderer.Frame = .{ .stage = &app.player.stage, .view = &view, .needs_redraw = true };
     for (std.enums.values(View.Picture)) |picture| {
         const box = view.box(picture) orelse continue;
-        try it.shoot(&frame, &.{ .picture = picture, .width = @intCast(box.width), .height = @intCast(box.height), .theater = &app.theater }, back);
+        try it.renderToBuffer(&frame, &.{ .picture = picture, .width = @intCast(box.width), .height = @intCast(box.height), .theater = &app.theater }, back);
         canvas.put(box, back.bytes[0..@intCast(box.width * box.height * 4)]);
-        frame.stale = false;
+        frame.needs_redraw = false;
     }
     if (app.full == .none) app.screen.?.writeClocks();
     return canvas;

@@ -3,7 +3,7 @@
 const std = @import("std");
 
 /// 0 if unknown.
-pub fn number(gpa: std.mem.Allocator, io: std.Io) u64 {
+pub fn buildId(gpa: std.mem.Allocator, io: std.Io) u64 {
     const file = std.process.executablePathAlloc(io, gpa) catch return 0;
     defer gpa.free(file);
     const found = std.Io.Dir.cwd().statFile(io, file, .{}) catch return 0;

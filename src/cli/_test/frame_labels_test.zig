@@ -21,7 +21,7 @@ fn expectTitles(codes: FrameCodes, render: []const u8, sync: []const u8) !void {
 test "frame codes: whole rates as the window" {
     const codes: FrameCodes = .init(30, &.{});
     try expectTitles(codes, "Render SMPTE 30", "Sync SMPTE 30");
-    try testing.expect(codes.alike());
+    try testing.expect(codes.codesMatch());
     try expectCodes(codes, 0, null, "00:00:00:00", "00:00:00:00");
     try expectCodes(codes, 45, null, "00:00:01:15", "00:00:01:15");
     try expectCodes(codes, 30 * 3725 + 29, null, "01:02:05:29", "01:02:05:29");
@@ -35,7 +35,7 @@ test "frame codes: whole rates as the window" {
 test "frame codes: NTSC rates count the frames" {
     const drops: FrameCodes = .init(29.97, &.{ .sync_dropframe = true });
     try expectTitles(drops, "Render SMPTE 29.97 DF", "Sync SMPTE 29.97 DF");
-    try testing.expect(drops.alike());
+    try testing.expect(drops.codesMatch());
     try expectCodes(drops, 1799, null, "00:00:59;29", "00:00:59;29");
     try expectCodes(drops, 1800, null, "00:01:00;02", "00:01:00;02");
     try expectCodes(drops, 17982, null, "00:10:00;00", "00:10:00;00");
@@ -51,7 +51,7 @@ test "frame codes: NTSC rates count the frames" {
 test "frame codes: another rate for the code that the show follows" {
     const codes: FrameCodes = .init(60, &.{ .sync_fps = .@"29.97", .sync_dropframe = true });
     try expectTitles(codes, "Render SMPTE 60", "Sync SMPTE 29.97 DF");
-    try testing.expect(!codes.alike());
+    try testing.expect(!codes.codesMatch());
     try expectCodes(codes, 90, null, "00:00:01:30", "00:00:01;14");
     try expectCodes(codes, 3600, null, "00:01:00:00", "00:00:59;28");
     try expectCodes(codes, 90, 60.5, "00:01:00:30", "00:01:00;15");

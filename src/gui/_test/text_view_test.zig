@@ -180,7 +180,7 @@ test "command window: the first lines take one row each, and long ones wrap" {
     const columns: usize = @intCast(@divTrunc(view.box.width, view.font.width));
     const long = try bench.arena.allocator().alloc(u8, 2 * columns + 10);
     for (long, 0..) |*char, i| char.* = if (i % 6 == 5) ' ' else 'a';
-    try app.console.say(.answer, long);
+    try app.console.appendOutput(.answer, long);
     app.touched = true;
     _ = try app.draw();
     try testing.expectEqual(5 * row, view.box.height);
@@ -194,12 +194,12 @@ test "command window: the first lines take one row each, and long ones wrap" {
     try testing.expectEqualStrings(long, copied);
 
     // Text being read stays in place when a wrapped line arrives.
-    for (0..100) |_| try app.console.say(.answer, "more");
+    for (0..100) |_| try app.console.appendOutput(.answer, "more");
     app.touched = true;
     _ = try app.draw();
     try app.handle(.{ .key = .page_up });
     const before = view.scroll;
-    try app.console.say(.answer, long);
+    try app.console.appendOutput(.answer, long);
     _ = try app.draw();
     try testing.expectEqual(before + 3, view.scroll);
 }

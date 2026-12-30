@@ -61,7 +61,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try bench.init(1600, 900);
     defer bench.deinit();
     const app = &bench.app;
-    for (0..200) |i| try app.console.say(.answer, try bench.arena.allocator().print("line {d}", .{i}));
+    for (0..200) |i| try app.console.appendOutput(.answer, try bench.arena.allocator().print("line {d}", .{i}));
     _ = try app.draw();
     const view = &app.screen.?.console.view;
     const row = view.font.height;
@@ -78,7 +78,7 @@ test "app: text is selected with the mouse, copied and scrolled" {
     try app.handle(.{ .key = .page_up });
     const before = view.scroll;
     try testing.expect(before > 5);
-    try app.console.say(.answer, "new");
+    try app.console.appendOutput(.answer, "new");
     _ = try app.draw();
     try testing.expectEqual(before + 1, view.scroll);
     try expectCopied(app, "198\r\nline 199");

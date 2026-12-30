@@ -2,7 +2,7 @@
 //! clocks of the operator window: one by the frames themselves, and one at the
 //! rate of the time code that the show follows.
 const std = @import("std");
-const count = @import("../constants/time_code.zig");
+const time_code_constants = @import("../constants/time_code.zig");
 const Rate = @import("../show/frame_rate.zig").Rate;
 const Settings = @import("../theater/Settings.zig");
 
@@ -18,7 +18,7 @@ fps: f64,
 render: Rate,
 /// As in the settings; `render` there is the rate above.
 sync: Rate,
-drops: bool,
+drop_frame: bool,
 /// Seconds of the code that the show follows in each second.
 speed: f64,
 
@@ -28,7 +28,7 @@ pub fn init(fps: f64, settings: *const Settings) FrameCodes {
         .fps = fps,
         .render = render,
         .sync = if (settings.sync_fps == .render) render else settings.sync_fps,
-        .drops = settings.sync_dropframe,
+        .drop_frame = settings.sync_dropframe,
         .speed = settings.syncSpeed(),
     };
 }
@@ -37,7 +37,7 @@ pub fn init(fps: f64, settings: *const Settings) FrameCodes {
 pub fn title(codes: *const FrameCodes, buffer: *Buffer, kind: Kind) []const u8 {
     var out: std.Io.Writer = .fixed(buffer);
     out.writeAll(if (kind == .sync) "Sync SMPTE " else "Render SMPTE ") catch {};
-    codes.rateOf(kind).writeTitle(&out, codes.drops, codes.fps) catch {};
+    codes.rateOf(kind).writeTitle(&out, codes.drop_frame, codes.fps) catch {};
     return out.buffered();
 }
 
@@ -51,20 +51,20 @@ pub fn code(codes: *const FrameCodes, buffer: *Buffer, kind: Kind, frame: usize,
     const seconds = if (rate == .render)
         followed orelse index / codes.fps
     else
-        codes.sinceZero(index, followed) * rate.speed(codes.drops);
+        codes.sinceZero(index, followed) * rate.speed(codes.drop_frame);
     var out: std.Io.Writer = .fixed(buffer);
-    rate.write(&out, seconds, codes.drops, codes.fps) catch {};
+    rate.write(&out, seconds, codes.drop_frame, codes.fps) catch {};
     return out.buffered();
 }
 
 /// Whether both codes are the same, so that one says it all.
-pub fn alike(codes: *const FrameCodes) bool {
+pub fn codesMatch(codes: *const FrameCodes) bool {
     var buffers: [2]Buffer = undefined;
     var titles: [2][]const u8 = undefined;
-    for (&buffers, &titles, [_]Kind{ .render, .sync }) |*buffer, *words, kind| {
+    for (&buffers, &titles, [_]Kind{ .render, .sync }) |*buffer, *title_out, kind| {
         var out: std.Io.Writer = .fixed(buffer);
-        codes.rateOf(kind).writeTitle(&out, codes.drops, codes.fps) catch {};
-        words.* = out.buffered();
+        codes.rateOf(kind).writeTitle(&out, codes.drop_frame, codes.fps) catch {};
+        title_out.* = out.buffered();
     }
     return std.mem.eql(u8, titles[0], titles[1]);
 }

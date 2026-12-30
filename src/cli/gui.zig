@@ -147,7 +147,7 @@ pub fn parse(arena: std.mem.Allocator, args: []const []const u8) (ParseError || 
 }
 
 /// True if the arguments are for the window, not a subcommand.
-pub fn wanted(args: []const []const u8) bool {
+pub fn isWindowCommand(args: []const []const u8) bool {
     if (args.len == 0) return true;
     if (std.mem.eql(u8, args[0], "--help")) return false;
     return std.mem.startsWith(u8, args[0], "--") or std.ascii.endsWithIgnoreCase(args[0], ".sfa") or std.ascii.endsWithIgnoreCase(args[0], ".sf");

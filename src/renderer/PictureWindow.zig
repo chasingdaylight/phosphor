@@ -18,20 +18,20 @@ pub const Error = Gpu.Error || error{WindowSystem};
 const class_name = "phosphor picture";
 
 handle: ?w.HWND = null,
-chain: ?Swapchain = null,
+swapchain: ?Swapchain = null,
 /// Its place in the operator window.
 box: Box = .{},
 /// The parts of `box` that it leaves to the operator window.
 corners: ?View.Corners = null,
 /// Its last known place on the screen.
-last: ?w.RECT = null,
+screen_rect: ?w.RECT = null,
 /// Gets the messages of the system first, on the thread that has the window.
-taker: ?Taker = null,
+message_hook: ?MessageHook = null,
 /// The operator closed it; its thread says so.
 closed: std.atomic.Value(bool) = .init(false),
 
 /// `call` returns null for a message that it does not want.
-pub const Taker = struct { context: *anyopaque, call: *const fn (context: *anyopaque, handle: w.HWND, id: u32, wparam: usize, lparam: isize) ?isize };
+pub const MessageHook = struct { context: *anyopaque, call: *const fn (context: *anyopaque, handle: w.HWND, id: u32, wparam: usize, lparam: isize) ?isize };
 
 pub fn begin() error{WindowSystem}!void {
     _ = w.SetProcessDpiAwarenessContext(w.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -48,16 +48,16 @@ pub fn place(window: *PictureWindow, thread: *const WindowThread, gpu: *Gpu, par
     } else if (window.box.x != box.x or window.box.y != box.y or window.box.width != box.width or window.box.height != box.height) {
         _ = w.SetWindowPos(window.handle, null, box.x, box.y, box.width, box.height, .{ .NOZORDER = 1, .NOACTIVATE = 1 });
     }
-    if (!std.meta.eql(window.box, box) or !std.meta.eql(window.corners, corners)) window.shape(box, corners);
+    if (!std.meta.eql(window.box, box) or !std.meta.eql(window.corners, corners)) window.setRegion(box, corners);
     window.box = box;
     window.corners = corners;
-    var seen: w.RECT = std.mem.zeroes(w.RECT);
-    if (w.GetWindowRect(window.handle, &seen) != 0) window.last = seen;
+    var screen_rect: w.RECT = std.mem.zeroes(w.RECT);
+    if (w.GetWindowRect(window.handle, &screen_rect) != 0) window.screen_rect = screen_rect;
 }
 
 /// Cuts `corners` out of the window, but not out of the circle in `box`. It
 /// stays whole if the system refuses.
-fn shape(window: *const PictureWindow, box: Box, corners: ?View.Corners) void {
+fn setRegion(window: *const PictureWindow, box: Box, corners: ?View.Corners) void {
     const cuts = corners orelse {
         _ = w.SetWindowRgn(window.handle, null, 1);
         return;
@@ -89,17 +89,17 @@ pub fn standAlone(window: *PictureWindow, thread: *const WindowThread, gpu: *Gpu
     dark.window(window.handle);
 }
 
-fn open(window: *PictureWindow, thread: *const WindowThread, gpu: *Gpu, wish: WindowThread.Wish) Error!void {
+fn open(window: *PictureWindow, thread: *const WindowThread, gpu: *Gpu, params: WindowThread.CreateParams) Error!void {
     window.closed.store(false, .monotonic);
-    window.handle = thread.create(&wish) orelse return error.WindowSystem;
+    window.handle = thread.create(&params) orelse return error.WindowSystem;
     errdefer window.close(thread, gpu);
     user_data.set(window.handle, window);
-    window.chain = try .init(gpu, w.GetModuleHandleA(null), window.handle, .drawings);
+    window.swapchain = try .init(gpu, w.GetModuleHandleA(null), window.handle, .drawings);
 }
 
 pub fn close(window: *PictureWindow, thread: *const WindowThread, gpu: *Gpu) void {
-    if (window.chain) |*chain| chain.deinit(gpu);
-    window.chain = null;
+    if (window.swapchain) |*swapchain| swapchain.deinit(gpu);
+    window.swapchain = null;
     const handle = window.handle orelse return;
     user_data.clear(handle);
     thread.destroy(handle);
@@ -118,7 +118,7 @@ pub fn size(window: *const PictureWindow) ?[2]u32 {
 
 fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.winapi) isize {
     const window = user_data.of(PictureWindow, handle) orelse return w.DefWindowProcA(handle, id, wparam, lparam);
-    if (window.taker) |taker| if (taker.call(taker.context, handle, id, wparam, lparam)) |result| return result;
+    if (window.message_hook) |taker| if (taker.call(taker.context, handle, id, wparam, lparam)) |result| return result;
     switch (id) {
         w.WM_CLOSE => window.closed.store(true, .monotonic),
         w.WM_ERASEBKGND => return 1,

@@ -9,10 +9,10 @@ const Copies = @This();
 
 shapes: *Shapes,
 arena: std.mem.Allocator,
-made: std.AutoHashMapUnmanaged(u32, *const Shape) = .empty,
+copied: std.AutoHashMapUnmanaged(u32, *const Shape) = .empty,
 
 pub fn at(copies: *Copies, number: u32) error{ BadMessage, OutOfMemory }!*const Shape {
-    if (copies.made.get(number)) |known| return known;
+    if (copies.copied.get(number)) |known| return known;
     const arena = copies.arena;
     const from = try copies.shapes.at(number);
     const frames = try arena.alloc(?*const Model, from.frames.len);
@@ -25,7 +25,7 @@ pub fn at(copies: *Copies, number: u32) error{ BadMessage, OutOfMemory }!*const 
     }
     const shape = try arena.create(Shape);
     shape.* = .{ .frames = frames };
-    try copies.made.put(arena, number, shape);
+    try copies.copied.put(arena, number, shape);
     // Already in the store.
     try copies.shapes.numbers.put(copies.shapes.gpa, shape, number);
     return shape;

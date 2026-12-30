@@ -16,5 +16,5 @@ test "window options" {
     try testing.expectEqualStrings("500", options.given.get(.beam_width).?);
     try testing.expect(options.given.get(.theater_light) == null);
     try testing.expectError(error.UnknownOption, gui.parse(arena, &.{"--rot"}));
-    try testing.expect(!gui.wanted(&.{ "play", "x" }));
+    try testing.expect(!gui.isWindowCommand(&.{ "play", "x" }));
 }

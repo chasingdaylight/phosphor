@@ -24,9 +24,9 @@ pub const Mapping = struct {
 
 /// Visible to this login only.
 fn wideName(gpa: std.mem.Allocator, name: []const u8) error{ OutOfMemory, WindowSystem }![:0]u16 {
-    const whole = try std.mem.concat(gpa, u8, &.{ "Local\\", name });
-    defer gpa.free(whole);
-    return std.unicode.utf8ToUtf16LeAllocZ(gpa, whole) catch |err| switch (err) {
+    const prefixed = try std.mem.concat(gpa, u8, &.{ "Local\\", name });
+    defer gpa.free(prefixed);
+    return std.unicode.utf8ToUtf16LeAllocZ(gpa, prefixed) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.InvalidUtf8 => return error.WindowSystem,
     };
@@ -43,8 +43,8 @@ pub fn create(gpa: std.mem.Allocator, name: []const u8, size: usize, head: usize
         return null;
     }
     errdefer _ = CloseHandle(handle);
-    const mapping = try view(handle, size);
-    if (!back(mapping.memory[0..head])) {
+    const mapping = try mapView(handle, size);
+    if (!commit(mapping.memory[0..head])) {
         _ = w.UnmapViewOfFile(mapping.memory.ptr);
         return error.WindowSystem;
     }
@@ -57,35 +57,35 @@ pub fn open(gpa: std.mem.Allocator, name: []const u8, size: usize) error{ OutOfM
     defer gpa.free(wide);
     const handle = w.OpenFileMappingW(@bitCast(w.FILE_MAP_WRITE), 0, wide) orelse return null;
     errdefer _ = CloseHandle(handle);
-    return try view(handle, size);
+    return try mapView(handle, size);
 }
 
-fn view(handle: Handle, size: usize) error{WindowSystem}!Mapping {
+fn mapView(handle: Handle, size: usize) error{WindowSystem}!Mapping {
     const start = w.MapViewOfFile(handle, w.FILE_MAP_WRITE, 0, 0, size) orelse return error.WindowSystem;
     const memory: [*]align(Space.page) u8 = @ptrCast(@alignCast(start));
     return .{ .handle = handle, .memory = memory[0..size] };
 }
 
 /// Backs a part of the shared memory.
-pub fn back(part: []u8) bool {
+pub fn commit(part: []u8) bool {
     return part.len == 0 or w.VirtualAlloc(part.ptr, part.len, w.MEM_COMMIT, w.PAGE_READWRITE) != null;
 }
 
 pub fn thisProcess() Space.Process {
-    return .{ .number = w.GetCurrentProcessId(), .began = beganAt(w.GetCurrentProcess()) };
+    return .{ .number = w.GetCurrentProcessId(), .began = startTimeOf(w.GetCurrentProcess()) };
 }
 
-fn beganAt(process: Handle) u64 {
+fn startTimeOf(process: Handle) u64 {
     var times: [4]w.FILETIME = undefined;
     return if (w.GetProcessTimes(process, &times[0], &times[1], &times[2], &times[3]) != 0) os.ticksOf(times[0]) else 0;
 }
 
 /// A handle of the process if it still runs, for the caller to close; null if
 /// it is gone.
-pub fn running(process: Space.Process) Handle {
+pub fn openIfRunning(process: Space.Process) Handle {
     if (process.number == 0) return null;
     const handle = w.OpenProcess(process_rights, 0, process.number) orelse return null;
-    if (beganAt(handle) == process.began and !hasEnded(handle, 0)) return handle;
+    if (startTimeOf(handle) == process.began and !hasEnded(handle, 0)) return handle;
     _ = CloseHandle(handle);
     return null;
 }
@@ -96,7 +96,7 @@ pub fn hasEnded(process: Handle, milliseconds: u32) bool {
 }
 
 /// Ends a process at once and waits until it is gone. False if it stays.
-pub fn end(process: Handle, milliseconds: u32) bool {
+pub fn terminate(process: Handle, milliseconds: u32) bool {
     _ = w.TerminateProcess(process, 1);
     return hasEnded(process, milliseconds);
 }
@@ -117,7 +117,7 @@ pub fn hasConsole() bool {
 }
 
 /// Asks the operator; true for yes.
-pub fn ask(window: ?w.HWND, title: [*:0]const u16, question: [*:0]const u16) bool {
+pub fn confirm(window: ?w.HWND, title: [*:0]const u16, question: [*:0]const u16) bool {
     // zigwin32 has no name for the pair that is the warning sign.
     return w.MessageBoxW(window, question, title, .{ .YESNO = 1, .ICONHAND = 1, .ICONQUESTION = 1 }) == .YES;
 }

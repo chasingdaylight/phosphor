@@ -33,7 +33,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     var count: usize = 0;
     var refused: usize = 0;
     for (args) |name| {
-        if (!std.ascii.endsWithIgnoreCase(name, ".inc")) try together(&player, out, name);
+        if (!std.ascii.endsWithIgnoreCase(name, ".inc")) try reportPair(&player, out, name);
         if (std.ascii.endsWithIgnoreCase(name, Library.show_kind.compiled)) continue;
         const text = std.Io.Dir.cwd().readFileAlloc(init.io, name, arena, .limited(limits.checked_bytes)) catch |err| {
             try out.print("cannot read {s}: {t}\n", .{ name, err });
@@ -52,12 +52,12 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
 }
 
 /// What the text and the compiled file give together.
-fn together(player: *Player, out: *std.Io.Writer, name: []const u8) !void {
+fn reportPair(player: *Player, out: *std.Io.Writer, name: []const u8) !void {
     const library = player.library;
     const found = try library.at(name) orelse return;
     if (found.compiled == null) return;
     const script = try player.scriptOf(found, .{ .beside = found.beside() });
-    for (library.remarks.items) |words| try out.print("{s}: {s}\n", .{ name, words });
+    for (library.remarks.items) |remark| try out.print("{s}: {s}\n", .{ name, remark });
     library.remarks.clearRetainingCapacity();
     if (found.text == null or script == null) try out.print("{s}: {d} commands, compiled\n", .{ name, if (script) |it| it.cues.len else 0 });
 }

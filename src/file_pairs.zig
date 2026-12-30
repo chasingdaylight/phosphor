@@ -9,8 +9,8 @@ pub const Side = enum { text, compiled };
 /// The text wins, even if both are whole but differ: it is damaged far less
 /// often and is the last word of the author. The compiled file is used only
 /// if the text cannot be read.
-pub fn preferred(text_whole: bool, compiled_whole: bool) Side {
-    return if (!text_whole and compiled_whole) .compiled else .text;
+pub fn preferred(text_valid: bool, compiled_valid: bool) Side {
+    return if (!text_valid and compiled_valid) .compiled else .text;
 }
 
 /// The bit that failing storage cleared in scattered bytes of some files:
@@ -20,11 +20,11 @@ pub const lost_bit = 0x04;
 /// A text newer than its compiled file by this much was edited since, so
 /// nothing old is put into it. In a fresh copy of an archive, both are
 /// within seconds.
-pub const clearly_newer = 10 * std.time.ns_per_min;
+pub const newer_threshold_ns = 10 * std.time.ns_per_min;
 
 /// Relative error of the 4-byte numbers in compiled files, for a number
 /// written with more digits.
-const rounding = 2e-6;
+const relative_tolerance = 2e-6;
 
 pub fn near(a: f64, b: f64) bool {
     return nearFor(a, b, @max(@abs(a), @abs(b)));
@@ -32,7 +32,7 @@ pub fn near(a: f64, b: f64) bool {
 
 /// The same for a part of something of that `size`.
 pub fn nearFor(a: f64, b: f64, size: f64) bool {
-    return a == b or @abs(a - b) <= rounding * size;
+    return a == b or @abs(a - b) <= relative_tolerance * size;
 }
 
 test preferred {

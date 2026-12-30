@@ -32,8 +32,8 @@ const Fixture = struct {
         var asked: std.ArrayList(u8) = .empty;
         const writer: wire.Writer = .{ .gpa = arena, .out = &asked };
         try writer.put(request, wire.no_shapes);
-        var reader: wire.Reader = .{ .arena = arena, .left = try fixture.server.answer(asked.items) };
-        defer testing.expectEqual(0, reader.left.len) catch unreachable;
+        var reader: wire.Reader = .{ .arena = arena, .remaining = try fixture.server.handleRequest(asked.items) };
+        defer testing.expectEqual(0, reader.remaining.len) catch unreachable;
         return reader.get(message.FromRenderer, wire.no_shapes);
     }
 

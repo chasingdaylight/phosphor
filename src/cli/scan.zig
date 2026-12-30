@@ -55,7 +55,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void 
         tally.files += 1;
         const items = read(gpa, format, bytes, tally) catch |err| {
             if (err == error.OutOfMemory) return err;
-            try bump(gpa, tally, @errorName(err));
+            try countFailure(gpa, tally, @errorName(err));
             continue;
         };
         tally.items += items;
@@ -74,7 +74,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void 
     try pairs.finish();
 }
 
-fn bump(gpa: std.mem.Allocator, tally: *Tally, key: []const u8) error{OutOfMemory}!void {
+fn countFailure(gpa: std.mem.Allocator, tally: *Tally, key: []const u8) error{OutOfMemory}!void {
     const slot = try tally.failures.getOrPutValue(gpa, key, 0);
     slot.value_ptr.* += 1;
 }
@@ -96,14 +96,14 @@ fn read(gpa: std.mem.Allocator, format: Format, bytes: []const u8, tally: *Tally
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const compiled: Compiled = try .parse(arena.allocator(), bytes);
-            if (!compiled.whole) try bump(gpa, tally, "damaged");
+            if (!compiled.whole) try countFailure(gpa, tally, "damaged");
             return compiled.cues.len;
         },
         .sfa, .inc => {
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const script = try Script.parse(arena.allocator(), bytes, null);
-            for (script.problems) |problem| try bump(gpa, tally, @errorName(problem.err));
+            for (script.problems) |problem| try countFailure(gpa, tally, @errorName(problem.err));
             return script.cues.len;
         },
     }

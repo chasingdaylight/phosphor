@@ -20,11 +20,11 @@ const Picture = View.Picture;
 const pictures = std.enums.values(Picture);
 
 /// Room for all that can be shown at once.
-pub const TargetRoom = [2 * pictures.len]Target;
+pub const TargetBuffer = [2 * pictures.len]Target;
 
 /// Has the windows; not to be moved, nor ended before `close`.
 thread: *const WindowThread,
-all: std.EnumArray(Picture, PictureWindow) = .initFill(.{}),
+surfaces: std.EnumArray(Picture, PictureWindow) = .initFill(.{}),
 separate: std.EnumArray(Picture, SeparateWindow),
 /// The operator window; null while it is gone.
 parent: ?w.HWND = null,
@@ -58,14 +58,14 @@ pub fn attach(set: *WindowSet, gpu: *Gpu, parent: ?w.HWND) void {
 pub fn standAlone(set: *WindowSet, gpu: *Gpu, view: *const View) PictureWindow.Error!bool {
     set.parent = null;
     set.closeSurfaces(gpu);
-    if (set.open().any()) return true;
-    const picture_window = set.all.getPtr(if (view.full == .theater) .theater else .dome);
-    try picture_window.standAlone(set.thread, gpu, title, picture_window.last orelse return false, view.full == .none);
+    if (set.separateOpen().any()) return true;
+    const picture_window = set.surfaces.getPtr(if (view.full == .theater) .theater else .dome);
+    try picture_window.standAlone(set.thread, gpu, title, picture_window.screen_rect orelse return false, view.full == .none);
     return true;
 }
 
 fn closeSurfaces(set: *WindowSet, gpu: *Gpu) void {
-    for (pictures) |picture| set.all.getPtr(picture).close(set.thread, gpu);
+    for (pictures) |picture| set.surfaces.getPtr(picture).close(set.thread, gpu);
 }
 
 pub fn close(set: *WindowSet, gpu: *Gpu) void {
@@ -74,17 +74,17 @@ pub fn close(set: *WindowSet, gpu: *Gpu) void {
 }
 
 /// The separate windows that are open.
-pub fn open(set: *const WindowSet) View.Separate {
+pub fn separateOpen(set: *const WindowSet) View.Separate {
     return .{ .dome = set.separate.getPtrConst(.dome).isOpen(), .theater = set.separate.getPtrConst(.theater).isOpen() };
 }
 
 /// Opens and closes the separate windows as wished. The visitor of a new one
 /// begins where `visitor` is.
-pub fn arrange(set: *WindowSet, gpu: *Gpu, wish: View.Separate, visitor: Theater.Visitor) PictureWindow.Error!void {
+pub fn arrange(set: *WindowSet, gpu: *Gpu, requested: View.Separate, visitor: Theater.Visitor) PictureWindow.Error!void {
     for (pictures) |picture| {
         const window = set.separate.getPtr(picture);
-        if (wish.has(picture) == window.isOpen()) continue;
-        if (!wish.has(picture)) {
+        if (requested.has(picture) == window.isOpen()) continue;
+        if (!requested.has(picture)) {
             window.close(set.thread, gpu);
             continue;
         }
@@ -108,32 +108,32 @@ pub fn dropClosed(set: *WindowSet, gpu: *Gpu) bool {
 }
 
 /// The operator closed the picture that stood alone.
-pub fn closed(set: *const WindowSet) bool {
-    for (pictures) |picture| if (set.all.getPtrConst(picture).closed.load(.monotonic)) return true;
+pub fn standAloneClosed(set: *const WindowSet) bool {
+    for (pictures) |picture| if (set.surfaces.getPtrConst(picture).closed.load(.monotonic)) return true;
     return false;
 }
 
 /// The visible surfaces, after moving them to where the view has them.
 /// `theater` is that of the operator window. `seconds` have passed since the
 /// last call.
-pub fn targets(set: *WindowSet, gpu: *Gpu, view: *const View, theater: *Theater, seconds: f64, room: *TargetRoom) PictureWindow.Error![]const Target {
+pub fn targets(set: *WindowSet, gpu: *Gpu, view: *const View, theater: *Theater, seconds: f64, buffer: *TargetBuffer) PictureWindow.Error![]const Target {
     const hidden = if (set.parent) |parent| w.IsIconic(parent) != 0 else false;
     if (set.parent != null and !hidden) for (pictures) |picture| {
-        const picture_window = set.all.getPtr(picture);
+        const picture_window = set.surfaces.getPtr(picture);
         if (view.box(picture)) |box| try picture_window.place(set.thread, gpu, set.parent, box, if (picture == .dome) view.corners else null) else picture_window.close(set.thread, gpu);
     };
-    var list: std.ArrayList(Target) = .initBuffer(room);
+    var list: std.ArrayList(Target) = .initBuffer(buffer);
     if (!hidden) for (pictures) |picture| {
-        const picture_window = set.all.getPtr(picture);
+        const picture_window = set.surfaces.getPtr(picture);
         const size = picture_window.size() orelse continue;
-        list.appendAssumeCapacity(.{ .chain = &picture_window.chain.?, .sight = .{ .picture = picture, .width = size[0], .height = size[1], .theater = theater } });
+        list.appendAssumeCapacity(.{ .swapchain = &picture_window.swapchain.?, .display = .{ .picture = picture, .width = size[0], .height = size[1], .theater = theater } });
     };
     for (pictures) |picture| {
         const window = set.separate.getPtr(picture);
         window.steer(seconds);
         const size = window.picture_window.size() orelse continue;
-        const kind: Target.Sight.Kind = if (window.full.load(.monotonic)) .separate_full else .separate;
-        list.appendAssumeCapacity(.{ .chain = &window.picture_window.chain.?, .sight = .{ .picture = picture, .width = size[0], .height = size[1], .theater = &window.theater, .kind = kind } });
+        const kind: Target.Display.Kind = if (window.is_full_screen.load(.monotonic)) .separate_full else .separate;
+        list.appendAssumeCapacity(.{ .swapchain = &window.picture_window.swapchain.?, .display = .{ .picture = picture, .width = size[0], .height = size[1], .theater = &window.theater, .kind = kind } });
     }
     return list.items;
 }

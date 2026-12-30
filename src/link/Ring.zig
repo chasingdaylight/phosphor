@@ -36,8 +36,8 @@ pub fn send(ring: Ring, message: []const u8) bool {
     return true;
 }
 
-/// The next message, in `room`; null if there is none.
-pub fn take(ring: Ring, gpa: std.mem.Allocator, room: *std.ArrayList(u8)) error{ BadMessage, OutOfMemory }!?[]const u8 {
+/// The next message, in `buffer`; null if there is none.
+pub fn receive(ring: Ring, gpa: std.mem.Allocator, buffer: *std.ArrayList(u8)) error{ BadMessage, OutOfMemory }!?[]const u8 {
     const taken = ring.cursors.taken.raw;
     const ready = ring.cursors.written.load(.acquire) -% taken;
     if (ready == 0) return null;
@@ -45,10 +45,10 @@ pub fn take(ring: Ring, gpa: std.mem.Allocator, room: *std.ArrayList(u8)) error{
     var length: Length = 0;
     ring.copyOut(taken, std.mem.asBytes(&length));
     if (length > ready - @sizeOf(Length)) return error.BadMessage;
-    try room.resize(gpa, length);
-    ring.copyOut(taken + @sizeOf(Length), room.items);
+    try buffer.resize(gpa, length);
+    ring.copyOut(taken + @sizeOf(Length), buffer.items);
     ring.cursors.taken.store(taken + @sizeOf(Length) + length, .release);
-    return room.items;
+    return buffer.items;
 }
 
 fn copyIn(ring: Ring, at: u64, from: []const u8) void {

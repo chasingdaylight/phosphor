@@ -43,7 +43,7 @@ pub fn main(init: std.process.Init) !void {
 
 fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8) !void {
     if (args.len == 2 and std.mem.eql(u8, args[1], "--version")) return out.print("phosphor {s}\n", .{version});
-    if (gui.wanted(args[1..])) return gui.run(init, out, args[1..]);
+    if (gui.isWindowCommand(args[1..])) return gui.run(init, out, args[1..]);
     if (args.len == 3 and std.mem.eql(u8, args[1], "scan")) {
         return scan.run(init, out, args[2]);
     }

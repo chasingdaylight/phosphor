@@ -48,7 +48,7 @@ pub fn press(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
         app.text = .line;
         if (screen.console.charAt(at.x, at.y)) |place| {
             app.pulled = at;
-            return app.console.point(place, false);
+            return app.console.moveCursorTo(place, false);
         }
     }
     if (screen.messages.view.held != .bar and screen.console.view.held != .bar and screen.inspector.view.held != .bar) app.console.mark = null;
@@ -75,7 +75,7 @@ pub fn drag(app: *App, screen: *Screen, at: At) error{OutOfMemory}!void {
         .playing => screen.messages.playing.drag(screen.messages.playingLine(), at.x, at.y),
         .inspector => screen.inspector.view.drag(screen.inspector.source(), at.x, at.y),
         .commands => screen.console.view.drag(app.commands(), at.x, at.y),
-        .line => if (app.console.line.items.len > 0) try app.console.point(screen.console.charNear(at.x), true),
+        .line => if (app.console.line.items.len > 0) try app.console.moveCursorTo(screen.console.charNear(at.x), true),
     }
 }
 

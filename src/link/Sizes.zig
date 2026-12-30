@@ -1,6 +1,6 @@
 //! Bytes of the parts of the shared memory.
-const usual = @import("../constants/link.zig").sizes;
+const link_sizes = @import("../constants/link.zig").sizes;
 
-table: usize = usual.table,
-ring: usize = usual.ring,
-store: usize = usual.store,
+table: usize = link_sizes.table,
+ring: usize = link_sizes.ring,
+store: usize = link_sizes.store,

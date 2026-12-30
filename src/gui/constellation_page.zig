@@ -10,13 +10,13 @@ const places = @import("../site/places.zig");
 /// `over` is the window that asks.
 pub fn open(arena: std.mem.Allocator, io: std.Io, app: *App, over: ?w.HWND) !void {
     const beside = try places.besideProgram(arena, io, web_pages.constellations) orelse
-        return app.console.say(.problem, "Cannot open the constellations: the folder of the program is unknown.");
+        return app.console.appendOutput(.problem, "Cannot open the constellations: the folder of the program is unknown.");
     const file = try std.Io.Dir.path.resolveAlloc(arena, &.{beside});
     std.Io.Dir.cwd().access(io, file, .{}) catch |err|
-        return app.console.say(.problem, try app.console.arena.allocator().print("Cannot open {s}: {t}", .{ file, err }));
+        return app.console.appendOutput(.problem, try app.console.arena.allocator().print("Cannot open {s}: {t}", .{ file, err }));
     if (try inBrowser(arena, over, file)) return;
     if (!extra.opened(w.ShellExecuteW(over, w.L("open"), try Form.wideOf(arena, file), null, null, w.SW_SHOWNORMAL)))
-        return app.console.say(.problem, try app.console.arena.allocator().print("No program opens {s}.", .{file}));
+        return app.console.appendOutput(.problem, try app.console.arena.allocator().print("No program opens {s}.", .{file}));
 }
 
 /// Asks for the browser by name, because another program, such as an editor,

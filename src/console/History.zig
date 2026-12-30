@@ -5,7 +5,7 @@ const limits = @import("../constants/limits.zig");
 const History = @This();
 
 /// With more lines than this, the file is tidied.
-const tidy_at = 2 * limits.history_lines;
+const rewrite_threshold = 2 * limits.history_lines;
 
 io: std.Io,
 /// Null keeps nothing.
@@ -24,7 +24,7 @@ pub fn load(history: History, arena: std.mem.Allocator, lines: *std.ArrayList([]
     while (each.next()) |line| try all.append(arena, line);
     const recent = all.items[all.items.len -| limits.history_lines..];
     try lines.appendSlice(arena, recent);
-    if (all.items.len > tidy_at) history.rewrite(path, recent) catch {};
+    if (all.items.len > rewrite_threshold) history.rewrite(path, recent) catch {};
 }
 
 fn rewrite(history: History, path: []const u8, lines: []const []const u8) !void {
