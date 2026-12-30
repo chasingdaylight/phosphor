@@ -5,7 +5,7 @@ const boundaries = @import("../../objects/boundaries.zig");
 const catalog = @import("../../objects/catalog.zig");
 const figures = @import("../../objects/figures.zig");
 const Name = @import("../../sky/Name.zig").Name;
-const Slots = @import("../../sky/Slots.zig");
+const SmallBodies = @import("../../sky/SmallBodies.zig");
 const Stars = @import("../../sky/Stars.zig");
 const moons = @import("../../sky/moons.zig");
 const Source = @import("../../sky/catalogs/source.zig").Source;
@@ -24,7 +24,7 @@ const max_worst = 10;
 pub const CurrentData = struct {
     stars: *const Stars,
     source: Source,
-    slots: *const Slots,
+    slots: *const SmallBodies,
     /// Names for folders.
     aliases: usize,
     /// The object library folder; empty for the built-in objects alone.
@@ -52,7 +52,7 @@ fn build(arena: std.mem.Allocator, current: *const CurrentData) Error!Summary {
         .{ "Other star patterns", figures.non_constellations.len, "The same", "constellations" },
         .{ "Planets, with Pluto", count(isPlanet), "", "solar-system" },
         .{ "Moons", count(isMoon), "", "solar-system" },
-        .{ "Asteroids and comets of your own", Slots.names.len, "File, Planet editor", "solar-system" },
+        .{ "Asteroids and comets of your own", SmallBodies.names.len, "File, Planet editor", "solar-system" },
         .{ "Standard objects", catalog.names().len, "File, Settings: the folder of the object library (ad:)", "standard-objects" },
         .{ "Names for folders", current.aliases, "File, Settings", "standard-objects" },
         .{ "Time zones", current.zones.zones.count(), "By itself, when there is a newer release", "time-zones" },
@@ -165,10 +165,10 @@ fn writeConstellations(out: *Writer) Error!void {
     try out.print("\n## Constellations\n\nFigures\t{f} lines, also as figures that move with their stars\nBoundaries\tof all {d}, in {f} parts; a Digistar II has none\nNames\tLatin, English, Chinese, Japanese, and Korean\n", .{ grouped(lines), boundaries.names.len - 1, grouped(parts) });
 }
 
-fn writeBodies(arena: std.mem.Allocator, out: *Writer, slots: *const Slots) Error!void {
+fn writeBodies(arena: std.mem.Allocator, out: *Writer, slots: *const SmallBodies) Error!void {
     var changed: usize = 0;
-    for (slots.list, Slots.defaults) |slot, default_slot| changed += @intFromBool(!std.meta.eql(slot.orbit, default_slot.orbit));
-    try out.print("\n## Solar system\n\nThe Sun, {d} planets, {d} moons, Halley's comet, and {d} asteroids and comets of your own, of which {d} have another orbit than Phosphor came with.\n\nHow far from where JPL's Horizons has them, as seen from the Earth, 1900 to 2100, and comets while they are near; the worst first:\n\n", .{ count(isPlanet), count(isMoon), Slots.names.len, changed });
+    for (slots.list, SmallBodies.defaults) |slot, default_slot| changed += @intFromBool(!std.meta.eql(slot.orbit, default_slot.orbit));
+    try out.print("\n## Solar system\n\nThe Sun, {d} planets, {d} moons, Halley's comet, and {d} asteroids and comets of your own, of which {d} have another orbit than Phosphor came with.\n\nHow far from where JPL's Horizons has them, as seen from the Earth, 1900 to 2100, and comets while they are near; the worst first:\n\n", .{ count(isPlanet), count(isMoon), SmallBodies.names.len, changed });
     try accuracy.writeBodies(arena, out, false, max_worst);
     try out.writeAll("\nThe moons, as seen from their planets, 1960 to 2040; 90 degrees is no better than a guess:\n\n");
     try accuracy.writeBodies(arena, out, true, max_worst);

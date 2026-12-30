@@ -6,7 +6,7 @@ const std = @import("std");
 const sysinfo = @import("builtin");
 const Shape = @import("../show/Body.zig").Shape;
 const Trail = @import("../show/Trail.zig");
-const Slots = @import("../sky/Slots.zig");
+const SmallBodies = @import("../sky/SmallBodies.zig");
 
 pub const Error = error{ BadMessage, OutOfMemory };
 
@@ -50,7 +50,7 @@ pub const Writer = struct {
                 for (0..value.count) |i| try writer.put(value.at(i), shapes);
                 return;
             },
-            Slots => {
+            SmallBodies => {
                 for (value.list) |slot| {
                     try writer.put(slot.orbit, shapes);
                     try writer.put(slot.radius, shapes);
@@ -115,8 +115,8 @@ pub const Reader = struct {
                 trail.next = count % trail.points.len;
                 return trail;
             },
-            Slots => {
-                var slots: Slots = .{};
+            SmallBodies => {
+                var slots: SmallBodies = .{};
                 for (&slots.list) |*slot| slot.* = .{ .orbit = try reader.get(@TypeOf(slot.orbit), shapes), .radius = try reader.get(f64, shapes) };
                 return slots;
             },

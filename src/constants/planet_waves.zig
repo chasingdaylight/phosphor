@@ -4,11 +4,11 @@
 //! Horizons, <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.md`.
 //! Fitted values: do not edit by hand.
 const Name = @import("../sky/Name.zig").Name;
-const Wave = @import("../sky/Wave.zig");
+const PeriodicTerm = @import("../sky/PeriodicTerm.zig");
 
 /// Degrees and astronomical units, to be added to
 /// `near` of `planets.zig`. What has no speed is a constant.
-pub fn of(name: Name) []const Wave {
+pub fn of(name: Name) []const PeriodicTerm {
     return switch (name) {
         .jupiter => &.{
             .{ .of = .axis, .size = -0.000169, .at_j2000 = 90 },

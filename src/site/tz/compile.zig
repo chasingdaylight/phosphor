@@ -2,7 +2,7 @@
 //! past and future. It reads them as zic, the compiler of the database, does;
 //! the manual zic(8) describes the format.
 const std = @import("std");
-const When = @import("when.zig").When;
+const When = @import("rule_time.zig").When;
 
 /// A daylight saving rule: from the first year to the last, on that day, the
 /// clocks go to `save` seconds ahead of standard time.

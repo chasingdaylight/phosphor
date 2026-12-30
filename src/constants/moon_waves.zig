@@ -4,10 +4,10 @@
 //! Horizons, <https://ssd.jpl.nasa.gov/horizons/>; see `../data/sources.md`.
 //! Fitted values: do not edit by hand.
 const Name = @import("../sky/Name.zig").Name;
-const Wave = @import("../sky/Wave.zig");
+const PeriodicTerm = @import("../sky/PeriodicTerm.zig");
 
 /// Degrees and km. What a moon's means in `moons.zig` lack.
-pub fn of(name: Name) []const Wave {
+pub fn of(name: Name) []const PeriodicTerm {
     return switch (name) {
         .deimos => &.{
             .{ .of = .inclination, .size = 0.0497, .at_j2000 = 139.78, .per_day = 0.0169214 },

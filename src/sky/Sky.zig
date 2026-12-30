@@ -9,7 +9,7 @@ const lunar = @import("lunar.zig");
 const moons = @import("moons.zig");
 const planets = @import("planets.zig");
 pub const Name = @import("Name.zig").Name;
-pub const Slots = @import("Slots.zig");
+pub const SmallBodies = @import("SmallBodies.zig");
 
 const Sky = @This();
 
@@ -18,7 +18,7 @@ const Sky = @This();
 const earth_barycenter_fraction = 1.0 / (1.0 + physical.earth_per_moon);
 
 /// The bodies of the operator.
-slots: Slots = .{},
+slots: SmallBodies = .{},
 
 /// Light years from the Sun, on the equator of J2000, at a Julian date.
 pub fn position(sky: *const Sky, name: Name, jed: f64) vec.Vec {
@@ -28,7 +28,7 @@ pub fn position(sky: *const Sky, name: Name, jed: f64) vec.Vec {
 /// The body it goes around.
 pub fn parentOf(sky: *const Sky, name: Name) Name {
     if (name == .moon) return .earth;
-    if (Slots.indexOf(name)) |index| return sky.slots.list[index].orbit.parent;
+    if (SmallBodies.indexOf(name)) |index| return sky.slots.list[index].orbit.parent;
     return moons.parentOf(name) orelse .sun;
 }
 
@@ -44,7 +44,7 @@ pub fn orbit(sky: *const Sky, name: Name, jed: f64) ?Ellipse {
         const velocity = vec.scale(vec.sub(after, before), 1.0 / moon_velocity_seconds);
         return .ofMotion(lunar.fromEarth(ticks), velocity, physical.earth_moon_gravity);
     }
-    if (Slots.indexOf(name)) |index| return sky.slots.list[index].orbit.ellipse(ticks);
+    if (SmallBodies.indexOf(name)) |index| return sky.slots.list[index].orbit.ellipse(ticks);
     return planets.fromSun(name, ticks) orelse moons.fromParent(name, ticks);
 }
 
@@ -61,7 +61,7 @@ fn metersFromSun(sky: *const Sky, name: Name, ticks: f64) vec.Vec {
     }
     const from_parent = if (name == .moon)
         lunar.fromEarth(ticks)
-    else if (Slots.indexOf(name)) |index|
+    else if (SmallBodies.indexOf(name)) |index|
         sky.slots.list[index].orbit.ellipse(ticks).position()
     else
         moons.fromParent(name, ticks).?.position();

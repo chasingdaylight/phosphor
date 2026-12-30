@@ -1,16 +1,16 @@
 //! The orbit of a planet as numbers that change with time: degrees and
 //! astronomical units, on the ecliptic and equinox of J2000.
-const Moving = @import("Moving.zig");
+const LinearValue = @import("LinearValue.zig");
 
-axis: Moving,
-eccentricity: Moving,
-inclination: Moving,
+axis: LinearValue,
+eccentricity: LinearValue,
+inclination: LinearValue,
 /// Mean longitude.
-longitude: Moving,
+longitude: LinearValue,
 /// Longitude of the perihelion.
-perihelion: Moving,
+perihelion: LinearValue,
 /// Longitude of the ascending node.
-node: Moving,
+node: LinearValue,
 perturbation: Perturbation = .{},
 
 /// The effect of the great planets on one another, in degrees of longitude:

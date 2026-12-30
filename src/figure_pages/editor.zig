@@ -7,7 +7,7 @@ const content = @import("content.zig");
 const credits = @import("credits.zig");
 const html = @import("html.zig");
 const json = @import("json.zig");
-const outside = @import("outside.zig");
+const external_sets = @import("external_sets.zig");
 const sets = @import("sets.zig");
 const StarTable = @import("StarTable.zig");
 const templates = @import("templates.zig");
@@ -34,8 +34,8 @@ pub fn page(arena: std.mem.Allocator, cache: Cache, user_sets: []const UserSet) 
     const stars: StarTable = try .init(arena);
     var all: std.array_hash_map.String(sets.Lines) = .empty;
     try all.put(arena, figure_pages_constants.own_set, try sets.linesOfChains(arena, &stars, try sets.builtIn(arena, &stars), true));
-    try all.put(arena, "IAU", try sets.linesOfChains(arena, &stars, try outside.iau(arena, &stars, cache), false));
-    try all.put(arena, "Stellarium", try sets.linesOfChains(arena, &stars, try outside.stellarium(arena, &stars, cache), false));
+    try all.put(arena, "IAU", try sets.linesOfChains(arena, &stars, try external_sets.iau(arena, &stars, cache), false));
+    try all.put(arena, "Stellarium", try sets.linesOfChains(arena, &stars, try external_sets.stellarium(arena, &stars, cache), false));
     for (user_sets) |it| {
         const exact = std.mem.eql(u8, it.name, figure_pages_constants.own_set);
         try all.put(arena, it.name, try sets.linesOfChains(arena, &stars, try sets.fromText(arena, &stars, it.text), exact));

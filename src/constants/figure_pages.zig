@@ -1,7 +1,7 @@
 //! The pages with the constellation figures: which stars they show and
 //! label, how the stars of other sets are matched, and where those sets are.
 const Asterism = @import("../figure_pages/Asterism.zig");
-const Meant = @import("../figure_pages/Meant.zig");
+const IntendedStarRule = @import("../figure_pages/IntendedStarRule.zig");
 const std = @import("std");
 
 /// Stars to this magnitude are drawn, and can be labeled.
@@ -24,7 +24,7 @@ pub const search_radius = 0.3;
 pub const magnitudes_per_degree = 20;
 /// Within `reach` degrees of a star, one that is `brighter` magnitudes
 /// brighter is the one that is meant. The widest is last.
-pub const meant = [_]Meant{
+pub const meant = [_]IntendedStarRule{
     .{ .reach = 0.02, .brighter = 0 },
     .{ .reach = 0.15, .brighter = 0.5 },
     .{ .reach = 0.45, .brighter = 1 },

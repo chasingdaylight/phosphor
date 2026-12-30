@@ -1,7 +1,7 @@
 //! A periodic change of an orbit element about its mean.
 const std = @import("std");
 
-const Wave = @This();
+const PeriodicTerm = @This();
 
 pub const Element = enum { axis, eccentricity, inclination, longitude, periapsis, node };
 
@@ -13,7 +13,7 @@ at_j2000: f64,
 per_day: f64 = 0,
 
 /// The sum of the waves for each element.
-pub fn sum(waves: []const Wave, days: f64) std.EnumArray(Element, f64) {
+pub fn sum(waves: []const PeriodicTerm, days: f64) std.EnumArray(Element, f64) {
     var sums: std.EnumArray(Element, f64) = .initFill(0);
     for (waves) |wave| {
         const angle = @mod(wave.at_j2000 + wave.per_day * days, 360);

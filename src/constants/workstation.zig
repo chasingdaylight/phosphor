@@ -9,7 +9,7 @@ const plain = [3]f32{ 1, 1, 1 };
 const gray = [3]f32{ 0.9, 0.9, 1 };
 
 const Piece = @import("../theater/MonitorPiece.zig");
-const Behind = @import("../theater/MonitorBehind.zig");
+const MonitorRearPart = @import("../theater/MonitorRearPart.zig");
 const Pane = @import("../theater/MonitorPane.zig");
 
 pub const monitor = struct {
@@ -17,7 +17,7 @@ pub const monitor = struct {
     pub const back = 0.39;
     /// The front, and what is behind it: how deep, and how much narrower.
     pub const half = [3]f32{ 0.205, 0.04, 0.18 };
-    pub const behind = [_]Behind{
+    pub const behind = [_]MonitorRearPart{
         .{ .depth = 0.12, .inset = 0.014 },
         .{ .depth = 0.12, .inset = 0.055 },
         .{ .depth = 0.06, .inset = 0.085 },

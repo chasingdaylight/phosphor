@@ -11,7 +11,7 @@ const clock = @import("clock.zig");
 const Ellipse = @import("Ellipse.zig");
 const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
-const Wave = @import("Wave.zig");
+const PeriodicTerm = @import("PeriodicTerm.zig");
 const moon_waves = @import("../constants/moon_waves.zig");
 const moons_constants = @import("../constants/moons.zig");
 
@@ -28,7 +28,7 @@ pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
     const time = clock.centuries(ticks);
     const clamped_time = clock.clampCenturies(time);
     const days = time * physical.days_per_century;
-    const perturbations = Wave.sum(moon_waves.of(name), days);
+    const perturbations = PeriodicTerm.sum(moon_waves.of(name), days);
     const periapsis = moon.periapsis.at(days) + radians(perturbations.get(.periapsis));
     const longitude = moon.longitude.at(days) + radians(perturbations.get(.longitude) + moon.quadratic * clamped_time * clamped_time);
     const on_plane = kepler.ellipse(.{

@@ -10,7 +10,7 @@ const Orbit = @import("Orbit.zig");
 const places = @import("../site/places.zig");
 pub const defaults = @import("../constants/small_bodies.zig").defaults;
 
-const Slots = @This();
+const SmallBodies = @This();
 
 pub const file_name = "planets.csv";
 
@@ -90,14 +90,14 @@ pub fn isParent(name: Name) bool {
 }
 
 /// Those kept next to the program, like the settings.
-pub fn loadBesideProgram(arena: std.mem.Allocator, io: std.Io) error{OutOfMemory}!Slots {
+pub fn loadBesideProgram(arena: std.mem.Allocator, io: std.Io) error{OutOfMemory}!SmallBodies {
     const file = try places.besideProgram(arena, io, file_name) orelse return .{};
     return load(arena, io, file);
 }
 
 /// The usual ones if there is no such file. Anything wrong is in `problem`,
 /// which keeps `file`.
-pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) error{OutOfMemory}!Slots {
+pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) error{OutOfMemory}!SmallBodies {
     const bytes = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(limits.settings_bytes)) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.FileNotFound => return .{},
@@ -107,8 +107,8 @@ pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) error{OutOfM
 }
 
 /// `bytes` and `file` must live as long as the slots.
-pub fn parse(bytes: []const u8, file: []const u8) Slots {
-    var slots: Slots = .{};
+pub fn parse(bytes: []const u8, file: []const u8) SmallBodies {
+    var slots: SmallBodies = .{};
     var invalid_count: u32 = 0;
     var first_invalid_line: u32 = 0;
     var csv: Csv = .init(bytes);
@@ -134,7 +134,7 @@ fn read(csv: *const Csv) ?Slot {
     return if (slot.orbit.isValid() and isParent(slot.orbit.parent)) slot else null;
 }
 
-pub fn write(slots: *const Slots, out: *std.Io.Writer) std.Io.Writer.Error!void {
+pub fn write(slots: *const SmallBodies, out: *std.Io.Writer) std.Io.Writer.Error!void {
     try out.writeAll("name");
     for (std.enums.values(Number)) |number| {
         if (number == .radius) try out.writeAll(",parent");
@@ -154,6 +154,6 @@ pub fn write(slots: *const Slots, out: *std.Io.Writer) std.Io.Writer.Error!void 
     }
 }
 
-pub fn save(slots: *const Slots, io: std.Io, file: []const u8) !void {
+pub fn save(slots: *const SmallBodies, io: std.Io, file: []const u8) !void {
     return files.saveFrom(io, file, slots, .make);
 }

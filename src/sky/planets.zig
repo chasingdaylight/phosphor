@@ -11,7 +11,7 @@ const Elements = @import("Elements.zig");
 const Ellipse = @import("Ellipse.zig");
 const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
-const Wave = @import("Wave.zig");
+const PeriodicTerm = @import("PeriodicTerm.zig");
 const planet_waves = @import("../constants/planet_waves.zig");
 const planets_constants = @import("../constants/planets.zig");
 
@@ -25,10 +25,10 @@ pub fn fromSun(name: Name, ticks: f64) ?Ellipse {
     return if (far_weight >= 1) far_ellipse else ellipseAt(planets_constants.near(name).?, time, planet_waves.of(name)).lerp(far_ellipse, far_weight);
 }
 
-fn ellipseAt(elements: Elements, time: f64, waves: []const Wave) Ellipse {
+fn ellipseAt(elements: Elements, time: f64, waves: []const PeriodicTerm) Ellipse {
     const radians = std.math.degreesToRadians;
     const clamped_time = clock.clampCenturies(time);
-    const perturbations = Wave.sum(waves, time * physical.days_per_century);
+    const perturbations = PeriodicTerm.sum(waves, time * physical.days_per_century);
     const perihelion = elements.perihelion.at(clamped_time) + perturbations.get(.periapsis);
     const perturbation = elements.perturbation;
     const perturbation_angle = radians(perturbation.degrees_per_century * clamped_time);

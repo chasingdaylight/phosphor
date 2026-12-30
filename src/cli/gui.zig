@@ -7,7 +7,7 @@ const run_window = if (sysinfo.target.os.tag == .windows) @import("../gui/run.zi
 const tone = @import("../render/tone.zig");
 const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
-const Slots = @import("../sky/Slots.zig");
+const SmallBodies = @import("../sky/SmallBodies.zig");
 const places = @import("../site/places.zig");
 const Number = @import("../theater/Settings.zig").Number;
 const seating = @import("../theater/seating.zig");
@@ -164,7 +164,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         .history = try places.statePath(arena, init.environ_map, "history.txt"),
         .time_zones = try places.statePath(arena, init.environ_map, places.time_zones),
         .settings = try places.besideProgram(arena, init.io, Settings.file_name),
-        .planets = try places.besideProgram(arena, init.io, Slots.file_name),
+        .planets = try places.besideProgram(arena, init.io, SmallBodies.file_name),
     });
 }
 

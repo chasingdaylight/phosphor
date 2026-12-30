@@ -4,7 +4,7 @@ const figure_pages_constants = @import("../../constants/figure_pages.zig");
 const figures = @import("../../objects/figures.zig");
 const html = @import("../html.zig");
 const json = @import("../json.zig");
-const outside = @import("../outside.zig");
+const external_sets = @import("../external_sets.zig");
 const regions = @import("../regions.zig");
 const sets = @import("../sets.zig");
 const StarTable = @import("../StarTable.zig");
@@ -84,6 +84,6 @@ test "figure pages: a set of places becomes lines between the stars there" {
     const text = try arena.allocator().print(
         \\{{"features":[{{"id":"Ori","geometry":{{"coordinates":[[[{d},{d}],[{d},{d}],[{d},{d}]]]}}}}]}}
     , .{ rigel.ra - 360.01, rigel.dec, betelgeuse.ra, betelgeuse.dec + 0.01, rigel.ra, rigel.dec });
-    const lines = try sets.linesOfChains(arena.allocator(), &stars, try outside.iauOf(arena.allocator(), &stars, text), false);
+    const lines = try sets.linesOfChains(arena.allocator(), &stars, try external_sets.iauOf(arena.allocator(), &stars, text), false);
     try testing.expectEqualSlices(sets.Line, &.{.{ rigel.hr, betelgeuse.hr }}, lines.get("ori").?);
 }

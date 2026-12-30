@@ -12,7 +12,7 @@ const FrameCodes = @import("FrameCodes.zig");
 const FrameLabels = @import("FrameLabels.zig");
 const frame_labels_constants = @import("../constants/frame_labels.zig");
 const Site = @import("../site/Site.zig");
-const Slots = @import("../sky/Slots.zig");
+const SmallBodies = @import("../sky/SmallBodies.zig");
 const Settings = @import("../site/Settings.zig");
 const places = @import("../site/places.zig");
 
@@ -119,7 +119,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     library.aliases = site.aliases;
     library.star_choice = site.stars;
     if (try site.errorMessage(arena)) |words| try out.print("{s}\n", .{words});
-    const slots = try Slots.loadBesideProgram(arena, io);
+    const slots = try SmallBodies.loadBesideProgram(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
     player.applySettings(&site.theater);

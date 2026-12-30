@@ -2,14 +2,14 @@
 //! or any of the files it is made of.
 const std = @import("std");
 const compile = @import("compile.zig");
-const when = @import("when.zig");
+const rule_time = @import("rule_time.zig");
 const limits = @import("../../constants/limits.zig");
 const physical = @import("../../constants/physical.zig");
 const years = @import("../../constants/time_zone_data.zig").years;
 
 const Zones = @This();
 
-pub const Error = when.Error || error{OutOfMemory};
+pub const Error = rule_time.Error || error{OutOfMemory};
 
 const built_in = @embedFile("../../data/tzdata.zi");
 const version_mark = "# version ";
@@ -100,13 +100,13 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) Error!Zones {
         if (words.len == 0) continue;
         if (open_zone) |name| {
             open_zone = if (try made.addEra(arena, &eras, name, words)) name else null;
-        } else if (when.isAbbreviation(words[0], "Rule")) {
+        } else if (rule_time.isAbbreviation(words[0], "Rule")) {
             try rules.append(arena, try made.readRule(words[1..]));
-        } else if (when.isAbbreviation(words[0], "Zone")) {
+        } else if (rule_time.isAbbreviation(words[0], "Zone")) {
             if (words.len < 3) return error.Malformed;
             try made.zones.put(arena, words[1], .{ .eras = .{ .from = eras.items.len, .to = eras.items.len } });
             if (try made.addEra(arena, &eras, words[1], words[2..])) open_zone = words[1];
-        } else if (when.isAbbreviation(words[0], "Link")) {
+        } else if (rule_time.isAbbreviation(words[0], "Link")) {
             if (words.len != 3) return error.Malformed;
             try made.zones.put(arena, words[2], .{ .link = words[1] });
         } else return error.Malformed;
@@ -118,7 +118,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) Error!Zones {
 }
 
 /// The words of a line, up to a `#`.
-fn split(line: []const u8, buffer: *[12][]const u8) when.Error![]const []const u8 {
+fn split(line: []const u8, buffer: *[12][]const u8) rule_time.Error![]const []const u8 {
     var count: usize = 0;
     var each = std.mem.tokenizeAny(u8, line, " \t");
     while (each.next()) |word| : (count += 1) {
@@ -131,7 +131,7 @@ fn split(line: []const u8, buffer: *[12][]const u8) when.Error![]const []const u
 
 /// Fields: name, first and last year, a blank, month, day, time, what is
 /// saved, and letters.
-fn readRule(zones: *Zones, words: []const []const u8) when.Error!compile.Rule {
+fn readRule(zones: *Zones, words: []const []const u8) rule_time.Error!compile.Rule {
     if (words.len < 8) return error.Malformed;
     const first = try zones.readYear(words[1], null);
     var save = words[7];
@@ -142,14 +142,14 @@ fn readRule(zones: *Zones, words: []const []const u8) when.Error!compile.Rule {
         .first = first,
         .last = try zones.readYear(words[2], first),
         .when = try .parse(words[4..7]),
-        .save = try when.readTime(save),
+        .save = try rule_time.readTime(save),
     };
 }
 
-fn readYear(zones: *Zones, word: []const u8, first: ?i64) when.Error!i64 {
-    if (first) |year| if (when.isAbbreviation(word, "only")) return year;
-    if (word.len > 1 and when.isAbbreviation(word, "minimum")) return years[0];
-    if (word.len > 1 and when.isAbbreviation(word, "maximum")) return std.math.maxInt(i64);
+fn readYear(zones: *Zones, word: []const u8, first: ?i64) rule_time.Error!i64 {
+    if (first) |year| if (rule_time.isAbbreviation(word, "only")) return year;
+    if (word.len > 1 and rule_time.isAbbreviation(word, "minimum")) return years[0];
+    if (word.len > 1 and rule_time.isAbbreviation(word, "maximum")) return std.math.maxInt(i64);
     const year = std.fmt.parseInt(i64, word, 10) catch return error.Malformed;
     if (year < years[0] or year > years[1]) return error.Malformed;
     zones.last_year = @max(zones.last_year, year);
@@ -163,8 +163,8 @@ fn addEra(zones: *Zones, arena: std.mem.Allocator, eras: *std.ArrayList(compile.
     const rules = words[1];
     const fixed = rules[0] == '-' or std.ascii.isDigit(rules[0]);
     try eras.append(arena, .{
-        .standard = try when.readTime(words[0]),
-        .saving = if (fixed) .{ .fixed = try when.readTime(rules) } else .{ .rules = rules },
+        .standard = try rule_time.readTime(words[0]),
+        .saving = if (fixed) .{ .fixed = try rule_time.readTime(rules) } else .{ .rules = rules },
         .until = if (words.len > 3) .{ .year = try zones.readYear(words[3], null), .when = try .parse(words[4..]) } else null,
     });
     zones.zones.getPtr(name).?.eras.to = eras.items.len;
@@ -191,7 +191,7 @@ pub fn find(zones: *const Zones, arena: std.mem.Allocator, name: []const u8) err
                     .rules => 0,
                 },
                 .changes = made,
-                .repeats = made.len > 0 and made[made.len - 1].time > (when.When{}).inYear(zones.last_year + 2),
+                .repeats = made.len > 0 and made[made.len - 1].time > (rule_time.When{}).inYear(zones.last_year + 2),
             };
         },
     };
@@ -214,7 +214,7 @@ pub fn list(zones: *const Zones, arena: std.mem.Allocator) error{OutOfMemory}![]
 
 /// Checks that all rules and links are there: a truncated file may still
 /// parse.
-pub fn check(zones: *const Zones) when.Error!void {
+pub fn check(zones: *const Zones) rule_time.Error!void {
     for (zones.eras) |era| switch (era.saving) {
         .fixed => {},
         .rules => |name| for (zones.rules) |rule| {

@@ -12,7 +12,7 @@ const Settings = @import("../site/Settings.zig");
 const Site = @import("../site/Site.zig");
 const Update = @import("../site/tz/Update.zig");
 const Zones = @import("../site/tz/Zones.zig");
-const Slots = @import("../sky/Slots.zig");
+const SmallBodies = @import("../sky/SmallBodies.zig");
 const DialBox = @import("../dial_box/Reader.zig");
 const zone_check_interval: f64 = @floatFromInt(@import("../constants/time_zone_data.zig").check_interval.toSeconds());
 const Number = @import("../theater/Settings.zig").Number;
@@ -40,7 +40,7 @@ zones_update: Update,
 /// midnight, site time, once the program has run for a day.
 next_zone_check: f64 = std.math.inf(f64),
 /// The operator's asteroids and comets.
-slots: Slots,
+slots: SmallBodies,
 /// Their file; null if there is no place for one.
 slots_file: ?[]const u8,
 settings_dialog: SettingsDialog = .{},
@@ -62,7 +62,7 @@ pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, enviro
     var site: Site = try .of(arena, &settings, environ, given);
     const zones: Zones = try .load(arena, io, files.time_zones);
     try site.resolveTimeZone(arena, &zones);
-    const slots: Slots = if (files.planets) |name| try .load(arena, io, name) else .{};
+    const slots: SmallBodies = if (files.planets) |name| try .load(arena, io, name) else .{};
     const update_zones: Update = .{ .gpa = gpa, .io = io, .file = files.time_zones, .version = zones.version };
     return .{ .zones = zones, .zones_update = update_zones, .slots = slots, .slots_file = files.planets, .gpa = gpa, .arena = arena, .io = io, .environ = environ, .given = given, .file = file, .settings = settings, .site = site, .read_error = read_error, .file_missing = file_missing };
 }

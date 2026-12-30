@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const Slots = @import("../../sky/Slots.zig");
+const SmallBodies = @import("../../sky/SmallBodies.zig");
 const Stars = @import("../../sky/Stars.zig");
 const Zones = @import("../../site/tz/Zones.zig");
 const StarErrors = @import("../stats/StarErrors.zig");
@@ -12,7 +12,7 @@ test "stats: the links are on the words that name their notes" {
     const arena = arena_state.allocator();
     const stars: Stars = try .init(arena);
     const zones: Zones = try .load(arena, testing.io, null);
-    const slots: Slots = .{};
+    const slots: SmallBodies = .{};
     const made = try summary.of(arena, &.{ .stars = &stars, .source = .sao, .slots = &slots, .aliases = 2, .ad = "", .zones = &zones });
     // Every row leads somewhere, except heads and blank rows.
     var rows: usize = 0;

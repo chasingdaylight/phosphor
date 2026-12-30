@@ -5,11 +5,11 @@ const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
 const Form = @import("Form.zig");
 const Name = @import("../sky/Name.zig").Name;
-const Slots = @import("../sky/Slots.zig");
+const SmallBodies = @import("../sky/SmallBodies.zig");
 
 const PlanetEditor = @This();
 
-const Number = Slots.Number;
+const Number = SmallBodies.Number;
 
 const id_defaults = 100;
 const id_box = 200;
@@ -42,11 +42,11 @@ const width = blk: {
     for (columns) |it| total += it.width + gap;
     break :blk total - gap;
 };
-const height = 2 * margin + title_height + Slots.names.len * line_height + note_height + Form.box_height + 12;
+const height = 2 * margin + title_height + SmallBodies.names.len * line_height + note_height + Form.box_height + 12;
 
 const parents = blk: {
     var list: []const Name = &.{};
-    for (std.enums.values(Name)) |name| if (Slots.isParent(name)) {
+    for (std.enums.values(Name)) |name| if (SmallBodies.isParent(name)) {
         list = list ++ .{name};
     };
     break :blk list;
@@ -55,10 +55,10 @@ const parents = blk: {
 form: Form = .{ .on_button = onButton },
 /// Set while it is open.
 arena: std.mem.Allocator = undefined,
-boxes: [Slots.names.len][columns.len]?w.HWND = @splat(@splat(null)),
+boxes: [SmallBodies.names.len][columns.len]?w.HWND = @splat(@splat(null)),
 
 /// `editor` must not move while it is open.
-pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64, slots: *const Slots, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
+pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, scale: f64, slots: *const SmallBodies, file: ?[]const u8) error{ OutOfMemory, WindowSystem }!void {
     const form = &editor.form;
     if (form.handle != null) return;
     editor.arena = arena;
@@ -70,7 +70,7 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, sca
         left += it.width + gap;
     }
     var top: i32 = margin + title_height;
-    for (Slots.names, &editor.boxes, 0..) |name, *line, row| {
+    for (SmallBodies.names, &editor.boxes, 0..) |name, *line, row| {
         _ = try form.child(arena, "STATIC", @tagName(name), 0, .{ margin, top + 3, name_width, Form.box_height }, 0);
         left = margin + name_width;
         for (columns, line, 0..) |it, *box, i| {
@@ -101,7 +101,7 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, sca
     form.show(editor.boxes[0][0]);
 }
 
-fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
+fn fill(editor: *PlanetEditor, slots: *const SmallBodies) error{OutOfMemory}!void {
     for (&slots.list, &editor.boxes) |*slot, *line| for (columns, line) |it, box| {
         const text = switch (it.column) {
             .number => |number| try editor.arena.print("{d}", .{number.value(slot)}),
@@ -118,10 +118,10 @@ fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
 
 /// Puts the input into `slots`. If something is invalid, tells the operator,
 /// changes nothing, and returns false.
-pub fn readInput(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) error{OutOfMemory}!bool {
+pub fn readInput(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *SmallBodies) error{OutOfMemory}!bool {
     const form = &editor.form;
-    var edited: Slots = .{};
-    for (Slots.names, &edited.list, &editor.boxes) |name, *slot, *line| {
+    var edited: SmallBodies = .{};
+    for (SmallBodies.names, &edited.list, &editor.boxes) |name, *slot, *line| {
         for (columns, line) |it, box| switch (it.column) {
             .number => |number| {
                 const text = try Form.textOf(arena, box);
