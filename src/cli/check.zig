@@ -24,7 +24,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     }
     const arena = init.arena.allocator();
     const file = try places.besideProgram(arena, init.io, Settings.file_name);
-    const site: Site = try .fromFile(arena, init.io, init.environ_map, Site.nothing, file);
+    const site: Site = try .fromFile(arena, init.io, init.environ_map, Site.empty_command_line, file);
     var library: Library = .init(init.gpa, init.io, site.dsuser, site.ad);
     defer library.deinit();
     library.aliases = site.aliases;

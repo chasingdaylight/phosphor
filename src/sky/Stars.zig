@@ -19,8 +19,8 @@
 //!   steps; not read by the program
 const std = @import("std");
 const physical = @import("../constants/physical.zig");
-const letters = @import("../constants/stars.zig");
-const matching = @import("../constants/star_matching.zig").library;
+const stars_constants = @import("../constants/stars.zig");
+const star_matching = @import("../constants/star_matching.zig").library;
 const Model = @import("../model/Model.zig");
 const vec = @import("../render/vec.zig");
 const Csv = @import("Csv.zig");
@@ -50,17 +50,17 @@ pub const Star = struct {
 pub const english = "name";
 /// A name and its column. The first name of a star in a column is the one to
 /// show.
-pub const Named = struct { name: []const u8, hd: u32, language: []const u8 = english };
+pub const NameEntry = struct { name: []const u8, hd: u32, language: []const u8 = english };
 const name_columns = [_][]const u8{ english, "chinese", "japanese", "korean" };
 
 /// The direction of a star, with length 1.
-const Seen = struct { way: vec.Vec, star: *const Star };
+const StarDirection = struct { direction: vec.Vec, star: *const Star };
 
 /// In file order.
 list: []const Star = &.{},
 /// The same, from south to north.
-by_north: []const Seen = &.{},
-names: []const Named = &.{},
+by_declination: []const StarDirection = &.{},
+names: []const NameEntry = &.{},
 
 /// The built-in ones.
 pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stars {
@@ -70,7 +70,7 @@ pub fn init(arena: std.mem.Allocator) error{OutOfMemory}!Stars {
 /// The texts must live as long as the stars.
 pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Stars {
     var list: std.ArrayList(Star) = .empty;
-    var named: std.ArrayList(Named) = .empty;
+    var named: std.ArrayList(NameEntry) = .empty;
     var csv: Csv = .init(bytes);
     while (csv.next()) {
         const ra = std.math.degreesToRadians(csv.number("ra_deg") orelse continue);
@@ -80,12 +80,12 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Sta
             .velocity = .{ csv.number("vx") orelse 0, csv.number("vy") orelse 0, csv.number("vz") orelse 0 },
             .magnitude = csv.number("vmag") orelse continue,
             .spectral = csv.text("spectral"),
-            .hr = csv.count("hr"),
-            .hd = csv.count("hd"),
-            .sao = csv.count("sao"),
-            .gc = csv.count("gc"),
-            .flamsteed = csv.count("flamsteed"),
-            .bayer = csv.count("bayer"),
+            .hr = csv.integer("hr"),
+            .hd = csv.integer("hd"),
+            .sao = csv.integer("sao"),
+            .gc = csv.integer("gc"),
+            .flamsteed = csv.integer("flamsteed"),
+            .bayer = csv.integer("bayer"),
             .constellation = csv.text("constellation"),
         };
         try list.append(arena, star);
@@ -105,18 +105,18 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Sta
 }
 
 /// Both must live as long as the stars.
-pub fn of(arena: std.mem.Allocator, list: []const Star, names: []const Named) error{OutOfMemory}!Stars {
-    const sorted = try arena.alloc(Seen, list.len);
-    for (sorted, list) |*seen, *star| seen.* = .{ .way = vec.normalize(star.place) orelse .{ 0, 0, 0 }, .star = star };
-    std.mem.sort(Seen, sorted, {}, southOf);
-    return .{ .list = list, .by_north = sorted, .names = names };
+pub fn of(arena: std.mem.Allocator, list: []const Star, names: []const NameEntry) error{OutOfMemory}!Stars {
+    const sorted = try arena.alloc(StarDirection, list.len);
+    for (sorted, list) |*seen, *star| seen.* = .{ .direction = vec.normalize(star.place) orelse .{ 0, 0, 0 }, .star = star };
+    std.mem.sort(StarDirection, sorted, {}, southOf);
+    return .{ .list = list, .by_declination = sorted, .names = names };
 }
 
-fn southOf(_: void, a: Seen, b: Seen) bool {
-    return a.way[2] < b.way[2];
+fn southOf(_: void, a: StarDirection, b: StarDirection) bool {
+    return a.direction[2] < b.direction[2];
 }
 
-const same = matching.same;
+const tolerance = star_matching.same;
 
 /// Moves the points of a model that are stars of the object library, from its
 /// star fields and constellations, to the places of the stars. What a growing
@@ -124,23 +124,23 @@ const same = matching.same;
 pub fn correct(stars: *const Stars, model: *Model) void {
     var found: usize = 0;
     for (model.records) |*record| found += @intFromBool(stars.inLibraryAt(record.point.pos) != null);
-    if (found == 0 or found * matching.least_share < model.records.len) return;
+    if (found == 0 or found * star_matching.least_share < model.records.len) return;
     for (model.records) |*record| {
         if (stars.inLibraryAt(record.point.pos)) |star| record.point.pos = star.place;
     }
 }
 
 fn inLibraryAt(stars: *const Stars, place: vec.Vec) ?*const Star {
-    if (!(vec.length(place) > matching.nearest)) return null;
-    const way = mended(vec.normalize(place) orelse return null) orelse return null;
-    const first = std.sort.lowerBound(Seen, stars.by_north, way[2] - same, compareNorth);
+    if (!(vec.length(place) > star_matching.nearest)) return null;
+    const way = correctedDirection(vec.normalize(place) orelse return null) orelse return null;
+    const first = std.sort.lowerBound(StarDirection, stars.by_declination, way[2] - tolerance, compareNorth);
     var best: ?*const Star = null;
-    var least: f64 = same;
-    for (stars.by_north[first..]) |seen| {
-        if (seen.way[2] > way[2] + same) break;
-        const apart = vec.length(vec.sub(seen.way, way));
-        if (apart > least) continue;
-        least = apart;
+    var nearest_distance: f64 = tolerance;
+    for (stars.by_declination[first..]) |seen| {
+        if (seen.direction[2] > way[2] + tolerance) break;
+        const apart = vec.length(vec.sub(seen.direction, way));
+        if (apart > nearest_distance) continue;
+        nearest_distance = apart;
         best = seen.star;
     }
     return best;
@@ -149,17 +149,17 @@ fn inLibraryAt(stars: *const Stars, place: vec.Vec) ?*const Star {
 /// The true direction of a star of the object library, whose right ascensions
 /// have a tenth of the seconds: 4h 49m 5.03s for 4h 49m 50.3s. Null if it has
 /// more seconds than that allows.
-fn mended(way: vec.Vec) ?vec.Vec {
+fn correctedDirection(way: vec.Vec) ?vec.Vec {
     const per_second = std.math.tau / physical.seconds_per_day;
     const time = @mod(std.math.atan2(way[1], way[0]), std.math.tau) / per_second;
-    const minute = 60 * @floor((time + matching.rounding) / 60);
+    const minute = 60 * @floor((time + star_matching.rounding) / 60);
     const seconds = time - minute;
-    if (seconds > matching.most_seconds) return null;
+    if (seconds > star_matching.most_seconds) return null;
     return vec.direction((minute + 10 * seconds) * per_second, std.math.asin(std.math.clamp(way[2], -1, 1)));
 }
 
-fn compareNorth(north: f64, seen: Seen) std.math.Order {
-    return std.math.order(north, seen.way[2]);
+fn compareNorth(north: f64, seen: StarDirection) std.math.Order {
+    return std.math.order(north, seen.direction[2]);
 }
 
 /// Finds a star by its name (`sirius`, `cor caroli`), by a catalog number
@@ -167,7 +167,7 @@ fn compareNorth(north: f64, seen: Seen) std.math.Order {
 /// constellation (`tau cet`, `epsilon eridani`, `61 cyg`). Of several with
 /// one letter, it returns the brightest.
 pub fn find(stars: *const Stars, words: []const u8) ?*const Star {
-    for (stars.names) |it| if (std.ascii.eqlIgnoreCase(it.name, words)) return stars.numbered("hd", it.hd);
+    for (stars.names) |it| if (std.ascii.eqlIgnoreCase(it.name, words)) return stars.findByCatalog("hd", it.hd);
     const first, const second = std.mem.cutScalar(u8, words, ' ') orelse glued: {
         // `bs4295`
         const digit = std.mem.findAny(u8, words, "0123456789") orelse return null;
@@ -175,12 +175,12 @@ pub fn find(stars: *const Stars, words: []const u8) ?*const Star {
     };
     if (std.fmt.parseInt(u32, second, 10)) |number| {
         inline for (.{ .{ "bs", "hr" }, .{ "hr", "hr" }, .{ "hd", "hd" }, .{ "sao", "sao" }, .{ "gc", "gc" } }) |catalog| {
-            if (std.ascii.eqlIgnoreCase(first, catalog[0])) return stars.numbered(catalog[1], number);
+            if (std.ascii.eqlIgnoreCase(first, catalog[0])) return stars.findByCatalog(catalog[1], number);
         }
         return null;
     } else |_| {}
     const flamsteed = std.fmt.parseInt(u32, first, 10) catch 0;
-    const bayer: u32 = if (flamsteed > 0) 0 else for (letters.greek, 1..) |letter, i| {
+    const bayer: u32 = if (flamsteed > 0) 0 else for (stars_constants.greek, 1..) |letter, i| {
         if (first.len >= 2 and std.ascii.startsWithIgnoreCase(letter, first)) break @intCast(i);
     } else return null;
     var best: ?*const Star = null;
@@ -193,7 +193,7 @@ pub fn find(stars: *const Stars, words: []const u8) ?*const Star {
     return best;
 }
 
-fn numbered(stars: *const Stars, comptime catalog: []const u8, number: u32) ?*const Star {
+fn findByCatalog(stars: *const Stars, comptime catalog: []const u8, number: u32) ?*const Star {
     if (number == 0) return null;
     for (stars.list) |*star| if (@field(star, catalog) == number) return star;
     return null;

@@ -137,7 +137,7 @@ pub fn far(name: Name) ?Elements {
             .longitude = .{ .at_j2000 = 34.33479152, .per_century = 3034.90371757 },
             .perihelion = .{ .at_j2000 = 14.27495244, .per_century = 0.18199196 },
             .node = .{ .at_j2000 = 100.29282654, .per_century = 0.13024619 },
-            .sway = .{ .square = -0.00012452, .cosine = 0.06064060, .sine = -0.35635438, .degrees_per_century = 38.35125 },
+            .perturbation = .{ .quadratic = -0.00012452, .cosine = 0.06064060, .sine = -0.35635438, .degrees_per_century = 38.35125 },
         },
         .saturn => .{
             .axis = .{ .at_j2000 = 9.54149883, .per_century = -0.00003065 },
@@ -146,7 +146,7 @@ pub fn far(name: Name) ?Elements {
             .longitude = .{ .at_j2000 = 50.07571329, .per_century = 1222.11494724 },
             .perihelion = .{ .at_j2000 = 92.86136063, .per_century = 0.54179478 },
             .node = .{ .at_j2000 = 113.63998702, .per_century = -0.25015002 },
-            .sway = .{ .square = 0.00025899, .cosine = -0.13434469, .sine = 0.87320147, .degrees_per_century = 38.35125 },
+            .perturbation = .{ .quadratic = 0.00025899, .cosine = -0.13434469, .sine = 0.87320147, .degrees_per_century = 38.35125 },
         },
         .uranus => .{
             .axis = .{ .at_j2000 = 19.18797948, .per_century = -0.00020455 },
@@ -155,7 +155,7 @@ pub fn far(name: Name) ?Elements {
             .longitude = .{ .at_j2000 = 314.20276625, .per_century = 428.49512595 },
             .perihelion = .{ .at_j2000 = 172.43404441, .per_century = 0.09266985 },
             .node = .{ .at_j2000 = 73.96250215, .per_century = 0.05739699 },
-            .sway = .{ .square = 0.00058331, .cosine = -0.97731848, .sine = 0.17689245, .degrees_per_century = 7.67025 },
+            .perturbation = .{ .quadratic = 0.00058331, .cosine = -0.97731848, .sine = 0.17689245, .degrees_per_century = 7.67025 },
         },
         .neptune => .{
             .axis = .{ .at_j2000 = 30.06952752, .per_century = 0.00006447 },
@@ -164,7 +164,7 @@ pub fn far(name: Name) ?Elements {
             .longitude = .{ .at_j2000 = 304.22289287, .per_century = 218.46515314 },
             .perihelion = .{ .at_j2000 = 46.68158724, .per_century = 0.01009938 },
             .node = .{ .at_j2000 = 131.78635853, .per_century = -0.00606302 },
-            .sway = .{ .square = -0.00041348, .cosine = 0.68346318, .sine = -0.10162547, .degrees_per_century = 7.67025 },
+            .perturbation = .{ .quadratic = -0.00041348, .cosine = 0.68346318, .sine = -0.10162547, .degrees_per_century = 7.67025 },
         },
         // From the 2020 edition; JPL has since removed Pluto.
         .pluto => .{
@@ -174,7 +174,7 @@ pub fn far(name: Name) ?Elements {
             .longitude = .{ .at_j2000 = 238.96535011, .per_century = 145.18042903 },
             .perihelion = .{ .at_j2000 = 224.09702598, .per_century = -0.00968827 },
             .node = .{ .at_j2000 = 110.30167986, .per_century = -0.00809981 },
-            .sway = .{ .square = -0.01262724 },
+            .perturbation = .{ .quadratic = -0.01262724 },
         },
         else => null,
     };

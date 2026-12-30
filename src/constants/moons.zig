@@ -24,7 +24,7 @@ pub fn of(name: Name) ?Moon {
             .longitude = .{ .at_j2000 = 215.16623, .per_day = 1128.84475618 },
             .periapsis = .{ .at_j2000 = 25.60341, .per_day = 0.4351833 },
             .node = .{ .at_j2000 = 169.14382, .per_day = -0.4357892 },
-            .square = 12.59689,
+            .quadratic = 12.59689,
         },
         .deimos => .{
             .parent = .mars,

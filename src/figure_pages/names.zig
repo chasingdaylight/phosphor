@@ -55,7 +55,7 @@ pub fn otherNames(arena: std.mem.Allocator, stars: *const StarTable, known_langu
     }
     var csv: Csv = .init(@embedFile("../data/star_table/other_meanings.csv"));
     while (csv.next()) {
-        const others: []OtherName = found.get(csv.count("hr")) orelse &.{};
+        const others: []OtherName = found.get(csv.integer("hr")) orelse &.{};
         const other = for (others) |*it| {
             if (std.mem.eql(u8, it.name, csv.text("name"))) break it;
         } else {

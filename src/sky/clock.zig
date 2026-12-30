@@ -7,7 +7,7 @@ pub const ticks_per_day = physical.ticks_per_second * physical.seconds_per_day;
 
 /// Centuries from today, roughly, for which the powers of time in the
 /// formulas are good. Beyond, they stop growing.
-const longest = 60.0;
+const max_centuries = 60.0;
 
 pub fn fromJed(jed: f64) f64 {
     return (jed - physical.year_2000) * ticks_per_day;
@@ -28,6 +28,6 @@ pub fn centuriesAt(jed: f64) f64 {
 
 /// Centuries for slow changes, limited so that they stay reasonable at any
 /// date.
-pub fn limited(time: f64) f64 {
-    return std.math.clamp(time, -longest, longest);
+pub fn clampCenturies(time: f64) f64 {
+    return std.math.clamp(time, -max_centuries, max_centuries);
 }

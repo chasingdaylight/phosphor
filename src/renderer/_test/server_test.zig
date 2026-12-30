@@ -16,9 +16,9 @@ const Fixture = struct {
         fixture.arena = .init(testing.allocator);
         const arena = fixture.arena.allocator();
         const environ: std.process.Environ.Map = .init(arena);
-        var given = Site.nothing;
+        var given = Site.empty_command_line;
         given.set(.dsuser, root);
-        const settings: Settings = try .usual(arena);
+        const settings: Settings = try .initDefaults(arena);
         fixture.server = .init(testing.allocator, testing.io, try .of(arena, &settings, &environ, given), false);
     }
 

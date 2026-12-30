@@ -81,18 +81,18 @@ pub const Number = enum {
     }
 
     pub fn clamp(number: Number, value: f64) f64 {
-        const least, const most = number.range();
-        return std.math.clamp(value, least, most);
+        const min, const max = number.range();
+        return std.math.clamp(value, min, max);
     }
 
     /// Null if it is not a number or out of range.
     pub fn read(number: Number, text: []const u8) ?f64 {
         const value = std.fmt.parseFloat(f64, text) catch return null;
-        const least, const most = number.range();
-        return if (value >= least and value <= most) value else null;
+        const min, const max = number.range();
+        return if (value >= min and value <= max) value else null;
     }
 
-    pub fn in(number: Number, settings: *Settings) *f64 {
+    pub fn fieldPtr(number: Number, settings: *Settings) *f64 {
         return switch (number) {
             inline else => |tag| &@field(settings, @tagName(tag)),
         };
@@ -124,27 +124,27 @@ pub fn beamBrightness(settings: Settings) f32 {
 /// Parts of the full light of the room that the darkness and the house lights
 /// give.
 pub fn roomLight(settings: Settings, house: bool) [2]f32 {
-    return if (house) .{ 0, faded(settings.bright) } else .{ faded(settings.dark), 0 };
+    return if (house) .{ 0, faderLight(settings.bright) } else .{ faderLight(settings.dark), 0 };
 }
 
 /// Light at a place of the fader in percent.
-fn faded(place: f64) f32 {
+fn faderLight(place: f64) f32 {
     return @floatCast(std.math.pow(f64, place / 100, room_lights.fader));
 }
 
-/// Light of the cove lights, `up` being their share of full light. The house
+/// Light of the cove lights, `level` being their share of full light. The house
 /// lights outshine them.
-pub fn coveLight(settings: Settings, up: f32, house: bool) [3]f32 {
+pub fn coveLight(settings: Settings, level: f32, house: bool) [3]f32 {
     if (house) return @splat(0);
     var light: [3]f32 = undefined;
     for (&light, [_]f64{ settings.cove_red, settings.cove_green, settings.cove_blue }) |*part, value| {
-        part.* = up * @as(f32, @floatCast(lightOf(value / sizes.most.color)));
+        part.* = level * @as(f32, @floatCast(srgbToLinear(value / sizes.most.color)));
     }
     return light;
 }
 
 /// Screen value to light, by the sRGB curve.
-fn lightOf(value: f64) f64 {
+fn srgbToLinear(value: f64) f64 {
     return if (value <= 0.04045) value / 12.92 else std.math.pow(f64, (value + 0.055) / 1.055, 2.4);
 }
 
@@ -153,12 +153,12 @@ pub fn slope(settings: Settings) f64 {
     return @tan(std.math.degreesToRadians(settings.tilt));
 }
 
-pub fn within(settings: Settings) Settings {
-    var kept = settings;
+pub fn clamped(settings: Settings) Settings {
+    var result = settings;
     for (std.enums.values(Number)) |number| {
-        const value = number.in(&kept);
+        const value = number.fieldPtr(&result);
         value.* = number.clamp(value.*);
     }
-    kept.rim = @min(kept.rim, highestRim(kept.diameter));
-    return kept;
+    result.rim = @min(result.rim, highestRim(result.diameter));
+    return result;
 }

@@ -27,7 +27,7 @@ pub const Change = struct { time: i64, offset: i64 };
 /// that `eras` do not name.
 pub fn changes(arena: std.mem.Allocator, eras: []const Era, rules: []const Rule, last_year: i64) error{OutOfMemory}![]const Change {
     var made: std.ArrayList(Change) = .empty;
-    var due: std.ArrayList(Due) = .empty;
+    var pending: std.ArrayList(PendingRule) = .empty;
     // Start of the era; null for the first, which has none.
     var begin: ?i64 = null;
     for (eras) |era| {
@@ -36,16 +36,16 @@ pub fn changes(arena: std.mem.Allocator, eras: []const Era, rules: []const Rule,
                 if (begin) |time| try made.append(arena, .{ .time = time, .offset = era.standard + save });
                 break :blk save;
             },
-            .rules => |name| try seasons(arena, &made, &due, era, name, rules, begin, last_year),
+            .rules => |name| try ruleChanges(arena, &made, &pending, era, name, rules, begin, last_year),
         };
-        if (era.until) |until| begin = universal(until.when.in(until.year), until.when, era.standard, save);
+        if (era.until) |until| begin = toUniversal(until.when.inYear(until.year), until.when, era.standard, save);
     }
     return inOrder(made.items);
 }
 
-const Due = struct { rule: *const Rule, time: i64 };
+const PendingRule = struct { rule: *const Rule, time: i64 };
 
-fn universal(time: i64, when: When, standard: i64, save: i64) i64 {
+fn toUniversal(time: i64, when: When, standard: i64, save: i64) i64 {
     return switch (when.clock) {
         .universal => time,
         .standard => time - standard,
@@ -55,47 +55,47 @@ fn universal(time: i64, when: When, standard: i64, save: i64) i64 {
 
 /// The changes of an era that follows rules. Returns what is saved at its
 /// end.
-fn seasons(arena: std.mem.Allocator, made: *std.ArrayList(Change), due: *std.ArrayList(Due), era: Era, name: []const u8, rules: []const Rule, begin: ?i64, last_year: i64) error{OutOfMemory}!i64 {
+fn ruleChanges(arena: std.mem.Allocator, made: *std.ArrayList(Change), pending: *std.ArrayList(PendingRule), era: Era, name: []const u8, rules: []const Rule, begin: ?i64, last_year: i64) error{OutOfMemory}!i64 {
     var save: i64 = 0;
     // The offset when the era begins, by the rules before that.
     var at_begin = era.standard;
-    var waiting = begin != null;
+    var before_begin = begin != null;
     var year: i64 = std.math.maxInt(i64);
     for (rules) |rule| if (std.mem.eql(u8, rule.name, name)) {
         year = @min(year, rule.first);
     };
     const end = if (era.until) |until| @min(until.year, last_year) else last_year;
     while (year <= end) : (year += 1) {
-        due.clearRetainingCapacity();
+        pending.clearRetainingCapacity();
         for (rules) |*rule| {
-            if (rule.first <= year and year <= rule.last and std.mem.eql(u8, rule.name, name)) try due.append(arena, .{ .rule = rule, .time = rule.when.in(year) });
+            if (rule.first <= year and year <= rule.last and std.mem.eql(u8, rule.name, name)) try pending.append(arena, .{ .rule = rule, .time = rule.when.inYear(year) });
         }
-        while (due.items.len > 0) {
+        while (pending.items.len > 0) {
             // Which comes next depends on what is saved now.
             var next: usize = 0;
             var time: i64 = std.math.maxInt(i64);
-            for (due.items, 0..) |it, i| {
-                const there = universal(it.time, it.rule.when, era.standard, save);
-                if (there < time) {
+            for (pending.items, 0..) |it, i| {
+                const utc_time = toUniversal(it.time, it.rule.when, era.standard, save);
+                if (utc_time < time) {
                     next = i;
-                    time = there;
+                    time = utc_time;
                 }
             }
-            const rule = due.swapRemove(next).rule;
-            if (era.until) |until| if (time >= universal(until.when.in(until.year), until.when, era.standard, save)) break;
+            const rule = pending.swapRemove(next).rule;
+            if (era.until) |until| if (time >= toUniversal(until.when.inYear(until.year), until.when, era.standard, save)) break;
             save = rule.save;
-            if (waiting) {
+            if (before_begin) {
                 if (time < begin.?) {
                     at_begin = era.standard + save;
                     continue;
                 }
                 if (time > begin.?) try made.append(arena, .{ .time = begin.?, .offset = at_begin });
-                waiting = false;
+                before_begin = false;
             }
             try made.append(arena, .{ .time = time, .offset = era.standard + save });
         }
     }
-    if (waiting) try made.append(arena, .{ .time = begin.?, .offset = at_begin });
+    if (before_begin) try made.append(arena, .{ .time = begin.?, .offset = at_begin });
     return save;
 }
 

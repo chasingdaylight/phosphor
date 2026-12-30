@@ -6,6 +6,6 @@ pub const parts = shape.base ++ back() ++ shape.sides;
 
 fn back() [shape.back.len]Part {
     var made: [shape.back.len]Part = undefined;
-    for (&made, shape.back) |*part, it| part.* = it.box(shape.hinge, shape.recline, shape.blue);
+    for (&made, shape.back) |*part, it| part.* = it.toPart(shape.hinge, shape.recline, shape.blue);
     return made;
 }

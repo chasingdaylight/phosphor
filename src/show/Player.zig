@@ -129,7 +129,7 @@ pub fn tell(player: *Player, words: []const u8, dome: ?u8) error{OutOfMemory}!vo
 pub fn wallClock(player: *const Player) Moment {
     return switch (player.wall) {
         .system => .now(player.library.io, player.site.zone),
-        .show => |moment| moment.later(player.stage.now),
+        .show => |moment| moment.plusSeconds(player.stage.now),
     };
 }
 
@@ -139,7 +139,7 @@ pub fn wallDate(player: *Player, hours: ?f64) error{OutOfMemory}!f64 {
     const journal = if (player.wall == .system) player.journal else null;
     if (journal) |it| if (try it.take(player, .date)) |date| return date;
     const clock = player.wallClock();
-    const date = if (hours) |at| clock.today(at) else clock.julianDate();
+    const date = if (hours) |at| clock.julianDateAtHour(at) else clock.julianDate();
     if (journal) |it| try it.keep(player, .{ .date = date });
     return date;
 }

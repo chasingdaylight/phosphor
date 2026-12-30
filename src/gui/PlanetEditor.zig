@@ -104,7 +104,7 @@ pub fn open(editor: *PlanetEditor, arena: std.mem.Allocator, owner: ?w.HWND, sca
 fn fill(editor: *PlanetEditor, slots: *const Slots) error{OutOfMemory}!void {
     for (&slots.list, &editor.boxes) |*slot, *line| for (columns, line) |it, box| {
         const text = switch (it.column) {
-            .number => |number| try editor.arena.print("{d}", .{number.of(slot)}),
+            .number => |number| try editor.arena.print("{d}", .{number.value(slot)}),
             .notes => slot.notes,
             .parent => {
                 const index = std.mem.findScalar(Name, parents, slot.orbit.parent) orelse 0;
@@ -134,7 +134,7 @@ pub fn take(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *Slots) erro
                     else => null,
                 };
                 if (wrong) |words| return form.rejectInput(box, try arena.printSentinel("{t}: {s}", .{ name, words }, 0));
-                number.in(slot).* = value;
+                number.fieldPtr(slot).* = value;
             },
             .parent => {
                 const chosen = std.math.cast(usize, w.SendMessageW(box, w.CB_GETCURSEL, 0, 0)) orelse 0;

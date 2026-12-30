@@ -16,11 +16,11 @@ cells: [max_columns][]const u8 = @splat(""),
 
 /// `bytes` must live as long as the texts are used.
 pub fn init(bytes: []const u8) Csv {
-    return between(bytes, ',');
+    return initSeparator(bytes, ',');
 }
 
 /// The same for another separator.
-pub fn between(bytes: []const u8, separator: u8) Csv {
+pub fn initSeparator(bytes: []const u8, separator: u8) Csv {
     // Some programs begin a text with this mark.
     const table = if (std.mem.startsWith(u8, bytes, "\xEF\xBB\xBF")) bytes[3..] else bytes;
     var csv: Csv = .{ .separator = separator, .lines = std.mem.splitScalar(u8, table, '\n') };
@@ -71,6 +71,6 @@ pub fn number(csv: *const Csv, column: []const u8) ?f64 {
 }
 
 /// A whole number, 0 if there is none.
-pub fn count(csv: *const Csv, column: []const u8) u32 {
+pub fn integer(csv: *const Csv, column: []const u8) u32 {
     return std.fmt.parseInt(u32, std.mem.trim(u8, csv.text(column), " \t"), 10) catch 0;
 }

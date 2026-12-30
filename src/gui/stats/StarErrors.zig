@@ -67,13 +67,13 @@ fn step(csv: *const Csv, column: []const u8) ?u16 {
 fn nameOf(arena: std.mem.Allocator, csv: *const Csv) error{OutOfMemory}![]const u8 {
     if (csv.text("name").len > 0) return csv.text("name");
     const constellation = csv.text("constellation");
-    const bayer = csv.count("bayer");
+    const bayer = csv.integer("bayer");
     if (constellation.len > 0 and bayer > 0 and bayer <= greek.len) {
         const letter = greek[bayer - 1];
         return arena.print("{c}{s}{s} {s}", .{ std.ascii.toUpper(letter[0]), letter[1..], csv.text("bayer_index"), constellation });
     }
-    if (constellation.len > 0 and csv.count("flamsteed") > 0) return arena.print("{d} {s}", .{ csv.count("flamsteed"), constellation });
-    return arena.print("HR {d}", .{csv.count("hr")});
+    if (constellation.len > 0 and csv.integer("flamsteed") > 0) return arena.print("{d} {s}", .{ csv.integer("flamsteed"), constellation });
+    return arena.print("HR {d}", .{csv.integer("hr")});
 }
 
 /// Number of stars with this error.

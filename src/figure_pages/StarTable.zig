@@ -58,12 +58,12 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) Error!StarTable {
             if (cell.len > 0 and isOtherName(column)) try others.append(arena, cell);
         }
         var star: Star = .{
-            .hr = csv.count("hr"),
-            .hd = csv.count("hd"),
+            .hr = csv.integer("hr"),
+            .hd = csv.integer("hd"),
             .ra = csv.number("ra_deg") orelse return error.StarWithoutPlace,
             .dec = csv.number("dec_deg") orelse return error.StarWithoutPlace,
             .mag = csv.number("vmag") orelse return error.StarWithoutPlace,
-            .bayer = csv.count("bayer"),
+            .bayer = csv.integer("bayer"),
             .bayer_index = csv.text("bayer_index"),
             .flamsteed = csv.text("flamsteed"),
             .constellation = csv.text("constellation"),

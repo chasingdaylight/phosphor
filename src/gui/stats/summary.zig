@@ -167,7 +167,7 @@ fn writeConstellations(out: *Writer) Error!void {
 
 fn writeBodies(arena: std.mem.Allocator, out: *Writer, slots: *const Slots) Error!void {
     var changed: usize = 0;
-    for (slots.list, Slots.usual) |slot, usual| changed += @intFromBool(!std.meta.eql(slot.orbit, usual.orbit));
+    for (slots.list, Slots.defaults) |slot, usual| changed += @intFromBool(!std.meta.eql(slot.orbit, usual.orbit));
     try out.print("\n## Solar system\n\nThe Sun, {d} planets, {d} moons, Halley's comet, and {d} asteroids and comets of your own, of which {d} have another orbit than Phosphor came with.\n\nHow far from where JPL's Horizons has them, as seen from the Earth, 1900 to 2100, and comets while they are near; the worst first:\n\n", .{ count(isPlanet), count(isMoon), Slots.names.len, changed });
     try accuracy.writeBodies(arena, out, false, most);
     try out.writeAll("\nThe moons, as seen from their planets, 1960 to 2040; 90 degrees is no better than a guess:\n\n");

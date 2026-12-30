@@ -444,7 +444,7 @@ pub fn placement(stage: *const Stage, body: *const Body) mat.Affine {
     if (body.rendering == .dot) if (body.star) |star| {
         const jed = stage.date();
         if (stage.sky.orbit(star, jed)) |way| if (way.stretch()) |stretch| {
-            const toward = vec.scale(way.toward, 1.0 / physical.light_year);
+            const toward = vec.scale(way.to_body, 1.0 / physical.light_year);
             return .{ .m = mat.mul(stretch, own), .t = vec.sub(place, toward) };
         };
     };

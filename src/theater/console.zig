@@ -4,7 +4,7 @@ const size = @import("../constants/console.zig");
 const desk_chair = @import("../constants/desk_chair.zig");
 const computer = @import("computer.zig").parts;
 const dials = @import("dial_box.zig").parts;
-const on = @import("on_desk.zig").on;
+const onDesk = @import("on_desk.zig").onDesk;
 const workstation = @import("workstation.zig").parts;
 const Part = @import("Part.zig");
 const Settings = @import("Settings.zig");
@@ -20,7 +20,7 @@ pub const preview_front = previewPart(size.preview.half[1] + size.preview.front,
 
 /// How far behind the middle of the theater the desk is. Null if there is none:
 /// it goes with the rows, and needs room.
-pub fn away(settings: Settings) ?f64 {
+pub fn deskDistance(settings: Settings) ?f64 {
     if (settings.seats != .rows) return null;
     // The wall of the theater curves inward below the rim.
     const floor = @sqrt(@max(settings.radius() * settings.radius() - settings.rim * settings.rim, 0));
@@ -62,7 +62,7 @@ fn onWing(part: Part) Part {
 
 fn previewPart(back: f64, half: [3]f32, light: f32) Part {
     const it = size.preview;
-    return on(0, back, 0, half, light, size.beige).moved(it.side, it.back, it.turn);
+    return onDesk(0, back, 0, half, light, size.beige).moved(it.side, it.back, it.turn);
 }
 
 fn previewCase() [1]Part {
@@ -73,13 +73,13 @@ fn board() [1 + size.board.rows * size.board.columns]Part {
     @setEvalBranchQuota(10_000);
     const it = size.board;
     var made: [1 + it.rows * it.columns]Part = undefined;
-    made[0] = onWing(on(it.side, it.back, 0, it.half, shade.dark, @splat(1)));
-    const across = 2 * it.share * it.half[0] / @as(f64, it.columns);
-    const along = 2 * it.share * it.half[1] / @as(f64, it.rows);
+    made[0] = onWing(onDesk(it.side, it.back, 0, it.half, shade.dark, @splat(1)));
+    const column_pitch = 2 * it.share * it.half[0] / @as(f64, it.columns);
+    const row_pitch = 2 * it.share * it.half[1] / @as(f64, it.rows);
     for (made[1..], 0..) |*part, i| {
-        const side = (@as(f64, @floatFromInt(i % it.columns)) - @as(f64, it.columns - 1) / 2) * across;
-        const back = (@as(f64, @floatFromInt(i / it.columns)) - @as(f64, it.rows - 1) / 2) * along;
-        part.* = onWing(on(it.side + side, it.back + back, 2 * it.half[2], it.button, shade.button, size.red));
+        const side = (@as(f64, @floatFromInt(i % it.columns)) - @as(f64, it.columns - 1) / 2) * column_pitch;
+        const back = (@as(f64, @floatFromInt(i / it.columns)) - @as(f64, it.rows - 1) / 2) * row_pitch;
+        part.* = onWing(onDesk(it.side + side, it.back + back, 2 * it.half[2], it.button, shade.button, size.red));
     }
     return made;
 }

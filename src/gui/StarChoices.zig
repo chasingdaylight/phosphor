@@ -43,7 +43,7 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
     choices.* = .{ .arena = arena };
     _ = try form.child(arena, "STATIC", "The stars; those that are not built in are downloaded, each under its own terms:", 0, .{ left, first, width, Form.box_height }, 0);
     const lines = first + 26;
-    const locked: u32 = if (site.fixed.contains(.stars)) extra.style.disabled else 0;
+    const locked: u32 = if (site.overridden.contains(.stars)) extra.style.disabled else 0;
     // The radio buttons come first, to be one group for the keys.
     for (sources, 0..) |source, i| {
         const top = lines + @as(i32, @intCast(i)) * line_height;
@@ -60,9 +60,9 @@ pub fn open(choices: *StarChoices, form: *Form, arena: std.mem.Allocator, enviro
             continue;
         };
         _ = try form.child(arena, "STATIC", label, extra.style.told | group, .{ left + mark_width, top + 3, label_width, Form.box_height }, id_label + i);
-        choices.files.set(source, try places.state(arena, environ, source.fileName()));
+        choices.files.set(source, try places.statePath(arena, environ, source.fileName()));
         choices.mirrors.set(source, try settings.mirrors(arena, source));
-        const fixed: u32 = if (site.fixed.contains(field)) extra.style.disabled else 0;
+        const fixed: u32 = if (site.overridden.contains(field)) extra.style.disabled else 0;
         const text = if (fixed != 0) site.values.get(field) else settings.get(field.variable()) orelse "";
         const box = left + mark_width + label_width;
         const buttons = left + width - 2 * Form.button_width - gap;

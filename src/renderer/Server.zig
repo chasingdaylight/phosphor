@@ -169,7 +169,7 @@ fn seek(server: *Server, to: f64) !void {
 
 fn problems(server: *Server, arena: std.mem.Allocator) ![]const u8 {
     var text: std.Io.Writer.Allocating = .init(arena);
-    if (try server.site.complaint(arena)) |words| try text.writer.print("{s}\n", .{words});
+    if (try server.site.errorMessage(arena)) |words| try text.writer.print("{s}\n", .{words});
     if (server.sky.slots.problem) |problem| try text.writer.print("{f}\n", .{problem});
     var notes = server.show.?.player.notes.iterator();
     while (notes.next()) |entry| try text.writer.print("{d} x {s}\n", .{ entry.value_ptr.*, entry.key_ptr.* });

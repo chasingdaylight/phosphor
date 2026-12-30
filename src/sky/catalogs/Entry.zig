@@ -1,7 +1,7 @@
 //! A star from a downloaded catalog, in the same units for every catalog.
 const std = @import("std");
 const physical = @import("../../constants/physical.zig");
-const matching = @import("../../constants/star_matching.zig").catalog;
+const star_matching = @import("../../constants/star_matching.zig").catalog;
 const Csv = @import("../Csv.zig");
 
 const Entry = @This();
@@ -19,17 +19,17 @@ motion: ?[2]f64 = null,
 /// Light years; null if not well measured.
 distance: ?f64 = null,
 /// Kilometers per second, away from us.
-away: ?f64 = null,
+radial_velocity: ?f64 = null,
 magnitude: ?f64 = null,
 spectral: []const u8 = "",
 
-const milli = 1e-3 * physical.arc_second;
+const milliarcsecond = 1e-3 * physical.arc_second;
 
 /// Degrees for the year `epoch`, and thousandths of an arc second per year,
 /// those to the east as on the sky.
 pub fn at(epoch: f64, ra: f64, dec: f64, east: ?f64, north: ?f64) Entry {
     var entry: Entry = .{ .ra = std.math.degreesToRadians(ra), .dec = std.math.degreesToRadians(dec) };
-    const motion: [2]f64 = .{ (east orelse return entry) * milli, (north orelse return entry) * milli };
+    const motion: [2]f64 = .{ (east orelse return entry) * milliarcsecond, (north orelse return entry) * milliarcsecond };
     const years = physical.star_epoch - epoch;
     entry.ra += motion[0] * years / @cos(entry.dec);
     entry.dec += motion[1] * years;
@@ -38,9 +38,9 @@ pub fn at(epoch: f64, ra: f64, dec: f64, east: ?f64, north: ?f64) Entry {
 }
 
 /// From a parallax and its error in thousandths of an arc second.
-pub fn farOff(parallax: ?f64, off: ?f64) ?f64 {
+pub fn distanceFromParallax(parallax: ?f64, parallax_error: ?f64) ?f64 {
     const angle = parallax orelse return null;
-    if (!(angle > 0) or angle < matching.well_measured * (off orelse return null)) return null;
+    if (!(angle > 0) or angle < star_matching.well_measured * (parallax_error orelse return null)) return null;
     return physical.parsec / physical.light_year / (angle / 1000);
 }
 

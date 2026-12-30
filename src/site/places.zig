@@ -3,12 +3,12 @@ const std = @import("std");
 
 const path = std.Io.Dir.path;
 
-/// The downloaded time zones, for `state`.
+/// The downloaded time zones, for `statePath`.
 pub const time_zones = "tzdata.zi";
 
 /// For what a program remembers by itself. Null if the system does not say
 /// where.
-pub fn state(arena: std.mem.Allocator, environ: *const std.process.Environ.Map, name: []const u8) error{OutOfMemory}!?[]const u8 {
+pub fn statePath(arena: std.mem.Allocator, environ: *const std.process.Environ.Map, name: []const u8) error{OutOfMemory}!?[]const u8 {
     for ([_][]const u8{ "LOCALAPPDATA", "XDG_STATE_HOME" }) |variable| {
         if (environ.get(variable)) |folder| return try path.join(arena, &.{ folder, "phosphor", name });
     }

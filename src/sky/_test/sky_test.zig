@@ -147,7 +147,7 @@ test "slots: lines that cannot be used" {
         "comet4,sun,2451545,1,2,3,,5,0.5,6,7\n" ++
         "earth,sun,2451545,1,2,3,4,5,0.5,6,7\n", "some.csv");
     try testing.expectEqual(@as(f64, 4), slots.list[Slots.indexOf(.comet1).?].orbit.axis);
-    try testing.expectEqual(Slots.usual[Slots.indexOf(.comet2).?].orbit, slots.list[Slots.indexOf(.comet2).?].orbit);
+    try testing.expectEqual(Slots.defaults[Slots.indexOf(.comet2).?].orbit, slots.list[Slots.indexOf(.comet2).?].orbit);
     try testing.expectEqual(@as(u32, 4), slots.problem.?.lines.count);
     try testing.expectEqual(@as(u32, 3), slots.problem.?.lines.first);
 }

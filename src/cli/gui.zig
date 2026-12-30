@@ -49,7 +49,7 @@ pub const Shot = struct { file: []const u8, width: u32 = 1920, height: u32 = 101
 
 pub const Options = struct {
     show: ?[]const u8 = null,
-    given: Site.Given = Site.nothing,
+    given: Site.CommandLineValues = Site.empty_command_line,
     look: tone.Look = .{},
     gpu: bool = true,
     /// The name the renderer is found by. For tests, a different one lets two
@@ -161,8 +161,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
         return error.BadUsage;
     };
     return run_window(init, out, options, .{
-        .history = try places.state(arena, init.environ_map, "history.txt"),
-        .time_zones = try places.state(arena, init.environ_map, places.time_zones),
+        .history = try places.statePath(arena, init.environ_map, "history.txt"),
+        .time_zones = try places.statePath(arena, init.environ_map, places.time_zones),
         .settings = try places.besideProgram(arena, init.io, Settings.file_name),
         .planets = try places.besideProgram(arena, init.io, Slots.file_name),
     });

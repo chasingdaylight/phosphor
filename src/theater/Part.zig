@@ -30,7 +30,7 @@ pub fn moved(part: Part, side: f64, back: f64, turn: f32) Part {
     return made;
 }
 
-pub fn at(part: Part, place: Place, floor: f64) Block {
+pub fn toBlock(part: Part, place: Place, floor: f64) Block {
     return .{
         .center = .{
             @floatCast(place.x + part.side * @cos(place.yaw) - part.back * @sin(place.yaw)),

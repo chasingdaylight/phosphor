@@ -173,7 +173,7 @@ pub fn open(dialog: *TheaterDialog, arena: std.mem.Allocator, owner: ?w.HWND, sc
 
 fn fill(dialog: *TheaterDialog) void {
     for (rows, &dialog.controls) |it, *row| {
-        const value = it.number.in(&dialog.settings).*;
+        const value = it.number.fieldPtr(&dialog.settings).*;
         row.write(value);
         row.slide(value, it.step);
     }
@@ -204,12 +204,12 @@ pub fn update(dialog: *TheaterDialog) bool {
     }
     if (dialog.picked) |color| {
         dialog.picked = null;
-        for (cove, color) |number, part| number.in(&dialog.settings).* = part;
+        for (cove, color) |number, part| number.fieldPtr(&dialog.settings).* = part;
         dialog.fill();
         return !std.meta.eql(old, dialog.settings);
     }
     for (rows, &dialog.controls) |it, *row| {
-        const value = it.number.in(&dialog.settings);
+        const value = it.number.fieldPtr(&dialog.settings);
         const place = w.SendMessageW(row.slider, extra.slider_position, 0, 0);
         if (place != row.place) {
             row.place = place;
@@ -254,7 +254,7 @@ fn onButton(form: *Form, button: usize) void {
         id_usual => dialog.reset = true,
         id_cove => {
             var color: color_dialog.Color = undefined;
-            for (cove, &color) |number, *part| part.* = @intFromFloat(@round(number.in(&dialog.settings).*));
+            for (cove, &color) |number, *part| part.* = @intFromFloat(@round(number.fieldPtr(&dialog.settings).*));
             dialog.picked = color_dialog.choose(form.handle, form.owner, color);
         },
         else => {},

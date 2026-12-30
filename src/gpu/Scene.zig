@@ -50,12 +50,12 @@ fn four(v: Theater.Vec, w: f64) [4]f32 {
 /// must `preview`, the picture of the monitor, if the visitor sees it. The GPU
 /// must be done with the last frame.
 pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *Theater, dome: *const Texture, preview: *const Texture, lettering: *const Texture, lids: Lids, lamps: Lamps) Gpu.Error!void {
-    if (theater.rebuilt or scene.blocks.handle == .null) {
+    if (theater.blocks_changed or scene.blocks.handle == .null) {
         const blocks = theater.blocks.items;
         try scene.blocks.reserve(gpu, blocks.len * @sizeOf(shared.Block));
         @memcpy(scene.blocks.items(shared.Block)[0..blocks.len], blocks);
         scene.count = @intCast(blocks.len);
-        theater.rebuilt = false;
+        theater.blocks_changed = false;
     }
     const settings = theater.settings;
     const axes = theater.axes();
@@ -81,24 +81,24 @@ pub fn draw(scene: *Scene, gpu: *Gpu, pipelines: *const Pipelines, theater: *The
     gpu.d.cmdDraw(gpu.commands, 3, 1, 0, 0);
     pipelines.use(gpu, .block, &push, dome);
     gpu.d.cmdBindVertexBuffers(gpu.commands, 0, &.{scene.blocks.handle}, &.{0});
-    // See `seating.last`. The lens, the preview, and the mouse have clear parts, so they
+    // See `seating.special_blocks`. The lens, the preview, and the mouse have clear parts, so they
     // are drawn after the rest.
-    const plain = scene.count - seating.last.count;
+    const plain = scene.count - seating.special_blocks.count;
     gpu.d.cmdDraw(gpu.commands, 36, plain, 0, 0);
     pipelines.use(gpu, .carpet, &push, dome);
-    gpu.d.cmdDraw(gpu.commands, 36, seating.last.carpets, 0, plain + seating.last.carpet);
+    gpu.d.cmdDraw(gpu.commands, 36, seating.special_blocks.carpets, 0, plain + seating.special_blocks.carpet);
     pipelines.use(gpu, .projector_mark, &push, dome);
-    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.mark);
+    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.special_blocks.mark);
     if (theater.seesPreview()) {
         pipelines.use(gpu, .preview, &push, preview);
-        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.preview);
+        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.special_blocks.preview);
     }
     if (theater.hasDesk()) {
         pipelines.use(gpu, .mouse, &push, dome);
-        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.mouse);
+        gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.special_blocks.mouse);
     }
     pipelines.use(gpu, .lens, &push, dome);
-    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.last.lens);
+    gpu.d.cmdDraw(gpu.commands, 36, 1, 0, plain + seating.special_blocks.lens);
     pass.end(gpu);
     scene.picture.readable(gpu);
 }

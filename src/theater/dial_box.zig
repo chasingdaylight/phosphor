@@ -48,12 +48,12 @@ fn onFace(side: f64, along: f64, up: f64, half: [3]f32, light: f32) Part {
 /// The leg goes from the rear of the box down to the desk behind it.
 fn stand() Part {
     const top = onFace(0, -size.stand.at * size.half[1], -size.half[2], @splat(0), 0);
-    const long: f32 = @floatCast((top.height - console.desk.height) / @cos(size.stand.lean));
+    const leg_length: f32 = @floatCast((top.height - console.desk.height) / @cos(size.stand.lean));
     return .{
         .side = size.side,
-        .back = top.back - long / 2 * @sin(size.stand.lean),
-        .height = console.desk.height + long / 2 * @cos(size.stand.lean),
-        .half = .{ size.stand.half_width, size.stand.half_thickness, long / 2 },
+        .back = top.back - leg_length / 2 * @sin(size.stand.lean),
+        .height = console.desk.height + leg_length / 2 * @cos(size.stand.lean),
+        .half = .{ size.stand.half_width, size.stand.half_thickness, leg_length / 2 },
         .lean = size.stand.lean,
         .shade = size.stand.shade_of_leg,
         .tint = size.tint,

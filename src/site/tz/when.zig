@@ -51,13 +51,13 @@ pub const When = struct {
     }
 
     /// Seconds since the start of 1970, by its own clock.
-    pub fn in(when: When, year: i64) i64 {
+    pub fn inYear(when: When, year: i64) i64 {
         const first = dayNumber(year, when.month);
         const day = switch (when.day) {
             .date => |date| first + date - 1,
-            .last => |weekday| before(weekday, (if (when.month == 12) dayNumber(year + 1, 1) else dayNumber(year, when.month + 1)) - 1),
-            .from => |it| before(it.weekday, first + it.date - 1 + 6),
-            .until => |it| before(it.weekday, first + it.date - 1),
+            .last => |weekday| weekdayOnOrBefore(weekday, (if (when.month == 12) dayNumber(year + 1, 1) else dayNumber(year, when.month + 1)) - 1),
+            .from => |it| weekdayOnOrBefore(it.weekday, first + it.date - 1 + 6),
+            .until => |it| weekdayOnOrBefore(it.weekday, first + it.date - 1),
         };
         return day * std.time.s_per_day + when.time;
     }
@@ -65,15 +65,15 @@ pub const When = struct {
 
 const Weekday = enum { sunday, monday, tuesday, wednesday, thursday, friday, saturday };
 
-/// Whether a word is `whole` or the beginning of it.
-pub fn short(word: []const u8, whole: []const u8) bool {
-    return word.len > 0 and std.ascii.startsWithIgnoreCase(whole, word);
+/// Whether a word is `full` or the beginning of it.
+pub fn isAbbreviation(word: []const u8, full: []const u8) bool {
+    return word.len > 0 and std.ascii.startsWithIgnoreCase(full, word);
 }
 
 /// The index of the only name in `Names` that begins with `word`.
 fn indexOf(comptime Names: type, word: []const u8) Error!u8 {
     var found: ?u8 = null;
-    for (@typeInfo(Names).@"enum".field_names, 0..) |name, i| if (short(word, name)) {
+    for (@typeInfo(Names).@"enum".field_names, 0..) |name, i| if (isAbbreviation(word, name)) {
         if (found != null) return error.Malformed;
         found = @intCast(i);
     };
@@ -116,7 +116,7 @@ pub fn readTime(word: []const u8) Error!i64 {
 }
 
 /// The last such weekday on or before `day`.
-fn before(weekday: i64, day: i64) i64 {
+fn weekdayOnOrBefore(weekday: i64, day: i64) i64 {
     // 1970 began on a Thursday.
     return day - @mod(day + 4 - weekday, 7);
 }

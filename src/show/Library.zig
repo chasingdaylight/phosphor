@@ -188,7 +188,7 @@ fn readStars(library: *Library) error{OutOfMemory}!Stars {
     if (choice.source == .sao) return .init(arena);
     if (star_file.stars(library.gpa, arena, library.io, choice.source, choice.file)) |merged| return merged.stars else |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        else => |other| try library.remark(try arena.print("The stars of {s} cannot be read from \"{s}\": {s}. The built-in ones are used.", .{ choice.source.title(), choice.file, star_file.words(other) })),
+        else => |other| try library.remark(try arena.print("The stars of {s} cannot be read from \"{s}\": {s}. The built-in ones are used.", .{ choice.source.title(), choice.file, star_file.message(other) })),
     }
     return .init(arena);
 }

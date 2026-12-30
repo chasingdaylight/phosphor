@@ -78,7 +78,7 @@ test "catalogs: the columns of the Yale catalog" {
     try testing.expectApproxEqAbs(-16.716, std.math.radiansToDegrees(star.dec), 0.001);
     try testing.expectApproxEqAbs(8.70, star.distance.?, 0.01);
     try testing.expectEqual(-1.46, star.magnitude.?);
-    try testing.expectEqual(-8, star.away.?);
+    try testing.expectEqual(-8, star.radial_velocity.?);
     try testing.expectEqualStrings("A1Vm", star.spectral);
 }
 
@@ -107,7 +107,7 @@ test "catalogs: the stars take their values and keep their names" {
     by_number.distance = 30;
     by_number.magnitude = 1;
     by_number.motion = .{ 0, 0 };
-    by_number.away = 299.792458;
+    by_number.radial_velocity = 299.792458;
     var by_place = at(sirius);
     by_place.magnitude = sirius.magnitude + 0.5;
     by_place.dec += 5 * physical.arc_second;
@@ -116,7 +116,7 @@ test "catalogs: the stars take their values and keep their names" {
     wrong.dec += 0.5;
     wrong.hd = deneb.hd;
     const merged = try merge(arena.allocator(), &stars, &.{ wrong, by_place, by_number });
-    try testing.expectEqual(2, merged.found);
+    try testing.expectEqual(2, merged.matched);
     try testing.expectEqual(stars.list.len, merged.stars.list.len);
     const now = merged.stars.find("vega").?;
     try testing.expectApproxEqAbs(30, vec.length(now.place), 1e-9);

@@ -15,4 +15,4 @@ longitude: DailyAngle,
 periapsis: DailyAngle,
 node: DailyAngle,
 /// Degrees of longitude per square of the centuries: the tides speed it up.
-square: f64 = 0,
+quadratic: f64 = 0,

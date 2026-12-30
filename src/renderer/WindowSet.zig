@@ -88,7 +88,7 @@ pub fn arrange(set: *WindowSet, gpu: *Gpu, wish: View.Separate, visitor: Theater
             window.close(set.thread, gpu);
             continue;
         }
-        window.theater.follow(visitor);
+        window.theater.setVisitor(visitor);
         const other: Picture = if (picture == .dome) .theater else .dome;
         try window.open(set.thread, gpu, &.{ set.parent, set.separate.getPtr(other).picture_window.handle });
     }

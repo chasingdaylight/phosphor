@@ -54,11 +54,11 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
     // Nothing of this computer shows: no settings, no user files, and a
     // time zone of our own.
     const environ: std.process.Environ.Map = .init(arena);
-    var given = Site.nothing;
+    var given = Site.empty_command_line;
     given.set(.dsuser, work_path);
     given.set(.time_zone, sizes.time_zone);
     var preferences: Preferences = try .init(gpa, arena, io, &environ, given, .{ .history = null, .settings = null, .planets = null, .time_zones = null });
-    const site: Site = try .of(arena, &preferences.settings, &environ, Site.nothing);
+    const site: Site = try .of(arena, &preferences.settings, &environ, Site.empty_command_line);
     var library: Library = .init(gpa, io, preferences.site.dsuser, preferences.site.ad);
     defer library.deinit();
     library.star_choice = preferences.site.stars;

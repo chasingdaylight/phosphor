@@ -15,14 +15,14 @@ const Sky = @This();
 
 /// Distance of the Earth from the middle of Earth and Moon, as a part of the
 /// way to the Moon.
-const moon_share = 1.0 / (1.0 + physical.earth_per_moon);
+const earth_barycenter_fraction = 1.0 / (1.0 + physical.earth_per_moon);
 
 /// The bodies of the operator.
 slots: Slots = .{},
 
 /// Light years from the Sun, on the equator of J2000, at a Julian date.
 pub fn position(sky: *const Sky, name: Name, jed: f64) vec.Vec {
-    return vec.scale(sky.place(name, clock.fromJed(jed)), 1.0 / physical.light_year);
+    return vec.scale(sky.metersFromSun(name, clock.fromJed(jed)), 1.0 / physical.light_year);
 }
 
 /// The body it goes around.
@@ -39,9 +39,9 @@ pub fn orbit(sky: *const Sky, name: Name, jed: f64) ?Ellipse {
     if (name == .sun) return null;
     if (name == .halley) return halley.ellipse(ticks);
     if (name == .moon) {
-        const before = lunar.fromEarth(ticks - lunar_seconds / 2.0 * physical.ticks_per_second);
-        const after = lunar.fromEarth(ticks + lunar_seconds / 2.0 * physical.ticks_per_second);
-        const velocity = vec.scale(vec.sub(after, before), 1.0 / lunar_seconds);
+        const before = lunar.fromEarth(ticks - moon_velocity_seconds / 2.0 * physical.ticks_per_second);
+        const after = lunar.fromEarth(ticks + moon_velocity_seconds / 2.0 * physical.ticks_per_second);
+        const velocity = vec.scale(vec.sub(after, before), 1.0 / moon_velocity_seconds);
         return .ofMotion(lunar.fromEarth(ticks), velocity, physical.earth_moon_gravity);
     }
     if (Slots.indexOf(name)) |index| return sky.slots.list[index].orbit.ellipse(ticks);
@@ -49,22 +49,22 @@ pub fn orbit(sky: *const Sky, name: Name, jed: f64) ?Ellipse {
 }
 
 /// The time in which the Moon's speed is measured.
-const lunar_seconds = 600.0;
+const moon_velocity_seconds = 600.0;
 
 /// Meters from the Sun.
-fn place(sky: *const Sky, name: Name, ticks: f64) vec.Vec {
+fn metersFromSun(sky: *const Sky, name: Name, ticks: f64) vec.Vec {
     if (name == .sun) return .{ 0, 0, 0 };
-    if (name == .halley) return halley.ellipse(ticks).place();
-    if (planets.fromSun(name, ticks)) |way| {
-        const found = way.place();
-        return if (name == .earth) vec.sub(found, vec.scale(lunar.fromEarth(ticks), moon_share)) else found;
+    if (name == .halley) return halley.ellipse(ticks).position();
+    if (planets.fromSun(name, ticks)) |ellipse| {
+        const found = ellipse.position();
+        return if (name == .earth) vec.sub(found, vec.scale(lunar.fromEarth(ticks), earth_barycenter_fraction)) else found;
     }
     const from_parent = if (name == .moon)
         lunar.fromEarth(ticks)
     else if (Slots.indexOf(name)) |index|
-        sky.slots.list[index].orbit.ellipse(ticks).place()
+        sky.slots.list[index].orbit.ellipse(ticks).position()
     else
-        moons.fromParent(name, ticks).?.place();
+        moons.fromParent(name, ticks).?.position();
     // No orbit goes around a slot's body, so that this ends.
-    return vec.add(sky.place(sky.parentOf(name), ticks), from_parent);
+    return vec.add(sky.metersFromSun(sky.parentOf(name), ticks), from_parent);
 }

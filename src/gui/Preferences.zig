@@ -24,7 +24,7 @@ gpa: std.mem.Allocator,
 arena: std.mem.Allocator,
 io: std.Io,
 environ: *const std.process.Environ.Map,
-given: Site.Given,
+given: Site.CommandLineValues,
 /// Null if there is no place for one.
 file: ?[]const u8,
 settings: Settings,
@@ -49,8 +49,8 @@ theater: TheaterDialog = .{},
 /// Reads the dial box, if the settings name its port.
 dial_box: DialBox = .{},
 
-pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Site.Given, files: Files) error{OutOfMemory}!Preferences {
-    var settings: Settings = try .usual(arena);
+pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, given: Site.CommandLineValues, files: Files) error{OutOfMemory}!Preferences {
+    var settings: Settings = try .initDefaults(arena);
     var unread: ?anyerror = null;
     var new = false;
     const file = files.settings;
@@ -61,7 +61,7 @@ pub fn init(gpa: std.mem.Allocator, arena: std.mem.Allocator, io: std.Io, enviro
     }
     var site: Site = try .of(arena, &settings, environ, given);
     const zones: Zones = try .load(arena, io, files.time_zones);
-    try site.settle(arena, &zones);
+    try site.resolveTimeZone(arena, &zones);
     const slots: Slots = if (files.planets) |name| try .load(arena, io, name) else .{};
     const update_zones: Update = .{ .gpa = gpa, .io = io, .file = files.time_zones, .version = zones.version };
     return .{ .zones = zones, .zones_update = update_zones, .slots = slots, .slots_file = files.planets, .gpa = gpa, .arena = arena, .io = io, .environ = environ, .given = given, .file = file, .settings = settings, .site = site, .unread = unread, .new = new };
@@ -95,7 +95,7 @@ pub fn begin(preferences: *Preferences, app: *App) void {
 /// Reports problems with the settings in the command window.
 pub fn complain(preferences: *const Preferences, app: *App) error{OutOfMemory}!void {
     if (preferences.unread) |err| try app.console.say(.problem, try preferences.arena.print("Cannot read {s}: {t}", .{ preferences.file.?, err }));
-    if (try preferences.site.complaint(preferences.arena)) |words| try app.console.say(.problem, words);
+    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.say(.problem, words);
     if (preferences.slots.problem) |problem| try app.console.say(.problem, try preferences.arena.print("{f}", .{problem}));
     if (!preferences.isFolder(preferences.site.dsuser)) {
         try app.console.say(.problem, try preferences.arena.print("No folder {s} with the user files; set it in File, Settings, or with --dsuser.", .{preferences.site.dsuser}));
@@ -180,7 +180,7 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
     const now = preferences.seconds();
     if (now >= preferences.zones_due) {
         preferences.zones_due = preferences.midnightAfter(now);
-        preferences.zones_update.again(preferences.zones.version);
+        preferences.zones_update.restart(preferences.zones.version);
     }
     const words = switch (preferences.zones_update.poll() orelse return) {
         .current => return,
@@ -196,7 +196,7 @@ fn updateZones(preferences: *Preferences, app: *App) error{OutOfMemory}!void {
                 error.Malformed => return,
             };
             preferences.zones.origin = .kept;
-            try preferences.site.settle(arena, &preferences.zones);
+            try preferences.site.resolveTimeZone(arena, &preferences.zones);
             _ = try app.past.give(.{ .site = preferences.site.position });
             break :blk try arena.print("Time zone data: release {s} is downloaded.", .{preferences.zones.version});
         },
@@ -238,8 +238,8 @@ fn takeTheater(preferences: *Preferences) error{OutOfMemory}!bool {
     if (dialog.form.handle == null) return false;
     var changed = false;
     for (std.enums.values(Number)) |number| {
-        const value = number.in(&dialog.settings).*;
-        if (value == number.in(&dialog.before).*) continue;
+        const value = number.fieldPtr(&dialog.settings).*;
+        if (value == number.fieldPtr(&dialog.before).*) continue;
         try preferences.settings.set(Settings.theaterField(number).variable(), try preferences.arena.print("{d}", .{value}));
         changed = true;
     }
@@ -278,7 +278,7 @@ fn takePlanets(preferences: *Preferences, app: *App) error{OutOfMemory}!bool {
 
 fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemory}!void {
     preferences.site = try .of(preferences.arena, &preferences.settings, preferences.environ, preferences.given);
-    try preferences.site.settle(preferences.arena, &preferences.zones);
+    try preferences.site.resolveTimeZone(preferences.arena, &preferences.zones);
     app.player.library.move(preferences.site.dsuser, preferences.site.ad, preferences.site.aliases);
     app.player.library.chooseStars(preferences.site.stars);
     app.player.resettle(preferences.site.position);
@@ -289,7 +289,7 @@ fn apply(preferences: *Preferences, window: *Window, app: *App) error{OutOfMemor
     preferences.dial_box.setPort(preferences.site.dialbox_port);
     app.stale = true;
     try preferences.title(window);
-    if (try preferences.site.complaint(preferences.arena)) |words| try app.console.say(.problem, words);
+    if (try preferences.site.errorMessage(preferences.arena)) |words| try app.console.say(.problem, words);
     try app.console.say(.answer, "The settings are changed.");
     app.touched = true;
 }

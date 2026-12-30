@@ -11,7 +11,7 @@ shade: f32,
 
 /// The box of it. The back begins at `hinge` (toward the back, and up) and
 /// leans by `recline`, in radians from upright.
-pub fn box(it: BackPart, hinge: [2]f64, recline: f64, tint: [3]f32) Part {
+pub fn toPart(it: BackPart, hinge: [2]f64, recline: f64, tint: [3]f32) Part {
     return .{
         .back = hinge[0] + it.along * @sin(recline) - it.out * @cos(recline),
         .height = hinge[1] + it.along * @cos(recline) + it.out * @sin(recline),

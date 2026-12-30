@@ -63,7 +63,7 @@ const Drawing = struct {
                 try it.window_set.configure(it.gpa, settings);
             },
             .separate => it.separate = try reader.get(View.Separate, it.shapes),
-            .visitor => it.theater.follow(try reader.get(Theater.Visitor, it.shapes)),
+            .visitor => it.theater.setVisitor(try reader.get(Theater.Visitor, it.shapes)),
             .adopt => {
                 const master = win32.running(it.space.header.window) orelse return;
                 _ = win32.CloseHandle(it.master);

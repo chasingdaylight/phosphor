@@ -13,34 +13,34 @@ const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
 const Wave = @import("Wave.zig");
 const moon_waves = @import("../constants/moon_waves.zig");
-const table = @import("../constants/moons.zig");
+const moons_constants = @import("../constants/moons.zig");
 
 /// The planet it goes around; null for a moon not in the table.
 pub fn parentOf(name: Name) ?Name {
-    return (table.of(name) orelse return null).parent;
+    return (moons_constants.of(name) orelse return null).parent;
 }
 
 /// Meters from the planet, on the equator of J2000; null for a moon not in
 /// the table.
 pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
-    const moon = table.of(name) orelse return null;
+    const moon = moons_constants.of(name) orelse return null;
     const radians = std.math.degreesToRadians;
     const time = clock.centuries(ticks);
-    const slow = clock.limited(time);
+    const clamped_time = clock.clampCenturies(time);
     const days = time * physical.days_per_century;
-    const more = Wave.sum(moon_waves.of(name), days);
-    const periapsis = moon.periapsis.at(days) + radians(more.get(.periapsis));
-    const longitude = moon.longitude.at(days) + radians(more.get(.longitude) + moon.square * slow * slow);
+    const perturbations = Wave.sum(moon_waves.of(name), days);
+    const periapsis = moon.periapsis.at(days) + radians(perturbations.get(.periapsis));
+    const longitude = moon.longitude.at(days) + radians(perturbations.get(.longitude) + moon.quadratic * clamped_time * clamped_time);
     const on_plane = kepler.ellipse(.{
-        .a = (moon.axis_km + more.get(.axis)) * 1000,
-        .e = std.math.clamp(moon.eccentricity + more.get(.eccentricity), 0, table.most_eccentricity),
-        .i = radians(moon.inclination + more.get(.inclination)),
-        .node = moon.node.at(days) + radians(more.get(.node)),
+        .a = (moon.axis_km + perturbations.get(.axis)) * 1000,
+        .e = std.math.clamp(moon.eccentricity + perturbations.get(.eccentricity), 0, moons_constants.most_eccentricity),
+        .i = radians(moon.inclination + perturbations.get(.inclination)),
+        .node = moon.node.at(days) + radians(perturbations.get(.node)),
         .periapsis = periapsis,
         .anomaly = longitude - periapsis,
     });
     const ra, const dec = .{ radians(moon.pole_ra), radians(moon.pole_dec) };
     const zero: vec.Vec = .{ -@sin(ra), @cos(ra), 0 };
     const pole = vec.direction(ra, dec);
-    return on_plane.turned(mat.transpose(.{ zero, vec.cross(pole, zero), pole }));
+    return on_plane.rotated(mat.transpose(.{ zero, vec.cross(pole, zero), pole }));
 }

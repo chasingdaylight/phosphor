@@ -37,7 +37,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, path: []const u8) !void 
     const gpa = init.gpa;
     const io = init.io;
     const arena = init.arena.allocator();
-    const site: Site = try .fromFile(arena, io, init.environ_map, Site.nothing, try places.besideProgram(arena, io, Settings.file_name));
+    const site: Site = try .fromFile(arena, io, init.environ_map, Site.empty_command_line, try places.besideProgram(arena, io, Settings.file_name));
     var dir = try std.Io.Dir.cwd().openDir(io, path, .{ .iterate = true });
     defer dir.close(io);
     var pairs: scan_pairs.Tally = .{ .gpa = gpa, .io = io, .out = out, .site = site };

@@ -8,7 +8,7 @@ const Csv = @import("Csv.zig");
 const Name = @import("Name.zig").Name;
 const Orbit = @import("Orbit.zig");
 const places = @import("../site/places.zig");
-pub const usual = @import("../constants/small_bodies.zig").usual;
+pub const defaults = @import("../constants/small_bodies.zig").usual;
 
 const Slots = @This();
 
@@ -49,12 +49,12 @@ pub const Number = enum {
         };
     }
 
-    pub fn of(number: Number, slot: *const Slot) f64 {
+    pub fn value(number: Number, slot: *const Slot) f64 {
         var copy = slot.*;
-        return number.in(&copy).*;
+        return number.fieldPtr(&copy).*;
     }
 
-    pub fn in(number: Number, slot: *Slot) *f64 {
+    pub fn fieldPtr(number: Number, slot: *Slot) *f64 {
         return switch (number) {
             .radius => &slot.radius,
             inline else => |tag| &@field(slot.orbit, @tagName(tag)),
@@ -76,7 +76,7 @@ pub const Problem = union(enum) {
     }
 };
 
-list: [names.len]Slot = usual,
+list: [names.len]Slot = defaults,
 problem: ?Problem = null,
 
 pub fn indexOf(name: Name) ?usize {
@@ -90,7 +90,7 @@ pub fn isParent(name: Name) bool {
 }
 
 /// Those kept next to the program, like the settings.
-pub fn beside(arena: std.mem.Allocator, io: std.Io) error{OutOfMemory}!Slots {
+pub fn loadBesideProgram(arena: std.mem.Allocator, io: std.Io) error{OutOfMemory}!Slots {
     const file = try places.besideProgram(arena, io, file_name) orelse return .{};
     return load(arena, io, file);
 }
@@ -109,8 +109,8 @@ pub fn load(arena: std.mem.Allocator, io: std.Io, file: []const u8) error{OutOfM
 /// `bytes` and `file` must live as long as the slots.
 pub fn parse(bytes: []const u8, file: []const u8) Slots {
     var slots: Slots = .{};
-    var bad: u32 = 0;
-    var first: u32 = 0;
+    var invalid_count: u32 = 0;
+    var first_invalid_line: u32 = 0;
     var csv: Csv = .init(bytes);
     while (csv.next()) {
         const index = if (Name.find(csv.text("name"))) |name| indexOf(name) else null;
@@ -118,20 +118,20 @@ pub fn parse(bytes: []const u8, file: []const u8) Slots {
             slots.list[at] = slot;
             continue;
         };
-        bad += 1;
-        if (first == 0) first = csv.line;
+        invalid_count += 1;
+        if (first_invalid_line == 0) first_invalid_line = csv.line;
     }
-    if (bad > 0) slots.problem = .{ .lines = .{ .file = file, .first = first, .count = bad } };
+    if (invalid_count > 0) slots.problem = .{ .lines = .{ .file = file, .first = first_invalid_line, .count = invalid_count } };
     return slots;
 }
 
 /// Null if something is missing or impossible.
 fn read(csv: *const Csv) ?Slot {
-    var slot = usual[0];
-    for (std.enums.values(Number)) |number| number.in(&slot).* = csv.number(number.column()) orelse return null;
+    var slot = defaults[0];
+    for (std.enums.values(Number)) |number| number.fieldPtr(&slot).* = csv.number(number.column()) orelse return null;
     slot.orbit.parent = Name.find(csv.text("parent")) orelse return null;
     slot.notes = csv.text("notes");
-    return if (slot.orbit.possible() and isParent(slot.orbit.parent)) slot else null;
+    return if (slot.orbit.isValid() and isParent(slot.orbit.parent)) slot else null;
 }
 
 pub fn write(slots: *const Slots, out: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -145,7 +145,7 @@ pub fn write(slots: *const Slots, out: *std.Io.Writer) std.Io.Writer.Error!void 
         try out.print("{t}", .{name});
         for (std.enums.values(Number)) |number| {
             if (number == .radius) try out.print(",{t}", .{slot.orbit.parent});
-            try out.print(",{d}", .{number.of(slot)});
+            try out.print(",{d}", .{number.value(slot)});
         }
         try out.writeAll(",\"");
         // The table cannot hold a quote or a new line.

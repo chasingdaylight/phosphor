@@ -28,7 +28,7 @@ longitude: f64,
 parent: Name = .sun,
 
 /// False if nothing can move this way.
-pub fn possible(orbit: Orbit) bool {
+pub fn isValid(orbit: Orbit) bool {
     return orbit.axis > 0 and orbit.year > 0 and orbit.eccentricity >= 0 and orbit.eccentricity < 1;
 }
 
@@ -44,5 +44,5 @@ pub fn ellipse(orbit: Orbit, ticks: f64) Ellipse {
         .node = radians(orbit.node),
         .periapsis = radians(orbit.perihelion),
         .anomaly = radians(orbit.longitude - orbit.perihelion) + std.math.tau * turns,
-    }).turned(ecliptic.to_equator);
+    }).rotated(ecliptic.to_equator);
 }

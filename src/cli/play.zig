@@ -34,7 +34,7 @@ pub const usage =
 ;
 
 const Options = struct {
-    given: Site.Given = Site.nothing,
+    given: Site.CommandLineValues = Site.empty_command_line,
     size: u32 = 1024,
     fps: f64 = 30,
     from: f64 = 0,
@@ -118,8 +118,8 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, args: []const []const u8
     defer library.deinit();
     library.aliases = site.aliases;
     library.star_choice = site.stars;
-    if (try site.complaint(arena)) |words| try out.print("{s}\n", .{words});
-    const slots = try Slots.beside(arena, io);
+    if (try site.errorMessage(arena)) |words| try out.print("{s}\n", .{words});
+    const slots = try Slots.loadBesideProgram(arena, io);
     if (slots.problem) |problem| try out.print("{f}\n", .{problem});
     var player: Player = try .init(arena, &library, site.position);
     player.heed(&site.theater);

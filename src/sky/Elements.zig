@@ -11,8 +11,8 @@ longitude: Moving,
 perihelion: Moving,
 /// Longitude of the ascending node.
 node: Moving,
-sway: Sway = .{},
+perturbation: Perturbation = .{},
 
 /// The effect of the great planets on one another, in degrees of longitude:
-/// `square` times the square of the centuries, and a slow swing.
-pub const Sway = struct { square: f64 = 0, cosine: f64 = 0, sine: f64 = 0, degrees_per_century: f64 = 0 };
+/// `quadratic` times the square of the centuries, and a slow swing.
+pub const Perturbation = struct { quadratic: f64 = 0, cosine: f64 = 0, sine: f64 = 0, degrees_per_century: f64 = 0 };

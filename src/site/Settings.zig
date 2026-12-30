@@ -5,8 +5,8 @@ const std = @import("std");
 const beam_constants = @import("../constants/beam.zig");
 const limits = @import("../constants/limits.zig");
 const scrollback = @import("../constants/scrollback.zig");
-const usual_site = @import("../constants/site.zig");
-const usual_theater = @import("../constants/theater.zig").usual;
+const site_constants = @import("../constants/site.zig");
+const theater_defaults = @import("../constants/theater.zig").usual;
 const variables = @import("../constants/variables.zig");
 const files = @import("../files.zig");
 const Library = @import("../show/Library.zig");
@@ -101,38 +101,38 @@ pub const Field = enum {
     }
 
     /// The value in a new file.
-    pub fn usual(field: Field) []const u8 {
+    pub fn defaultValue(field: Field) []const u8 {
         @setEvalBranchQuota(10_000);
         return switch (field) {
-            .site => usual_site.name,
-            .latitude => usual_site.latitude,
-            .longitude => usual_site.longitude,
-            .dsuser => usual_site.dsuser,
+            .site => site_constants.name,
+            .latitude => site_constants.latitude,
+            .longitude => site_constants.longitude,
+            .dsuser => site_constants.dsuser,
             .defocus_core => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.core}),
             .defocus_penumbra => std.fmt.comptimePrint("{d}", .{beam_constants.defocus.penumbra}),
             .defocus_share => std.fmt.comptimePrint("{d}", .{100 * beam_constants.defocus.share}),
             .scrollback => std.fmt.comptimePrint("{d}", .{scrollback.usual}),
-            .theater_diameter => std.fmt.comptimePrint("{d}", .{usual_theater.diameter}),
-            .theater_tilt => std.fmt.comptimePrint("{d}", .{usual_theater.tilt}),
-            .theater_rim => std.fmt.comptimePrint("{d}", .{usual_theater.rim}),
-            .theater_field => std.fmt.comptimePrint("{d}", .{usual_theater.field}),
-            .theater_light => std.fmt.comptimePrint("{d}", .{usual_theater.light}),
-            .theater_dark => std.fmt.comptimePrint("{d}", .{usual_theater.dark}),
-            .theater_bright => std.fmt.comptimePrint("{d}", .{usual_theater.bright}),
-            .theater_seat_reflectivity => std.fmt.comptimePrint("{d}", .{usual_theater.reflectivity}),
-            .cove_red => std.fmt.comptimePrint("{d}", .{usual_theater.cove_red}),
-            .cove_green => std.fmt.comptimePrint("{d}", .{usual_theater.cove_green}),
-            .cove_blue => std.fmt.comptimePrint("{d}", .{usual_theater.cove_blue}),
-            .strobe_taper => std.fmt.comptimePrint("{d}", .{usual_theater.taper}),
-            .theater_seats => @tagName(usual_theater.seats),
-            .render_fps => std.fmt.comptimePrint("{d}", .{usual_theater.render_fps}),
-            .sync_fps => @tagName(usual_theater.sync_fps),
-            .sync_dropframe => if (usual_theater.sync_dropframe) "true" else "false",
-            .beam_width => std.fmt.comptimePrint("{d}", .{usual_theater.beam}),
-            .beam_brightness => std.fmt.comptimePrint("{d}", .{usual_theater.brightness}),
-            .beam_saturation => std.fmt.comptimePrint("{d}", .{usual_theater.saturation}),
-            .stars => @tagName(usual_site.stars),
-            .time_zone => usual_site.time_zone,
+            .theater_diameter => std.fmt.comptimePrint("{d}", .{theater_defaults.diameter}),
+            .theater_tilt => std.fmt.comptimePrint("{d}", .{theater_defaults.tilt}),
+            .theater_rim => std.fmt.comptimePrint("{d}", .{theater_defaults.rim}),
+            .theater_field => std.fmt.comptimePrint("{d}", .{theater_defaults.field}),
+            .theater_light => std.fmt.comptimePrint("{d}", .{theater_defaults.light}),
+            .theater_dark => std.fmt.comptimePrint("{d}", .{theater_defaults.dark}),
+            .theater_bright => std.fmt.comptimePrint("{d}", .{theater_defaults.bright}),
+            .theater_seat_reflectivity => std.fmt.comptimePrint("{d}", .{theater_defaults.reflectivity}),
+            .cove_red => std.fmt.comptimePrint("{d}", .{theater_defaults.cove_red}),
+            .cove_green => std.fmt.comptimePrint("{d}", .{theater_defaults.cove_green}),
+            .cove_blue => std.fmt.comptimePrint("{d}", .{theater_defaults.cove_blue}),
+            .strobe_taper => std.fmt.comptimePrint("{d}", .{theater_defaults.taper}),
+            .theater_seats => @tagName(theater_defaults.seats),
+            .render_fps => std.fmt.comptimePrint("{d}", .{theater_defaults.render_fps}),
+            .sync_fps => @tagName(theater_defaults.sync_fps),
+            .sync_dropframe => if (theater_defaults.sync_dropframe) "true" else "false",
+            .beam_width => std.fmt.comptimePrint("{d}", .{theater_defaults.beam}),
+            .beam_brightness => std.fmt.comptimePrint("{d}", .{theater_defaults.brightness}),
+            .beam_saturation => std.fmt.comptimePrint("{d}", .{theater_defaults.saturation}),
+            .stars => @tagName(site_constants.stars),
+            .time_zone => site_constants.time_zone,
             // Without a folder, only the built-in objects are used; without a
             // port, there is no dial box.
             .ad, .stars_hyg, .stars_gaia, .stars_hipparcos, .stars_yale, .dialbox_port => "",
@@ -184,9 +184,9 @@ arena: std.mem.Allocator,
 lines: std.ArrayList(Line) = .empty,
 
 /// For a site that has no file yet.
-pub fn usual(arena: std.mem.Allocator) error{OutOfMemory}!Settings {
+pub fn initDefaults(arena: std.mem.Allocator) error{OutOfMemory}!Settings {
     var settings: Settings = .{ .arena = arena };
-    for (std.enums.values(Field)) |field| try settings.set(field.variable(), field.usual());
+    for (std.enums.values(Field)) |field| try settings.set(field.variable(), field.defaultValue());
     return settings;
 }
 
@@ -209,12 +209,12 @@ pub fn parse(arena: std.mem.Allocator, bytes: []const u8) error{OutOfMemory}!Set
     while (each.next()) |raw| {
         const line = std.mem.trimEnd(u8, raw, "\r");
         if (bytes.len == 0) break;
-        try settings.lines.append(arena, try variableOf(arena, line) orelse .{ .other = line });
+        try settings.lines.append(arena, try parseVariable(arena, line) orelse .{ .other = line });
     }
     return settings;
 }
 
-fn variableOf(arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!?Line {
+fn parseVariable(arena: std.mem.Allocator, line: []const u8) error{OutOfMemory}!?Line {
     const blank = " \t";
     var words = std.mem.tokenizeAny(u8, line, blank);
     if (!std.mem.eql(u8, words.next() orelse return null, "setenv")) return null;
@@ -265,9 +265,9 @@ pub fn get(settings: *const Settings, name: []const u8) ?[]const u8 {
 /// `setenv PHOSPHOR_STARS_HYG_MIRRORS 'https://... https://...'`.
 pub fn mirrors(settings: *const Settings, arena: std.mem.Allocator, source: Source) error{OutOfMemory}![]const []const u8 {
     const field = starFile(source) orelse return source.mirrors();
-    const own = settings.get(try arena.print("{s}{s}", .{ field.variable(), variables.mirrors_suffix })) orelse return source.mirrors();
+    const custom = settings.get(try arena.print("{s}{s}", .{ field.variable(), variables.mirrors_suffix })) orelse return source.mirrors();
     var list: std.ArrayList([]const u8) = .empty;
-    var each = std.mem.tokenizeAny(u8, own, " \t");
+    var each = std.mem.tokenizeAny(u8, custom, " \t");
     while (each.next()) |address| try list.append(arena, address);
     return if (list.items.len > 0) list.items else source.mirrors();
 }

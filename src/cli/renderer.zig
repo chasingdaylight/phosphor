@@ -28,7 +28,7 @@ pub fn run(process: std.process.Init, out: *std.Io.Writer, args: []const []const
         }
         return run_renderer(process, args[1], size);
     }
-    var given = Site.nothing;
+    var given = Site.empty_command_line;
     var gpu = true;
     var at: usize = 0;
     while (at < args.len) : (at += 1) {
@@ -51,7 +51,7 @@ pub fn run(process: std.process.Init, out: *std.Io.Writer, args: []const []const
     const file = try places.besideProgram(arena, process.io, Settings.file_name);
     const site: Site = try .fromFile(arena, process.io, process.environ_map, given, file);
     var server: Server = .init(process.gpa, process.io, site, gpu);
-    server.sky.slots = try .beside(arena, process.io);
+    server.sky.slots = try .loadBesideProgram(arena, process.io);
     defer server.deinit();
     var in = std.Io.File.stdin().readerStreaming(process.io, try arena.alloc(u8, 1 << 16));
     return server.run(&in.interface, out);

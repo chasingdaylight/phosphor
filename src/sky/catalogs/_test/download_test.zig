@@ -10,7 +10,7 @@ test "download: a page that is no catalog is not kept" {
     defer arena.deinit();
     const file = try arena.allocator().print(".zig-cache/tmp/{s}/hyg.csv", .{&tmp.sub_path});
     const download: Download = .{ .gpa = testing.allocator, .io = testing.io, .source = .hyg, .file = file };
-    try testing.expectError(error.NotThisCatalog, download.keep("<html>404</html>"));
+    try testing.expectError(error.NotThisCatalog, download.saveIfValid("<html>404</html>"));
     try testing.expectError(error.FileNotFound, tmp.dir.access(testing.io, "hyg.csv", .{}));
 }
 

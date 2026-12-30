@@ -28,7 +28,7 @@ pitch: f64 = sizes.first_pitch,
 view: f64 = sizes.first_view,
 seat: ?usize = null,
 /// The blocks changed since the renderer last took them.
-rebuilt: bool = true,
+blocks_changed: bool = true,
 
 pub fn init(gpa: std.mem.Allocator, settings: Settings) error{OutOfMemory}!Theater {
     var theater: Theater = .{};
@@ -47,7 +47,7 @@ pub fn visitor(theater: *const Theater) Visitor {
 }
 
 /// Moves the visitor to where another one in the same theater is.
-pub fn follow(theater: *Theater, other: Visitor) void {
+pub fn setVisitor(theater: *Theater, other: Visitor) void {
     theater.eye = other.eye;
     theater.heading = other.heading;
     theater.pitch = other.pitch;
@@ -58,14 +58,14 @@ pub fn follow(theater: *Theater, other: Visitor) void {
 /// place.
 pub fn configure(theater: *Theater, gpa: std.mem.Allocator, settings: Settings) error{OutOfMemory}!void {
     const first = theater.blocks.items.len == 0;
-    theater.settings = settings.within();
+    theater.settings = settings.clamped();
     try seating.build(gpa, theater.settings, &theater.seats, &theater.blocks);
-    theater.rebuilt = true;
+    theater.blocks_changed = true;
     if (first) return theater.reset();
     if (theater.seat != null) {
         if (theater.nearest(theater.eye)) |index| return theater.sit(index);
     }
-    theater.place(theater.eye);
+    theater.setEye(theater.eye);
 }
 
 /// Back to the first place and direction: at the desk of the operator, if there
@@ -81,7 +81,7 @@ pub fn reset(theater: *Theater) void {
         return;
     }
     if (theater.nearest(.{ sizes.first_place.x, sizes.first_place.back * theater.settings.radius(), 0 })) |index| return theater.sit(index);
-    theater.place(.{ 0, 0, sizes.standing_eye });
+    theater.setEye(.{ 0, 0, sizes.standing_eye });
 }
 
 /// Degrees up that put the front point of the springline `seat.below_rim`
@@ -97,11 +97,11 @@ fn pitchOverFrontRim(theater: *const Theater) f64 {
 
 fn nearest(theater: *const Theater, to: Vec) ?usize {
     var best: ?usize = null;
-    var least: f64 = std.math.inf(f64);
+    var best_distance: f64 = std.math.inf(f64);
     for (theater.seats.items, 0..) |seat, index| {
-        const away = std.math.hypot(seat.x - to[0], seat.y - to[1]);
-        if (away < least) {
-            least = away;
+        const distance = std.math.hypot(seat.x - to[0], seat.y - to[1]);
+        if (distance < best_distance) {
+            best_distance = distance;
             best = index;
         }
     }
@@ -110,13 +110,13 @@ fn nearest(theater: *const Theater, to: Vec) ?usize {
 
 /// Whether there is a desk for the operator.
 pub fn hasDesk(theater: *const Theater) bool {
-    return console.away(theater.settings) != null;
+    return console.deskDistance(theater.settings) != null;
 }
 
 /// Whether the visitor is on the side of the desk where the round monitor shows
 /// the preview of the dome.
 pub fn seesPreview(theater: *const Theater) bool {
-    const desk = console.away(theater.settings) orelse return false;
+    const desk = console.deskDistance(theater.settings) orelse return false;
     return theater.eye[1] > desk;
 }
 
@@ -136,23 +136,23 @@ pub fn sit(theater: *Theater, index: usize) void {
 /// the middle of the floor, in meters.
 pub fn stand(theater: *Theater, point: Vec) void {
     theater.seat = null;
-    theater.place(point);
+    theater.setEye(point);
 }
 
 /// Puts the eye at a point. The dome and the wall stop it at its height over
 /// the floor, and the dome also limits that height.
-fn place(theater: *Theater, point: Vec) void {
+fn setEye(theater: *Theater, point: Vec) void {
     const rim = theater.settings.rim;
     const slope = theater.settings.slope();
-    const most = theater.settings.radius() - sizes.elbow_room;
+    const max_radius = theater.settings.radius() - sizes.elbow_room;
     const height = @max(point[2] - theater.floorAt(point[1]), sizes.elbow_room);
     // The part of the way from the middle where it is still inside: a root of
     // `a * part * part + b * part + c`.
-    const up = std.math.clamp(height - rim, -most, most);
+    const up = std.math.clamp(height - rim, -max_radius, max_radius);
     const lift = slope * point[1];
     const a = point[0] * point[0] + point[1] * point[1] + lift * lift;
     const b = 2 * lift * up;
-    const c = up * up - most * most;
+    const c = up * up - max_radius * max_radius;
     const part = if (a + b + c <= 0) 1 else (@sqrt(b * b - 4 * a * c) - b) / (2 * a);
     theater.eye = .{ part * point[0], part * point[1], rim + up + part * lift };
 }
@@ -187,19 +187,19 @@ pub fn walk(theater: *Theater, seconds: f64, ahead: f64, right: f64, up: f64) vo
     const step = sizes.walking_speed * seconds;
     const dy = -ahead * @cos(h) + right * @sin(h);
     // Along the floor.
-    theater.go(.{ step * (-ahead * @sin(h) - right * @cos(h)), step * dy, step * dy * theater.settings.slope() });
-    theater.rise(step * up);
+    theater.moveBy(.{ step * (-ahead * @sin(h) - right * @cos(h)), step * dy, step * dy * theater.settings.slope() });
+    theater.moveVertically(step * up);
 }
 
 /// Goes straight on, and stops at the wall or the dome.
-fn go(theater: *Theater, by: Vec) void {
-    const most = theater.settings.radius() - sizes.elbow_room;
+fn moveBy(theater: *Theater, by: Vec) void {
+    const max_radius = theater.settings.radius() - sizes.elbow_room;
     const from: Vec = .{ theater.eye[0], theater.eye[1], theater.eye[2] - theater.settings.rim };
     // The part of the way that is inside: a root of `a * part * part + b * part
     // + c`.
     var a: f64 = 0;
     var b: f64 = 0;
-    var c = -most * most;
+    var c = -max_radius * max_radius;
     for (from, by) |f, d| {
         a += d * d;
         b += 2 * f * d;
@@ -210,11 +210,11 @@ fn go(theater: *Theater, by: Vec) void {
 }
 
 /// Straight up or down, as far as there is room.
-fn rise(theater: *Theater, by: f64) void {
+fn moveVertically(theater: *Theater, by: f64) void {
     const x, const y, const z = theater.eye;
     const rim = theater.settings.rim;
-    const most = theater.settings.radius() - sizes.elbow_room;
-    const room = @sqrt(@max(most * most - x * x - y * y, 0));
+    const max_radius = theater.settings.radius() - sizes.elbow_room;
+    const room = @sqrt(@max(max_radius * max_radius - x * x - y * y, 0));
     const lowest = @max(theater.floorAt(y) + sizes.elbow_room, rim - room);
     theater.eye[2] = @max(@min(z + by, rim + room), lowest);
 }
@@ -232,8 +232,8 @@ fn ray(theater: *const Theater, x: f64, y: f64, aspect: f64) Vec {
 /// Goes to the clicked seat or place on the floor. False if it was neither.
 pub fn click(theater: *Theater, x: f64, y: f64, aspect: f64) bool {
     const direction = theater.ray(x, y, aspect);
-    const size = @sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
-    var least: f64 = std.math.inf(f64);
+    const length = @sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
+    var nearest_along: f64 = std.math.inf(f64);
     var found: ?usize = null;
     for (theater.seats.items, 0..) |seat, index| {
         if (theater.seat == index) continue;
@@ -241,11 +241,11 @@ pub fn click(theater: *Theater, x: f64, y: f64, aspect: f64) bool {
         var along: f64 = 0;
         var square: f64 = 0;
         for (middle, theater.eye, direction) |m, e, d| {
-            along += (m - e) * d / size;
+            along += (m - e) * d / length;
             square += (m - e) * (m - e);
         }
-        if (along <= 0 or along >= least or square - along * along > sizes.seat_reach * sizes.seat_reach) continue;
-        least = along;
+        if (along <= 0 or along >= nearest_along or square - along * along > sizes.seat_reach * sizes.seat_reach) continue;
+        nearest_along = along;
         found = index;
     }
     if (found) |index| {
@@ -259,6 +259,6 @@ pub fn click(theater: *Theater, x: f64, y: f64, aspect: f64) bool {
     const spot: Vec = .{ theater.eye[0] + t * direction[0], theater.eye[1] + t * direction[1], 0 };
     if (std.math.hypot(spot[0], spot[1]) > theater.settings.radius()) return false;
     theater.seat = null;
-    theater.place(.{ spot[0], spot[1], theater.floorAt(spot[1]) + sizes.standing_eye });
+    theater.setEye(.{ spot[0], spot[1], theater.floorAt(spot[1]) + sizes.standing_eye });
     return true;
 }

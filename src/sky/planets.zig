@@ -13,33 +13,33 @@ const kepler = @import("kepler.zig");
 const Name = @import("Name.zig").Name;
 const Wave = @import("Wave.zig");
 const planet_waves = @import("../constants/planet_waves.zig");
-const tables = @import("../constants/planets.zig");
+const planets_constants = @import("../constants/planets.zig");
 
 /// Meters from the Sun, on the equator of J2000; null if it is no planet. The
 /// Earth stands for the middle of the Earth and the Moon.
 pub fn fromSun(name: Name, ticks: f64) ?Ellipse {
     const time = clock.centuries(ticks);
-    const outside = @max(tables.near_from - time, time - tables.near_to, 0) / tables.passing;
-    if (outside == 0) return at(tables.near(name) orelse return null, time, planet_waves.of(name));
-    const there = at(tables.far(name) orelse return null, time, &.{});
-    return if (outside >= 1) there else at(tables.near(name).?, time, planet_waves.of(name)).between(there, outside);
+    const far_weight = @max(planets_constants.near_from - time, time - planets_constants.near_to, 0) / planets_constants.passing;
+    if (far_weight == 0) return ellipseAt(planets_constants.near(name) orelse return null, time, planet_waves.of(name));
+    const far_ellipse = ellipseAt(planets_constants.far(name) orelse return null, time, &.{});
+    return if (far_weight >= 1) far_ellipse else ellipseAt(planets_constants.near(name).?, time, planet_waves.of(name)).lerp(far_ellipse, far_weight);
 }
 
-fn at(elements: Elements, time: f64, waves: []const Wave) Ellipse {
+fn ellipseAt(elements: Elements, time: f64, waves: []const Wave) Ellipse {
     const radians = std.math.degreesToRadians;
-    const slow = clock.limited(time);
-    const more = Wave.sum(waves, time * physical.days_per_century);
-    const perihelion = elements.perihelion.at(slow) + more.get(.periapsis);
-    const sway = elements.sway;
-    const swing = radians(sway.degrees_per_century * slow);
-    const anomaly = @mod(elements.longitude.at(time), 360) + more.get(.longitude) - perihelion +
-        sway.square * slow * slow + sway.cosine * @cos(swing) + sway.sine * @sin(swing);
+    const clamped_time = clock.clampCenturies(time);
+    const perturbations = Wave.sum(waves, time * physical.days_per_century);
+    const perihelion = elements.perihelion.at(clamped_time) + perturbations.get(.periapsis);
+    const perturbation = elements.perturbation;
+    const perturbation_angle = radians(perturbation.degrees_per_century * clamped_time);
+    const anomaly = @mod(elements.longitude.at(time), 360) + perturbations.get(.longitude) - perihelion +
+        perturbation.quadratic * clamped_time * clamped_time + perturbation.cosine * @cos(perturbation_angle) + perturbation.sine * @sin(perturbation_angle);
     return kepler.ellipse(.{
-        .a = (elements.axis.at(slow) + more.get(.axis)) * physical.astronomical_unit,
-        .e = elements.eccentricity.at(slow) + more.get(.eccentricity),
-        .i = radians(elements.inclination.at(slow) + more.get(.inclination)),
-        .node = radians(elements.node.at(slow) + more.get(.node)),
+        .a = (elements.axis.at(clamped_time) + perturbations.get(.axis)) * physical.astronomical_unit,
+        .e = elements.eccentricity.at(clamped_time) + perturbations.get(.eccentricity),
+        .i = radians(elements.inclination.at(clamped_time) + perturbations.get(.inclination)),
+        .node = radians(elements.node.at(clamped_time) + perturbations.get(.node)),
         .periapsis = radians(perihelion),
         .anomaly = radians(anomaly),
-    }).turned(ecliptic.to_equator);
+    }).rotated(ecliptic.to_equator);
 }

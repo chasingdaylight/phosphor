@@ -9,12 +9,12 @@ const vec = @import("../render/vec.zig");
 pub const Elements = struct { a: f64, e: f64, i: f64, node: f64, periapsis: f64, anomaly: f64 };
 
 pub fn ellipse(it: Elements) Ellipse {
-    const eccentric = solve(it.anomaly, it.e);
-    const short = it.a * @sqrt(1 - it.e * it.e);
+    const eccentric = eccentricAnomaly(it.anomaly, it.e);
+    const semi_minor = it.a * @sqrt(1 - it.e * it.e);
     return .{
         .center = inPlane(it, -it.a * it.e, 0),
-        .toward = inPlane(it, it.a * @cos(eccentric), short * @sin(eccentric)),
-        .ahead = inPlane(it, -it.a * @sin(eccentric), short * @cos(eccentric)),
+        .to_body = inPlane(it, it.a * @cos(eccentric), semi_minor * @sin(eccentric)),
+        .conjugate = inPlane(it, -it.a * @sin(eccentric), semi_minor * @cos(eccentric)),
     };
 }
 
@@ -32,7 +32,7 @@ fn inPlane(it: Elements, x: f64, y: f64) vec.Vec {
 
 /// The eccentric anomaly, by bisection and then Newton's method, which
 /// alone may run away on a long ellipse.
-fn solve(anomaly: f64, e: f64) f64 {
+fn eccentricAnomaly(anomaly: f64, e: f64) f64 {
     const mean = @mod(anomaly + std.math.pi, std.math.tau) - std.math.pi;
     var low: f64 = -std.math.pi;
     var high: f64 = std.math.pi;

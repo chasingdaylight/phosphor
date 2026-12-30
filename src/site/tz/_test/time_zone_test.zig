@@ -71,11 +71,11 @@ test "time zone: an hour of today, on the days when clocks change" {
     const zone: Zone = .{ .named = (try zones.find(arena.allocator(), "US/Central")).? };
     // Midnight is still standard time; the evening is daylight saving time.
     const spring: Moment = .{ .seconds = seconds(&.{ "mar", "8", "2026", "12:00" }), .zone = zone };
-    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "8", "2026", "06:00" }).?, spring.today(0), 1e-6);
-    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "9", "2026", "01:00" }).?, spring.today(20), 1e-6);
+    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "8", "2026", "06:00" }).?, spring.julianDateAtHour(0), 1e-6);
+    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "mar", "9", "2026", "01:00" }).?, spring.julianDateAtHour(20), 1e-6);
     const autumn: Moment = .{ .seconds = seconds(&.{ "nov", "1", "2026", "05:30" }), .zone = zone };
-    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "1", "2026", "05:00" }).?, autumn.today(0), 1e-6);
-    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "2", "2026", "02:00" }).?, autumn.today(20), 1e-6);
+    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "1", "2026", "05:00" }).?, autumn.julianDateAtHour(0), 1e-6);
+    try testing.expectApproxEqAbs(calendar.julianDate(&.{ "nov", "2", "2026", "02:00" }).?, autumn.julianDateAtHour(20), 1e-6);
 }
 
 test "time zone: the next midnight, on the days when clocks change too" {
@@ -86,7 +86,7 @@ test "time zone: the next midnight, on the days when clocks change too" {
     // Days of 23 and 25 hours, and a normal one.
     for ([_]struct { [2]u8, f64 }{ .{ .{ 3, 8 }, 23 }, .{ .{ 11, 1 }, 25 }, .{ .{ 7, 4 }, 24 } }) |case| {
         const day, const hours = case;
-        const begins = zone.universal((calendar.midnight(2026, day[0], @floatFromInt(day[1])) - physical.unix_epoch) * physical.seconds_per_day);
+        const begins = zone.toUniversal((calendar.midnight(2026, day[0], @floatFromInt(day[1])) - physical.unix_epoch) * physical.seconds_per_day);
         try testing.expectEqual(begins + hours * 3600, zone.midnightAfter(begins));
         try testing.expectEqual(begins, zone.midnightAfter(begins - 1));
     }
@@ -201,19 +201,19 @@ test "site: the time zone is a setting" {
     defer bench.deinit();
     const arena = bench.arena.allocator();
     const settings = &bench.settings;
-    settings.* = try .usual(arena);
-    var site: Site = try bench.site(Site.nothing);
+    settings.* = try .initDefaults(arena);
+    var site: Site = try bench.site(Site.empty_command_line);
     const zones: Zones = try .builtIn(arena);
-    try site.settle(arena, &zones);
+    try site.resolveTimeZone(arena, &zones);
     try testing.expectEqual(.computer, std.meta.activeTag(site.position.zone));
     try settings.set("PHOSPHOR_TIME_ZONE", "US/Eastern");
-    site = try bench.site(Site.nothing);
-    try site.settle(arena, &zones);
+    site = try bench.site(Site.empty_command_line);
+    try site.resolveTimeZone(arena, &zones);
     try testing.expectEqual(-5 * 3600, site.position.zone.offsetAt(0));
     try testing.expectEqual(null, site.unreadable);
     try settings.set("PHOSPHOR_TIME_ZONE", "Mars/Olympus");
-    site = try bench.site(Site.nothing);
-    try site.settle(arena, &zones);
+    site = try bench.site(Site.empty_command_line);
+    try site.resolveTimeZone(arena, &zones);
     try testing.expectEqual(Site.Field.time_zone, site.unreadable.?);
     try testing.expectEqual(.computer, std.meta.activeTag(site.position.zone));
 }

@@ -24,6 +24,6 @@ pub fn deinit(bench: *Bench) void {
 }
 
 /// The site from the settings, the environment, and the command line.
-pub fn site(bench: *Bench, given: @TypeOf(Site.nothing)) !Site {
+pub fn site(bench: *Bench, given: @TypeOf(Site.empty_command_line)) !Site {
     return .of(bench.arena.allocator(), &bench.settings, &bench.environ, given);
 }

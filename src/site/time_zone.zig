@@ -3,7 +3,7 @@
 const std = @import("std");
 const os = @import("../os.zig");
 const seconds_per_day = @import("../constants/physical.zig").seconds_per_day;
-const most_seconds = @import("../constants/time_zone_data.zig").most_seconds;
+const max_seconds = @import("../constants/time_zone_data.zig").most_seconds;
 const Zones = @import("tz/Zones.zig");
 
 pub const Zone = union(enum) {
@@ -19,21 +19,21 @@ pub const Zone = union(enum) {
         return switch (zone) {
             .computer => os.localTimeOffsetAt(seconds),
             .fixed => |offset| offset,
-            .named => |named| @floatFromInt(named.offsetAt(@intFromFloat(@round(std.math.clamp(seconds, -most_seconds, most_seconds))))),
+            .named => |named| @floatFromInt(named.offsetAt(@intFromFloat(@round(std.math.clamp(seconds, -max_seconds, max_seconds))))),
         };
     }
 
     /// The Universal Time at which the clocks show `local`, both in seconds since
     /// the start of 1970. An hour that comes twice gives either one; a skipped
     /// hour counts on from before it, or back from after it.
-    pub fn universal(zone: Zone, local: f64) f64 {
-        const near = local - zone.offsetAt(local);
-        return local - zone.offsetAt(near);
+    pub fn toUniversal(zone: Zone, local: f64) f64 {
+        const estimate = local - zone.offsetAt(local);
+        return local - zone.offsetAt(estimate);
     }
 
     /// The next local midnight, in seconds since the start of 1970.
     pub fn midnightAfter(zone: Zone, seconds: f64) f64 {
         const day = @floor((seconds + zone.offsetAt(seconds)) / seconds_per_day);
-        return zone.universal((day + 1) * seconds_per_day);
+        return zone.toUniversal((day + 1) * seconds_per_day);
     }
 };

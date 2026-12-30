@@ -29,7 +29,7 @@ const rows = [_]struct { field: Field, label: []const u8, kind: enum { text, fol
     .{ .field = .latitude, .label = "Latitude (dd:mm:ss, south is negative)" },
     .{ .field = .longitude, .label = "Longitude (dd:mm:ss, west is negative)" },
     .{ .field = .time_zone, .label = "Time zone", .kind = .zone },
-    .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.usual(.dsuser), .kind = .folder },
+    .{ .field = .dsuser, .label = "User files (dsuser); if empty, " ++ Field.defaultValue(.dsuser), .kind = .folder },
     .{ .field = .ad, .label = "Object library (ad:); if empty, the built-in one", .kind = .folder },
     .{ .field = .defocus_core, .label = "Most defocus: width, in sharp beam widths" },
     .{ .field = .defocus_penumbra, .label = "Defocus: width of the glow, in beam widths" },
@@ -85,7 +85,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
         const room = width - 2 * margin - label_width - taken;
         _ = try form.child(arena, "STATIC", row.label, 0, .{ margin, top + 3, label_width, box_height }, 0);
         // Values set by the command line or the environment are read-only.
-        const fixed = site.fixed.contains(row.field);
+        const fixed = site.overridden.contains(row.field);
         const locked = lock(site, row.field);
         const text = if (fixed) site.values.get(row.field) else settings.get(row.field.variable()) orelse "";
         const box = if (row.kind == .zone or row.kind == .port)
@@ -116,7 +116,7 @@ pub fn open(dialog: *SettingsDialog, gpa: std.mem.Allocator, arena: std.mem.Allo
     const note = try arena.print("{s}{s}\n{s}", .{
         if (file == null) "There is no place to save these." else "Saved in ",
         file orelse "",
-        if (site.fixed.count() > 0) "What is gray is set by the command line or the environment for this run." else "",
+        if (site.overridden.count() > 0) "What is gray is set by the command line or the environment for this run." else "",
     });
     form.status = try form.child(arena, "STATIC", note, 0, .{ margin, top, width - 2 * margin, note_height }, 0);
     top += note_height + 8;
@@ -149,7 +149,7 @@ pub fn update(dialog: *SettingsDialog) error{OutOfMemory}!void {
 }
 
 fn lock(site: *const Site, field: Field) u32 {
-    return if (site.fixed.contains(field)) extra.style.disabled else 0;
+    return if (site.overridden.contains(field)) extra.style.disabled else 0;
 }
 
 /// Puts the input into `settings`. If something is invalid, tells the
@@ -162,7 +162,7 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
         const entered = try Form.textOf(arena, box);
         const system = row.field == .time_zone and (Site.followsSystem(entered) or std.ascii.eqlIgnoreCase(entered, follow_system));
         const none = row.field == .dialbox_port and std.ascii.eqlIgnoreCase(entered, no_port_label);
-        const text = if (system) comptime Field.usual(.time_zone) else if (none) "" else entered;
+        const text = if (system) comptime Field.defaultValue(.time_zone) else if (none) "" else entered;
         values.set(row.field, text);
         if (text.len == 0) continue;
         switch (row.field) {
@@ -177,7 +177,7 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
             .time_zone => if (!system and try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),
             .dsuser, .ad => {
                 // The box for the user files comes first.
-                const path = if (row.field == .dsuser) text else try Site.real(arena, text, try dialog.dsuser(arena));
+                const path = if (row.field == .dsuser) text else try Site.resolvePath(arena, text, try dialog.dsuser(arena));
                 var folder = std.Io.Dir.cwd().openDir(io, path, .{}) catch return dialog.form.rejectInput(box, "There is no such folder.");
                 folder.close(io);
             },
@@ -206,7 +206,7 @@ pub fn take(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, setti
 /// The folder of the user files, as entered.
 fn dsuser(dialog: *const SettingsDialog, arena: std.mem.Allocator) error{OutOfMemory}![]const u8 {
     const text = try Form.textOf(arena, dialog.boxes.get(.dsuser));
-    return if (text.len > 0) text else comptime Field.usual(.dsuser);
+    return if (text.len > 0) text else comptime Field.defaultValue(.dsuser);
 }
 
 fn rangeWords(comptime range: anytype, comptime times: comptime_int) [:0]const u8 {
