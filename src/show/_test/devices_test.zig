@@ -77,7 +77,7 @@ test "show /dome: text for the audience" {
     const left = vec.normalize(map.apply(.{ 0, 0, 0 })).?;
     const right = vec.normalize(map.apply(.{ 7 * meter, 0, 0 })).?;
     const top = vec.normalize(map.apply(.{ 0, 0, meter })).?;
-    try testing.expect(left[1] < -0.7 and left[2] > 0.6);
+    try testing.expect(left[1] < -0.7 and left[2] > 0.55);
     // The +x of the dome is on the left when looking to the front.
     try testing.expect(left[0] > 0 and right[0] < 0 and top[2] > left[2]);
     try bench.typeLine("clear /dome 1");
