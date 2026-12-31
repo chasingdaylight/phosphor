@@ -1,7 +1,6 @@
 //! The strokes of a text for `definition characters`. The Digistar font is
 //! unknown, but its size and anchor are known: a line starts at the origin
-//! and runs along +x with +z up, one meter per character, which centers a
-//! digit in a sign made for it.
+//! and runs along +x with +z up, `show_text.cell_width` meters per character.
 const std = @import("std");
 const show_text = @import("../constants/show_text.zig");
 const physical = @import("../constants/physical.zig");
@@ -18,7 +17,7 @@ pub fn model(arena: std.mem.Allocator, text: []const u8) error{OutOfMemory}!Mode
         var points = letters.pointsOf(char);
         while (points.next()) |it| try records.append(arena, .{
             .kind = if (it.begins) .move else .draw,
-            .point = .{ .pos = .{ (middle + unit * it.x) / physical.light_year, 0, unit * it.y / physical.light_year }, .brightness = 1 },
+            .point = .{ .pos = .{ show_text.cell_width * (middle + unit * it.x) / physical.light_year, 0, show_text.cell_width * unit * it.y / physical.light_year }, .brightness = 1 },
         });
     }
     var result: Model = .init(arena);
