@@ -8,15 +8,15 @@ fn expectPlace(want: vec.Vec, stage: *const Stage, body: u32, within: f64) !void
     for (want, stage.bodies.items[body].values.get(.position)) |a, b| try testing.expectApproxEqAbs(a, b, within);
 }
 
-test "tour: one place is gone to with a soft start and stop" {
+test "tour: one place is gone to with a soft start, and reached at speed" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var stage: Stage = try .init(arena.allocator());
     try stage.tourTo(Stage.observer, 1, .{ 8, 0, 0 }, false, 4);
     stage.advance(1);
-    try expectPlace(.{ 8 * 0.15625, 0, 0 }, &stage, Stage.observer, 1e-9);
+    try expectPlace(.{ 8 * 0.0859375, 0, 0 }, &stage, Stage.observer, 1e-9);
     stage.advance(2);
-    try expectPlace(.{ 4, 0, 0 }, &stage, Stage.observer, 1e-9);
+    try expectPlace(.{ 2.5, 0, 0 }, &stage, Stage.observer, 1e-9);
     try testing.expect(stage.busy());
     stage.advance(4);
     try expectPlace(.{ 8, 0, 0 }, &stage, Stage.observer, 1e-9);

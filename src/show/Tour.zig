@@ -162,7 +162,8 @@ fn handleLength(tour: *const Tour, length: f64, other: f64) f64 {
 }
 
 /// Sets the speeds: the distance gone is a cubic spline by time, without
-/// jerks. It starts at the speed it had, and comes to rest.
+/// jerks. It starts at the speed it had, and it does not slow down to rest
+/// at the last place, as a Digistar II has it.
 fn setSpeeds(tour: *Tour) void {
     const stops = tour.stops.items;
     const mean = struct {
@@ -171,12 +172,13 @@ fn setSpeeds(tour: *Tour) void {
         }
     }.of;
     stops[0].speed = @min(tour.start_speed, tour.tuning.max_speed * mean(stops[0], stops[1]));
-    cubic_spline.solve(Stop, stops, .{ stops[0].speed, 0, 0 }, @splat(0), struct {
+    const end = stops.len - 1;
+    cubic_spline.solve(Stop, stops, .{ stops[0].speed, 0, 0 }, null, struct {
         fn piece(a: Stop, b: Stop) Piece {
             return .{ .span = b.time - a.time, .slope = .{ mean(a, b), 0, 0 } };
         }
     }.piece);
-    stops[stops.len - 1].speed = 0;
+    stops[end].speed = std.math.clamp(stops[end].slope[0], 0, tour.tuning.max_speed * mean(stops[end - 1], stops[end]));
     for (1..stops.len - 1) |i| {
         const slower_mean = @min(mean(stops[i - 1], stops[i]), mean(stops[i], stops[i + 1]));
         stops[i].speed = std.math.clamp(stops[i].slope[0], 0, tour.tuning.max_speed * slower_mean);
