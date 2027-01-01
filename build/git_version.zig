@@ -23,6 +23,9 @@ pub fn of(b: *Build, base: []const u8, release: bool) error{OutOfMemory}!Version
 
 /// Null if the files are in no git repository or git is not installed.
 fn state(b: *Build) ?version.Git {
+    // The answer of git changes with every commit and every edit, which a
+    // kept configuration would not see. So, each build configures anew.
+    b.graph.poisonCache();
     const here: Build.RunOptions = .{ .stderr_behavior = .ignore, .cwd = .{ .dir = b.root.root_dir.handle } };
     const changes = switch (b.runFallible(&.{ "git", "status", "--porcelain", "--untracked-files=no" }, here)) {
         .success => |stdout| stdout,
