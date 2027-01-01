@@ -16,6 +16,10 @@ pub const inspector_share = 0.3;
 pub const inspector_min_width = 260;
 /// Room for each clock beside the dome, in characters.
 pub const clock_columns = 24;
+/// The clocks are written smaller where their words would reach into the dome
+/// circle: the least and the most height of their font, in pixels.
+pub const clock_font_min_height = 6;
+pub const clock_font_max_height = 96;
 /// The status bar, at the bottom of the window.
 pub const status_height = 24;
 /// The theater view, the buttons, and the dials end at this share of the

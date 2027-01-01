@@ -6,6 +6,7 @@ const Canvas = @import("Canvas.zig");
 const CatchUp = @import("CatchUp.zig");
 const ConsolePane = @import("ConsolePane.zig");
 const DialPane = @import("DialPane.zig");
+const ClockFonts = @import("ClockFonts.zig");
 const DomeClock = @import("DomeClock.zig");
 const InspectorPane = @import("InspectorPane.zig");
 const MessagePane = @import("MessagePane.zig");
@@ -30,6 +31,7 @@ dome: Box,
 theater: Box,
 /// In the corners of the dome.
 clocks: std.EnumArray(DomeClock.Kind, DomeClock),
+clock_fonts: ClockFonts,
 /// In the title row of the messages, under the dome.
 steps: StepPane,
 status: StatusBar,
@@ -59,6 +61,7 @@ pub fn init(width: u32, height: u32, scale: f64) (Canvas.Error || error{OutOfMem
         .dome = panes.dome,
         .theater = panes.theater,
         .clocks = .init(.{ .render = .init(.render, panes.dome, font, gap), .sync = .init(.sync, panes.dome, font, gap), .sky = .init(.sky, panes.dome, font, gap) }),
+        .clock_fonts = .init(@intFromFloat(@round(18 * scale))),
         .steps = .init(panes.messages, font, gap, scale),
         .status = .{ .box = panes.status, .font = font, .gap = gap },
         .messages = .{ .box = panes.messages, .font = font, .gap = gap, .view = .{ .font = font }, .playing = .{ .font = font } },
@@ -72,6 +75,7 @@ pub fn init(width: u32, height: u32, scale: f64) (Canvas.Error || error{OutOfMem
 pub fn deinit(screen: *Screen) void {
     screen.dials.deinit();
     screen.buttons.deinit();
+    screen.clock_fonts.deinit();
     screen.bold.deinit();
     screen.font.deinit();
     screen.canvas.deinit();
@@ -86,7 +90,7 @@ pub fn lineHeight(screen: *const Screen) i32 {
 pub fn drawLive(screen: *Screen, player: *const Player, rate: f64, catch_up: *const CatchUp, blink: bool) ?*Canvas {
     const canvas = &screen.canvas;
     var parts: std.ArrayList(Box) = .initBuffer(&screen.updated_boxes);
-    for (&screen.clocks.values) |*clock| if (clock.refresh(canvas, player)) parts.appendAssumeCapacity(clock.box);
+    for (&screen.clocks.values) |*clock| if (clock.refresh(canvas, &screen.clock_fonts, player)) parts.appendAssumeCapacity(clock.box);
     var covers = false;
     if (screen.status.refresh(canvas, player, rate, catch_up)) {
         parts.appendAssumeCapacity(screen.status.box);

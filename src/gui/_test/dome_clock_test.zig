@@ -61,3 +61,32 @@ test "clocks: a sync code without drop-frame falls behind the show" {
     _ = try bench.app.draw();
     try testing.expectEqualStrings("Sync SMPTE 29.97 NDF\n02:59:56:12", bench.app.screen.?.clocks.get(.sync).text());
 }
+
+test "clocks: the words are written smaller where they would reach into the dome circle" {
+    var bench: Bench = undefined;
+    try bench.init(1100, 700);
+    defer bench.deinit();
+    var settings = bench.app.theater.settings;
+    settings.sync_fps = .@"29.97";
+    settings.sync_dropframe = false;
+    try bench.app.setTheater(settings);
+    _ = try bench.app.draw();
+    const screen = &bench.app.screen.?;
+    for (&screen.clocks.values) |*clock| try testing.expect(clock.clearOfDome(clock.font));
+    try testing.expectEqualStrings("Sync SMPTE 29.97 NDF\n--:--:--:--", screen.clocks.get(.sync).text());
+    try testing.expect(screen.clocks.get(.sync).font.height < screen.font.height);
+    // The same words at the height of the window font would reach into it.
+    try testing.expect(!screen.clocks.get(.sync).clearOfDome(screen.font));
+}
+
+test "clocks: a large window writes the words as tall as the rest" {
+    var bench: Bench = undefined;
+    try bench.init(2400, 1500);
+    defer bench.deinit();
+    _ = try bench.app.draw();
+    const screen = &bench.app.screen.?;
+    for (&screen.clocks.values) |*clock| {
+        try testing.expectEqual(screen.font.height, clock.font.height);
+        try testing.expect(clock.clearOfDome(clock.font));
+    }
+}

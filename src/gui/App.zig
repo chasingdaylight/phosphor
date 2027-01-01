@@ -477,7 +477,7 @@ pub fn draw(app: *App) error{OutOfMemory}!?*Canvas {
         screen.inspector.draw(canvas, app.player, .{ .renderer = state.renderer.label(), .rate = app.rate, .show_history = app.show_history });
         screen.drawTheaterLine(app.fallback == null, app.walking);
         if (app.fallback == null) if (app.renderer.placeholderMessage()) |message| screen.drawPlaceholder(message);
-        for (&screen.clocks.values) |*clock| clock.draw(canvas, app.player);
+        for (&screen.clocks.values) |*clock| clock.draw(canvas, &screen.clock_fonts, app.player);
         // Drawn last: the list of the dials covers the other panes.
         screen.dials.draw(canvas, app.player, blink);
     }
