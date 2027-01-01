@@ -62,4 +62,9 @@ It also lists lines that Phosphor accepts, but the Digistar compiler did not:
 
 ## Draw for another program
 
-`phosphor renderer` draws for another program over standard input and output. The Blender add-on uses it. The binary messages are the same as between the window and its renderer; see `src/link/message.zig`.
+`phosphor renderer` draws for another program over standard input and output. [The Blender add-on](blender.md) uses it. The binary messages are the same as between the window and its renderer; see `src/link/message.zig`.
+
+- `--dsuser DIR` and `--ad DIR` override the settings, and `--cpu` draws without the GPU.
+- Each message is little-endian and has its length before it. The other program asks for the records of a model, loads a show, or asks for a frame, and gets one answer each time: the records, the length of the show with what it could not do, the picture, or the reason for a refusal.
+- The other program controls the time: a frame names its second of the show. It also has the size of the picture (16 to 16384 pixels), the brightness, width, and saturation of the beam, and dots and lines of its own to draw over the show.
+- The picture is a square dome master: rows from the bottom, with red, green, blue, and alpha bytes.

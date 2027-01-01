@@ -34,7 +34,7 @@ class PHOSPHOR_PT_render(bpy.types.Panel):
         column = layout.column()
         column.prop(settings, 'exposure')
         column.prop(settings, 'width')
-        column.prop(settings, 'color')
+        column.prop(settings, 'saturation')
         layout.operator('scene.phosphor_theater')
         problems = client.client('view').problems if settings.show else []
         if problems:

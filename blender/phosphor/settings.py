@@ -7,7 +7,6 @@ objects' properties."""
 
 import bpy  # pyright: ignore[reportMissingImports]
 from bpy.props import (  # pyright: ignore[reportMissingImports]
-    EnumProperty,
     FloatProperty,
     IntProperty,
     PointerProperty,
@@ -77,15 +76,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
         update=changed,
         description='The frame at which the show begins',
     )
-    # `exposure` and `width` are added by `beam_properties`.
-    color: EnumProperty(
-        name='Light',
-        update=changed,
-        items=(
-            ('GREEN', 'Phosphor', 'The green of the projector\'s tube'),
-            ('WHITE', 'White', 'White light'),
-        ),
-    )
+    # `exposure`, `width`, and `saturation` are added by `beam_properties`.
     source: PointerProperty(
         name='Dome Shows',
         type=bpy.types.Scene,
@@ -93,7 +84,7 @@ class PhosphorScene(bpy.types.PropertyGroup):
     )
 
     def look(self):
-        return self.exposure / 100, self.width / 100, self.color == 'WHITE'
+        return self.exposure / 100, self.width / 100, self.saturation
 
     def time(self, scene):
         rate = scene.render.fps / scene.render.fps_base
@@ -119,7 +110,15 @@ def beam_properties():
         beam = client.facts()['beam']
     except client.PhosphorError:
         beam = None
-    exposure = {'default': beam['brightness']} if beam else {}
+    exposure = {
+        'default': beam['brightness'],
+        'min': beam['least_brightness'],
+        'max': beam['most_brightness'],
+    } if beam else {}
+    saturation = {
+        'default': beam['saturation'],
+        'max': beam['most_saturation'],
+    } if beam else {}
     width = {
         'default': beam['width'],
         'min': beam['least_width'],
@@ -128,8 +127,6 @@ def beam_properties():
     return {
         'exposure': FloatProperty(
             name='Brightness',
-            min=0,
-            soft_max=400,
             subtype='PERCENTAGE',
             update=changed,
             description='The brightness of the beam',
@@ -141,6 +138,14 @@ def beam_properties():
             update=changed,
             description='The thickness of the lines',
             **width,
+        ),
+        'saturation': FloatProperty(
+            name='Saturation',
+            min=0,
+            subtype='PERCENTAGE',
+            update=changed,
+            description='How green the light is: 0 is white',
+            **saturation,
         ),
     }
 

@@ -10,7 +10,7 @@ pub const command = "facts";
 pub const usage =
     \\usage: phosphor facts
     \\  Prints, as JSON, the numbers of the messages of `phosphor renderer`
-    \\  and the beam of a new theater with the range of its width.
+    \\  and the beam of a new theater with the ranges of its settings.
     \\
 ;
 
@@ -20,7 +20,9 @@ pub fn run(out: *std.Io.Writer) std.Io.Writer.Error!void {
         \\ "ask": {{"model": {d}, "show": {d}, "frame": {d}}},
         \\ "refused": {d},
         \\ "answers": {{"model": {d}, "show": {d}, "frame": {d}}},
-        \\ "beam": {{"brightness": {d}, "width": {d}, "least_width": {d}, "most_width": {d}}}}}
+        \\ "beam": {{"brightness": {d}, "least_brightness": {d}, "most_brightness": {d},
+        \\  "width": {d}, "least_width": {d}, "most_width": {d},
+        \\  "saturation": {d}, "most_saturation": {d}}}}}
         \\
     , .{
         message.Records.parts,
@@ -32,9 +34,13 @@ pub fn run(out: *std.Io.Writer) std.Io.Writer.Error!void {
         number(message.FromRenderer, .show),
         number(message.FromRenderer, .picture),
         theater.defaults.brightness,
+        theater.min.percent,
+        theater.max.percent,
         theater.defaults.beam,
         @round(100 * beam.min_width),
         @round(100 * beam.max_width),
+        theater.defaults.saturation,
+        theater.max.share,
     });
 }
 

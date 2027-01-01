@@ -43,7 +43,7 @@ const Fixture = struct {
 };
 
 fn plain(time: ?f64, records: []const f32) message.ToRenderer {
-    return .{ .frame = .{ .size = 64, .exposure = 1, .width = 1, .white = false, .time = time, .records = records } };
+    return .{ .frame = .{ .size = 64, .exposure = 1, .width = 1, .saturation = 50, .time = time, .records = records } };
 }
 
 fn greenAt(pixels: []const u8, size: usize, x: usize, y: usize) u8 {
@@ -76,8 +76,8 @@ test "server: the bytes as another program writes them" {
     try fixture.init(".");
     defer fixture.deinit();
     // As `blender/phosphor/client.py` packs them: a frame, then no message.
-    const frame = "\x02\x00\x00\x00" ++ "\x10\x00\x00\x00" ++ "\x00\x00\x80\x3f" ++ "\x00\x00\x80\x3f" ++ "\x00" ++ "\x00" ++ "\x00\x00\x00\x00";
-    const bytes = "\x16\x00\x00\x00" ++ frame ++ "\x04\x00\x00\x00" ++ "\xff\x00\x00\x00";
+    const frame = "\x02\x00\x00\x00" ++ "\x10\x00\x00\x00" ++ "\x00\x00\x80\x3f" ++ "\x00\x00\x80\x3f" ++ "\x00\x00\x48\x42" ++ "\x00" ++ "\x00\x00\x00\x00";
+    const bytes = "\x19\x00\x00\x00" ++ frame ++ "\x04\x00\x00\x00" ++ "\xff\x00\x00\x00";
     var in: std.Io.Reader = .fixed(bytes);
     var out: std.Io.Writer.Allocating = .init(fixture.arena.allocator());
     try fixture.server.run(&in, &out.writer);

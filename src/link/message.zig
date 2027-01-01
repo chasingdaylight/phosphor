@@ -27,8 +27,8 @@ pub const Frame = struct {
     exposure: f32,
     /// Of the beam.
     width: f32,
-    /// Instead of the phosphor color.
-    white: bool,
+    /// Percent: how green the beam is.
+    saturation: f32,
     /// Show time in seconds; null for a picture without the show.
     time: ?f64,
     /// Five for each dot or line: kind (0 dot, 1 move, 2 draw), position in dome

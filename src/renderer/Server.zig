@@ -4,6 +4,7 @@
 //! `model`, `show`, and `frame`, each with one message.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
+const theater = @import("../constants/theater.zig");
 const Model = @import("../model/Model.zig");
 const draw = @import("../render/draw.zig");
 const tone = @import("../render/tone.zig");
@@ -208,6 +209,7 @@ fn toRgbaBottomUp(bytes: []u8, size: usize) void {
 fn isValid(request: *const message.Frame) bool {
     if (request.time) |seconds| if (!(seconds >= 0 and seconds <= 10 * limits.show_seconds)) return false;
     if (request.size < 16 or request.size > limits.picture or request.records.len % message.Frame.parts != 0) return false;
+    if (!(request.saturation >= 0 and request.saturation <= theater.max.share)) return false;
     return request.exposure >= 0 and request.width > 0;
 }
 
@@ -215,8 +217,7 @@ fn renderFrame(server: *Server, request: message.Frame) !void {
     if (!isValid(&request)) return error.BadMessage;
     try server.setRecords(request.records);
     if (request.time) |time| try server.seek(time);
-    var look: tone.Look = .{ .exposure = request.exposure };
-    if (request.white) look.color = .{ 1, 1, 1 };
+    const look: tone.Look = .{ .exposure = request.exposure, .color = tone.phosphor(request.saturation) };
     if (server.studio) |*studio| if (server.painter.view.size != request.size) {
         studio.deinit();
         server.painter.deinit();

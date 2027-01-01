@@ -185,17 +185,18 @@ class Client:
 
     def frame(self, size, look, records, show='', time=0.0):
         """Rows from the bottom of red, green, blue, and alpha bytes.
-        `look` is exposure, beam width, and whether the light is white.
+        `look` is exposure, beam width, and beam saturation in percent.
         """
         with self.lock:
             if show:
                 self.load(show)
-            exposure, width, white = look
+            exposure, width, saturation = look
             numbers = records.astype('<f4').tobytes()
             answer = self.ask(
                 'frame',
-                struct.pack('<Iff', size, exposure, width),
-                struct.pack('<??', white, bool(show)),
+                # cspell:ignore Ifff
+                struct.pack('<Ifff', size, exposure, width, saturation),
+                struct.pack('<?', bool(show)),
                 struct.pack('<d', max(time, 0.0)) if show else b'',
                 struct.pack('<I', len(numbers) // 4),
                 numbers,
