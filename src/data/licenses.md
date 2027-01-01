@@ -263,7 +263,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Arimo (SIL OFL 1.1)
 
-Arimo, <https://github.com/googlefonts/Arimo>, is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The program carries `Arimo-Regular.ttf` and `Arimo-Bold.ttf` (version 1.33) unchanged, from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the labeled pictures in `docs/images/` have outlines of its letters.
+Arimo, <https://github.com/googlefonts/Arimo>, is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The program carries `Arimo-Regular.ttf` and `Arimo-Bold.ttf` (version 1.33) unchanged, and the constellation page `Arimo[wght].woff2`, from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the labeled pictures in `docs/images/` have outlines of its letters.
 
 ```text
 Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/Arimo)
@@ -505,7 +505,7 @@ The drawings acknowledge:
 - Gamma-ray sky: EGRET instrument team, NASA Goddard Space Flight Center. Public domain, by SkyView.
 - Infrared sky: original IRAS data NASA/JPL IPAC; Miville-Deschenes and Lagache 2005, ApJS 157, 302. Public, by SkyView.
 - These three maps: NASA's SkyView virtual observatory, <https://skyview.gsfc.nasa.gov/>, developed under the auspices of HEASARC at the NASA/GSFC Astrophysics Science Division.
-- X-ray and radio sources: "This research has made use of data and/or software provided by the High Energy Astrophysics Science Archive Research Center (HEASARC), which is a service of the Astrophysics Science Division at NASA/GSFC." The pages of the two catalogs state no terms and no restriction. Radio: White and Becker 1992, ApJS 79, 331.
+- X-ray and radio sources: "This research has made use of data and/or software provided by the High Energy Astrophysics Science Archive Research Center (HEASARC), which is a service of the Astrophysics Science Division at NASA/GSFC." The HEASARC data policy says: "HEASARC materials are all available freely for your use" (<https://heasarc.gsfc.nasa.gov/docs/heasarc/data_policy.html>). The X-ray catalog is a work of the US Naval Research Laboratory (US Government). Radio: White and Becker 1992, ApJS 79, 331.
 
 ## Older works (US public domain)
 
@@ -515,7 +515,7 @@ Published from 1931 to 1963, copyright not renewed: the General Catalogue of 333
 
 ## JPL (no terms stated)
 
-The orbits of the planets, their moons, the asteroids, and the comets. JPL asks for this citation: "NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-25. Approximate Positions of the Planets; Planetary Satellite Mean Elements; Small-Body Database Lookup; Horizons System. https://ssd.jpl.nasa.gov".
+The orbits of the planets, their moons, the asteroids, and the comets. JPL asks for this citation: "NASA/JPL Solar System Dynamics. Data retrieved on 2026-12-25. Approximate Positions of the Planets; Planetary Satellite Mean Elements; Small-Body Database Lookup; Horizons System. https://ssd.jpl.nasa.gov". JPL states no license for these data. Only numbers are taken from them, and the fits are the work of Phosphor.
 
 ## Other data (no terms stated)
 
@@ -529,6 +529,6 @@ The orbits of the planets, their moons, the asteroids, and the comets. JPL asks 
 - The error function, formula 7.1.26 of Abramowitz and Stegun, "Handbook of Mathematical Functions" (1964) (US Government).
 - The radii of Eris and Sedna, which are measurements: Sicardy et al. 2011, Nature 478, 493, and Pal et al. 2012, A&A 541, L6.
 
-The star catalogs came through VizieR, which gives no license of its own and says that commercial use depends on where each catalog is from: <https://web.archive.org/web/20261025102348/https://cds.unistra.fr/vizier-org/licences_vizier.html>.
+The star catalogs came through VizieR, which gives no license of its own and says that commercial use depends on where each catalog is from: <https://web.archive.org/web/20261025102348/https://cds.unistra.fr/vizier-org/licences_vizier.html>. CDS marks a license on a catalog that has one. It marks none on the seven catalogs used here, so their terms are those of the original works, above. The marks were read on a VizieR mirror, while the CDS site was offline.
 
 All terms were read in December 2026.
