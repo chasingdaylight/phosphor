@@ -16,8 +16,8 @@ import math
 import os
 import sys
 
-import bpy
-from mathutils import Vector
+import bpy  # pyright: ignore[reportMissingImports]
+from mathutils import Vector  # pyright: ignore[reportMissingImports]
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from dsconvert import vla  # noqa: E402
@@ -40,7 +40,7 @@ def phosphor():
     attribute = nodes.new('ShaderNodeAttribute')
     attribute.attribute_name = 'brightness'
     emission = nodes.new('ShaderNodeEmission')
-    emission.inputs['Color'].default_value = (0.55, 1.0, 0.35, 1.0)
+    emission.inputs['Color'].default_value = (0.65, 1.0, 0.48, 1.0)
     scale = nodes.new('ShaderNodeMath')
     scale.operation = 'MULTIPLY'
     scale.inputs[1].default_value = 4.0

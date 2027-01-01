@@ -1,21 +1,46 @@
 //! Draws models into an image through a view.
 const std = @import("std");
-const Image = @import("Image.zig");
+const Raster = @import("Raster.zig");
 const Model = @import("../model/Model.zig");
 const View = @import("View.zig");
 const beam_mod = @import("beam.zig");
 const vec = @import("vec.zig");
 const mat = @import("mat.zig");
+const depth = @import("depth.zig");
 
-/// Where a model stands in the view's space, and how bright.
+/// Where a model is in view space, in light years, and how bright.
 pub const Placement = struct {
     map: mat.Affine = .{},
     gain: f32 = 1,
+    depth: depth.Power = 0,
+
+    fn light(placement: Placement, view: *const View, end: End) f32 {
+        if (placement.depth == 0) return placement.gain * end.brightness;
+        return placement.gain * @as(f32, @floatCast(depth.apparentBrightness(end.brightness, placement.depth, vec.length(vec.sub(end.place, view.position)))));
+    }
 };
 
-/// A line is cut so that no piece spans more than this, since a
-/// straight line in space is curved in a fisheye.
-const piece_angle = std.math.degreesToRadians(0.5);
+/// An end of a line, or a place on it.
+const End = struct {
+    place: vec.Vec,
+    brightness: f32,
+};
+
+/// How far, in sigmas of the core, the straight pieces of a line may stray from its
+/// curve in the fisheye.
+const tolerance = 0.05;
+
+/// The largest angle of a piece for that, from the sagitta of an arc with
+/// half the image as its radius of curvature.
+fn pieceAngle(view: *const View, beam: beam_mod.Beam) f64 {
+    const half = @as(f64, @floatFromInt(view.size)) / 2;
+    const chord = @sqrt(8 * half * tolerance * beam.core.sigma);
+    return std.math.clamp(chord / half * view.half_field, std.math.degreesToRadians(0.25), std.math.degreesToRadians(10.0));
+}
+
+/// Steps from dark to full in which a line fades, too small to see; the light
+/// changes linearly within one.
+const fade_steps = 16;
 
 fn position(record: Model.Record, u: f64) vec.Vec {
     const delta = record.delta orelse return record.point.pos;
@@ -27,40 +52,61 @@ fn brightness(record: Model.Record, u: f32) f32 {
     return record.point.brightness + u * delta.brightness;
 }
 
-/// Draws one model at parameter `u` (0 to 1; only parametric models
-/// change with it).
-pub fn model(image: *Image, view: *const View, beam: beam_mod.Beam, source: *const Model, u: f32, placement: Placement) void {
-    var pen: ?vec.Vec = null;
+/// Draws one model at parameter `u` (0 to 1; it changes only parametric
+/// models).
+pub fn model(raster: *Raster, view: *const View, beam: beam_mod.Beam, source: *const Model, u: f32, placement: Placement) error{OutOfMemory}!void {
+    const piece = pieceAngle(view, beam);
+    var pen: ?End = null;
     for (source.records) |record| {
         const point = placement.map.apply(position(record, u));
-        const level = placement.gain * std.math.clamp(brightness(record, u), 0, 1);
+        const end: End = .{ .place = point, .brightness = std.math.clamp(brightness(record, u), 0, 1) };
         switch (record.kind) {
             .dot => {
                 const spot = view.project(point) orelse continue;
-                if (view.inField(spot)) beam_mod.dot(image, beam, spot.x, spot.y, level);
+                if (view.inField(spot)) try raster.dot(beam, spot.x, spot.y, placement.light(view, end));
             },
-            .move => pen = point,
+            .move => pen = end,
             .draw => {
-                if (pen) |from| stroke(image, view, beam, from, point, level);
-                pen = point;
+                if (pen) |from| try stroke(raster, view, beam, piece, .{ from, end }, placement);
+                pen = end;
             },
         }
     }
 }
 
-fn stroke(image: *Image, view: *const View, beam: beam_mod.Beam, from: vec.Vec, to: vec.Vec, level: f32) void {
-    if (level <= 0) return;
-    const a = vec.normalize(vec.sub(from, view.position)) orelse return;
-    const b = vec.normalize(vec.sub(to, view.position)) orelse return;
-    const angle = std.math.acos(std.math.clamp(vec.dot(a, b), -1, 1));
-    const pieces: usize = @intFromFloat(std.math.clamp(@ceil(angle / piece_angle), 1, 720));
+/// The brightness changes linearly along the line.
+fn stroke(raster: *Raster, view: *const View, beam: beam_mod.Beam, piece: f64, ends: [2]End, placement: Placement) error{OutOfMemory}!void {
+    const first = ends[0].brightness;
+    const change = ends[1].brightness - first;
+    if (placement.gain <= 0 or @max(first, first + change) <= 0) return;
+    const from = ends[0].place;
+    const to = ends[1].place;
+    const start = vec.sub(from, view.position);
+    const end = vec.sub(to, view.position);
+    const near = vec.length(start);
+    const far = vec.length(end);
+    if (near == 0 or far == 0) return;
+    const angle = std.math.acos(std.math.clamp(vec.dot(start, end) / (near * far), -1, 1));
+    // Pieces shorter than the spot would not show.
+    const spot = beam.core.sigma / (@as(f64, @floatFromInt(view.size)) / 2) * view.half_field;
+    const fading = @min(@ceil(@abs(change) * fade_steps), angle / spot);
+    const pieces: usize = @intFromFloat(@max(1, @ceil(angle / piece), @ceil(fading)));
+    const share = angle / @as(f64, @floatFromInt(pieces));
     var last = view.project(from) orelse return;
+    var before = placement.light(view, ends[0]);
     for (1..pieces + 1) |i| {
-        const t = @as(f64, @floatFromInt(i)) / @as(f64, @floatFromInt(pieces));
-        const next = view.project(vec.lerp(from, to, t)) orelse return;
-        if (view.inField(last) or view.inField(next)) {
-            beam_mod.line(image, beam, last.x, last.y, next.x, next.y, level);
-        }
+        // Equal angles, not equal lengths: a line that passes close by turns
+        // fast there.
+        const t = if (i == pieces) 1 else blk: {
+            const turned = share * @as(f64, @floatFromInt(i));
+            const a = near * @sin(turned);
+            break :blk a / (a + far * @sin(angle - turned));
+        };
+        const place = vec.lerp(from, to, t);
+        const next = view.project(place) orelse return;
+        const level = placement.light(view, .{ .place = place, .brightness = first + change * @as(f32, @floatCast(t)) });
+        if (view.inField(last) or view.inField(next)) try raster.line(beam, last.x, last.y, next.x, next.y, .{ before, level });
+        before = level;
         last = next;
     }
 }

@@ -1,7 +1,39 @@
 .{
     .name = .phosphor_renderer,
-    .version = "0.0.0",
+    .version = "1.0.0",
     .fingerprint = 0xfbdb9c9d296fe666,
     .minimum_zig_version = "0.17.1",
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .dependencies = .{
+        // The branch `zig-0.17-compat`.
+        .vulkan = .{
+            .url = "git+https://github.com/Snektron/vulkan-zig#5fdcec267c5fdfdb7d3618d5db0475372b17d3d1",
+            .hash = "vulkan-0.0.0-r7Ytx_uJAwBcp9ZoGQHwEQ0OWIfSErGulcgjKI8lZRPS",
+        },
+        .vulkan_headers = .{
+            .url = "git+https://github.com/KhronosGroup/Vulkan-Headers?ref=v1.4.372#b32b336a4e540ca06c830c48deee337b6f5bca20",
+            .hash = "N-V-__8AANQijAIBk0X9h300aGBfLjcmT7qddqrSulY18wfQ",
+        },
+        .win32 = .{
+            .url = "git+https://github.com/randyos-org/zigwin32#67c11ea05ef73e020a93983e550f8b5331f33d50",
+            .hash = "win32-42.0.39-preview-mX5pFbb94wNMdHT6x150Tyn48Cx5J8tyunGOmJ8iBfPr",
+        },
+        // Arimo 1.33, from the release `v0.1.1`.
+        .arimo = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/v0.1.1/arimo.tar.gz",
+            .hash = "arimo-0.1.1-Xizb_r0VMQBsurRbCIJUqJBcPzCGB0s-JDt0b1fZwrQ4",
+        },
+        // RHyperCommitMono, of the release `rhcnm-1.143-r2`.
+        .rhcm = .{
+            .url = "https://github.com/chasingdaylight/fonts/releases/download/rhcnm-1.143-r2/rhcm-1.143-r2.zip",
+            .hash = "N-V-__8AAJz-FwBvlx4wlhS4cBHV4knyG33Kl7vBeMmAduyw",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "docs/constellations.html",
+        "LICENSE",
+        "readme.md",
+    },
 }

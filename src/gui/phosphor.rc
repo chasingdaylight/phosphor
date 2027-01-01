@@ -1,0 +1,2 @@
+// The program's icon, written by tools/logo.py; its number is `program_icon` in win32/constants.zig.
+1 ICON "phosphor.ico"

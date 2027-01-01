@@ -1,0 +1,19 @@
+# The Python environment for the scripts in tools/.
+# Blender's add-on runs in Blender's own Python instead.
+[workspace]
+name = "phosphor"
+channels = ["conda-forge"]
+platforms = ["win-64"]
+
+[dependencies]
+python = "3.13.*"
+contourpy = "*"
+flake8 = "*"
+numpy = "*"
+pillow = "*"
+scipy = "*"
+fonttools = ">=4.69.1,<5"
+pip = ">=26.3.1,<27"
+
+[activation.env]
+PYTHONUTF8 = "1"

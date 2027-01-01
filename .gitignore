@@ -10,8 +10,9 @@ zig-pkg/
 # Python (the Blender side)
 __pycache__/
 *.pyc
+.pixi/
 
-# Rendered frames and local data: never commit archive files
+# Rendered frames and local data: never commit archive files.
 /out/
 /frames/
 /data/
@@ -20,3 +21,10 @@ __pycache__/
 
 *.log
 .direnv/
+
+# More figures for `zig build figure-editor`, and its page
+/figure-sets/
+/figure-editor.html
+
+# Large local files, no longer used
+/kernels/

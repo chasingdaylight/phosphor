@@ -1,4 +1,5 @@
 const std = @import("std");
+const compiled_model = @import("../../constants/compiled_model.zig");
 const af = @import("../af.zig");
 const afa = @import("../afa.zig");
 
@@ -24,10 +25,10 @@ test "afa lists frames" {
 test "af frame list" {
     var bytes: [176]u8 = @splat(0);
     put(&bytes, 0, 1);
-    put(&bytes, 4, af.list_magic);
+    put(&bytes, 4, compiled_model.magic.frame_names);
     for (32..37) |word| put(&bytes, word, 160);
     put(&bytes, 37, 2);
-    @memcpy(bytes[160..176], "a.vl\x00   bcd.vl\x00 ");
+    @memcpy(bytes[160..176], "a.vl\x00bcd.vl\x00    ");
     var animation = try af.parse(testing.allocator, &bytes);
     defer animation.deinit();
     try testing.expectEqualStrings("a.vl", animation.frames.names[0]);
@@ -36,7 +37,7 @@ test "af frame list" {
 
 test "af packed frames" {
     var bytes: [160 + 44 + 16 + 44]u8 = @splat(0);
-    put(&bytes, 4, af.packed_magic);
+    put(&bytes, 4, compiled_model.magic.packed_frames);
     put(&bytes, 37, 2);
     put(&bytes, 40 + 5, 15);
     put(&bytes, 40 + 7, 1);

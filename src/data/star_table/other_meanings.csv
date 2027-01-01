@@ -1,0 +1,94 @@
+# What the other names of the stars in ../stars.csv mean, those that it lists after the first, from
+# Allen, Star-Names and Their Meanings (1899), with the page. Not other spellings of the first name.
+# The languages are named as in languages.csv, with `; ` between two.
+hr,name,language,meaning,page
+15,Sirrah,Arabic,the horse's navel,35
+21,Al Sanam al Nakah,Arabic,the camel's hump,146
+99,Nair al Zaurak,Arabic,the bright one in the boat,336
+99,Lucida Cymbae,Latin,the bright one in the boat,336
+188,Deneb Kaitos,Arabic,the southern tail of the whale,163
+334,Dheneb,Arabic,the tail,163
+334,Deneb Algenubi,Arabic,the southern tail,163
+424,Cynosura,Greek,the dog's tail,447
+424,Lodestar,English,the leading star,455
+424,Tramontana,Italian,beyond the mountains,454
+424,Yilduz,Turkish,the star,457
+424,Mismar,Arabic,a needle or nail,457
+596,Okda,Arabic,the knot,342
+596,Kaitain,Arabic,the two threads,342
+936,El Ghoul,Arabic,the mischief-maker,332
+1409,Oculus Boreus,Latin,the northern eye,391
+1457,Cor Tauri,Latin,the bull's heart,384
+1457,Parilicium,Latin,"of the Parilia, the feast of Pales",384
+1612,Haedi,Latin,the kids,91
+1666,Dhalim,Arabic,the ostrich,219
+1713,Algebar,Arabic,the giant,307
+1713,Elgebar,Arabic,the giant,307
+1899,Nair al Saif,Arabic,the bright one in the sword,317
+2216,Praepes,Latin,the one in front,235
+2286,Calx,Latin,the heel,236
+2326,Suhel,Arabic,"possibly the plain, or the brilliant one",68
+2491,Canicula,Latin,the dog,121
+2943,Elgomaisa,Arabic,"the dim, watery-eyed or weeping one",132
+2943,Algomeysa,Arabic,"the dim, watery-eyed or weeping one",132
+2943,Antecanis,Latin,the one before the dog,131
+3572,Sertan,Arabic,the crab,111
+3572,Sartan,Arabic,the crab,111
+3699,Scutulum,Latin,the little shield,74
+3748,Cor Hydrae,Latin,the hydra's heart,249
+3748,Kalbelaphard,Arabic,the hydra's heart,249
+3982,Cor Leonis,Latin,the lion's heart,256
+3982,Rex,Latin,the king,255
+3982,Al Kalb al Asad,Arabic,the lion's heart,256
+3982,Kabeleced,Arabic,the lion's heart,256
+4357,Duhr,Arabic,the lion's back,260
+4357,Dhur,Arabic,the lion's back,260
+4357,Zubra,Arabic,the mane,260
+5056,Azimech,Arabic,the lofty one,10
+5062,Saidak,Arabic,"the test, for the eyes",445
+5191,Benetnash,Arabic,the daughters of the bier,441
+5191,Benetnasch,Arabic,the daughters of the bier,441
+5291,Adib,Arabic,the hyenas,206
+5340,Haris-el-sema,Arabic,the keeper of heaven,101
+5531,Kiffa Australis,Arabic; Latin,the southern tray of the scale,275
+5531,Elkhiffa Australis,Arabic; Latin,the southern tray of the scale,275
+5533,Marrha,Latin,a hoe or rake,106
+5533,El Mara el Musalsela,Arabic,the woman in chains,35
+5603,Zuben el Genubi,Arabic,the southern claw,369
+5603,Zuban al Akrab,Arabic,the scorpion's claw,369
+5603,Zuben Hakrabi,Arabic,the scorpion's claw,369
+5733,Clava,Latin,the club,105
+5733,Venabulum,Latin,a hunting spear,105
+5744,Al Dhiba,Arabic,the hyenas,206
+5744,Al Dhihi,Arabic,the male hyena,206
+5793,Gemma,Latin,the bud,178
+5793,Ashtaroth,Syriac,"Astarte, the goddess",177
+5854,Cor Serpentis,Latin,the serpent's heart,375
+5984,Graffias,Greek,the claws,361
+5984,Grafias,Greek,the claws,361
+6134,Cor Scorpii,Latin,the scorpion's heart,365
+6134,Kalb al Akrab,Arabic,the scorpion's heart,365
+6148,Rutilicus,Latin,"possibly golden red, or glittering",243
+6536,Alwaid,Arabic,the mother camels,207
+6536,Asuia,Arabic,the snake,247
+7001,Fidis,Latin,the lyre,280
+7121,Sadira,Arabic,the returning ostriches,355
+7235,Deneb el Okab,Arabic,the eagle's tail,61
+7747,Prima Giedi,Arabic; Latin,the first goat,140
+7747,Algiedi Prima,Arabic; Latin,the first goat,140
+7754,Secunda Giedi,Arabic; Latin,the second goat,140
+7754,Algiedi Secunda,Arabic; Latin,the second goat,140
+7852,Deneb Dulfim,Arabic,the dolphin's tail,201
+7852,Deneb el Delphinus,Arabic,the dolphin's tail,201
+7924,Deneb el Adige,Arabic,the hen's tail,195
+7924,Aridif,Arabic,the hindmost,195
+7924,Arrioph,Arabic,the hindmost,195
+7924,Gallina,Latin,the hen,194
+7949,Gienah Cygni,Arabic; Latin,the wing,197
+8308,Fom,Arabic,the horse's mouth,327
+8417,Al Kirdah,Arabic,the ape,159
+8634,Al Hammam,Arabic,the whisperer,327
+8728,Os Piscis Meridiani,Latin,the mouth of the southern fish,345
+8728,Os Piscis Notii,Latin,the mouth of the southern fish,346
+8775,Seat Alpheras,Arabic,the horse's forearm,324
+8880,Kerb,Arabic,the bucket-rope,329

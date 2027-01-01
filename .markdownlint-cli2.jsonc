@@ -1,5 +1,6 @@
 {
   "ignores": [
+    ".pixi/**",
     "zig-pkg/**",
     ".zig-cache/**",
     "zig-out/**"

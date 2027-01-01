@@ -1,0 +1,157 @@
+const std = @import("std");
+const App = @import("../App.zig");
+const Bench = @import("Bench.zig");
+const StatusBar = @import("../StatusBar.zig");
+
+const testing = std.testing;
+
+test "app: the full screen is the dome master or the theater view" {
+    var bench: Bench = undefined;
+    try bench.init(800, 600);
+    defer bench.deinit();
+    const app = &bench.app;
+    try app.handle(.{ .full = .theater });
+    try testing.expectEqual(.theater, app.full);
+    // The keys walk, and the view fills the window except for the line below.
+    try testing.expect(app.walking);
+    const box = app.theaterBox().?;
+    try testing.expectEqual(800, box.width);
+    try testing.expect(box.height > 500 and box.height < 600);
+    try app.handle(.{ .key = .tab });
+    try testing.expectEqual(.dome, app.full);
+    try testing.expect(!app.walking);
+    try app.handle(.{ .key = .tab });
+    try app.handle(.{ .key = .escape });
+    try testing.expectEqual(.none, app.full);
+    try testing.expect(!app.walking);
+    try app.handle(.{ .full = .dome });
+    try app.handle(.{ .full = .theater });
+    try testing.expectEqual(.none, app.full);
+    // Without a GPU there is only the dome master.
+    app.fallback = .init(.{});
+    try app.handle(.{ .full = .theater });
+    try testing.expectEqual(.dome, app.full);
+}
+
+test "status bar: the last line of a message" {
+    try testing.expectEqualStrings("two", StatusBar.lastLine("one\r\ntwo\n"));
+    try testing.expectEqualStrings("one", StatusBar.lastLine("one"));
+    try testing.expectEqualStrings("", StatusBar.lastLine("\n"));
+}
+
+test "app: the arrows below the button box turn through its levels" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
+    const pane = &app.screen.?.buttons;
+    const row = pane.cellAt(0, 3).bottom() + pane.gap + 5;
+    const Case = struct { i32, u8 };
+    // Back from the first, on again, the level itself, and on.
+    for ([_]Case{ .{ 0, 4 }, .{ 0, 3 }, .{ 3, 4 }, .{ 1, 4 }, .{ 2, 4 }, .{ 3, 1 } }) |case| {
+        try app.handle(.{ .down = .{ .x = pane.cellAt(case[0], 0).x + 5, .y = row } });
+        try app.handle(.up);
+        try testing.expectEqual(case[1], player.box.level);
+    }
+}
+
+test "app: text is selected with the mouse, copied and scrolled" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    for (0..200) |i| try app.console.appendOutput(.answer, try bench.arena.allocator().print("line {d}", .{i}));
+    _ = try app.draw();
+    const view = &app.screen.?.console.view;
+    const row = view.font.height;
+    const left = view.box.x;
+    const bottom = view.box.bottom();
+    // From the middle of the second to last line to the end of the last.
+    try app.handle(.{ .down = .{ .x = left + 5 * view.font.width, .y = bottom - 2 * row + 1 } });
+    try app.handle(.{ .move = .{ .x = left + 50 * view.font.width, .y = bottom - 2 } });
+    try app.advance(0);
+    try app.handle(.up);
+    try expectCopied(app, "198\r\nline 199");
+
+    // Text being read stays in place when new lines arrive.
+    try app.handle(.{ .key = .page_up });
+    const before = view.scroll;
+    try testing.expect(before > 5);
+    try app.console.appendOutput(.answer, "new");
+    _ = try app.draw();
+    try testing.expectEqual(before + 1, view.scroll);
+    try expectCopied(app, "198\r\nline 199");
+    // The bar goes to the oldest line kept.
+    app.scrollback = 100;
+    app.panes_need_redraw = true;
+    _ = try app.draw();
+    try app.handle(.{ .down = .{ .x = view.bar.x + 1, .y = view.bar.y } });
+    try app.handle(.up);
+    try testing.expectEqual(100, view.scroll + @as(usize, @intCast(@divTrunc(view.box.height, row))));
+
+    // Typing goes back to the end, and Copy then takes the typed line.
+    try app.paste("draw stars\r\nerase stars\r\n");
+    try testing.expectEqual(0, view.scroll);
+    try testing.expectEqual(null, try app.copy(testing.allocator));
+    try app.handle(.select_all);
+    try expectCopied(app, "draw stars");
+    try app.cut();
+    try testing.expectEqual(0, app.console.line.items.len);
+}
+
+fn expectCopied(app: *App, wanted: []const u8) !void {
+    const copied = (try app.copy(testing.allocator)).?;
+    defer testing.allocator.free(copied);
+    try testing.expectEqualStrings(wanted, copied);
+}
+
+test "app: many files playing take more lines, and give them back" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
+    try player.command("show message 'hello'");
+    _ = try app.draw();
+    const pane = &app.screen.?.messages;
+    const top = pane.view.box.y;
+    const row = pane.font.height;
+    try testing.expectEqual(row, pane.playing.box.height);
+    for (0..20) |i| try player.playText(try bench.arena.allocator().print("shows/number{d}/main", .{i}), "9:00\tend\n");
+    app.panes_need_redraw = true;
+    _ = try app.draw();
+    try testing.expect(pane.playing.box.height >= 3 * row);
+    try testing.expectEqual(top + pane.playing.box.height - row, pane.view.box.y);
+    try player.command("stop");
+    app.panes_need_redraw = true;
+    _ = try app.draw();
+    try testing.expectEqual(row, pane.playing.box.height);
+    try testing.expectEqual(top, pane.view.box.y);
+}
+
+test "app: the line on what is playing is copied" {
+    var bench: Bench = undefined;
+    try bench.init(1600, 900);
+    defer bench.deinit();
+    const app = &bench.app;
+    const player = &bench.player;
+    try player.playText("shows/long/main", "9:00\tend\n");
+    _ = try app.draw();
+    const view = &app.screen.?.messages.playing;
+    try app.handle(.{ .down = .{ .x = view.box.x + 8 * view.font.width, .y = view.box.y + 1 } });
+    try app.handle(.{ .move = .{ .x = view.box.right() - 1, .y = view.box.y + 1 } });
+    try app.advance(0);
+    // The clock advances, the selection stays.
+    _ = try app.draw();
+    try expectCopied(app, "shows/long/main");
+    try app.handle(.select_all);
+    try expectCopied(app, "playing shows/long/main");
+    // A new text ends the selection, even while the button is held.
+    try player.command("stop");
+    app.panes_need_redraw = true;
+    _ = try app.draw();
+    try app.advance(0);
+    try testing.expectEqual(null, try app.copy(testing.allocator));
+    try app.handle(.up);
+}

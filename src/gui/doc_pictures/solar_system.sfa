@@ -1,0 +1,24 @@
+; For the pictures in the documentation and the readme. Written for
+; Phosphor; it uses only the built-in stars, figures, and bodies.
+; scene.sfa plays it.
+
+; The planets from above the Sun, two and a half years in sixteen seconds.
+0:00   date January 1, 2026
+       goto cartesian 0 -2.5au 2au
+       face object sun
+       body sun rendering disk
+       body mercury rendering dot
+       body venus rendering dot
+       body earth rendering dot
+       body mars rendering dot
+       body jupiter rendering dot
+       body saturn rendering dot
+       body mercury trail on
+       body venus trail on
+       body earth trail on
+       body mars trail on
+       body jupiter trail on
+       body saturn trail on
+       set brightness trails 100
+       show message 'The planets and their paths'
+       date rate 60

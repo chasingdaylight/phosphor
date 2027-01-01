@@ -1,14 +1,12 @@
-//! A Digistar II model: dots and polylines with a brightness each.
-//! Positions are right-handed, in light-years; +z is the north
-//! celestial pole and +x is right ascension 0.
+//! A Digistar II model: dots and polylines, each with a brightness.
+//! Positions are right-handed, in light-years; +z is the north celestial pole
+//! and +x is right ascension 0.
 const std = @import("std");
+const physical = @import("../constants/physical.zig");
 
 const Model = @This();
 
-/// Meters, as a Digistar II has it.
-pub const light_year = 9.460528404879359e15;
-
-/// The reference frame a model is drawn in by default.
+/// The default reference frame of a model.
 pub const Frame = enum { unset, stellar, galactic, precess, obstinate };
 
 pub const Kind = enum { dot, move, draw };
@@ -21,7 +19,7 @@ pub const Point = struct {
 pub const Record = struct {
     kind: Kind,
     point: Point,
-    /// What parameter u = 1 adds to the point, in a parametric model.
+    /// In a parametric model, what parameter u = 1 adds to the point.
     delta: ?Point = null,
 };
 
@@ -30,10 +28,9 @@ pub const Counts = struct { dots: usize = 0, moves: usize = 0, draws: usize = 0 
 arena: std.heap.ArenaAllocator,
 records: []Record = &.{},
 parametric: bool = false,
+/// How brightness falls with distance; see `render/depth.zig`.
 depth_cue: u2 = 0,
 frame: Frame = .unset,
-/// Brightness is the undecoded depth-cued encoding of a `.vl`.
-raw_depth_brightness: bool = false,
 author: []const u8 = "",
 site: []const u8 = "",
 library_id: []const u8 = "",
@@ -59,8 +56,8 @@ pub fn counts(model: *const Model) Counts {
     return result;
 }
 
-/// A left-handed position in meters (`.vl`, `LEFT` `.vla`) as
+/// Converts a left-handed position in meters (`.vl`, `LEFT` `.vla`) to
 /// right-handed light-years.
 pub fn fromLeftMeters(v: [3]f64) [3]f64 {
-    return .{ v[0] / light_year, v[2] / light_year, v[1] / light_year };
+    return .{ v[0] / physical.light_year, v[2] / physical.light_year, v[1] / physical.light_year };
 }

@@ -1,0 +1,256 @@
+# Constellation figures.
+#
+# Each line is a figure and a chain of stars joined by lines. A figure may
+# have several chains. The stars are named as `Stars.find` reads them:
+# Bayer's letter or Flamsteed's number with the constellation, or `hr` and
+# the number. Of several stars with one letter it is the brightest.
+#
+# By Randy Eckman/Chasing Daylight Technologies LLC, under Phosphor's
+# license. Written by tools/figure_chains.py from what was drawn in the page
+# that tools/figure_editor.py makes. The places of the stars are not here but
+# in stars.csv. See sources.md.
+#
+# The names are those of the constellations, but `cor` for Corvus. The last
+# ones are the Big and the Little Dipper, the summer and the winter
+# triangle and the winter circle.
+
+and: mu and, pi and, alpha and, delta and, pi and, iota and, kappa and, psi and
+and: eta and, zeta and, epsilon and, delta and, beta and, mu and, upsilon per
+and: beta and, gamma and
+and: omicron and, iota and
+ant: hr 3737, epsilon ant, eta ant, alpha ant, iota ant, hr 4086, epsilon ant, zeta ant
+ant: theta ant, alpha ant
+ant: eta ant, iota ant
+aps: alpha aps, gamma aps, beta aps, iota aps, zeta aps
+aps: delta aps, beta aps
+aps: gamma aps, hr 6731
+aql: lambda aql, delta aql, zeta aql, alpha aql, beta aql, theta aql, eta aql, delta aql
+aql: gamma aql, alpha aql
+aqr: epsilon aqr, beta aqr, alpha aqr, theta aqr, sigma aqr, tau aqr, delta aqr
+aqr: 3 aqr, beta aqr
+aqr: alpha aqr, gamma aqr, pi aqr, zeta aqr, gamma aqr, eta aqr, lambda aqr, 93 aqr, 88 aqr, 89 aqr
+aqr: 89 aqr, 86 aqr
+aqr: iota aqr, theta aqr
+aqr: pi aqr, eta aqr, zeta aqr
+aqr: lambda aqr, psi aqr
+aqr: 101 aqr, 99 aqr, 98 aqr, 93 aqr, 104 aqr
+ara: alpha ara, epsilon ara, zeta ara, eta ara, delta ara, gamma ara, beta ara, alpha ara, theta ara
+ari: gamma ari, theta ari, alpha ari, beta ari, lambda ari, alpha ari, 41 ari, 35 ari, 39 ari, 41 ari
+ari: 41 ari, epsilon ari, theta ari
+ari: 41 ari, hr 999
+ari: epsilon ari, delta ari
+aur: zeta aur, epsilon aur, alpha aur, eta aur, iota aur, beta tau, theta aur, beta aur, alpha aur, delta aur
+aur: delta aur, beta aur
+aur: theta aur, kappa aur
+boo: upsilon boo, eta boo, alpha boo, rho boo, gamma boo, lambda boo, hr 5329, theta boo, lambda boo
+boo: gamma boo, beta boo, delta boo, epsilon boo, alpha boo, zeta boo
+cae: delta cae, alpha cae, beta cae, hr 1509, gamma cae, alpha cae
+cam: hr 1040, hr 1035, hr 1155, alpha cam, hr 1158, hr 1105
+cam: gamma cam, hr 1155
+cam: 7 cam, beta cam, alpha cam, hr 2527, hr 2209
+cap: alpha cap, hr 7776, rho cap, psi cap, omega cap, zeta cap, theta cap, hr 7776
+cap: zeta cap, delta cap
+car: alpha car, chi car, epsilon car, alpha car, beta car, upsilon car, iota car, hr 4050, hr 4114, hr 4257
+car: hr 4257, hr 4140, theta car, omega car, beta car
+car: epsilon car, iota car
+car: upsilon car, theta car, hr 4325, hr 4338, hr 4352, hr 4337, hr 4257
+car: hr 4050, theta car
+cas: beta cas, alpha cas, gamma cas, delta cas, epsilon cas
+cen: pi cen, hr 4546, delta cen, rho cen, hr 4522, hr 4537
+cen: omicron cen, rho cen, hr 4732, epsilon cen, zeta cen, gamma cen, tau cen, delta cen
+cen: hr 4442, lambda cen
+cen: epsilon cen, beta cen
+cen: 2 cen, 1 cen, iota cen, hr 5089, nu cen, mu cen, zeta cen, hr 5260, upsilon cen, phi cen
+cen: phi cen, nu cen, theta cen, psi cen, hr 5378, chi cen, phi cen, eta cen, kappa cen, hr 5471
+cen: hr 5471, hr 5485
+cen: mu cen, upsilon cen
+cen: zeta cen, hr 5358, alpha cen
+cep: beta cep, alpha cep, zeta cep, iota cep, beta cep, gamma cep, iota cep
+cet: beta cet, eta cet, iota cet, theta cet, eta cet, zeta cet, omicron cet, delta cet, gamma cet, nu cet
+cet: nu cet, xi cet, mu cet, alpha cet, gamma cet
+cet: theta cet, omicron cet, epsilon cet, pi cet
+cet: tau cet, zeta cet
+cet: 65 cet, xi cet
+cha: theta cha, alpha cha, gamma cha, delta cha, beta cha, epsilon cha, gamma cha
+cha: epsilon cha, kappa cha
+cir: beta cir, alpha cir, gamma cir
+cma: beta cma, alpha cma, 16 cma, sigma cma, epsilon cma, kappa cma
+cma: nu cma, alpha cma, iota cma, theta cma, gamma cma, iota cma
+cma: alpha cma, omicron cma, delta cma, omega cma, eta cma, delta cma, sigma cma
+cmi: beta cmi, alpha cmi
+cnc: 8 cnc, beta cnc, delta cnc, gamma cnc, chi cnc, mu cnc
+cnc: gamma cnc, iota cnc
+cnc: delta cnc, alpha cnc
+col: eta col, beta col, epsilon col, alpha col, beta col, delta col
+com: 7 com, 41 com, beta com, 31 com, 14 com
+com: 11 com, beta com, gamma com
+com: 12 com, 41 com, 23 com
+com: 16 com, 31 com
+com: 35 com, beta com, 36 com
+com: 13 cvn, beta com
+cor: alpha crv, epsilon crv, gamma crv, delta crv, epsilon crv
+cor: gamma crv, beta crv
+cor: delta crv, eta crv
+cra: hr 6942, lambda cra, hr 7129, epsilon cra, hr 7227, alpha cra, beta cra, delta cra, zeta cra, hr 7068
+cra: hr 7068, theta cra
+crb: theta crb, beta crb, alpha crb, gamma crb, delta crb, epsilon crb, iota crb
+crt: delta crt, alpha crt, beta crt, lambda crt, gamma crt, delta crt, epsilon crt, theta crt, eta crt, zeta crt
+crt: zeta crt, gamma crt
+cru: delta cru, beta cru
+cru: alpha cru, gamma cru
+cvn: beta cvn, 20 cvn, alpha cvn
+cvn: 20 cvn, 24 cvn
+cyg: kappa cyg, iota cyg, delta cyg, gamma cyg, eta cyg, chi cyg, beta cyg
+cyg: alpha cyg, gamma cyg, epsilon cyg, zeta cyg, mu cyg
+del: epsilon del, beta del, alpha del, gamma del, delta del, beta del
+dor: gamma dor, alpha dor, zeta dor, beta dor, delta dor, hr 2102, beta dor, alpha dor
+dra: lambda dra, kappa dra, alpha dra, iota dra, theta dra, eta dra, zeta dra, phi dra, delta dra, xi dra
+dra: xi dra, nu dra, beta dra, gamma dra, xi dra
+dra: zeta dra, chi dra, tau dra, epsilon dra, delta dra
+equ: epsilon equ, gamma equ, delta equ, beta equ, alpha equ, epsilon equ
+eri: alpha eri, chi eri, phi eri, kappa eri, iota eri, theta eri, hr 1008, hr 1106, hr 1195, upsilon eri
+eri: upsilon eri, 43 eri, 52 eri, 27 eri, 19 eri, tau eri, 11 eri, 1 eri, pi cet, eta eri
+eri: eta eri, epsilon eri, delta eri, pi eri, gamma eri, omicron eri, nu eri, mu eri, omega eri, beta eri
+eri: beta eri, lambda eri, 53 eri, 54 eri
+for: nu for, omega for, alpha for, beta for, nu for
+gem: 1 gem, eta gem, mu gem, epsilon gem, tau gem, iota gem, upsilon gem, delta gem, zeta gem, gamma gem
+gem: nu gem, epsilon gem
+gem: xi gem, lambda gem, delta gem
+gem: theta gem, tau gem, rho gem, alpha gem
+gem: kappa gem, upsilon gem, beta gem
+gru: gamma gru, lambda gru, hr 8488, alpha gru, delta gru, theta gru, iota gru, beta gru, alpha gru
+gru: epsilon gru, beta gru, zeta gru
+her: phi her, tau her, sigma her, eta her, zeta her, beta her, alpha her
+her: zeta her, epsilon her, delta her, mu her, xi her, omicron her
+her: eta her, pi her, rho her, theta her, iota her
+her: epsilon her, pi her
+hor: gamma hor, lambda hor, nu hor
+hor: beta hor, mu hor, zeta hor, eta hor, iota hor, hr 868, alpha hor, delta hor
+hya: zeta hya, eta hya, sigma hya, delta hya, epsilon hya, zeta hya, theta hya, iota hya, alpha hya, upsilon hya
+hya: upsilon hya, lambda hya, mu hya, nu hya, xi hya, beta hya, gamma hya, pi hya, 58 hya
+hyi: beta hyi, kappa hyi, nu hyi, gamma hyi, zeta hyi, epsilon hyi, delta hyi, eta hyi, alpha hyi
+ind: alpha ind, eta ind, beta ind, epsilon ind, delta ind, theta ind, alpha ind
+lac: hr 8485, 6 lac, 2 lac, 5 lac, 4 lac, beta lac, alpha lac, 5 lac, 11 lac, 6 lac
+lac: 6 lac, 1 lac
+lac: 6 lac, 10 lac
+leo: omicron leo, alpha leo, eta leo, gamma leo, zeta leo, mu leo, epsilon leo
+leo: alpha leo, theta leo, delta leo, beta leo, theta leo
+leo: gamma leo, delta leo
+lep: beta lep, epsilon lep, mu lep, alpha lep, beta lep, gamma lep, delta lep, alpha lep, zeta lep, eta lep
+lep: eta lep, alpha lep
+lib: sigma lib, alpha lib, iota lib, gamma lib, alpha lib, beta lib, gamma lib, upsilon lib, tau lib
+lmi: 10 lmi, 21 lmi, 30 lmi, 37 lmi, 46 lmi, beta lmi, 21 lmi
+lup: iota lup, alpha lup, rho lup, hr 5559, pi lup, lambda lup, hr 5651, delta lup, hr 5724, phi lup
+lup: phi lup, beta lup, alpha lup, tau lup
+lup: sigma lup, rho lup
+lup: zeta lup, pi lup, kappa lup, mu lup, nu lup
+lup: hr 5825, omega lup, gamma lup, hr 5724, eta lup
+lup: phi lup, psi lup, chi lup, 4 lup, phi lup
+lyn: 10 uma, 27 lyn, 15 lyn, 2 lyn, 12 lyn, 15 lyn, 21 lyn, 31 lyn, 10 uma, hr 3612
+lyn: hr 3612, 38 lyn, alpha lyn
+lyr: 13 lyr, alpha lyr, beta lyr, zeta lyr, epsilon lyr, 13 lyr, delta lyr, gamma lyr, beta lyr, lambda lyr
+lyr: lambda lyr, gamma lyr
+men: eta men, beta men, alpha men, gamma men, eta men, kappa men, theta men, alpha men
+men: gamma men, kappa men
+mic: alpha mic, gamma mic, epsilon mic, theta mic, nu mic, iota mic, theta mic
+mon: beta mon, gamma mon, 18 mon, epsilon mon, 13 mon, 17 mon, 18 mon, delta mon, 27 mon, alpha mon
+mon: 13 mon, 15 mon
+mon: 27 mon, zeta mon
+mus: gamma mus, lambda mus, mu mus, epsilon mus, alpha mus, gamma mus, delta mus, alpha mus, beta mus, hr 5002
+mus: hr 5002, eta mus, delta mus
+nor: iota nor, gamma nor, eta nor, epsilon nor, gamma nor
+oct: delta oct, nu oct, theta oct, delta oct, beta oct
+oph: delta oph, epsilon oph, lambda oph, kappa oph, zeta oph, eta oph, beta oph, kappa oph, alpha oph, beta oph
+oph: beta oph, gamma oph, nu oph
+oph: phi oph, zeta oph
+oph: eta oph, theta oph
+ori: 2 ori, pi ori, 3 ori, 8 ori, 10 ori
+ori: 7 ori, 2 ori, omicron ori, 7 ori, gamma ori, delta ori, eta ori, beta ori, kappa ori, zeta ori
+ori: zeta ori, epsilon ori, sigma ori, iota ori, upsilon ori
+ori: omicron ori, 11 ori, 15 ori
+ori: delta ori, epsilon ori
+ori: sigma ori, zeta ori, alpha ori, gamma ori, lambda ori, alpha ori, mu ori, xi ori, 62 ori, chi ori
+ori: chi ori, nu ori, xi ori
+pav: eta pav, pi pav, xi pav, lambda pav, kappa pav, zeta pav, epsilon pav, delta pav, alpha pav, beta pav
+pav: beta pav, gamma pav, alpha pav
+pav: pi pav, lambda pav
+pav: kappa pav, delta pav
+pav: epsilon pav, beta pav
+peg: epsilon peg, theta peg, zeta peg, xi peg, alpha peg, gamma peg, alpha and, beta peg, eta peg, pi peg
+peg: kappa peg, iota peg, lambda peg, mu peg, beta peg, alpha peg, lambda peg
+per: phi per, eta per, gamma per, alpha per, iota per, theta per, tau per, iota per, kappa per, beta per
+per: beta per, hr 886, pi per, rho per, omega per, beta per
+per: 16 per, rho per, 17 per
+per: 24 per, rho per
+per: kappa per, nu per, delta per, 48 per, epsilon per, xi per, zeta per, omicron per
+per: alpha per, delta per
+per: nu per, epsilon per
+per: 48 per, 58 per
+phe: kappa phe, epsilon phe, beta phe, alpha phe, kappa phe, beta phe, zeta phe, delta phe, beta phe, gamma phe
+phe: gamma phe, delta phe
+pic: eta pic, gamma pic, delta pic, alpha pic, gamma pic
+pic: beta pic, delta pic
+psa: iota psa, theta psa, tau psa, epsilon psa, alpha psa, delta psa, beta psa, mu psa, iota psa
+psc: phi psc, 68 psc, tau psc, 91 psc, upsilon psc, phi psc, chi psc, eta psc, omicron psc, alpha psc
+psc: alpha psc, xi psc, nu psc, mu psc, zeta psc, epsilon psc, delta psc, 41 psc, omega psc, iota psc
+psc: iota psc, theta psc, 7 psc, gamma psc, kappa psc, lambda psc, 19 psc, iota psc
+psc: beta psc, gamma psc
+pup: tau pup, nu pup, pi pup, sigma pup, tau pup, gamma vel, zeta pup, sigma pup, hr 3017, rho pup
+pup: rho pup, 11 pup, xi pup, hr 2948, hr 2922, pi pup
+pup: zeta pup, rho pup
+pyx: zeta pup, beta pyx, alpha pyx, hr 3513, gamma pyx, kappa pyx, theta pyx, lambda pyx, epsilon pyx, hr 3513
+ret: beta ret, delta ret, gamma ret, beta ret, alpha ret, gamma ret, epsilon ret, delta ret
+ret: alpha ret, epsilon ret
+scl: iota scl, theta scl, pi scl, eta scl, alpha scl, iota scl, zeta scl, theta scl, beta scl, gamma scl
+scl: gamma scl, delta scl, beta scl
+scl: delta scl, zeta scl
+sco: rho sco, pi sco, delta sco, sigma sco, alpha sco, tau sco, epsilon sco, mu sco, zeta sco, eta sco
+sco: eta sco, theta sco, iota sco, kappa sco, lambda sco
+sco: delta sco, beta sco
+sct: alpha sct, zeta sct, delta sct, gamma sct, alpha sct, beta sct, delta sct
+ser: beta ser, delta ser, alpha ser, epsilon ser, delta oph, epsilon oph, zeta oph, eta oph, xi ser, omicron ser
+ser: omicron ser, eta ser, theta ser
+ser: rho ser, iota ser, beta ser, gamma ser, rho ser, pi ser
+sex: gamma sex, alpha sex, delta sex, gamma sex, beta sex
+sge: delta sge, alpha sge, beta sge, delta sge, gamma sge
+sgr: gamma sgr, phi sgr, epsilon sgr, delta sgr, lambda sgr, phi sgr, zeta sgr, tau sgr, sigma sgr, nu sgr
+sgr: nu sgr, xi sgr, omicron sgr, pi sgr, xi sgr
+sgr: beta tel, hr 7029, hr 7659, theta sgr, iota sgr
+sgr: delta sgr, zeta sgr, alpha sgr, beta sgr, hr 7343
+sgr: theta cra, hr 7029
+sgr: sigma sgr, omicron sgr
+sgr: tau sgr, alpha sgr
+sgr: hr 7652, hr 7659
+tau: xi tau, omicron tau, 10 tau
+tau: nu tau, xi tau, lambda tau, gamma tau, delta tau, 68 tau, epsilon tau, alpha tau, theta tau, gamma tau
+tau: gamma tau, 90 tau
+tau: 58 tau, 88 tau
+tau: epsilon tau, tau tau, beta tau
+tau: alpha tau, zeta tau
+tel: theta ara, epsilon tel, alpha tel, zeta tel, theta ara, lambda tel, alpha tel
+tel: zeta tel, lambda tel, eta tel
+tel: iota tel, lambda tel, xi tel
+tra: gamma tra, beta tra, alpha tra, gamma tra
+tri: alpha tri, beta tri, gamma tri, alpha tri
+tuc: zeta tuc, beta tuc, gamma tuc, zeta tuc, epsilon tuc, gamma tuc, alpha tuc, nu tuc, gamma tuc
+uma: 15 uma, 18 uma, upsilon uma, omicron uma, 23 uma, alpha uma, delta uma, gamma uma, beta uma, upsilon uma
+uma: upsilon uma, phi uma, theta uma, iota uma, kappa uma, theta uma
+uma: beta uma, psi uma, lambda uma, mu uma, psi uma
+uma: xi uma, nu uma, chi uma, gamma uma
+uma: delta uma, epsilon uma, zeta uma, eta uma
+umi: alpha umi, delta umi, epsilon umi, zeta umi, beta umi, gamma umi, eta umi, zeta umi
+vel: kappa vel, delta vel, omicron vel, gamma vel, lambda vel, kappa vel, phi vel, psi vel, hr 4023, hr 4167
+vel: hr 4167, mu vel, phi vel
+vir: nu vir, beta vir, eta vir, nu vir, omicron vir, eta vir, gamma vir, delta vir, epsilon vir
+vir: gamma vir, alpha vir, zeta vir, tau vir, 109 vir
+vir: hr 4837, zeta vir
+vir: alpha vir, iota vir, mu vir
+vol: delta vol, epsilon vol, gamma vol, zeta vol, epsilon vol, beta vol, alpha vol, epsilon vol, theta vol
+vul: 1 vul, alpha vul, 13 vul, 12 vul, 9 vul
+vul: 3 vul, alpha vul, 15 vul, 13 vul, 17 vul, 22 vul, 28 vul, hr 7739, 13 vul
+vul: 29 vul, 28 vul, 30 vul, 31 vul, 32 vul
+dip: delta uma, alpha uma, beta uma, gamma uma, delta uma, epsilon uma, zeta uma, eta uma
+ldp: alpha umi, delta umi, epsilon umi, zeta umi, beta umi, gamma umi, eta umi, zeta umi
+str: alpha lyr, alpha aql, alpha cyg, alpha lyr
+wtr: alpha ori, alpha cma, alpha cmi, alpha ori
+wcr: alpha tau, alpha aur, alpha gem, beta gem, alpha cmi, alpha cma, beta ori, alpha tau

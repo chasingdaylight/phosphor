@@ -1,7 +1,7 @@
 const std = @import("std");
 const lex = @import("../lex.zig");
 const parser = @import("../parse.zig");
-const words = @import("../words.zig");
+const keywords = @import("../keywords.zig");
 const value = @import("../value.zig");
 const Script = @import("../Script.zig");
 
@@ -35,12 +35,12 @@ test "lex: qualifiers, paths, strings and comments" {
 }
 
 test "words: prefixes" {
-    try testing.expectEqual(words.Verb.goto, try words.match(words.Verb, "g"));
-    try testing.expectEqual(words.Verb.attitude, try words.match(words.Verb, "AT"));
-    try testing.expectEqual(words.Verb.declare, try words.match(words.Verb, "de"));
-    try testing.expectError(error.AmbiguousWord, words.match(words.Verb, "s"));
-    try testing.expectError(error.UnknownWord, words.match(words.Verb, "xyzzy"));
-    try testing.expectEqual(words.Verb.buttons, try words.match(words.Verb, "button"));
+    try testing.expectEqual(keywords.Verb.goto, try keywords.match(keywords.Verb, "g"));
+    try testing.expectEqual(keywords.Verb.attitude, try keywords.match(keywords.Verb, "AT"));
+    try testing.expectEqual(keywords.Verb.declare, try keywords.match(keywords.Verb, "de"));
+    try testing.expectError(error.AmbiguousWord, keywords.match(keywords.Verb, "s"));
+    try testing.expectError(error.UnknownWord, keywords.match(keywords.Verb, "xyzzy"));
+    try testing.expectEqual(keywords.Verb.buttons, try keywords.match(keywords.Verb, "button"));
 }
 
 test "value: angles and distances" {
@@ -54,6 +54,38 @@ test "value: angles and distances" {
     try testing.expectEqual(@as(f64, 2.5e16), value.distance(&list, &at).?);
     try testing.expectApproxEqRel(@as(f64, 2.846e-6), value.distance(&list, &at).?, 1e-3);
     try testing.expectEqual(list.len, at);
+}
+
+test "value: m is a mile, and units may be shortened" {
+    const light_year = 9.460528404879359e15;
+    for ([_]struct { []const []const u8, f64 }{
+        .{ &.{"1.5e6m"}, 1.5e6 * 1609.344 }, .{ &.{ "2", "miles" }, 2 * 1609.344 }, .{ &.{"3mi"}, 3 * 1609.344 },
+        .{ &.{"4k"}, 4000 },                 .{ &.{"1a"}, 149597870700 },           .{ &.{ "1", "L" }, light_year },
+        .{ &.{"1"}, light_year },
+    }) |case| {
+        var at: usize = 0;
+        try testing.expectApproxEqRel(case[1] / light_year, value.distance(case[0], &at).?, 1e-9);
+        try testing.expectEqual(case[0].len, at);
+    }
+    var at: usize = 0;
+    try testing.expect(value.distance(&.{"5mm"}, &at) == null);
+}
+
+test "value: angles within half a turn" {
+    for ([_][2]f64{ .{ -219, 141 }, .{ 180, 180 }, .{ -180, -180 }, .{ 540, 180 }, .{ 725, 5 }, .{ 300, -60 } }) |case| {
+        try testing.expectApproxEqAbs(case[1], value.wrapped(case[0]), 1e-9);
+    }
+}
+
+test "lex: a command goes on after a qualifier" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const line = try lex.split(arena.allocator(), "goto cart /relative 1 /o ship 2 3 /roll rate 5 /u +2");
+    try testing.expectEqual(5, line.words.len);
+    try testing.expectEqualStrings("3", line.words[4]);
+    try testing.expectEqualStrings("ship", line.option(.object).?.args[0]);
+    try testing.expectEqualStrings("5", line.option(.roll).?.args[1]);
+    try testing.expectEqualStrings("+2", line.option(.until).?.args[0]);
 }
 
 const includes = struct {
@@ -78,45 +110,55 @@ test "script: clock, until and includes" {
     try testing.expect(script.cues[6].action == .end);
     try testing.expectEqual(@as(usize, 1), script.problems.len);
     try testing.expectEqual(@as(u32, 6), script.problems[0].line);
+    // Each cue knows its text: the show, and the file each time it is read.
+    try testing.expectEqual(@as(usize, 3), script.files.len);
+    try testing.expectEqualStrings(text, script.files[0].text);
+    try testing.expectEqualStrings("rain", script.files[2].name);
+    try testing.expectEqual(@as(u32, 4), script.files[1].line);
+    try testing.expectEqual(@as(u32, 5), script.files[2].line);
+    try testing.expectEqual(@as(u16, 0), script.files[2].parent);
+    for (script.cues, [_]u16{ 0, 0, 1, 1, 2, 2, 0 }) |cue, file| try testing.expectEqual(file, cue.file);
+    try testing.expectEqual(@as(u32, 1), script.cues[4].line);
+}
+
+test "lex: a file name goes on to the next blank" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    for ([_][2][]const u8{
+        .{ "adj t def pic objects/t-horns /u +2", "objects/t-horns" },
+        .{ "play data/dome /clock 2", "data/dome" },
+        .{ "set dir /dsuser/p", "/dsuser/p" },
+        .{ "buttons 1 2 play a/o", "a/o" },
+        .{ "play /clock 2 ship", "ship" },
+    }) |case| {
+        const line = try lex.split(arena.allocator(), case[0]);
+        try testing.expectEqualStrings(case[1], line.words[line.words.len - 1]);
+    }
+    // Of two qualifiers of a kind, the last one counts.
+    const twice = try lex.split(arena.allocator(), "g c 1 2 3/u +8/o ship/ until +40");
+    try testing.expectEqualStrings("+40", twice.option(.until).?.args[0]);
 }
 
 const Stage = @import("../Stage.zig");
-const paint = @import("../paint.zig");
-const mat = @import("../../render/mat.zig");
 
-test "stage: a gradual change, a rate and a chained tour" {
+// cspell:ignore xyzzy
+
+test "stage: a gradual change and a rate" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var stage: Stage = try .init(arena.allocator());
     const drop = try stage.declare("Drop");
     try testing.expectEqual(drop, stage.find("DROP").?);
     try testing.expectEqual(@as(f64, 100), stage.bodies.items[drop].values.get(.brightness)[0]);
-    try stage.set(drop, .brightness, .{ 0, 0, 0 }, false, 4, false);
-    try stage.set(drop, .attitude_rate, .{ 10, 0, 0 }, false, null, false);
+    try stage.set(drop, .brightness, .{ 0, 0, 0 }, false, 4);
+    try stage.set(drop, .attitude_rate, .{ 10, 0, 0 }, false, null);
     stage.advance(1);
     try testing.expectApproxEqAbs(@as(f64, 75), stage.bodies.items[drop].values.get(.brightness)[0], 1e-9);
     try testing.expectApproxEqAbs(@as(f64, 10), stage.bodies.items[drop].values.get(.attitude)[0], 1e-9);
     stage.advance(5);
     try testing.expectEqual(@as(f64, 0), stage.bodies.items[drop].values.get(.brightness)[0]);
     try testing.expect(!stage.busy());
-    try stage.set(drop, .position, .{ 2, 0, 0 }, false, 6, true);
-    try stage.set(drop, .position, .{ 2, 4, 0 }, false, 8, true);
-    stage.advance(5.5);
-    try testing.expectApproxEqAbs(@as(f64, 1), stage.bodies.items[drop].values.get(.position)[0], 1e-9);
-    stage.advance(7);
-    try testing.expectApproxEqAbs(@as(f64, 2), stage.bodies.items[drop].values.get(.position)[1], 1e-9);
+    try stage.set(drop, .position, .{ 2, 0, 0 }, false, 6);
     stage.resetAll();
     try testing.expectEqual(@as(f64, 0), stage.bodies.items[drop].values.get(.position)[1]);
-}
-
-test "paint: an attitude turns +x to its right ascension and declination" {
-    const m = paint.attitude(.{ 90, 30, 0 });
-    const x = mat.apply(m, .{ 1, 0, 0 });
-    try testing.expectApproxEqAbs(@as(f64, 0), x[0], 1e-12);
-    try testing.expectApproxEqAbs(@cos(std.math.degreesToRadians(30.0)), x[1], 1e-12);
-    try testing.expectApproxEqAbs(@as(f64, 0.5), x[2], 1e-12);
-    const back = mat.mul(mat.transpose(m), m);
-    for (back, mat.identity) |row, want| {
-        for (row, want) |a, b| try testing.expectApproxEqAbs(b, a, 1e-12);
-    }
 }

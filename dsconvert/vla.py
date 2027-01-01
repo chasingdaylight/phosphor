@@ -128,13 +128,10 @@ def _assemble(model, records):
             model.stroke_deltas.append(stroke_delta)
         stroke.append(point)
         stroke_delta.append(shift)
-    # A move's own brightness is not drawn: give it the next line's.
     kept, kept_deltas = [], []
     for stroke, deltas in zip(model.strokes, model.stroke_deltas):
         if len(stroke) < 2:
             continue
-        x, y, z, _ = stroke[0]
-        stroke[0] = (x, y, z, stroke[1][3])
         kept.append(stroke)
         kept_deltas.append(deltas)
     model.strokes, model.stroke_deltas = kept, kept_deltas

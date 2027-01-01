@@ -1,0 +1,281 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+  "settings": {
+    "files.associations": {
+      // Cesium source and module interface files (cesiumlang/cesium#14)
+      // "*.csm": "cesium",
+      // "*.csi": "cesium",
+      "VERSION": "plaintext",
+      ".local-gitignore": "gitignore",
+      ".github/workflows/exempt.txt": "gitignore",
+      ".clangd": "yaml",
+      "**/.claude/projects/*/memory/*.md": "plaintext",
+      // devkits
+      // "no-ci.txt": "gitignore",
+    },
+    "files.exclude": {
+      "**/node_modules/**": true,
+      "**/.zig-cache/**": true,
+      "**/zig-pkg/**": true,
+      "**/zig-cache*/**": true,
+      "**/.cache/**": true,
+    },
+    "files.watcherExclude": {
+      "**/node_modules/**": true,
+      "**/.zig-cache/**": true,
+      "**/zig-pkg/**": true,
+      "**/zig-cache*/**": true,
+      "**/.cache/**": true,
+      "**/.git/**": true,
+    },
+    "search.exclude": {
+      // "cesium-src/.devkit/**": true,
+      // "cesium-src/buildtools/opt/**": true,
+      // "cesiumlang.org/zig-out/**": true,
+      // "cesiumlang.org/cesium-src/**": true,
+      // "devkits/llvm-project/**": true,
+      // "devkits/qbe/**": true,
+    },
+    "files.insertFinalNewline": true,
+    "editor.wrappingIndent": "indent",
+    "[markdown]": {
+      "editor.quickSuggestions": {
+        "other": true,
+        "comments": false,
+        "strings": false
+      }
+    },
+    "editor.semanticTokenColorCustomizations": {
+      "rules": {
+        "*.deprecated": {
+          // highlight semantic tokens that are marked as "deprecated"
+          "strikethrough": true
+        },
+      },
+    },
+    "terminal.integrated.automationProfile.windows": {
+      "path": "C:\\windows\\system32\\cmd.exe",
+    },
+    "ltex.additionalRules.motherTongue": "en-US",
+    "debug.onTaskErrors": "abort",  // will switch to problems pane otherwise
+
+    // the environment that `pixi install` makes, for tools/
+    "python.defaultInterpreterPath": "${workspaceFolder}/.pixi/envs/default/python.exe",
+
+    "git.repositoryScanIgnoredFolders": [
+      "node_modules",
+    ],
+    // Setting this replaces Pylance's defaults, which are the first three entries.
+    // "python.analysis.exclude": [
+    //   "**/node_modules",
+    //   "**/__pycache__",
+    //   "**/.*",
+    // ],
+
+    // cesiumlang.org
+    "foam.openDailyNote.onStartup": false,
+    "foam.edit.linkReferenceDefinitions": "off",
+    "foam.files.exclude": [
+      "**/readme.md",
+    ],
+    "foam.files.newNotePath": "currentDir",
+    "foam.completion.useAlias": "whenPathDiffersFromTitle",
+    "foam.preview.embedNoteType": "content-inline",
+    "svg.preview.background": "dark-transparent",
+
+    // cesium-src: the Zig of the Cesium devkit
+    // (cd cesium-src && bash tools/fetch-devkit.sh)
+    // "zig.path": "${workspaceFolder}/cesium-src/.devkit/zig/zig",
+    // the extension's own Zig; phosphor-renderer's build.zig.zon is not in the
+    // top folder, where the extension would look for the version
+    "zig.version": "0.17.1",
+    "zig.zls.enabled": "on",
+    "zig.zls.inlayHintsShowParameterName": false,
+    "zig.zls.inlayHintsExcludeSingleArgument": false,
+    "zig.zls.inlayHintsShowBuiltin": false,
+    "zig.zls.inlayHintsShowStructLiteralFieldType": false,
+    "zig.zls.inlayHintsShowVariableTypeHints": false,
+    "zig.zls.warnStyle": true,
+    "zig.zls.enableArgumentPlaceholders": false,
+
+    // cesium-src: the compilers zcsls checks with, as `zig build` there writes
+    // them; relative to the first folder. Their folder is also on the PATH
+    // from .envrc, but only for a VS Code started from a direnv shell.
+    // "cesium.compiler.path": "cesium-src/zig-out/bin",
+
+    // cesium-src: clangd is the language server for the C that `zig cc`
+    // compiles. The clangd extension offers to download clangd when none is
+    // on PATH. The Microsoft C/C++ extension stays for debugging only.
+    "C_Cpp.intelliSenseEngine": "disabled",
+
+    // no CMake project here; C dependencies may carry a CMakeLists.txt
+    "cmake.ignoreCMakeListsMissing": true,
+    "cmake.configureOnOpen": false,
+    "powershell.cwd": "workspace",
+  },
+  "extensions": {
+    // See http://go.microsoft.com/fwlink/?LinkId=827846
+    // for the documentation about the extensions.json format
+    "recommendations": [
+      "yzhang.markdown-all-in-one",
+      "bierner.markdown-yaml-preamble",
+      "davidanson.vscode-markdownlint",
+      "streetsidesoftware.code-spell-checker",
+      "streetsidesoftware.code-spell-checker-scientific-terms",
+      "streetsidesoftware.code-spell-checker-win32",
+      "ltex-plus.vscode-ltex-plus",
+      // "foam.foam-vscode",
+      "ziglang.vscode-zig",
+      "ms-vscode.cpptools",  // windows debug
+      "timonwong.shellcheck",
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "phosphor: zig build",
+        "type": "shell",
+        // the extension's own Zig, which it puts on the PATH of tasks
+        "command": "zig",
+        "args": [
+          "build",
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "clear": true,
+          "reveal": "always",
+          "panel": "shared",
+          "focus": true,
+          "revealProblems": "never",
+        },
+      },
+      {
+        "label": "phosphor: zig build (fast)",
+        "type": "shell",
+        // the extension's own Zig, which it puts on the PATH of tasks
+        "command": "zig",
+        "args": [
+          "build",
+          "-Doptimize=fast",
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "group": "build",
+        "problemMatcher": [],
+        "presentation": {
+          "clear": true,
+          "reveal": "always",
+          "panel": "shared",
+          "focus": true,
+          "revealProblems": "never",
+        },
+      },
+      {
+        "label": "phosphor: zig build test",
+        "type": "shell",
+        // the extension's own Zig, which it puts on the PATH of tasks
+        "command": "zig",
+        "args": [
+          "build",
+          "test",
+          "--summary",
+          "all",
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "group": {
+          "kind": "test",
+          "isDefault": true
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "clear": true,
+          "reveal": "always",
+          "panel": "shared",
+          "focus": true,
+          "revealProblems": "never",
+        },
+      },
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "phosphor: window",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/zig-out/bin/phosphor.exe",
+        // the user files are ../dsuser from here, unless the settings say otherwise
+        "cwd": "${workspaceFolder}",
+        "preLaunchTask": "phosphor: zig build",
+        "console": "integratedTerminal",
+      },
+      {
+        "name": "phosphor: window with a show",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/zig-out/bin/phosphor.exe",
+        "args": [
+          "${input:show}",
+        ],
+        // the user files are ../dsuser from here, unless the settings say otherwise
+        "cwd": "${workspaceFolder}",
+        "preLaunchTask": "phosphor: zig build",
+        "console": "integratedTerminal",
+      },
+      {
+        "name": "phosphor: play to frames",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/zig-out/bin/phosphor.exe",
+        "args": [
+          "play",
+          "${input:show}",
+          "${workspaceFolder}/zig-out/frames",
+          "--size",
+          "1024",
+          "--to",
+          "10",
+        ],
+        // the user files are ../dsuser from here, unless the settings say otherwise
+        "cwd": "${workspaceFolder}",
+        "preLaunchTask": "phosphor: zig build",
+        "console": "integratedTerminal",
+      },
+      {
+        "name": "phosphor: window (fast build)",
+        "type": "cppvsdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/zig-out/bin/phosphor.exe",
+        // the user files are ../dsuser from here, unless the settings say otherwise
+        "cwd": "${workspaceFolder}",
+        "preLaunchTask": "phosphor: zig build (fast)",
+        "console": "integratedTerminal",
+      },
+    ],
+    "inputs": [
+      {
+        "id": "show",
+        "type": "promptString",
+        "description": "Show file (.sfa), from the top folder of the repository",
+        "default": "../dsuser/",
+      },
+    ],
+    "compounds": []
+  },
+}

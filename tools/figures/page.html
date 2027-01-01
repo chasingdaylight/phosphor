@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Constellation figures</title>
+    <style>
+/* style */
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="name"></h1>
+      <button id="prev">&larr; Back</button>
+      <button id="next">Next &rarr;</button>
+      <button id="gallery">Gallery</button>
+      <span id="count"></span>
+      <span class="space"></span>
+      <button id="export" title="Save a page with the finished figures, to look at and to share">Export a gallery page</button>
+      <button id="save">Save to a file</button>
+      <button id="load">Open a file</button>
+      <input id="file" type="file" accept=".json" hidden>
+    </header>
+    <main id="edit">
+      <div id="panels"></div>
+      <div id="foot">
+        <label><input type="checkbox" id="outs" checked> Show lines that are out (H)</label>
+        <label><input type="checkbox" id="diff" checked> Color the differences</label>
+        <label><input type="checkbox" id="whole" checked> Show the whole region</label>
+        <label><input type="checkbox" id="words" checked> Names in the big drawing</label>
+        <button id="undo">Undo all changes to this figure</button>
+        <input id="note" placeholder="Note on this figure" aria-label="Note on this figure">
+      </div>
+      <p class="hint">
+        The big drawing is the figure to edit; it begins as Phosphor has it. At its right are the sets to compare it with and to take lines from. The arrow keys go back and on. The lighter area is the constellation's region by the IAU. The slider says to which magnitude its stars are labeled in the big drawing; the small ones label the five brightest, by letter, Flamsteed number or HR number. Changes are kept in this browser; save them to a file for tools/figure_chains.py.
+      </p>
+      <div id="all"></div>
+    </main>
+    <main id="show" hidden>
+      <div class="row">
+        <label>Size <input id="large" type="range" min="200" max="900" step="20" value="420"></label>
+        <label>Label stars to magnitude <input id="faint" type="range" min="0" max="6" step="0.1" value="4"></label>
+        <button id="picture">Save as a picture</button>
+        <span>Click a figure to edit it.</span>
+      </div>
+      <div id="figures"></div>
+    </main>
+    <details id="credits">
+      <summary>Credits: IAU and Sky &amp; Telescope (CC BY 3.0), d3-celestial (BSD 3-Clause), Stellarium (MIT)</summary>
+      <p>
+        The set "IAU" has the constellation figures of the <a href="https://www.iau.org/">International Astronomical Union</a> and Sky &amp; Telescope magazine (Roger Sinnott and Rick Fienberg), <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, as traced in <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>, whose license is below. The set "Stellarium" has the western figures of <a href="https://stellarium.org/">Stellarium</a> 0.19.2, MIT by <a href="https://github.com/Stellarium/stellarium/discussions/790">permission of their author</a>. Changed in both: the corners are matched to Phosphor's stars, and a faint star beside the bright one that is meant is replaced by it.
+      </p>
+      <pre><!-- license --></pre>
+    </details>
+    <script>
+/* script */
+    </script>
+  </body>
+</html>
