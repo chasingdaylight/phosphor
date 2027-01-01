@@ -12,7 +12,7 @@ Pointers and unwritten rules only; don't repeat the docs or source here.
 
 ## Verify
 
-- `zig fmt --check src`, `zig build test`, `npx markdownlint-cli2 FILE`, `flake8 FILE`
+- `zig fmt --check build.zig build src`, `zig build test`, `npx markdownlint-cli2 FILE`, `flake8 FILE`
 - Look at visual changes: `phosphor --shot`, `play`, or `still` (see `--help`). Build with `--prefix DIR`; the program in `zig-out` may be running.
 - Update the affected page in `docs/`.
 

@@ -181,7 +181,10 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # With rstd, and zigwin32 inside it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
 
       - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
         with:
@@ -243,7 +246,7 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
 
       - name: zig fmt
-        run: zig fmt --check build.zig src
+        run: zig fmt --check build.zig build src
 
       - name: Markdown
         run: npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
@@ -260,10 +263,12 @@ jobs:
       built: ${{ steps.build.outputs.built }}
       pictures: ${{ steps.pictures.outputs.changed }}
     steps:
-      # All of it, for the commits since the last tag in the version
+      # All of it, for the commits since the last tag in the version, and
+      # rstd with zigwin32 inside it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          submodules: recursive
 
       - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
         with:

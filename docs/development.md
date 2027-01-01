@@ -4,7 +4,15 @@ How to build Phosphor, how it is laid out, and the reasons behind the design.
 
 ## Build and test
 
-Zig 0.17.1, nothing else. The first build downloads [vulkan-zig](https://github.com/Snektron/vulkan-zig) and the Vulkan registry, which the Vulkan bindings are made from, and [zigwin32](https://github.com/randyos-org/zigwin32) for the functions and constants of Windows. It also downloads the two fonts of the window, Arimo and RHyperCommitMono, as archives from the releases of [fonts](https://github.com/chasingdaylight/fonts/releases); `build.zig.zon` names each archive.
+Zig 0.17.1, nothing else. [rstd](https://github.com/randyos-org/rstd) is a submodule in `vendor/rstd`, with [zigwin32](https://github.com/randyos-org/zigwin32), which has the functions and constants of Windows, as a submodule inside it. So, clone with `--recurse-submodules`, or fetch them afterward:
+
+```sh
+git submodule update --init --recursive
+```
+
+The first build downloads [vulkan-zig](https://github.com/Snektron/vulkan-zig) and the Vulkan registry, which the Vulkan bindings are made from; rstd names both, and the program uses the bindings that rstd has. The build also downloads the two fonts of the window, Arimo and RHyperCommitMono, as archives from the releases of [fonts](https://github.com/chasingdaylight/fonts/releases); `build.zig.zon` names each archive.
+
+The build script is in `build/`, one file for each part, on the build helpers of rstd (`rstd.buildutils`); `build.zig` only points there.
 
 ```sh
 zig build test
