@@ -117,7 +117,7 @@ Neither the vendor guides nor old show files settle these. Each is marked in the
 - Commands of different files that are due at the same time run file by file, starting with the file that began first.
 - The local objects of a file stay until the last change it started is complete.
 - `advance` takes a span of time, not a time on the show clock.
-- A `tour` passes its places on a smooth Bézier curve, each at its time. The curve is shaped by the distances between places, and starts in the direction the object was already moving. The speed changes smoothly too, and the object does not slow down for the last place: it arrives at speed and stops there. A tour of one place is a straight line with a soft start. This kind of curve was chosen because it is the best of many at keeping riders above the rails of a roller coaster and inside tunnels.
+- A `tour` passes its places on a smooth curve, a cubic spline, each at its time. The curve is shaped by the distances between places, and starts in the direction the object was already moving. The speed changes smoothly too, and the object does not slow down for the last place: it arrives at speed and stops there. A tour of one place is a straight line with a soft start. Which curve a Digistar II used is not known; this one is a guess. Beside a long straight piece, the curve bulges, so a ride can leave a tunnel that an old show meant it to stay in.
 - While a show runs fast, a picture covers at most 1 s of it, unless `set advance` says otherwise. A picture is due every 20 ms, the nominal time of a Digistar II, unless `set update` says otherwise.
 - A `pause` with a time ends by itself.
 - Time code starts with the first `synchronize` and runs with the show, so `/wait` waits only for later codes.

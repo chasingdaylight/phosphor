@@ -1,8 +1,6 @@
-//! The path of a body through the places of a `tour`: a Bezier curve without
+//! The path of a body through the places of a `tour`: a cubic spline without
 //! corners, shaped by the distances between the places, not their times, so
-//! that it is the same at any speed. That the Digistar did this is a guess;
-//! of the curves tried, it is best at keeping riders above the rails of a
-//! roller coaster and inside tunnels.
+//! that it is the same at any speed. That the Digistar did this is a guess.
 const std = @import("std");
 const tour_constants = @import("../constants/tour.zig");
 const vec = @import("../render/vec.zig");
@@ -39,8 +37,13 @@ start_speed: f64,
 /// Other numbers are for programs that try other shapes.
 tuning: Tuning = .{},
 
+/// `spline` is the cubic spline. `bezier` has the same directions at the
+/// stops, with handles of the lengths in `Tuning`.
+pub const Shape = enum { spline, bezier };
+
 /// What shapes the path; see `../constants/tour.zig`.
 pub const Tuning = struct {
+    shape: Shape = .spline,
     handle: f64 = tour_constants.handle,
     max_handle: f64 = tour_constants.max_handle,
     max_speed: f64 = tour_constants.max_speed,
@@ -112,7 +115,7 @@ fn fit(tour: *Tour) void {
         a.length = a.straight;
     }
     if (total == 0) return;
-    // The handles point as a cubic spline through the stops does.
+    // The slopes of a cubic spline through the stops, by distance.
     cubic_spline.solve(Stop, stops, tour.heading, null, struct {
         fn piece(a: Stop, b: Stop) Piece {
             return .{ .span = a.straight, .slope = vec.scale(vec.sub(b.place, a.place), 1 / a.straight) };
@@ -135,15 +138,34 @@ pub fn reshape(tour: *Tour, directions: []const vec.Vec, reaches: ?[]const Handl
 fn setHandles(tour: *Tour, reaches: ?[]const HandleLengths) void {
     const stops = tour.stops.items;
     const end = stops.len - 1;
+    const spline = reaches == null and tour.tuning.shape == .spline;
     for (stops, 0..) |*stop, i| {
         const direction = vec.normalize(stop.slope) orelse @as(vec.Vec, @splat(0));
         const before = if (i > 0) stops[i - 1].straight else std.math.inf(f64);
         const after = if (i < end) stop.straight else std.math.inf(f64);
-        const it: HandleLengths = if (reaches) |all| all[i] else .{ .back = tour.handleLength(before, after), .ahead = tour.handleLength(after, before) };
+        const it: HandleLengths = if (reaches) |all|
+            all[i]
+        else if (spline)
+            .{ .back = splineHandle(stop.slope, before), .ahead = splineHandle(stop.slope, after) }
+        else
+            .{ .back = tour.handleLength(before, after), .ahead = tour.handleLength(after, before) };
         stop.back = vec.scale(direction, -it.back);
         stop.ahead = vec.scale(direction, it.ahead);
     }
-    // A free end points at the handle nearest to it.
+    if (!spline) tour.aimFreeEnds();
+    for (stops[0..end], stops[1..]) |*piece, next| piece.length = @max(piece.straight, between(piece.*, next).length());
+    tour.setSpeeds();
+}
+
+/// The handle that makes a Bezier curve the piece of the cubic spline.
+fn splineHandle(slope: vec.Vec, length: f64) f64 {
+    return if (std.math.isInf(length)) 0 else vec.length(slope) * length / 3;
+}
+
+/// A free end points at the handle nearest to it.
+fn aimFreeEnds(tour: *Tour) void {
+    const stops = tour.stops.items;
+    const end = stops.len - 1;
     const first, const second = .{ &stops[0], stops[1] };
     if (tour.heading == null) {
         const goal = if (end > 1) vec.add(second.place, second.back) else second.place;
@@ -152,8 +174,6 @@ fn setHandles(tour: *Tour, reaches: ?[]const HandleLengths) void {
     const a, const b = .{ stops[end - 1], &stops[end] };
     const from = vec.add(a.place, a.ahead);
     b.back = vec.scale(vec.normalize(vec.sub(from, b.place)) orelse @as(vec.Vec, @splat(0)), tour.handleLength(a.straight, std.math.inf(f64)));
-    for (stops[0..end], stops[1..]) |*piece, next| piece.length = @max(piece.straight, between(piece.*, next).length());
-    tour.setSpeeds();
 }
 
 /// Length of the handle of a piece at a stop, with `other` on its far side.

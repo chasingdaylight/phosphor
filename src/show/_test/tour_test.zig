@@ -47,7 +47,7 @@ test "tour: it is at each place in time, and has no corners" {
     }
 }
 
-test "tour: a long straight piece beside short ones hardly bulges" {
+test "tour: a long straight piece beside short ones bulges as a cubic spline does" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var stage: Stage = try .init(arena.allocator());
@@ -55,13 +55,12 @@ test "tour: a long straight piece beside short ones hardly bulges" {
     const places = [_]vec.Vec{ .{ 0, -30, 60 }, .{ 0, 0, 120 }, .{ 0, 0, 550 }, .{ 0, -14, 610 }, .{ 0, -40, 650 } };
     const times = [_]f64{ 1, 2, 6, 7, 8 };
     for (places, times) |place, time| try stage.tourTo(Stage.observer, 1, place, false, time);
-    // A plain cubic spline bulges by 42.
     var max_offset: f64 = 0;
     for (2 * 60..6 * 60) |i| {
         stage.advance(@as(f64, @floatFromInt(i)) / 60);
         max_offset = @max(max_offset, @abs(stage.bodies.items[Stage.observer].values.get(.position)[1]));
     }
-    try testing.expectApproxEqAbs(9.18, max_offset, 0.01);
+    try testing.expectApproxEqAbs(42.54, max_offset, 0.01);
 }
 
 test "tour: a goto ends it, and the next tour goes on from there" {
