@@ -2,11 +2,12 @@
 //! share the same messages.
 const std = @import("std");
 
-/// 0 if unknown.
-pub fn buildId(gpa: std.mem.Allocator, io: std.Io) u64 {
-    const file = std.process.executablePathAlloc(io, gpa) catch return 0;
+pub const Error = std.process.ExecutablePathAllocError || std.Io.Dir.StatFileError;
+
+pub fn buildId(gpa: std.mem.Allocator, io: std.Io) Error!u64 {
+    const file = try std.process.executablePathAlloc(io, gpa);
     defer gpa.free(file);
-    const found = std.Io.Dir.cwd().statFile(io, file, .{}) catch return 0;
+    const found = try std.Io.Dir.cwd().statFile(io, file, .{});
     var hash: std.hash.Wyhash = .init(0);
     hash.update(std.mem.asBytes(&found.size));
     hash.update(std.mem.asBytes(&found.mtime.nanoseconds));

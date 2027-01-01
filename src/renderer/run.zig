@@ -116,7 +116,7 @@ pub fn run(init: std.process.Init, name: []const u8, size: u32) !void {
     defer mapping.close();
     const space: SharedMemory = .of(mapping.memory, Sizes{});
     const header = space.header;
-    if (header.build != version.buildId(gpa, io)) return error.OtherVersion;
+    if (header.build != try version.buildId(gpa, io)) return error.OtherVersion;
     header.renderer = win32.thisProcess();
     const master = win32.openIfRunning(header.window) orelse return;
 
