@@ -6,7 +6,7 @@ const rstd = @import("rstd");
 
 const codec = rstd.rgl.codecs.png;
 
-pub const Error = error{ OutOfMemory, NotPng, Damaged, UnsupportedKind };
+pub const Error = codec.DecodeError;
 
 /// Red, green, and blue of each pixel, row by row from the top.
 pub const Picture = struct {
@@ -20,22 +20,7 @@ pub const Picture = struct {
 };
 
 pub fn decode(gpa: std.mem.Allocator, bytes: []const u8) Error!Picture {
-    var image = codec.decode(gpa, bytes, .{}) catch |err| return switch (err) {
-        error.OutOfMemory => error.OutOfMemory,
-        error.NotPng => error.NotPng,
-        error.UnsupportedFormat => error.UnsupportedKind,
-        error.TruncatedChunk,
-        error.ChecksumMismatch,
-        error.MisplacedHeader,
-        error.WrongHeaderSize,
-        error.EmptyImage,
-        error.ImageTooLarge,
-        error.MissingImageData,
-        error.CorruptImageData,
-        error.WrongImageDataSize,
-        error.UnknownFilter,
-        => error.Damaged,
-    };
+    var image = try codec.decode(gpa, bytes, .{});
     defer image.deinit(gpa);
     const rgb = try gpa.alloc(u8, 3 * image.data.len);
     for (image.data, 0..) |pixel, i| rgb[3 * i ..][0..3].* = .{ pixel.r, pixel.g, pixel.b };

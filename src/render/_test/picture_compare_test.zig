@@ -55,7 +55,7 @@ test "png read: a written picture comes back as it was" {
     try testing.expectEqualSlices(u8, rgb, back.rgb);
 
     try testing.expectError(error.NotPng, png_read.decode(testing.allocator, "not a picture"));
-    try testing.expectError(error.Damaged, png_read.decode(testing.allocator, file.written()[0 .. file.written().len / 2]));
+    try testing.expectError(error.TruncatedChunk, png_read.decode(testing.allocator, file.written()[0 .. file.written().len / 2]));
 }
 
 test "picture compare: a file is written only when its picture changed" {
