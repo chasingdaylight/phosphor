@@ -14,22 +14,38 @@ zig-out/bin/phosphor
 
 The tests need no files from a real Digistar. The scripts in `tools/` regenerate the built-in data; they need Python with the packages in `pixi.toml` (`pixi install`).
 
-`docs/constellations.html` is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`. It is checked in, and the program has it in it, as it has the other pages: `zig build` writes the checked-in page again, and a test fails when it differs from what the build makes. `zig build constellations` writes only the page, and `zig build program` builds only the program, with the page and the pictures as they are.
+The page of the constellations is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`. It is not checked in. `zig build` puts it into the program and writes it to `zig-out/constellations.html`; `zig build constellations` writes only the page. `zig build program` builds only the program, with the checked-in pictures in it.
+
+### The version
+
+`build.zig.zon` has the version of the next release. The build asks git for the rest, and `src/version.zig` puts it together:
+
+| Build | Version |
+| --- | --- |
+| Between releases | `1.1.0-dev.4`: `-dev` and the commits since the last tag |
+| With changed files that are not committed | `+dirty` at the end, as in `1.1.0-dev.4+dirty` |
+| Of the commit that has the tag of the version, with `-Drelease`, or from files outside of git | `1.1.0` |
+| Of a version with a qualifier of its own, such as `1.1.0-rc.1` | As written, without `-dev` |
+
+The pictures of these pages show the version without the commits and without `+dirty`, so that they do not change with every commit.
 
 ### The pictures of these pages
 
-On Windows, `zig build` also makes the pictures in `docs/images/` that `src/constants/doc_pictures.zig` names. A picture with labels is an SVG file: the screenshot is a PNG file inside it, and the labels are shapes over it, with the letters as outlines. The program takes them itself (`phosphor doc-pictures`) from a scene of its own, `src/gui/doc_pictures/scene.sfa` and the two files that it plays, in windows that never appear on the screen, and is then built once more with the new pictures for the help window. That takes a few seconds, and it uses only what is built in.
+On Windows, `zig build` also makes the pictures that `src/constants/doc_pictures.zig` names. A picture with labels is an SVG file: the screenshot is a PNG file inside it, and the labels are shapes over it, with the letters as outlines. The program takes them itself (`phosphor doc-pictures`) from a scene of its own, `src/gui/doc_pictures/scene.sfa` and the two files that it plays, in windows that never appear on the screen. So the program is built twice: once with blank pictures, to make them, and once more with those that it made, for the help window. That uses only what is built in.
 
-- A picture file is written only if the picture changed by more than the tolerance in that file, so `git status` shows which pictures a change touched. Look at them, and commit them with the change.
-- After a build that changed a picture, the next build takes the pictures once more and changes nothing.
-- Each picture has a maker in `src/gui/doc_pictures/`, which places crops and labels by the boxes of the layout. A new picture needs a name in `doc_pictures.zig`, a maker in `table.zig`, and a page that shows it; the build and a test check them. The build begins a new picture as a blank file, since the program cannot be built without the pictures that its pages show.
-- The pictures that `made_elsewhere` names in `doc_pictures.zig` are not made by the build. The two of [the Blender page](blender.md) are screenshots of Blender, which `tools/blender_pictures.py` takes; its first lines say how to run it. Take them again after a change to the beam, the colors, or the add-on panels.
-- `-Dno-doc-pictures` leaves the pictures as they are, and so does a computer without Vulkan 1.3, or a build for another platform. `zig build test` does not make them.
-- CI makes them with another graphics driver and only warns when one differs. The run then has the differing pictures as the artifact `doc-pictures`. If your change was meant to alter them, build on Windows and commit the pictures. If not, compare the artifact with the checked-in pictures: a real difference is an error in the change.
+The pictures that the program has in it are in the build cache. Those in `docs/images/` are copies for these pages on the web, where the pages link to them:
+
+- The build writes a copy again only if the picture changed by more than the tolerance in that file, so `git status` shows which pictures a change touched. Look at them, and commit them with the change.
+- After a build that changed a copy, the next build takes the pictures once more and changes nothing.
+- A program that makes its pictures does not read the copies. They stand in where it cannot: with `-Dno-doc-pictures` or `zig build program`, on a computer without Vulkan 1.3, in a build for another platform, and in `zig build test`.
+- Each picture has a maker in `src/gui/doc_pictures/`, which places crops and labels by the boxes of the layout. A new picture needs a name in `doc_pictures.zig`, a maker in `table.zig`, and a page that shows it; the build and a test check them. Run `zig build` once for its copy before `zig build test`.
+- The pictures that `made_elsewhere` names in `doc_pictures.zig` are not made by the build, and the program has them from `docs/images/`. The two of [the Blender page](blender.md) are screenshots of Blender, which `tools/blender_pictures.py` takes; its first lines say how to run it. Take them again after a change to the beam, the colors, or the add-on panels.
+- CI makes the pictures with another graphics driver and notes which copies differ. The run then has those as the artifact `doc-pictures`. If your change was meant to alter them, build on Windows and commit the copies. If not, compare the artifact with the checked-in copies: a real difference is an error in the change.
+- A release has the pictures that its own build drew, and commits them as the copies, so that the pages on the web show the released program.
 
 ## Branches and releases
 
-Send pull requests to `dev`. CI does not run there, so run the tests yourself and say so in the pull request. `main` only takes releases, through a pull request from `dev`. When a merge into `main` brings a version (`build.zig.zon`) that has no tag, `.github/workflows/ci.yml` tags it, publishes it, and begins the next version on `dev`. A release has the program for each platform as one file, the page of the constellations, the documentation as a zip, and the Blender add-on. If the pull request that was merged already built and tested exactly these files, the release publishes those and does not build or test again.
+Send pull requests to `dev`. CI does not run there, so run the tests yourself and say so in the pull request. `main` only takes releases, through a pull request from `dev`. When a merge into `main` brings a version (`build.zig.zon`) that has no tag, `.github/workflows/ci.yml` builds the program as a release, commits the pictures that the build drew to `main`, tags that commit, publishes it, and begins the next version on `dev`. A release has the program for each platform as one file, the page of the constellations, the documentation as a zip, and the Blender add-on, each with the version in its name. A version with a qualifier of its own is published as a prerelease. While that pull request is a draft, CI does not build or test it, and its check fails; mark it as ready to run CI. If the pull request that was merged already tested exactly these files, the release builds them, but does not test them again.
 
 ## Layout
 

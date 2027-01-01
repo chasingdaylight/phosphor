@@ -43,9 +43,7 @@ Changes are kept only in that browser. "Save to a file" downloads the changed fi
 
 ## The page that comes with Phosphor
 
-`docs/constellations.html` is the same gallery with the built-in figures, the ones in `src/data/figures.txt`. Don't edit it, and don't export it from the editor.
-
-`zig build` makes the page, without a browser or the network, and installs it beside the program. The copy in `docs/` is checked in, because the documentation links to it. `zig build test` fails when that copy is not what the build makes now. So, after a change to the data, the sources and licenses, or the templates and scripts in this folder, write it again:
+The page of the constellations that comes with Phosphor is the same gallery with the built-in figures, the ones in `src/data/figures.txt`. It is not checked in. `zig build` makes it, without a browser or the network, puts it into the program, and writes it to `zig-out/constellations.html`. To write only the page:
 
 ```sh
 zig build constellations
@@ -77,7 +75,7 @@ A set is a text file like `src/data/figures.txt`: each line has the name of a fi
 | File | What it does |
 | --- | --- |
 | `../../src/figure_pages.zig` | The program that writes both pages; the build runs it |
-| `../../src/figure_pages/editor.zig`, `gallery.zig` | Put the editor and `docs/constellations.html` together |
+| `../../src/figure_pages/editor.zig`, `gallery.zig` | Put the editor and the page of the constellations together |
 | `../../src/figure_pages/StarTable.zig`, `sets.zig`, `outside.zig` | Read the star table and the sets; `Cache.zig` keeps the downloads |
 | `../../src/figure_pages/regions.zig` | The regions of the constellations, and which stars are labeled |
 | `../../src/figure_pages/content.zig`, `names.zig` | What the pages show: the figures, the stars, and their names |

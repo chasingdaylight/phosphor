@@ -2,8 +2,18 @@
 //! and `build.zig` asks for. It imports nothing, so that `build.zig` can
 //! read it.
 
-/// Where the pictures are, from the top of the repository.
+/// Where the checked-in copies of the pictures are, from the top of the
+/// repository. The pages link to them, so that they show on the web. The
+/// build writes them, and a program that makes its own does not read them.
 pub const folder = "docs/images/";
+
+/// Before the file name of a picture: the name by which the program imports
+/// the one that `build.zig` gives it.
+pub const import_prefix = "doc-picture/";
+
+/// A picture of one pixel, without its ending: what the program that makes
+/// the pictures has in their place.
+pub const blank = "src/gui/doc_pictures/blank";
 
 /// File names without their ending. Each has a maker in
 /// `../gui/doc_pictures/table.zig`.

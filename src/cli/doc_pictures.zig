@@ -8,9 +8,9 @@ pub const command = "doc-pictures";
 pub const usage =
     \\usage: phosphor doc-pictures IMAGES WORK
     \\  For developers; `zig build` runs it. Makes the pictures of the
-    \\  documentation and the readme again in the folder IMAGES, from a
-    \\  built-in scene, and writes only those that changed. WORK is a
-    \\  folder for its own files.
+    \\  documentation and the readme from a built-in scene, and writes them
+    \\  to the folder WORK, with its own files. In the folder IMAGES, it
+    \\  writes only those that changed.
     \\
 ;
 

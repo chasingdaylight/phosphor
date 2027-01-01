@@ -1,6 +1,7 @@
 //! Makes every picture of the documentation: plays the scene in a window
 //! that is never opened, lets each maker of `table.zig` draw its picture,
-//! and writes the file of a picture only if the picture changed.
+//! and writes it. A checked-in copy is written again only if the picture
+//! changed.
 const std = @import("std");
 const w = @import("win32").everything;
 const App = @import("../App.zig");
@@ -34,8 +35,9 @@ const scene_files = [_]SceneFile{
 /// What the pictures of each run are listed in, in the work folder.
 const report_name = "changed.txt";
 
-/// `images` is the folder of the pictures, and `work` one for the files
-/// of this run. `notes` gets a line for each picture that changed.
+/// `images` is the folder of the checked-in copies. `work` gets the
+/// pictures as this run makes them, and the other files of the run. `notes`
+/// gets a line for each copy that changed.
 pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u8, work_path: []const u8) !void {
     const gpa = init.gpa;
     const io = init.io;
@@ -73,6 +75,10 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
         error.OutOfMemory => return error.OutOfMemory,
         error.NoVulkan, error.GpuFailed => {
             try notes.print("No Vulkan 1.3 device ({t}): the pictures of the documentation stay as they are.\n", .{err});
+            for (table.all) |entry| {
+                const name = try arena.print("{s}{s}", .{ entry.name, file_ending.of(entry.name) });
+                try images.copyFile(name, work, name, io, .{});
+            }
             return work.writeFile(io, .{ .sub_path = report_name, .data = "" });
         },
     };
@@ -104,12 +110,17 @@ pub fn run(init: std.process.Init, notes: *std.Io.Writer, images_path: []const u
         if (labeled != (sheet.label_count > 0)) return error.LabelsDifferFromTheList;
         const name = try arena.print("{s}{s}", .{ entry.name, ending });
         const tolerance: picture_compare.Tolerance = .{ .channel = doc_pictures_constants.tolerance.channel, .pixels_per_million = doc_pictures_constants.tolerance.pixels_per_million };
-        const written = if (labeled) try svg_file.writeIfChanged(arena, io, images, name, &sheet, tolerance) else plain: {
-            const rgb = try sheet.rgb(gpa);
-            defer gpa.free(rgb);
-            break :plain try picture_compare.writeIfChanged(arena, io, images, name, .{ .width = sheet.canvas.width, .height = sheet.canvas.height, .rgb = rgb }, tolerance);
-        };
-        try pictures.append(arena, .{ .path = try arena.print("{s}{s}", .{ doc_pictures_constants.folder, name }), .bytes = written.bytes });
+        // The folder of the run has no picture yet, so the first is new.
+        var made: picture_compare.Written = undefined;
+        var written: picture_compare.Written = undefined;
+        for ([_]std.Io.Dir{ work, images }, [_]*picture_compare.Written{ &made, &written }) |folder, result| {
+            result.* = if (labeled) try svg_file.writeIfChanged(arena, io, folder, name, &sheet, tolerance) else plain: {
+                const rgb = try sheet.rgb(gpa);
+                defer gpa.free(rgb);
+                break :plain try picture_compare.writeIfChanged(arena, io, folder, name, .{ .width = sheet.canvas.width, .height = sheet.canvas.height, .rgb = rgb }, tolerance);
+            };
+        }
+        try pictures.append(arena, .{ .path = try arena.print("{s}{s}", .{ doc_pictures_constants.folder, name }), .bytes = made.bytes });
         if (written.state == .kept) continue;
         try notes.print("{s}{s} {s}\n", .{ doc_pictures_constants.folder, name, if (written.state == .new) "is new" else "changed" });
         try report.writer.print("{s}{s}\n", .{ doc_pictures_constants.folder, name });

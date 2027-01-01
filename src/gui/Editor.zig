@@ -26,6 +26,8 @@ const id_save = 20;
 const id_close = 21;
 const id_drop = 30;
 const list_rows = 6;
+/// Of a message of one line, at 100 percent.
+const list_row_height = 18;
 
 gpa: std.mem.Allocator,
 io: std.Io,
@@ -41,6 +43,8 @@ handle: ?w.HWND = null,
 edit: RichEdit = .{},
 list: ?w.HWND = null,
 status: ?w.HWND = null,
+/// Above the list, while it has problems: what the list is.
+list_heading: ?w.HWND = null,
 fonts: [2]?w.HFONT = .{ null, null },
 scale: f64 = 1,
 /// One byte per character, a line feed after each line.
@@ -135,13 +139,13 @@ fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
         extra.newFont(editor.scaled(12), font_files.sans, w.FW_NORMAL),
     };
     editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
+    editor.list_heading = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
     const owner_draw: u32 = if (dark.drawsRows()) extra.style.owner_drawn_list else 0;
     editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | owner_draw), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
-    for ([_]?w.HWND{ editor.status, editor.list }) |it| {
+    for ([_]?w.HWND{ editor.status, editor.list_heading, editor.list }) |it| {
         dark.control(it, .other);
         _ = w.SendMessageW(it, w.WM_SETFONT, @intFromPtr(editor.fonts[1]), 0);
     }
-    _ = w.SendMessageW(editor.list, w.LB_SETITEMHEIGHT, 0, editor.scaled(18));
 }
 
 fn destroyWindow(editor: *Editor) void {
@@ -159,12 +163,16 @@ fn arrange(editor: *Editor) void {
     var client: w.RECT = std.mem.zeroes(w.RECT);
     if (w.GetClientRect(editor.handle, &client) == 0) return;
     const line = editor.scaled(22);
+    const heading_height = if (editor.flaws.len > 0) line else 0;
     const list_height = if (editor.flaws.len > 0) @min(list_rows * line, @divTrunc(client.bottom, 3)) else 0;
     const gap = editor.scaled(8);
-    const text_height = @max(0, client.bottom - line - list_height);
+    const text_height = @max(0, client.bottom - line - heading_height - list_height);
     _ = w.MoveWindow(editor.edit.handle, gap, 0, @max(0, client.right - gap), text_height, 1);
     _ = w.MoveWindow(editor.status, gap, text_height + editor.scaled(3), @max(0, client.right - gap), line - editor.scaled(3), 1);
-    _ = w.MoveWindow(editor.list, gap, text_height + line, @max(0, client.right - gap), list_height, 1);
+    _ = w.MoveWindow(editor.list_heading, gap, text_height + line + editor.scaled(3), @max(0, client.right - gap), @max(0, heading_height - editor.scaled(3)), 1);
+    _ = w.MoveWindow(editor.list, gap, text_height + line + heading_height, @max(0, client.right - gap), list_height, 1);
+    // A long message wraps.
+    if (dark.drawsRows()) dark.fitListRows(editor.list, editor.scaled(list_row_height));
     editor.colored_lines = null;
 }
 
@@ -286,6 +294,8 @@ fn checkFlaws(editor: *Editor, player: *Player) error{OutOfMemory}!void {
         const wide = try Form.wideOf(arena, entry);
         _ = w.SendMessageW(editor.list, w.LB_ADDSTRING, 0, @bitCast(@intFromPtr(wide.ptr)));
     }
+    const heading = try arena.print("Problems: {d}. Click one to go to its line.", .{editor.flaws.len});
+    _ = w.SetWindowTextW(editor.list_heading, try Form.wideOf(arena, heading));
     editor.arrange();
 }
 

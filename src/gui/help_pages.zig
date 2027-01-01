@@ -5,6 +5,7 @@
 const std = @import("std");
 const path_of = std.Io.Dir.path;
 const web_pages = @import("../constants/web_pages.zig");
+const doc_pictures = @import("../constants/doc_pictures.zig");
 const documentation = @import("docs");
 const render = @import("markdown/render.zig");
 
@@ -98,11 +99,21 @@ pub const pictures = found: {
             const path = normalizePath(folder ++ target);
             if (!std.mem.startsWith(u8, path, docs_folder)) continue;
             for (list) |known| if (std.mem.eql(u8, known.path, path)) continue :next;
-            list = list ++ [_]Picture{.{ .path = path, .bytes = documentation.file(path[docs_folder.len..]) }};
+            list = list ++ [_]Picture{.{ .path = path, .bytes = if (isMade(path)) @embedFile(doc_pictures.import_prefix ++ path[doc_pictures.folder.len..]) else documentation.file(path[docs_folder.len..]) }};
         }
     }
     break :found list;
 };
+
+/// Whether the program makes the picture at this path itself. It then has
+/// the one that `build.zig` gives it, not the checked-in copy.
+fn isMade(comptime path: []const u8) bool {
+    if (!std.mem.startsWith(u8, path, doc_pictures.folder)) return false;
+    const file = path[doc_pictures.folder.len..];
+    const name = file[0 .. std.mem.findScalarLast(u8, file, '.') orelse return false];
+    for (doc_pictures.names) |made| if (std.mem.eql(u8, made, name)) return true;
+    return false;
+}
 
 pub const Target = union(enum) {
     /// One of the pages, and the heading in it that the link names.
@@ -115,6 +126,8 @@ pub const Target = union(enum) {
 
 /// Where a link written in page `from` leads.
 pub fn resolve(arena: std.mem.Allocator, from: usize, target: []const u8) error{OutOfMemory}!Target {
+    // The program has this page in it, and opens its own.
+    if (std.mem.eql(u8, target, web_pages.constellations_download)) return .{ .file = web_pages.constellations };
     if (std.mem.find(u8, target, "://") != null) return .{ .address = target };
     const file, const name = std.mem.cutScalar(u8, target, '#') orelse .{ target, "" };
     const heading: ?[]const u8 = if (name.len > 0) name else null;

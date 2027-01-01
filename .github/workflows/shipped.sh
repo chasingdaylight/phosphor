@@ -19,7 +19,7 @@ shipped_changes() {
     done < <(git diff --name-only "$1" HEAD)
 }
 
-# version: build.zig.zon's
+# version: build.zig.zon's, with a qualifier such as -rc.1 if it has one
 version() {
-    sed -nE 's/^    \.version = "([0-9]+\.[0-9]+\.[0-9]+)",$/\1/p' build.zig.zon
+    sed -nE 's/^    \.version = "([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)",$/\1/p' build.zig.zon
 }

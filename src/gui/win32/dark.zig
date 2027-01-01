@@ -89,18 +89,76 @@ fn has(it: *const w.DRAWITEMSTRUCT, state: w.ODS_FLAGS) bool {
     return state_bits.* & @backingInt(state) != 0;
 }
 
+/// Left of the text of a row, and the most that a list lets a row be high.
+const row_inset = 3;
+const max_row_height = 255;
+const max_row_text = 1024;
+const wrapped: w.DRAW_TEXT_FORMAT = .{ .WORDBREAK = 1, .NOPREFIX = 1 };
+/// Before each row, so that a wrapped row is not taken for two.
+const bullet = w.L("\u{2022}  ");
+
+/// How wide the bullet is. The text of a row begins after it.
+fn bulletWidth(context: ?w.HDC) i32 {
+    var size: w.SIZE = std.mem.zeroes(w.SIZE);
+    _ = w.GetTextExtentPoint32W(context, bullet, bullet.len, &size);
+    return size.cx;
+}
+
+/// The text of a row of a list; null if it is too long.
+fn rowText(list: ?w.HWND, row: usize, buffer: *[max_row_text]u16) ?[]u16 {
+    const length = w.SendMessageW(list, w.LB_GETTEXTLEN, row, 0);
+    if (length < 0 or length >= buffer.len) return null;
+    _ = w.SendMessageW(list, w.LB_GETTEXT, row, @bitCast(@intFromPtr(buffer)));
+    return buffer[0..@intCast(length)];
+}
+
+/// How high `text` is, wrapped to the width of `box`.
+fn wrappedHeight(context: ?w.HDC, text: []u16, box: w.RECT) i32 {
+    var measured: w.RECT = .{ .left = box.left, .top = 0, .right = box.right, .bottom = 0 };
+    var format = wrapped;
+    format.CALCRECT = 1;
+    return w.DrawTextW(context, @ptrCast(text.ptr), @intCast(text.len), &measured, format);
+}
+
 fn drawListRow(it: *const w.DRAWITEMSTRUCT) void {
     var box = it.rcItem;
     _ = w.FillRect(it.hDC, &box, if (has(it, .SELECTED)) highlight_brush else box_brush);
     if (it.itemID == std.math.maxInt(u32)) return;
-    var buffer: [512]u16 = undefined;
-    const length = w.SendMessageW(it.hwndItem, w.LB_GETTEXTLEN, it.itemID, 0);
-    if (length < 0 or length >= buffer.len) return;
-    _ = w.SendMessageW(it.hwndItem, w.LB_GETTEXT, it.itemID, @bitCast(@intFromPtr(&buffer)));
+    var buffer: [max_row_text]u16 = undefined;
+    const text = rowText(it.hwndItem, it.itemID, &buffer) orelse return;
     _ = w.SetBkMode(it.hDC, w.TRANSPARENT);
     _ = w.SetTextColor(it.hDC, extra.colorOf(theme.text));
-    box.left += 3;
-    _ = w.DrawTextW(it.hDC, @ptrCast(&buffer), @intCast(length), &box, .{ .VCENTER = 1, .SINGLELINE = 1, .NOPREFIX = 1, .END_ELLIPSIS = 1 });
+    box.left += row_inset;
+    const indent = bulletWidth(it.hDC);
+    var text_box = box;
+    text_box.left += indent;
+    box.top += @divTrunc(@max(0, box.bottom - box.top - wrappedHeight(it.hDC, text, text_box)), 2);
+    text_box.top = box.top;
+    _ = w.DrawTextW(it.hDC, bullet, bullet.len, &box, .{ .NOPREFIX = 1, .SINGLELINE = 1 });
+    _ = w.DrawTextW(it.hDC, @ptrCast(text.ptr), @intCast(text.len), &text_box, wrapped);
+}
+
+/// Makes each row of a list that `drawListRow` draws as high as its text
+/// needs at the width of the list, and no lower than `least`. Call it after
+/// the rows or the width changed.
+pub fn fitListRows(list: ?w.HWND, least: i32) void {
+    var box: w.RECT = std.mem.zeroes(w.RECT);
+    if (w.GetClientRect(list, &box) == 0) return;
+    box.left += row_inset;
+    const context = w.GetDC(list);
+    defer _ = w.ReleaseDC(list, context);
+    const font: ?w.HGDIOBJ = @ptrFromInt(@as(usize, @bitCast(w.SendMessageW(list, w.WM_GETFONT, 0, 0))));
+    const previous = w.SelectObject(context, font);
+    defer _ = w.SelectObject(context, previous);
+    box.left += bulletWidth(context);
+    const count: usize = @intCast(@max(0, w.SendMessageW(list, w.LB_GETCOUNT, 0, 0)));
+    var buffer: [max_row_text]u16 = undefined;
+    for (0..count) |row| {
+        const text = rowText(list, row, &buffer) orelse continue;
+        const height = std.math.clamp(wrappedHeight(context, text, box) + @divTrunc(least, 4), least, max_row_height);
+        _ = w.SendMessageW(list, w.LB_SETITEMHEIGHT, row, height);
+    }
+    _ = w.InvalidateRect(list, null, 1);
 }
 
 /// Answers messages about colors, for any window procedure; null for other

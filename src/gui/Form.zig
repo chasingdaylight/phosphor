@@ -43,13 +43,13 @@ on_button: *const fn (*Form, usize) void,
 on_notify: ?*const fn (*Form, *const w.NMHDR) void = null,
 
 /// `form` must not move while it is open. It shrinks if the screen is too
-/// small.
+/// small, unless no screen shows it.
 pub fn open(form: *Form, owner: ?w.HWND, scale: f64, title: [*:0]const u16, size: Size) error{WindowSystem}!void {
     form.* = .{ .owner = owner, .scale = scale, .on_button = form.on_button, .on_notify = form.on_notify };
-    if (screens.of(owner)) |info| {
+    if (show_window.offscreen_owner == null) if (screens.of(owner)) |info| {
         const work_width: f64 = @floatFromInt(info.rcWork.right - info.rcWork.left);
         form.scale = @min(scale, work_width / @as(f64, @floatFromInt(size.width + 20)));
-    }
+    };
     w.InitCommonControls();
     // Registering again fails harmlessly.
     _ = extra.register(u16, class_name, procedure, extra.dialog_background);

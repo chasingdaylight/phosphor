@@ -7,9 +7,8 @@ const Form = @import("Form.zig");
 const App = @import("App.zig");
 const web_pages = @import("../constants/web_pages.zig");
 const places = @import("../site/places.zig");
-const docs = @import("docs");
 
-const page = docs.file(web_pages.constellations);
+const page = @embedFile(web_pages.constellations);
 
 /// `owner` is the window that asks.
 pub fn open(arena: std.mem.Allocator, io: std.Io, environ: *const std.process.Environ.Map, app: *App, owner: ?w.HWND) !void {

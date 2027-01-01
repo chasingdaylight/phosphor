@@ -74,6 +74,7 @@ test {
     _ = @import("gui/_test/picture_test.zig");
     _ = @import("gui/_test/doc_pictures_test.zig");
     _ = @import("figure_pages/_test/gallery_test.zig");
+    _ = @import("_test/version_test.zig");
     _ = @import("figure_pages/_test/figure_pages_test.zig");
     _ = @import("gui/markdown/_test/markdown_test.zig");
     _ = @import("gui/_test/stats_test.zig");

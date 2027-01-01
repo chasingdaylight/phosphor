@@ -57,8 +57,9 @@ pub const style = struct {
     pub const editable_choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_AUTOHSCROLL | w.CBS_DROPDOWN;
     /// A list that reports the choice and may show partial lines.
     pub const list = bits(w.WS_VSCROLL) | w.LBS_NOINTEGRALHEIGHT | w.LBS_NOTIFY;
-    /// A list whose rows are drawn by its window; it still keeps their texts.
-    pub const owner_drawn_list: u32 = w.LBS_OWNERDRAWFIXED | w.LBS_HASSTRINGS;
+    /// A list whose rows are drawn by its window, each as high as its text
+    /// needs; it still keeps their texts.
+    pub const owner_drawn_list: u32 = w.LBS_OWNERDRAWVARIABLE | w.LBS_HASSTRINGS;
     /// Text that reports clicks.
     pub const notify: u32 = @backingInt(w.SS_NOTIFY);
     /// An icon instead of text.

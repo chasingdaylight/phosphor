@@ -3,6 +3,7 @@ const testing = std.testing;
 const help_pages = @import("../help_pages.zig");
 const render = @import("../markdown/render.zig");
 const picture_file = @import("../picture_file.zig");
+const web_pages = @import("../../constants/web_pages.zig");
 
 test "help: every page has a title and headings, and the reference is one of them" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
@@ -79,7 +80,7 @@ test "help: every link between the pages leads to a page and a heading" {
         switch (try help_pages.resolve(arena.allocator(), from, link.target)) {
             .address => |address| try testing.expect(std.mem.startsWith(u8, address, "https://")),
             // Data files, and the page that the program opens in the browser.
-            .file => |path| try testing.expect(std.mem.startsWith(u8, path, "src/data/") or std.mem.eql(u8, path, "docs/constellations.html")),
+            .file => |path| try testing.expect(std.mem.startsWith(u8, path, "src/data/") or std.mem.eql(u8, path, web_pages.constellations)),
             .page => |found| {
                 inside += 1;
                 if (found.anchor) |name| try testing.expect(made[found.index].find(name) != null);

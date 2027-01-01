@@ -966,6 +966,7 @@ tweens
 twips
 TXCLEAR
 tzcode
+tzip
 UAHDRAWMENU
 UAHDRAWMENUITEM
 Udang
