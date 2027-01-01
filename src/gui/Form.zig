@@ -153,14 +153,23 @@ pub fn browse(arena: std.mem.Allocator, owner: ?w.HWND, address: []const u8) err
     _ = w.ShellExecuteW(owner, w.L("open"), try wideOf(arena, address), null, null, w.SW_SHOWNORMAL);
 }
 
-pub fn textOf(arena: std.mem.Allocator, box: ?w.HWND) error{OutOfMemory}![]const u8 {
+/// The text of a box, without the blanks around it.
+pub fn textOf(arena: std.mem.Allocator, box: ?w.HWND) std.unicode.Utf16LeToUtf8AllocError![]const u8 {
     var buffer: [max_text]u16 = undefined;
     const count: usize = @intCast(@max(w.GetWindowTextW(box, @ptrCast(&buffer), buffer.len), 0));
-    const text = std.unicode.utf16LeToUtf8Alloc(arena, buffer[0..count]) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return "",
+    return std.mem.trim(u8, try std.unicode.utf16LeToUtf8Alloc(arena, buffer[0..count]), " \t");
+}
+
+/// The text that the operator entered in a box. If it has half of a
+/// character in it, tells the operator and returns null.
+pub fn entered(form: *Form, arena: std.mem.Allocator, box: ?w.HWND) error{OutOfMemory}!?[]const u8 {
+    return textOf(arena, box) catch |err| switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.DanglingSurrogateHalf, error.ExpectedSecondSurrogateHalf, error.UnexpectedSecondSurrogateHalf => {
+            _ = form.rejectInput(box, "This text has half of a character in it; enter it again.");
+            return null;
+        },
     };
-    return std.mem.trim(u8, text, " \t");
 }
 
 /// Fills a window with the dialog color.
