@@ -124,7 +124,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .step_back, .step_forward => try frames.handle(.{ .step = .{ .forward = command == .step_forward } }),
                     .documentation => try help.open(gpa, window.handle, window.scale(), help_pages.start),
                     .reference => try help.open(gpa, window.handle, window.scale(), help_pages.reference),
-                    .constellations => try constellation_page.open(arena, io, &app, window.handle),
+                    .constellations => try constellation_page.open(arena, io, init.environ_map, &app, window.handle),
                     .statistics => try statistics.open(window.handle, window.scale(), &.{
                         .stars = try library.starTable(),
                         .source = library.star_choice.source,
@@ -143,9 +143,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         try about.update(arena);
         try statistics.update();
         if (try help.update(arena)) |file| {
-            // The page of the constellations comes with the program.
-            if (std.mem.endsWith(u8, web_pages.constellations, file)) {
-                try constellation_page.open(arena, io, &app, window.handle);
+            // The page of the constellations is in the program.
+            if (std.mem.endsWith(u8, file, web_pages.constellations)) {
+                try constellation_page.open(arena, io, init.environ_map, &app, window.handle);
             } else try Form.browse(arena, window.handle, try help_pages.addressOf(arena, file));
         }
         if ((app.full != .none) != (window.full_screen != null)) window.toggleFull();
@@ -205,16 +205,30 @@ fn startRenderer(gpa: std.mem.Allocator, io: std.Io, app: *App, size: u32) ?Rend
 }
 
 fn paste(gpa: std.mem.Allocator, window: *Window, app: *App) error{OutOfMemory}!void {
-    const text = try window.clipboard(gpa) orelse return;
+    const text = window.clipboard(gpa) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidUtf16, error.ClipboardBusy, error.Unsupported => return clipboardProblem(app, "Nothing was pasted", err),
+    } orelse return;
     defer gpa.free(text);
     try app.paste(text);
 }
 
+/// After a failed copy, a cut removes nothing.
 fn copy(gpa: std.mem.Allocator, window: *Window, app: *App, cut: bool) error{OutOfMemory}!void {
     const text = try app.copy(gpa) orelse return;
     defer gpa.free(text);
-    window.setClipboard(text);
+    window.setClipboard(gpa, text) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidUtf8, error.ClipboardBusy, error.SetFailed, error.Unsupported => return clipboardProblem(app, "Nothing was copied", err),
+    };
     if (cut) try app.cut();
+}
+
+/// Tells the operator why the clipboard did not work.
+fn clipboardProblem(app: *App, what: []const u8, err: anyerror) error{OutOfMemory}!void {
+    const message = try app.console.arena.allocator().print("{s}: the clipboard reports {t}.", .{ what, err });
+    try app.console.appendOutput(.problem, message);
+    app.panes_need_redraw = true;
 }
 
 /// Leaves a console window that was opened only for this program.

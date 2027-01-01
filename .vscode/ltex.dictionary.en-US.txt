@@ -113,6 +113,7 @@ Ancha
 Anchat
 Angetenar
 Ankaa
+Anom
 anqa
 Anser
 Antecanis
@@ -785,6 +786,8 @@ Rohini
 Rotanen
 RRGGBB
 rstars
+rstd
+rstdbuild
 Rucba
 Rucha
 Ruchba
@@ -966,6 +969,7 @@ tweens
 twips
 TXCLEAR
 tzcode
+tzip
 UAHDRAWMENU
 UAHDRAWMENUITEM
 Udang
@@ -984,6 +988,7 @@ Uridim
 Urinnu
 Urquchillay
 USGS
+USNO
 uvby
 uvby-beta
 uxtheme
@@ -1047,6 +1052,7 @@ Zavijah
 Zavijava
 Zavyava
 Zawijah
+zfls
 zfls's
 Zhang
 Zhou

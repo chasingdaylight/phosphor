@@ -33,13 +33,13 @@ test "check: what is refused, and what only the Digistar refused" {
     ;
     const flaws = try check.check(arena.allocator(), text, .{ .context = &context, .has = library.has });
     const wanted = [_]struct { u32, []const u8, bool, []const u8 }{
-        .{ 2, "s", true, "'s' is too short; it could be scale or sharp" },
-        .{ 3, "p", true, "the end is missing; it can go on with add, none, or remove" },
-        .{ 4, "loud", true, "'loud' cannot be read as a value" },
-        .{ 5, "boat", false, "boat is not declared in this file" },
+        .{ 2, "s", true, "`s` is too short; it could be `scale` or `sharp`" },
+        .{ 3, "p", true, "the end is missing; it can go on with `add`, `none`, or `remove`" },
+        .{ 4, "loud", true, "`loud` cannot be read as a value" },
+        .{ 5, "boat", false, "`boat` is not declared in this file" },
         .{ 6, "SHIP", false, "declared before in this file" },
-        .{ 7, "/u", false, "a space is missing before the +" },
-        .{ 10, "draw", false, "a tour takes only goto until tour end" },
+        .{ 7, "/u", false, "a space is missing before the `+`" },
+        .{ 10, "draw", false, "a tour takes only `goto` until `tour end`" },
         .{ 12, "tour", false, "no tour has begun" },
         .{ 13, "'", false, "a closing quote is missing" },
     };

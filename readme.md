@@ -37,8 +37,8 @@ The program makes these pictures itself from what is built in.
 
 ## Quick start
 
-1. Get `phosphor-vVERSION-x86_64-windows.zip` from the [releases](https://github.com/chasingdaylight/phosphor/releases) and unpack it into its own folder, since the settings are saved next to the program. It is not signed, so Windows may warn about it.
-2. Start `bin\phosphor.exe`, and choose the folder of your user files in File, Settings.
+1. Get `phosphor-vVERSION-x86_64-windows.exe` from the [releases](https://github.com/chasingdaylight/phosphor/releases) and put it into a folder of its own, since the settings are saved next to the program. It is one file, with its help pages in it. It is not signed, so Windows may warn about it.
+2. Start it, and choose the folder of your user files in File, Settings.
 3. In the command window, type `play` and a space, pick a show from the list, and press Enter. `stop` ends the show, `reset` clears the dome, and F11 fills the screen.
 
 Without user files, try `draw stellar stars`.

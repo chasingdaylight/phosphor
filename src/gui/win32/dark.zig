@@ -77,30 +77,10 @@ pub fn control(handle: ?w.HWND, kind: Control) void {
     }, null);
 }
 
-/// Whether `drawListRow` should draw the rows of a list: the system shows the chosen
-/// one white.
-pub fn drawsRows() bool {
-    return uxtheme != null;
-}
-
 /// zigwin32 has the states as an enum, but there can be several.
 fn has(it: *const w.DRAWITEMSTRUCT, state: w.ODS_FLAGS) bool {
     const state_bits: *const u32 = @ptrCast(&it.itemState);
     return state_bits.* & @backingInt(state) != 0;
-}
-
-fn drawListRow(it: *const w.DRAWITEMSTRUCT) void {
-    var box = it.rcItem;
-    _ = w.FillRect(it.hDC, &box, if (has(it, .SELECTED)) highlight_brush else box_brush);
-    if (it.itemID == std.math.maxInt(u32)) return;
-    var buffer: [512]u16 = undefined;
-    const length = w.SendMessageW(it.hwndItem, w.LB_GETTEXTLEN, it.itemID, 0);
-    if (length < 0 or length >= buffer.len) return;
-    _ = w.SendMessageW(it.hwndItem, w.LB_GETTEXT, it.itemID, @bitCast(@intFromPtr(&buffer)));
-    _ = w.SetBkMode(it.hDC, w.TRANSPARENT);
-    _ = w.SetTextColor(it.hDC, extra.colorOf(theme.text));
-    box.left += 3;
-    _ = w.DrawTextW(it.hDC, @ptrCast(&buffer), @intCast(length), &box, .{ .VCENTER = 1, .SINGLELINE = 1, .NOPREFIX = 1, .END_ELLIPSIS = 1 });
 }
 
 /// Answers messages about colors, for any window procedure; null for other
@@ -113,10 +93,6 @@ pub fn handleMessage(handle: ?w.HWND, id: u32, wparam: usize, lparam: isize) ?is
         w.WM_CTLCOLORSTATIC => {
             const box: ?w.HWND = @ptrFromInt(@as(usize, @bitCast(lparam)));
             return colors(wparam, if (w.IsWindowEnabled(box) != 0) theme.text else theme.faint, theme.panel, panel_brush);
-        },
-        w.WM_DRAWITEM => {
-            drawListRow(@ptrFromInt(@as(usize, @bitCast(lparam))));
-            return 1;
         },
         extra.draw_menu_bar => {
             const it: *const MenuBar = @ptrFromInt(@as(usize, @bitCast(lparam)));

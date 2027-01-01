@@ -74,6 +74,7 @@ test {
     _ = @import("gui/_test/picture_test.zig");
     _ = @import("gui/_test/doc_pictures_test.zig");
     _ = @import("figure_pages/_test/gallery_test.zig");
+    _ = @import("_test/version_test.zig");
     _ = @import("figure_pages/_test/figure_pages_test.zig");
     _ = @import("gui/markdown/_test/markdown_test.zig");
     _ = @import("gui/_test/stats_test.zig");
@@ -95,8 +96,10 @@ test {
     _ = @import("objects/_test/figures_test.zig");
     _ = @import("objects/_test/boundaries_test.zig");
     _ = @import("model/_test/vla_test.zig");
+    _ = @import("model/_test/check_test.zig");
     _ = @import("model/_test/vl_test.zig");
     _ = @import("anim/_test/anim_test.zig");
+    _ = @import("anim/_test/check_test.zig");
     _ = @import("render/_test/render_test.zig");
     _ = @import("render/_test/lettering_test.zig");
     _ = @import("render/_test/picture_compare_test.zig");

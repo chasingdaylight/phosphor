@@ -1,6 +1,7 @@
 //! `phosphor doc-pictures IMAGES WORK`: for developers. `zig build` runs
 //! it to make the pictures of the documentation again.
 const std = @import("std");
+const rstd = @import("rstd");
 const sysinfo = @import("builtin");
 const run_doc_pictures = if (sysinfo.target.os.tag == .windows) @import("../gui/doc_pictures/run.zig").run else unavailable;
 
@@ -8,15 +9,15 @@ pub const command = "doc-pictures";
 pub const usage =
     \\usage: phosphor doc-pictures IMAGES WORK
     \\  For developers; `zig build` runs it. Makes the pictures of the
-    \\  documentation and the readme again in the folder IMAGES, from a
-    \\  built-in scene, and writes only those that changed. WORK is a
-    \\  folder for its own files.
+    \\  documentation and the readme from a built-in scene, and writes them
+    \\  to the folder WORK, with its own files. In the folder IMAGES, it
+    \\  writes only those that changed.
     \\
 ;
 
 pub fn run(init: std.process.Init, args: []const []const u8) !void {
     var buffer: [512]u8 = undefined;
-    var writer = std.Io.File.stderr().writerStreaming(init.io, &buffer);
+    var writer = rstd.io.stderr().writerStreaming(init.io, &buffer);
     const stderr = &writer.interface;
     defer stderr.flush() catch {};
     if (args.len != 2) {

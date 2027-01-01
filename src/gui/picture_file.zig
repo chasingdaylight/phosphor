@@ -1,6 +1,8 @@
 //! Reads the kind and the size of a PNG or JPEG file from its first bytes.
 const std = @import("std");
-const png = @import("../constants/png.zig");
+const rstd = @import("rstd");
+
+const png = rstd.rgl.codecs.png;
 
 pub const Kind = enum { png, jpeg };
 
@@ -19,7 +21,7 @@ const jpeg_start = "\xff\xd8";
 const png_size_at = png.signature.len + 8;
 
 pub fn read(bytes: []const u8) Error!Info {
-    if (std.mem.startsWith(u8, bytes, png.signature)) {
+    if (std.mem.startsWith(u8, bytes, &png.signature)) {
         if (bytes.len < png_size_at + 8) return error.TooShort;
         if (!std.mem.eql(u8, bytes[png.signature.len + 4 ..][0..4], "IHDR")) return error.UnknownFormat;
         return sized(.png, std.mem.readInt(u32, bytes[png_size_at..][0..4], .big), std.mem.readInt(u32, bytes[png_size_at + 4 ..][0..4], .big));

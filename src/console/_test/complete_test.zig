@@ -72,12 +72,12 @@ test "check: the new forms have no flaw, and wrong ones are told" {
     const arena = bench.arena.allocator();
     try testing.expectEqual(0, (try check.check(arena, good, bench.player.known())).len);
     const bad = [_][2][]const u8{
-        .{ " date today evening", "'evening' cannot be read as a value" },
-        .{ " synchronize later", "'later' does not fit here; it can be follow, ignore, or lock" },
-        .{ " projector lens shut", "'shut' does not fit here; it can be close or open" },
-        .{ " adjust stars brightness 0", "stars is not declared in this file" },
-        .{ " buttons 1 2 object stars stellar", "stars is not declared in this file" },
-        .{ " play orbits/cl 2", "a space is missing before the /: a file name goes on to the next blank" },
+        .{ " date today evening", "`evening` cannot be read as a value" },
+        .{ " synchronize later", "`later` does not fit here; it can be `follow`, `ignore`, or `lock`" },
+        .{ " projector lens shut", "`shut` does not fit here; it can be `close` or `open`" },
+        .{ " adjust stars brightness 0", "`stars` is not declared in this file" },
+        .{ " buttons 1 2 object stars stellar", "`stars` is not declared in this file" },
+        .{ " play orbits/cl 2", "a space is missing before the `/`: a file name goes on to the next blank" },
         .{ " adjust sun scale scalar 2 3", "the command ends before this" },
         .{ " reset sun /object moon 5", "the command ends before this" },
         .{ " advance", "the end is missing" },

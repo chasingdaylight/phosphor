@@ -1,7 +1,8 @@
 //! The About window: version, license, and buttons for the data sources and
 //! the licenses.
 const std = @import("std");
-const version = @import("build_options").version;
+const build_options = @import("build_options");
+const show_window = @import("win32/show.zig");
 const web_pages = @import("../constants/web_pages.zig");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
@@ -34,7 +35,7 @@ const button_height = Form.box_height + 4;
 
 /// An empty line is a gap.
 const lines = [_][]const u8{
-    "Phosphor " ++ version,
+    "Phosphor " ++ build_options.version,
     "An interpreter and beam renderer for Digistar II shows.",
     "",
     "Copyright (c) 2026 Randy Eckman/Chasing Daylight Technologies LLC",
@@ -44,6 +45,9 @@ const lines = [_][]const u8{
     "The stars, orbits, and drawings that are built in come from the",
     "sources in the table.",
 };
+
+/// The first line in the pictures of the documentation.
+const pictured_first_line = "Phosphor " ++ build_options.pictured_version;
 
 /// In bold, below the lines.
 const notice =
@@ -81,7 +85,8 @@ fn build(dialog: *AboutDialog, arena: std.mem.Allocator, owner: ?w.HWND, scale: 
     dialog.icon = @ptrCast(w.LoadImageA(w.GetModuleHandleA(null), extra.program_icon, w.IMAGE_ICON, icon_pixels, icon_pixels, .{}));
     const frame = try form.child(arena, "STATIC", "", extra.style.icon, .{ margin, margin, icon_size, icon_size }, 0);
     _ = w.SendMessageW(frame, w.STM_SETICON, @intFromPtr(dialog.icon), 0);
-    for (lines, 0..) |line, row| {
+    for (lines, 0..) |written, row| {
+        const line = if (row == 0 and show_window.offscreen_owner != null) pictured_first_line else written;
         const top: i32 = @intCast(margin + row * line_height);
         if (line.len > 0) _ = try form.child(arena, "STATIC", line, 0, .{ text_left, top, width - text_left - margin, line_height }, 0);
     }

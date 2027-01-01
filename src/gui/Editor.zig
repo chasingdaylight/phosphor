@@ -10,8 +10,11 @@ const user_data = @import("win32/user_data.zig");
 const theme = @import("theme.zig");
 const Document = @import("Document.zig");
 const Form = @import("Form.zig");
+const ProblemList = @import("ProblemList.zig");
 const RichEdit = @import("richedit.zig");
 const check = @import("../show/check.zig");
+const model_check = @import("../model/check.zig");
+const animation_check = @import("../anim/check.zig");
 const highlight = @import("../show/highlight.zig");
 const Player = @import("../show/Player.zig");
 
@@ -19,13 +22,10 @@ const Editor = @This();
 
 /// Seconds without a change before the file is checked.
 const check_after = 0.4;
-/// Most flaws listed at once.
-const max_listed = 500;
-const id_list = 10;
 const id_save = 20;
 const id_close = 21;
 const id_drop = 30;
-const list_rows = 6;
+const list_rows = 7;
 
 gpa: std.mem.Allocator,
 io: std.Io,
@@ -39,9 +39,10 @@ language: highlight.Language,
 read_only: bool = false,
 handle: ?w.HWND = null,
 edit: RichEdit = .{},
-list: ?w.HWND = null,
+problems: ProblemList = .{},
 status: ?w.HWND = null,
-fonts: [2]?w.HFONT = .{ null, null },
+/// Of the text, of the problems and the status line, and of a hint there.
+fonts: [3]?w.HFONT = .{ null, null, null },
 scale: f64 = 1,
 /// One byte per character, a line feed after each line.
 text: []const u8 = "",
@@ -93,19 +94,19 @@ pub fn open(gpa: std.mem.Allocator, io: std.Io, file: []const u8, owner: ?w.HWND
     show_window.normal(editor.handle);
     editor.edit.select(0, 0);
     editor.edit.enableEvents(true);
-    editor.setStatus(if (editor.read_only)
-        "Shown only: it has characters that would be lost."
-    else if (editor.document.bytes == null)
-        "A new file; Ctrl+S makes it."
-    else if (editor.document.mixed)
-        "Its lines end in different ways; when it is saved they will all end alike."
-    else
-        "Ctrl+S saves.");
+    if (editor.read_only) {
+        editor.setStatus("Shown only: it has characters that would be lost.");
+    } else if (editor.document.bytes == null) {
+        editor.setStatus("A new file; Ctrl+S makes it.");
+    } else if (editor.document.mixed) {
+        editor.setStatus("Its lines end in different ways; when it is saved they will all end alike.");
+    } else editor.setHint("Ctrl+S saves.");
     return editor;
 }
 
 pub fn deinit(editor: *Editor) void {
     editor.question.close();
+    editor.problems.close();
     editor.edit.close();
     editor.destroyWindow();
     editor.text_arena.deinit();
@@ -133,15 +134,11 @@ fn makeWindow(editor: *Editor, owner: ?w.HWND) error{WindowSystem}!void {
     editor.fonts = .{
         extra.newFont(editor.scaled(14), font_files.mono, w.FW_NORMAL),
         extra.newFont(editor.scaled(12), font_files.sans, w.FW_NORMAL),
+        extra.newItalicFont(editor.scaled(12), font_files.sans, w.FW_NORMAL),
     };
     editor.status = w.CreateWindowExW(.{}, w.L("STATIC"), w.L(""), @bitCast(extra.style.visible_child), 0, 0, 0, 0, editor.handle, null, instance, null);
-    const owner_draw: u32 = if (dark.drawsRows()) extra.style.owner_drawn_list else 0;
-    editor.list = w.CreateWindowExW(.{}, w.L("LISTBOX"), w.L(""), @bitCast(extra.style.visible_child | extra.style.list | owner_draw), 0, 0, 0, 0, editor.handle, @ptrFromInt(id_list), instance, null);
-    for ([_]?w.HWND{ editor.status, editor.list }) |it| {
-        dark.control(it, .other);
-        _ = w.SendMessageW(it, w.WM_SETFONT, @intFromPtr(editor.fonts[1]), 0);
-    }
-    _ = w.SendMessageW(editor.list, w.LB_SETITEMHEIGHT, 0, editor.scaled(18));
+    dark.control(editor.status, .other);
+    editor.problems = try .open(editor.handle, editor.fonts[1]);
 }
 
 fn destroyWindow(editor: *Editor) void {
@@ -164,7 +161,7 @@ fn arrange(editor: *Editor) void {
     const text_height = @max(0, client.bottom - line - list_height);
     _ = w.MoveWindow(editor.edit.handle, gap, 0, @max(0, client.right - gap), text_height, 1);
     _ = w.MoveWindow(editor.status, gap, text_height + editor.scaled(3), @max(0, client.right - gap), line - editor.scaled(3), 1);
-    _ = w.MoveWindow(editor.list, gap, text_height + line, @max(0, client.right - gap), list_height, 1);
+    _ = w.MoveWindow(editor.problems.edit.handle, gap, text_height + line, @max(0, client.right - gap), list_height, 1);
     editor.colored_lines = null;
 }
 
@@ -176,6 +173,13 @@ fn showTitle(editor: *Editor) error{OutOfMemory}!void {
 }
 
 fn setStatus(editor: *const Editor, text: [*:0]const u8) void {
+    _ = w.SendMessageW(editor.status, w.WM_SETFONT, @intFromPtr(editor.fonts[1]), 0);
+    _ = w.SetWindowTextA(editor.status, text);
+}
+
+/// A status that only says what a key does, in italic.
+fn setHint(editor: *const Editor, text: [*:0]const u8) void {
+    _ = w.SendMessageW(editor.status, w.WM_SETFONT, @intFromPtr(editor.fonts[2]), 0);
     _ = w.SetWindowTextA(editor.status, text);
 }
 
@@ -276,16 +280,14 @@ fn lineOf(editor: *const Editor, index: usize) []const u8 {
 }
 
 fn checkFlaws(editor: *Editor, player: *Player) error{OutOfMemory}!void {
-    if (editor.language != .show) return;
     const arena = editor.text_arena.allocator();
     const is_include = std.ascii.endsWithIgnoreCase(editor.document.file, ".inc");
-    editor.flaws = try check.check(arena, editor.text, if (is_include) null else player.known());
-    _ = w.SendMessageW(editor.list, w.LB_RESETCONTENT, 0, 0);
-    for (editor.flaws[0..@min(editor.flaws.len, max_listed)]) |flaw| {
-        const entry = try arena.print("line {d}: {s}{s}", .{ flaw.line, flaw.message, if (flaw.refused) "" else "  (only the Digistar refuses it)" });
-        const wide = try Form.wideOf(arena, entry);
-        _ = w.SendMessageW(editor.list, w.LB_ADDSTRING, 0, @bitCast(@intFromPtr(wide.ptr)));
-    }
+    editor.flaws = switch (editor.language) {
+        .show => try check.check(arena, editor.text, if (is_include) null else player.known()),
+        .model => try model_check.check(arena, editor.text),
+        .animation => try animation_check.check(arena, editor.text),
+    };
+    try editor.problems.show(arena, editor.flaws);
     editor.arrange();
 }
 
@@ -364,6 +366,7 @@ fn procedure(handle: w.HWND, id: u32, wparam: usize, lparam: isize) callconv(.wi
         w.WM_NOTIFY => {
             const notification: *const w.NMHDR = @ptrFromInt(@as(usize, @bitCast(lparam)));
             if (notification.code == w.EN_MSGFILTER) return editor.key(@ptrCast(@alignCast(notification)));
+            if (editor.problems.clicked(notification)) |number| editor.goToFlaw(number);
         },
         else => return w.DefWindowProcW(handle, id, wparam, lparam),
     }
@@ -383,16 +386,14 @@ fn onCommand(editor: *Editor, wparam: usize, lparam: isize) void {
     switch (wparam & 0xffff) {
         id_save => editor.requests.save = true,
         id_close => editor.requests.close = true,
-        id_list => if (notification == w.LBN_SELCHANGE) editor.goToFlaw(),
         else => {},
     }
 }
 
-fn goToFlaw(editor: *Editor) void {
-    const index = w.SendMessageW(editor.list, w.LB_GETCURSEL, 0, 0);
+fn goToFlaw(editor: *Editor, number: usize) void {
     // The lines may have moved since the check.
-    if (index < 0 or index >= editor.flaws.len or editor.needs_reread) return;
-    const flaw = editor.flaws[@intCast(index)];
+    if (number >= editor.flaws.len or editor.needs_reread) return;
+    const flaw = editor.flaws[number];
     const start = editor.starts[flaw.line - 1];
     editor.edit.select(start + flaw.start, start + flaw.end);
 }

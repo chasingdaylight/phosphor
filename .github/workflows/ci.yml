@@ -5,15 +5,30 @@ name: CI
 # packages. Pushes to dev and pull requests into it are not run: dev is
 # checked as a whole by the pull request that releases it (to main). Start the
 # workflow by hand to check a branch alone (`gh workflow run CI --ref BRANCH`).
+# A draft pull request is not built or tested: every job is skipped, so no
+# machine runs. GitHub does not merge a draft, and marking it as ready starts
+# the run.
 #
 # A push to main of a version (build.zig.zon) that has no tag yet is released,
 # when something the program is made of has changed since the last release
-# (not-shipped.txt): the commit is tagged, a GitHub release gets the program
-# for each platform and the Blender add-on, and the next version is begun on
-# dev.
+# (not-shipped.txt). The release builds the program again, as a release
+# (`-Drelease`: without `-dev` in its version), with pictures of the
+# documentation that it draws itself. It commits the pictures to main, so that
+# the pages on the web show those of the release, tags that commit, and
+# publishes the program, the page of the constellations, the documentation,
+# and the Blender add-on. The next version is then begun on dev. A version
+# with a qualifier of its own (`1.2.0-rc.1`) is published as a prerelease.
+#
+# That commit passes the ruleset of main as the Chasing Daylight Agent app,
+# which is on the bypass list of the ruleset. It needs the secret
+# CHASING_DAYLIGHT_AGENT_PRIVATE_KEY: a private key of that app.
+#
+# Reuse, as in zfls: every run records the git tree it built (`tested-tree`).
+# A release from main does not run the tests and the linters again if a
+# passed pull request run did so for exactly the same tree and version.
 #
 # Only Windows (x86_64) is supported for now; the other platforms are commented
-# out in the jobs test, package and release.
+# out in the jobs test and package.
 #
 # The programs are not signed.
 
@@ -22,6 +37,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -38,22 +54,22 @@ defaults:
 env:
   ZIG_VERSION: 0.17.1
   MARKDOWNLINT_CLI2_VERSION: 0.24.2
-  # Vulkan without a graphics card, for the tests only; not shipped
-  MESA_VERSION: 26.3.3
-  MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
-  VULKAN_LOADER_VERSION: 1.4.370.0
-  VULKAN_LOADER_SHA256: c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f
-  # Of the same version as the loader; the package of conda-forge
+  # Of the same version as the Vulkan loader of .github/actions/software-vulkan;
+  # the package of conda-forge
   VALIDATION_LAYER: vulkan-validation-layers-1.4.370.0-h18f690b_0
   VALIDATION_LAYER_SHA256: 38f487ac734fa86b0f0a3c2917e64dce16a19b7fb047dcbab39af990fad9fec1
 
 jobs:
   version:
     name: Version
+    # every other job needs this one, so a draft skips them all
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      tree: ${{ steps.version.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +81,7 @@ jobs:
           source .github/workflows/shipped.sh
           version=$(version)
           if [ -z "$version" ]; then
-            echo "::error::build.zig.zon has no version of the form MAJOR.MINOR.PATCH"
+            echo "::error::build.zig.zon has no version of the form MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-QUALIFIER"
             exit 1
           fi
           release=false
@@ -78,14 +94,79 @@ jobs:
               echo "Nothing the program is made of has changed since $last: no release." | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           fi
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          tree=$(git rev-parse "HEAD^{tree}")
           {
             echo "version=$version"
             echo "release=$release"
+            echo "prerelease=$prerelease"
+            echo "tree=$tree"
           } >> "$GITHUB_OUTPUT"
-          echo "v$version, release: $release" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$tree $version" > tested-tree.txt
+          echo "v$version (tree $tree), release: $release" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # What this run builds, for a release to find (see the top)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree
+          path: tested-tree.txt
+
+  reuse:
+    name: Find a tested run
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - name: Look for a passed pull request run of this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ needs.version.outputs.tree }} ${{ needs.version.outputs.version }}
+          # the test matrix (1) and Lint
+          JOBS: 2
+        run: |
+          # only runs of this repository's own branches, of a pull request
+          # this commit merged, by the head commit the pull request ended on
+          heads=" $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null) | .head.sha] | join(" ")') "
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50" --jq ".workflow_runs[] | select(.head_repository.full_name == \"$GITHUB_REPOSITORY\") | \"\(.id) \(.head_sha)\"")
+          while read -r id head; do
+            [ -n "$id" ] || continue
+            if [ "${heads#* "$head" }" = "$heads" ]; then
+              echo "run $id: not of a pull request this commit merged; not reusing it"
+              continue
+            fi
+            names=" $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
+            case "$names" in *" tested-tree "*) ;; *) continue ;; esac
+            # the tests and the linters must have run and passed there, not
+            # been skipped
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name | startswith("Test ") or . == "Lint") | select(.conclusion == "success")] | length')
+            if [ "$passed" != "$JOBS" ]; then
+              echo "run $id: $passed of $JOBS jobs passed; not reusing it"
+              continue
+            fi
+            rm -rf marker
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n tested-tree -D marker || continue
+            if [ "$(cat marker/tested-tree.txt)" = "$WANT" ]; then
+              echo "run_id=$id" >> "$GITHUB_OUTPUT"
+              echo "Run $id tested this tree; not testing it again." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done <<< "$runs"
+          echo "No passed pull request run tested this tree; testing it here." | tee -a "$GITHUB_STEP_SUMMARY"
 
   test:
     name: Test ${{ matrix.os }}
+    needs: [version, reuse]
+    # reuse is skipped unless releasing; a release that found a tested run
+    # skips the tests and the linters
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -97,29 +178,19 @@ jobs:
           # - macos-15-intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # With rstd, and zigwin32 inside it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
 
       - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
         with:
           version: ${{ env.ZIG_VERSION }}
 
-      # GitHub's machines have no graphics card: lavapipe, from Mesa, runs
-      # Vulkan on the processor.
-      - name: Software Vulkan
-        run: |
-          mkdir "$RUNNER_TEMP/vulkan" && cd "$RUNNER_TEMP/vulkan"
-          curl -sSfL --retry 3 -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_VERSION/mesa3d-$MESA_VERSION-release-msvc.7z"
-          curl -sSfL --retry 3 -o loader.zip "https://sdk.lunarg.com/sdk/download/$VULKAN_LOADER_VERSION/windows/vulkan-runtime-components.zip"
-          echo "$MESA_SHA256 *mesa.7z" | sha256sum -c
-          echo "$VULKAN_LOADER_SHA256 *loader.zip" | sha256sum -c
-          7z e -y mesa.7z x64/vulkan_lvp.dll x64/lvp_icd.x86_64.json
-          7z e -y loader.zip '*/x64/vulkan-1.dll' '*/x64/vulkaninfo.exe'
-          # The loader ignores VK_DRIVER_FILES for an administrator, as here.
-          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v "$(cygpath -w "$PWD/lvp_icd.x86_64.json")" /t REG_DWORD /d 0 /f
-          cygpath -w "$PWD" >> "$GITHUB_PATH"
-          ./vulkaninfo.exe --summary | tee summary.txt
-          grep -q llvmpipe summary.txt
+      - uses: ./.github/actions/software-vulkan
 
       # Reports misuse of Vulkan, and what is not freed.
       - name: Vulkan validation layer
@@ -153,36 +224,18 @@ jobs:
             exit 1
           fi
 
-      # The build makes the pictures of the documentation again (see
-      # docs/development.md). Another graphics driver may draw them a little
-      # differently, so a picture that differs only warns for now.
-      - name: Documentation pictures
-        id: pictures
-        run: |
-          zig build || echo "::warning::The pictures of the documentation could not be made"
-          mkdir "$RUNNER_TEMP/pictures"
-          git status --porcelain -- docs/images | cut -c4- | while read -r picture; do
-            echo "::warning file=$picture::The build makes another $picture than the one checked in"
-            cp "$picture" "$RUNNER_TEMP/pictures/"
-          done
-          if [ -n "$(ls "$RUNNER_TEMP/pictures")" ]; then echo "differ=true" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Keep the pictures that differ
-        if: steps.pictures.outputs.differ == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: doc-pictures
-          path: ${{ runner.temp }}/pictures/
-          retention-days: 7
-
       - name: The program runs
         run: |
-          zig build -Dno-doc-pictures
-          source .github/workflows/shipped.sh
-          test "$(./zig-out/bin/phosphor --version)" = "phosphor $(version)"
+          zig build program
+          case "$(./zig-out/bin/phosphor --version)" in
+            "phosphor $VERSION"*) ;;
+            *) echo "::error::the program does not name version $VERSION"; exit 1 ;;
+          esac
 
   lint:
     name: Lint
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -193,7 +246,7 @@ jobs:
           version: ${{ env.ZIG_VERSION }}
 
       - name: zig fmt
-        run: zig fmt --check build.zig src
+        run: zig fmt --check build.zig build src
 
       - name: Markdown
         run: npx --yes "markdownlint-cli2@$MARKDOWNLINT_CLI2_VERSION" "**/*.md"
@@ -201,61 +254,111 @@ jobs:
   package:
     name: Package
     needs: version
-    runs-on: ubuntu-24.04
+    runs-on: windows-2025
     timeout-minutes: 45
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      RELEASE: ${{ needs.version.outputs.release }}
+    outputs:
+      built: ${{ steps.build.outputs.built }}
+      pictures: ${{ steps.pictures.outputs.changed }}
     steps:
+      # All of it, for the commits since the last tag in the version, and
+      # rstd with zigwin32 inside it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: recursive
 
       - uses: randyos-org/setup-zig@bd9719185e5350e25dfaed832f37f7e869f47469 # node24: v2.2.1 on Node.js 24, until upstream releases it
         with:
           version: ${{ env.ZIG_VERSION }}
 
-      - name: The program for each platform
+      # The program draws the pictures of its documentation as it is built.
+      - uses: ./.github/actions/software-vulkan
+
+      # The program is one file, with its pages, pictures, and data in it. A
+      # release has the version of build.zig.zon; another build adds `-dev`
+      # and the commits since the last tag. The files are named after the
+      # version that the program gives.
+      - name: The program
+        id: build
         run: |
+          flags=(-Doptimize=fast)
+          if [ "$RELEASE" = true ]; then flags+=(-Drelease); fi
+          zig build "${flags[@]}" --prefix out 2>&1 | tee build.txt
+          if grep -q "No Vulkan" build.txt; then
+            echo "::error::The pictures of the documentation could not be made"
+            exit 1
+          fi
+          shown=$(./out/bin/phosphor.exe --version)
+          built=${shown#phosphor }
+          case "$built" in
+            "$VERSION") ;;
+            "$VERSION"-dev*) [ "$RELEASE" != true ] ;;
+            *) false ;;
+          esac || { echo "::error::the program gives the version $built, not $VERSION"; exit 1; }
+          echo "built=$built" >> "$GITHUB_OUTPUT"
           mkdir dist
-          # the Linux programs are static (musl), so they run on any distribution
-          targets=(
-            x86_64-windows
-            # aarch64-windows
-            # x86_64-linux-musl
-            # aarch64-linux-musl
-            # x86_64-macos
-            # aarch64-macos
-          )
-          for target in "${targets[@]}"; do
-            name="phosphor-v$VERSION-${target%-musl}"
-            zig build -Dtarget="$target" -Doptimize=fast --prefix "out/$name"
-            rm -f "out/$name/bin/"*.pdb
-            cp LICENSE readme.md "out/$name/"
-            # where the links of the readme and the docs lead
-            mkdir -p "out/$name/src/data"
-            cp src/data/sources.csv src/data/sources.md src/data/licenses.md src/data/stars.csv "out/$name/src/data/"
-            cp -r docs "out/$name/"
-            case "$target" in
-              *windows) (cd out && zip -q -r "../dist/$name.zip" "$name") ;;
-              *) tar -C out -czf "dist/$name.tar.gz" "$name" ;;
-            esac
+          cp out/bin/phosphor.exe "dist/phosphor-v$built-x86_64-windows.exe"
+          cp out/constellations.html "dist/phosphor-constellations-v$built.html"
+          # targets=(aarch64-windows x86_64-linux-musl aarch64-linux-musl x86_64-macos aarch64-macos)
+          # Each needs a machine that draws its own pictures.
+
+      # The build writes the checked-in copies of the pictures again where
+      # they differ. A release commits them; another run only says so.
+      - name: Pictures that differ from the checked-in copies
+        id: pictures
+        run: |
+          mkdir "$RUNNER_TEMP/pictures"
+          git status --porcelain -- docs/images | cut -c4- | while read -r picture; do
+            echo "::notice file=$picture::The build makes another $picture than the one checked in"
+            cp "$picture" "$RUNNER_TEMP/pictures/"
           done
-          ls -l dist
+          if [ -n "$(ls "$RUNNER_TEMP/pictures")" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Keep the pictures that differ
+        if: steps.pictures.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: doc-pictures
+          path: ${{ runner.temp }}/pictures/
+          retention-days: 7
+
+      # The pages as files, for reading without the program, with the
+      # pictures of this build and what their links lead to.
+      - name: The documentation
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
+        run: |
+          name="phosphor-docs-v$BUILT"
+          mkdir -p "out/$name/src/data"
+          cp LICENSE readme.md "out/$name/"
+          cp src/data/sources.csv src/data/sources.md src/data/licenses.md src/data/stars.csv "out/$name/src/data/"
+          cp -r docs "out/$name/"
+          rm "out/$name/docs/pages.zig"
+          (cd out && 7z a -tzip -bso0 "../dist/$name.zip" "$name")
 
       # An extension's package is a zip with the manifest at its root.
       - name: The Blender add-on
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
         run: |
-          python3 -m compileall -q blender/phosphor
+          python -m compileall -q blender/phosphor
           cp -r blender/phosphor out/blender
           rm -rf out/blender/__pycache__
           cp LICENSE out/blender/
-          sed -i -E "s/^version = \"[^\"]+\"$/version = \"$VERSION\"/" out/blender/blender_manifest.toml
-          grep -qx "version = \"$VERSION\"" out/blender/blender_manifest.toml
-          (cd out/blender && zip -q -r "$GITHUB_WORKSPACE/dist/phosphor-blender-v$VERSION.zip" .)
+          sed -i -E "s/^version = \"[^\"]+\"$/version = \"$BUILT\"/" out/blender/blender_manifest.toml
+          grep -qxF "version = \"$BUILT\"" out/blender/blender_manifest.toml
+          (cd out/blender && 7z a -tzip -bso0 "$GITHUB_WORKSPACE/dist/phosphor-blender-v$BUILT.zip" .)
 
-      # - name: The packaged program runs
-      #   run: |
-      #     name="phosphor-v$VERSION-x86_64-linux"
-      #     tar -C "$RUNNER_TEMP" -xzf "dist/$name.tar.gz"
-      #     test "$("$RUNNER_TEMP/$name/bin/phosphor" --version)" = "phosphor $VERSION"
+      - name: The packaged program runs
+        env:
+          BUILT: ${{ steps.build.outputs.built }}
+        run: |
+          cp "dist/phosphor-v$BUILT-x86_64-windows.exe" "$RUNNER_TEMP/phosphor.exe"
+          test "$("$RUNNER_TEMP/phosphor.exe" --version)" = "phosphor $BUILT"
+          ls -l dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -263,45 +366,36 @@ jobs:
           path: dist
           if-no-files-found: error
 
-  packaged:
-    name: The packaged program runs on Windows
-    needs: [version, package]
-    runs-on: windows-2025
-    timeout-minutes: 10
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist
-          path: dist
-
-      - name: Unpack and run it
-        run: |
-          name="phosphor-v$VERSION-x86_64-windows"
-          # Git Bash has no unzip; Windows' own tar reads zips
-          "$SYSTEMROOT/System32/tar.exe" -xf "dist/$name.zip"
-          test "$("./$name/bin/phosphor.exe" --version)" = "phosphor $VERSION"
-
   ci:
     name: CI
-    # the one check main's ruleset requires
-    if: always()
-    needs: [version, test, lint, package, packaged]
+    # the one check main's ruleset requires; skipped for a draft, like the rest
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    needs: [version, reuse, test, lint, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          VERSION_RESULT: ${{ needs.version.result }}
+          TESTED: ${{ needs.test.result }} ${{ needs.lint.result }}
+          PACKAGE_RESULT: ${{ needs.package.result }}
+          REUSED: ${{ needs.reuse.outputs.run_id }}
         run: |
-          for r in $RESULTS; do
+          [ "$VERSION_RESULT" = success ] || { echo "::error::the version job ended as $VERSION_RESULT"; exit 1; }
+          [ "$PACKAGE_RESULT" = success ] || { echo "::error::the package job ended as $PACKAGE_RESULT"; exit 1; }
+          for r in $TESTED; do
+            # skipped when a release found a run that tested this tree
+            if [ -n "$REUSED" ] && [ "$r" = skipped ]; then continue; fi
             [ "$r" = success ] || { echo "::error::a job ended as $r"; exit 1; }
           done
 
   release:
     name: Release v${{ needs.version.outputs.version }}
-    needs: [version, test, lint, package, packaged]
-    if: needs.version.outputs.release == 'true'
+    needs: [version, reuse, test, lint, package]
+    if: >-
+      ${{ !cancelled() && needs.version.outputs.release == 'true'
+      && needs.package.result == 'success'
+      && (needs.reuse.outputs.run_id != ''
+      || (needs.test.result == 'success' && needs.lint.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -309,24 +403,41 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # As the app that may push to main (see the top).
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23li8tDmXvCS2yIwN3
+          private-key: ${{ secrets.CHASING_DAYLIGHT_AGENT_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.package.outputs.pictures == 'true'
+        with:
+          name: doc-pictures
+          path: docs/images
+
       - name: Check the packages and sum them
         run: |
           packages=(
-            "phosphor-v$VERSION-x86_64-windows.zip"
-            # "phosphor-v$VERSION-aarch64-windows.zip"
-            # "phosphor-v$VERSION-x86_64-linux.tar.gz"
-            # "phosphor-v$VERSION-aarch64-linux.tar.gz"
-            # "phosphor-v$VERSION-x86_64-macos.tar.gz"
-            # "phosphor-v$VERSION-aarch64-macos.tar.gz"
+            "phosphor-v$VERSION-x86_64-windows.exe"
+            # "phosphor-v$VERSION-aarch64-windows.exe"
+            # "phosphor-v$VERSION-x86_64-linux"
+            # "phosphor-v$VERSION-aarch64-linux"
+            # "phosphor-v$VERSION-x86_64-macos"
+            # "phosphor-v$VERSION-aarch64-macos"
+            "phosphor-constellations-v$VERSION.html"
+            "phosphor-docs-v$VERSION.zip"
             "phosphor-blender-v$VERSION.zip"
           )
           for f in "${packages[@]}"; do
@@ -334,12 +445,19 @@ jobs:
           done
           cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
 
-      - name: Tag the tested commit
+      # The pictures that the release drew, so that the pages on the web
+      # show them. Without any, the tested commit is the release.
+      - name: Commit the pictures and tag the release
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$VERSION" -m "phosphor v$VERSION" "$GITHUB_SHA"
-          git push origin "v$VERSION"
+          git config user.name 'chasing-daylight-agent[bot]'
+          git config user.email '359672339+chasing-daylight-agent[bot]@users.noreply.github.com'
+          if [ -n "$(git status --porcelain -- docs/images)" ]; then
+            git add docs/images
+            git commit -qm "Release v$VERSION [skip ci]"
+            git push -q origin HEAD:main
+          fi
+          git tag -a "v$VERSION" -m "phosphor v$VERSION"
+          git push -q origin "v$VERSION"
 
       - name: Publish the release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -347,15 +465,18 @@ jobs:
           tag_name: v${{ needs.version.outputs.version }}
           name: phosphor v${{ needs.version.outputs.version }}
           files: dist/*
-          body: For Windows (x86_64) only for now. The program is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; docs/blender.md says how to install it.
+          body: For Windows (x86_64) only for now. The program is one file, with its help pages in it; it is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; docs/blender.md, in phosphor-docs and in the help window, says how to install it.
           generate_release_notes: true
-          make_latest: true
+          prerelease: ${{ needs.version.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.version.outputs.prerelease != 'true' }}
 
   # main keeps the version it released. A separate job, so that a push dev
   # refuses does not fail the release.
   begin-next-version:
     name: Merge v${{ needs.version.outputs.version }} into dev and begin the next version
     needs: [version, release]
+    # a status function, since jobs before the release may have been skipped
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -367,7 +488,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A fast-forward when dev has not moved, else a merge commit
+      # A fast-forward when dev has not moved, else a merge commit. Where
+      # both changed a picture, the one of dev stays.
       - name: Merge into dev and begin the next version
         run: |
           source .github/workflows/shipped.sh
@@ -376,13 +498,14 @@ jobs:
           for attempt in 1 2 3; do
             git fetch -q --tags origin dev
             git checkout -q -B dev origin/dev
-            if ! git merge -q -m "Merge v$VERSION into dev [skip ci]" "$GITHUB_SHA"; then
+            if ! git merge -q -X ours -m "Merge v$VERSION into dev [skip ci]" "v$VERSION"; then
               git merge --abort
               echo "::error::v$VERSION conflicts with dev; merge main into dev by hand and set the next version"
               exit 1
             fi
+            # A version with a qualifier of its own is left to be set by hand.
             next=$(version)
-            while git rev-parse -q --verify "refs/tags/v$next" > /dev/null; do
+            while [ "${next%-*}" = "$next" ] && git rev-parse -q --verify "refs/tags/v$next" > /dev/null; do
               IFS=. read -r major minor patch <<< "$next"
               next="$major.$minor.$((patch + 1))"
             done

@@ -1,6 +1,7 @@
 //! `phosphor renderer`: the drawing process, for the window that started it
 //! or for another program.
 const std = @import("std");
+const rstd = @import("rstd");
 const sysinfo = @import("builtin");
 const limits = @import("../constants/limits.zig");
 const Server = @import("../renderer/Server.zig");
@@ -53,7 +54,7 @@ pub fn run(process: std.process.Init, out: *std.Io.Writer, args: []const []const
     var server: Server = .init(process.gpa, process.io, site, gpu);
     server.sky.slots = try .loadBesideProgram(arena, process.io);
     defer server.deinit();
-    var in = std.Io.File.stdin().readerStreaming(process.io, try arena.alloc(u8, 1 << 16));
+    var in = rstd.io.stdin().readerStreaming(process.io, try arena.alloc(u8, 1 << 16));
     return server.run(&in.interface, out);
 }
 

@@ -3,6 +3,7 @@
 //! the columns.
 const std = @import("std");
 const limits = @import("../constants/limits.zig");
+const physical = @import("../constants/physical.zig");
 const files = @import("../files.zig");
 const Csv = @import("Csv.zig");
 const Name = @import("Name.zig").Name;
@@ -27,38 +28,62 @@ pub const Slot = struct {
 pub const Number = enum {
     epoch,
     inclination,
-    node,
-    perihelion,
-    axis,
-    year,
-    eccentricity,
-    longitude,
+    lan,
+    lop,
+    sma,
+    period,
+    ecc,
+    mean_lon,
     radius,
 
     fn column(number: Number) []const u8 {
         return switch (number) {
             .epoch => "epoch_jd",
-            .inclination => "inclination_deg",
-            .node => "node_deg",
-            .perihelion => "perihelion_longitude_deg",
-            .axis => "axis_au",
-            .year => "period_years",
-            .eccentricity => "eccentricity",
-            .longitude => "mean_longitude_deg",
+            .inclination => "inc_deg",
+            .lan => "lan_deg",
+            .lop => "lop_deg",
+            .sma => "sma_au",
+            .period => "period_tropyears",
+            .ecc => "ecc",
+            .mean_lon => "mean_lon_deg",
             .radius => "radius_m",
         };
     }
 
-    pub fn value(number: Number, slot: *const Slot) f64 {
-        var copy = slot.*;
-        return number.fieldPtr(&copy).*;
+    /// What version 1.0 called the column, where that differs.
+    fn oldColumn(number: Number) ?[]const u8 {
+        return switch (number) {
+            .inclination => "inclination_deg",
+            .lan => "node_deg",
+            .lop => "perihelion_longitude_deg",
+            .sma => "axis_au",
+            .period => "period_years",
+            .ecc => "eccentricity",
+            .mean_lon => "mean_longitude_deg",
+            .epoch, .radius => null,
+        };
     }
 
-    pub fn fieldPtr(number: Number, slot: *Slot) *f64 {
+    fn read(number: Number, csv: *const Csv) ?f64 {
+        if (csv.number(number.column())) |found| return found;
+        return csv.number(number.oldColumn() orelse return null);
+    }
+
+    /// As the file and the editor have it: the epoch is a Julian date.
+    pub fn value(number: Number, slot: *const Slot) f64 {
         return switch (number) {
-            .radius => &slot.radius,
-            inline else => |tag| &@field(slot.orbit, @tagName(tag)),
+            .epoch => slot.orbit.epoch_mjd_jpl + physical.jdj2k,
+            .radius => slot.radius,
+            inline else => |tag| @field(slot.orbit, @tagName(tag)),
         };
+    }
+
+    pub fn set(number: Number, slot: *Slot, entered: f64) void {
+        switch (number) {
+            .epoch => slot.orbit.epoch_mjd_jpl = Orbit.mjdJplOf(entered),
+            .radius => slot.radius = entered,
+            inline else => |tag| @field(slot.orbit, @tagName(tag)) = entered,
+        }
     }
 };
 
@@ -128,7 +153,7 @@ pub fn parse(bytes: []const u8, file: []const u8) SmallBodies {
 /// Null if something is missing or impossible.
 fn read(csv: *const Csv) ?Slot {
     var slot = defaults[0];
-    for (std.enums.values(Number)) |number| number.fieldPtr(&slot).* = csv.number(number.column()) orelse return null;
+    for (std.enums.values(Number)) |number| number.set(&slot, number.read(csv) orelse return null);
     slot.orbit.parent = Name.find(csv.text("parent")) orelse return null;
     slot.notes = csv.text("notes");
     return if (slot.orbit.isValid() and isParent(slot.orbit.parent)) slot else null;

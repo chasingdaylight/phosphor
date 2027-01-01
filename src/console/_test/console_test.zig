@@ -129,7 +129,7 @@ test "console: a bad command is explained, history comes back" {
     try setup.enter("adj stars bri loud");
     try setup.console.press(.enter);
     const output = setup.console.output.items;
-    try testing.expectEqualStrings("'loud' cannot be read as a value", output[output.len - 1].text);
+    try testing.expectEqualStrings("`loud` cannot be read as a value", output[output.len - 1].text);
     try setup.console.press(.up);
     try testing.expectEqualStrings("adj stars bri loud", setup.console.line.items);
 }

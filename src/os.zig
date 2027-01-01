@@ -7,13 +7,6 @@ const windows_time_constants = @import("constants/windows_time.zig");
 
 const windows = sysinfo.target.os.tag == .windows;
 
-/// Loads a system library and finds `symbol` in it; null if either is
-/// missing. The library is never unloaded.
-pub fn findSymbol(library: [*:0]const u8, symbol: [*:0]const u8) ?*const anyopaque {
-    if (!windows) return null;
-    return win32.GetProcAddress(win32.LoadLibraryA(library) orelse return null, symbol);
-}
-
 /// Seconds that the local time of this computer is ahead of Universal Time,
 /// at a time in seconds since the start of 1970. Uses the daylight saving time rules
 /// of that year as far as the system knows them; 0 if unknown.

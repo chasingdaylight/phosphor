@@ -43,13 +43,13 @@ on_button: *const fn (*Form, usize) void,
 on_notify: ?*const fn (*Form, *const w.NMHDR) void = null,
 
 /// `form` must not move while it is open. It shrinks if the screen is too
-/// small.
+/// small, unless no screen shows it.
 pub fn open(form: *Form, owner: ?w.HWND, scale: f64, title: [*:0]const u16, size: Size) error{WindowSystem}!void {
     form.* = .{ .owner = owner, .scale = scale, .on_button = form.on_button, .on_notify = form.on_notify };
-    if (screens.of(owner)) |info| {
+    if (show_window.offscreen_owner == null) if (screens.of(owner)) |info| {
         const work_width: f64 = @floatFromInt(info.rcWork.right - info.rcWork.left);
         form.scale = @min(scale, work_width / @as(f64, @floatFromInt(size.width + 20)));
-    }
+    };
     w.InitCommonControls();
     // Registering again fails harmlessly.
     _ = extra.register(u16, class_name, procedure, extra.dialog_background);
@@ -153,14 +153,23 @@ pub fn browse(arena: std.mem.Allocator, owner: ?w.HWND, address: []const u8) err
     _ = w.ShellExecuteW(owner, w.L("open"), try wideOf(arena, address), null, null, w.SW_SHOWNORMAL);
 }
 
-pub fn textOf(arena: std.mem.Allocator, box: ?w.HWND) error{OutOfMemory}![]const u8 {
+/// The text of a box, without the blanks around it.
+pub fn textOf(arena: std.mem.Allocator, box: ?w.HWND) std.unicode.Utf16LeToUtf8AllocError![]const u8 {
     var buffer: [max_text]u16 = undefined;
     const count: usize = @intCast(@max(w.GetWindowTextW(box, @ptrCast(&buffer), buffer.len), 0));
-    const text = std.unicode.utf16LeToUtf8Alloc(arena, buffer[0..count]) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        else => return "",
+    return std.mem.trim(u8, try std.unicode.utf16LeToUtf8Alloc(arena, buffer[0..count]), " \t");
+}
+
+/// The text that the operator entered in a box. If it has half of a
+/// character in it, tells the operator and returns null.
+pub fn entered(form: *Form, arena: std.mem.Allocator, box: ?w.HWND) error{OutOfMemory}!?[]const u8 {
+    return textOf(arena, box) catch |err| switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.DanglingSurrogateHalf, error.ExpectedSecondSurrogateHalf, error.UnexpectedSecondSurrogateHalf => {
+            _ = form.rejectInput(box, "This text has half of a character in it; enter it again.");
+            return null;
+        },
     };
-    return std.mem.trim(u8, text, " \t");
 }
 
 /// Fills a window with the dialog color.

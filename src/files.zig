@@ -9,12 +9,14 @@ pub const Folders = enum {
     expect,
 };
 
-pub fn save(io: std.Io, file: []const u8, bytes: []const u8, folders: Folders) !void {
+pub const SaveError = std.Io.Dir.CreateFileAtomicError || std.Io.File.Writer.Error || std.Io.File.Atomic.ReplaceError;
+
+pub fn save(io: std.Io, file: []const u8, bytes: []const u8, folders: Folders) SaveError!void {
     return saveFrom(io, file, Bytes{ .bytes = bytes }, folders);
 }
 
 /// `content` has `write(content, *std.Io.Writer) std.Io.Writer.Error!void`.
-pub fn saveFrom(io: std.Io, file: []const u8, content: anytype, folders: Folders) !void {
+pub fn saveFrom(io: std.Io, file: []const u8, content: anytype, folders: Folders) SaveError!void {
     var atomic_file = try std.Io.Dir.cwd().createFileAtomic(io, file, .{ .make_path = folders == .make, .replace = true });
     defer atomic_file.deinit(io);
     var buffer: [4096]u8 = undefined;

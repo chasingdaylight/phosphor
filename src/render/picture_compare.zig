@@ -48,7 +48,19 @@ pub const Picture = struct {
 pub fn fileMatches(gpa: std.mem.Allocator, png_bytes: []const u8, picture: Picture, tolerance: Tolerance) error{OutOfMemory}!bool {
     const old = png_read.decode(gpa, png_bytes) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        error.NotPng, error.Damaged, error.UnsupportedKind => return false,
+        error.NotPng,
+        error.TruncatedChunk,
+        error.ChecksumMismatch,
+        error.MisplacedHeader,
+        error.WrongHeaderSize,
+        error.UnsupportedFormat,
+        error.EmptyImage,
+        error.ImageTooLarge,
+        error.MissingImageData,
+        error.CorruptImageData,
+        error.WrongImageDataSize,
+        error.UnknownFilter,
+        => return false,
     };
     defer old.deinit(gpa);
     return old.width == picture.width and alike(old.rgb, picture.rgb, tolerance);

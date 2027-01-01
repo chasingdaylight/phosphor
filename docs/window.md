@@ -212,7 +212,7 @@ Changes are saved when it closes, and `phosphor play` uses the saved beam too. F
 
 `edit NAME` opens a show (`.sfa`), an include (`.inc`), a model (`.vla`), or an animation list (`.afa`) in its own window while the show continues. Without an extension, it opens the first of these that exists. With one, it can start a new file.
 
-- In shows, errors are found by the same rules as `phosphor check`.
+- Errors are underlined, and listed under Problems below the text; click a line number there to go to that line. In shows, they are found by the same rules as `phosphor check`. In models and animation lists, they are the lines that Phosphor skips: a setting that it does not know, a point that it cannot read, and a last point without its pair.
 - Ctrl+S saves. Closing with unsaved changes asks first.
 
 ## Help
@@ -223,7 +223,7 @@ Changes are saved when it closes, and `phosphor play` uses the saved beam too. F
 | --- | --- |
 | Documentation | These pages, which are part of the program and need no network. `Back` returns from a link, and a link to the web opens the browser. The text can be selected and copied. |
 | Language reference | The same window on the [reference of the show language](../src/data/reference.md): every command, its options, and how it may be shortened |
-| Constellations | [A page with the built-in figures](constellations.html) in the browser. It comes with the program and works offline. |
+| Constellations | [A page with the built-in figures](https://github.com/chasingdaylight/phosphor/releases/latest#constellations) in the browser. It comes with the program and works offline. |
 | Statistics | How much data there is, and where to change it |
 | About Phosphor | The version. `Sources...` lists where the built-in data is from and its terms. `Licenses...` shows the license of Phosphor and the [third-party licenses](../src/data/licenses.md). |
 

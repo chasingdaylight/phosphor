@@ -1,4 +1,5 @@
 const std = @import("std");
+const rstd = @import("rstd");
 const scan = @import("cli/scan.zig");
 const still = @import("cli/still.zig");
 const play = @import("cli/play.zig");
@@ -23,7 +24,7 @@ const refused = 1;
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     var buffer: [4096]u8 = undefined;
-    var writer = std.Io.File.stdout().writerStreaming(init.io, &buffer);
+    var writer = rstd.io.stdout().writerStreaming(init.io, &buffer);
     const out = &writer.interface;
     defer out.flush() catch {};
     run(init, out, args) catch |err| {

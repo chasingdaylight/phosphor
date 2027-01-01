@@ -159,7 +159,7 @@ pub fn readInput(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, 
     for (rows) |row| {
         const box = dialog.boxes.get(row.field);
         if (w.IsWindowEnabled(box) == 0) continue;
-        const entered = try Form.textOf(arena, box);
+        const entered = try dialog.form.entered(arena, box) orelse return false;
         const follows_system = row.field == .time_zone and (Site.followsSystem(entered) or std.ascii.eqlIgnoreCase(entered, follow_system));
         const no_port = row.field == .dialbox_port and std.ascii.eqlIgnoreCase(entered, no_port_label);
         const text = if (follows_system) comptime Field.defaultValue(.time_zone) else if (no_port) "" else entered;
@@ -177,7 +177,7 @@ pub fn readInput(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, 
             .time_zone => if (!follows_system and try dialog.zones.find(arena, text) == null) return dialog.form.rejectInput(box, "There is no such time zone; choose one from the list, such as US/Central or America/Chicago."),
             .dsuser, .ad => {
                 // The box for the user files comes first.
-                const path = if (row.field == .dsuser) text else try Site.resolvePath(arena, text, try dialog.dsuser(arena));
+                const path = if (row.field == .dsuser) text else try Site.resolvePath(arena, text, try dialog.dsuser(arena) orelse return false);
                 var folder = std.Io.Dir.cwd().openDir(io, path, .{}) catch return dialog.form.rejectInput(box, "There is no such folder.");
                 folder.close(io);
             },
@@ -188,7 +188,7 @@ pub fn readInput(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, 
         }
     }
     var list: std.ArrayList(Alias) = .empty;
-    var lines = std.mem.tokenizeAny(u8, try Form.textOf(arena, dialog.aliases), "\r\n");
+    var lines = std.mem.tokenizeAny(u8, try dialog.form.entered(arena, dialog.aliases) orelse return false, "\r\n");
     while (lines.next()) |line| {
         const trimmed = std.mem.trim(u8, line, " \t");
         if (trimmed.len == 0) continue;
@@ -203,9 +203,10 @@ pub fn readInput(dialog: *SettingsDialog, arena: std.mem.Allocator, io: std.Io, 
     return true;
 }
 
-/// The folder of the user files, as entered.
-fn dsuser(dialog: *const SettingsDialog, arena: std.mem.Allocator) error{OutOfMemory}![]const u8 {
-    const text = try Form.textOf(arena, dialog.boxes.get(.dsuser));
+/// The folder of the user files, as entered; null after telling the
+/// operator that the text is broken.
+fn dsuser(dialog: *SettingsDialog, arena: std.mem.Allocator) error{OutOfMemory}!?[]const u8 {
+    const text = try dialog.form.entered(arena, dialog.boxes.get(.dsuser)) orelse return null;
     return if (text.len > 0) text else comptime Field.defaultValue(.dsuser);
 }
 

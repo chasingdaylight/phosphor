@@ -3,6 +3,7 @@
 const std = @import("std");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
+const bounded_text = @import("../bounded_text.zig");
 const folder_dialog = @import("folder_dialog.zig");
 const Form = @import("Form.zig");
 const Settings = @import("../site/Settings.zig");
@@ -96,13 +97,14 @@ pub fn readInput(choices: *StarChoices, form: *Form, io: std.Io, settings: *Sett
     const chosen = choices.selectedSource();
     const box = choices.file_boxes.get(chosen);
     if (box != null and w.IsWindowEnabled(box) != 0) {
-        std.Io.Dir.cwd().access(io, try Form.textOf(choices.arena, box), .{}) catch return form.rejectInput(box, "There is no such file of stars; choose one, or press Download.");
+        const path = try form.entered(choices.arena, box) orelse return false;
+        std.Io.Dir.cwd().access(io, path, .{}) catch return form.rejectInput(box, "There is no such file of stars; choose one, or press Download.");
     }
     if (w.IsWindowEnabled(choices.radio_buttons.get(chosen)) != 0) try settings.set(Settings.Field.variable(.stars), @tagName(chosen));
     for (sources) |source| {
         const field = Settings.starFile(source) orelse continue;
         const it = choices.file_boxes.get(source);
-        if (w.IsWindowEnabled(it) != 0) try settings.set(field.variable(), try Form.textOf(choices.arena, it));
+        if (w.IsWindowEnabled(it) != 0) try settings.set(field.variable(), try form.entered(choices.arena, it) orelse return false);
     }
     return true;
 }
@@ -122,9 +124,10 @@ fn startDownload(choices: *StarChoices, form: *Form, gpa: std.mem.Allocator, io:
     if (choices.download != null) return form.setStatus("One at a time: another download is running.");
     const file = choices.files.get(source) orelse return form.setStatus("There is no place to keep it.");
     choices.download = .{ .gpa = gpa, .io = io };
-    choices.download.?.start(source, choices.mirrors.get(source), file) catch {
+    choices.download.?.start(source, choices.mirrors.get(source), file) catch |err| {
         choices.download = null;
-        form.setStatus("The download cannot start.");
+        var buffer: [120]u8 = undefined;
+        form.setStatus(bounded_text.printSentinel(&buffer, "The download cannot start: {t}.", .{err}));
     };
 }
 
@@ -140,11 +143,11 @@ pub fn update(choices: *StarChoices, form: *Form) error{OutOfMemory}!void {
             const list = choices.mirrors.get(source);
             const mirror_index = @min(download.mirror.load(.monotonic), list.len - 1);
             const megabytes = @as(f64, @floatFromInt(download.received.load(.monotonic))) / 1e6;
-            break :running std.mem.printSentinel(&buffer, "{s}: {d:.1} MB from {s} (server {d} of {d})", .{ source.title(), megabytes, hostOf(list[mirror_index]), mirror_index + 1, list.len }, 0);
+            break :running bounded_text.printSentinel(&buffer, "{s}: {d:.1} MB from {s} (server {d} of {d})", .{ source.title(), megabytes, hostOf(list[mirror_index]), mirror_index + 1, list.len });
         },
-        .done => std.mem.printSentinel(&buffer, "{s} is downloaded. Press OK to use it.", .{source.title()}, 0),
-        .failed => std.mem.printSentinel(&buffer, "No server sent {s}; the last one: {s}.", .{ source.title(), if (download.problem) |problem| @errorName(problem) else "there is none" }, 0),
-    } catch return;
+        .done => bounded_text.printSentinel(&buffer, "{s} is downloaded. Press OK to use it.", .{source.title()}),
+        .failed => bounded_text.printSentinel(&buffer, "No server sent {s}; the last one: {s}.", .{ source.title(), if (download.problem) |problem| @errorName(problem) else "there is none" }),
+    };
     form.setStatus(status);
     if (state == .running) return;
     if (state == .done) {

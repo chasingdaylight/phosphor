@@ -3,6 +3,7 @@ const physical = @import("../../constants/physical.zig");
 const vec = @import("../../render/vec.zig");
 const Name = @import("../Name.zig").Name;
 const Sky = @import("../Sky.zig");
+const Orbit = @import("../Orbit.zig");
 const SmallBodies = @import("../SmallBodies.zig");
 const clock = @import("../clock.zig");
 const reference = @import("reference.zig");
@@ -16,7 +17,7 @@ fn apart(a: vec.Vec, b: vec.Vec) f64 {
 }
 
 test "sky: the clock" {
-    try testing.expectEqual(@as(f64, 0), clock.fromJed(2451544.5));
+    try testing.expectEqual(@as(f64, 0), clock.fromJed(2451545));
     try testing.expectEqual(@as(f64, 0), clock.centuries(clock.fromJed(2451545)));
     try testing.expectEqual(@as(f64, 1), clock.centuriesAt(2451545 + 36525));
     try testing.expectEqual(@as(f64, 2451600.25), clock.toJed(clock.fromJed(2451600.25)));
@@ -117,7 +118,7 @@ test "slots: written and read again" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     var slots: SmallBodies = .{};
-    slots.list[2] = .{ .orbit = .{ .epoch = 2451545.25, .inclination = -3, .node = 1e-7, .perihelion = 0, .axis = 0.01, .year = 0.1, .eccentricity = 0, .longitude = 12.5, .parent = .jupiter }, .radius = 3, .notes = "a \"new\" moon, mine" };
+    slots.list[2] = .{ .orbit = .{ .epoch_mjd_jpl = Orbit.mjdJplOf(2451545.25), .inclination = -3, .lan = 1e-7, .lop = 0, .sma = 0.01, .period = 0.1, .ecc = 0, .mean_lon = 12.5, .parent = .jupiter }, .radius = 3, .notes = "a \"new\" moon, mine" };
     var tmp = testing.tmpDir(.{});
     defer tmp.cleanup();
     const file = try arena.allocator().print(".zig-cache/tmp/{s}/planets.csv", .{tmp.sub_path});
@@ -138,15 +139,24 @@ test "slots: written and read again" {
     try testing.expectEqual(null, none.problem);
 }
 
+test "slots: a file of version 1.0 is read" {
+    const slots: SmallBodies = .parse("name,parent,epoch_jd,inclination_deg,node_deg,perihelion_longitude_deg,axis_au,period_years,eccentricity,mean_longitude_deg,radius_m\n" ++
+        "comet1,sun,2451546,1,2,3,4,5,0.5,6,7\n", "some.csv");
+    try testing.expectEqual(null, slots.problem);
+    const slot = slots.list[SmallBodies.indexOf(.comet1).?];
+    try testing.expectEqual(Orbit{ .epoch_mjd_jpl = 1, .inclination = 1, .lan = 2, .lop = 3, .sma = 4, .period = 5, .ecc = 0.5, .mean_lon = 6 }, slot.orbit);
+    try testing.expectEqual(@as(f64, 7), slot.radius);
+}
+
 test "slots: lines that cannot be used" {
-    const head = "name,parent,epoch_jd,inclination_deg,node_deg,perihelion_longitude_deg,axis_au,period_years,eccentricity,mean_longitude_deg,radius_m\n";
+    const head = "name,parent,epoch_jd,inc_deg,lan_deg,lop_deg,sma_au,period_tropyears,ecc,mean_lon_deg,radius_m\n";
     const slots: SmallBodies = .parse(head ++
         "comet1,sun,2451545,1,2,3,4,5,0.5,6,7\n" ++ // This one can.
         "comet2,comet1,2451545,1,2,3,4,5,0.5,6,7\n" ++
         "comet3,sun,2451545,1,2,3,4,5,1.5,6,7\n" ++
         "comet4,sun,2451545,1,2,3,,5,0.5,6,7\n" ++
         "earth,sun,2451545,1,2,3,4,5,0.5,6,7\n", "some.csv");
-    try testing.expectEqual(@as(f64, 4), slots.list[SmallBodies.indexOf(.comet1).?].orbit.axis);
+    try testing.expectEqual(@as(f64, 4), slots.list[SmallBodies.indexOf(.comet1).?].orbit.sma);
     try testing.expectEqual(SmallBodies.defaults[SmallBodies.indexOf(.comet2).?].orbit, slots.list[SmallBodies.indexOf(.comet2).?].orbit);
     try testing.expectEqual(@as(u32, 4), slots.problem.?.lines.count);
     try testing.expectEqual(@as(u32, 3), slots.problem.?.lines.first);

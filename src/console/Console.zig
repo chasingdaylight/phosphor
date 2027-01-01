@@ -69,6 +69,8 @@ completion: complete.Result = .{ .start = 0 },
 /// The list item picked with the arrow keys.
 highlighted_item: ?usize = null,
 list_hidden: bool = false,
+/// The operator was told that the history file fails.
+history_failed: bool = false,
 /// `end`, `exit`, or `quit` was typed.
 exit_requested: bool = false,
 /// Characters across in the command window.
@@ -79,7 +81,10 @@ edit_file: ?[]const u8 = null,
 pub fn init(gpa: std.mem.Allocator, player: *Player, history_file: History) error{OutOfMemory}!Console {
     var console: Console = .{ .gpa = gpa, .player = player, .history_file = history_file, .arena = .init(gpa), .scratch = .init(gpa) };
     errdefer console.arena.deinit();
-    try history_file.load(console.arena.allocator(), &console.history);
+    history_file.load(console.arena.allocator(), &console.history) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        else => try console.historyProblem("read", err),
+    };
     return console;
 }
 
@@ -286,7 +291,14 @@ fn addToHistory(console: *Console, text: []const u8) error{OutOfMemory}!void {
     const history = console.history.items;
     if (history.len > 0 and std.mem.eql(u8, history[history.len - 1], text)) return;
     try console.history.append(console.arena.allocator(), text);
-    console.history_file.add(text);
+    console.history_file.add(text) catch |err| try console.historyProblem("kept", err);
+}
+
+/// Tells the operator once; the commands go on without the file.
+fn historyProblem(console: *Console, what: []const u8, err: anyerror) error{OutOfMemory}!void {
+    if (console.history_failed) return;
+    console.history_failed = true;
+    try console.appendOutput(.problem, try console.arena.allocator().print("The earlier commands cannot be {s}: the file reports {t}.", .{ what, err }));
 }
 
 /// Why the player refused the line.
