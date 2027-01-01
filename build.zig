@@ -25,6 +25,9 @@ pub fn build(b: *std.Build) void {
         exe.step.dependOn(addPictureStep(b, mod));
     }
     b.installArtifact(exe);
+    // Without the pictures and the pages, which the plain build makes too.
+    const program_only = if (skip_pictures) exe else addProgram(b, mod);
+    b.step("program", "Build the program only, with the pictures and pages as they are").dependOn(&b.addInstallArtifact(program_only, .{}).step);
     addPageSteps(b);
     // For other programs that build on this one.
     const library = b.addModule("phosphor", .{ .root_source_file = b.path("src/library.zig"), .target = target, .optimize = optimize });
@@ -77,7 +80,7 @@ fn addPictureStep(b: *std.Build, mod: *std.Build.Module) *std.Build.Step {
 
 /// The pages with the constellation figures, which a program for this
 /// computer writes. The gallery page is installed, and is checked in too:
-/// `constellations` writes that copy again.
+/// the build writes that copy again, and so does `constellations` alone.
 fn addPageSteps(b: *std.Build) void {
     const mod = b.createModule(.{ .root_source_file = b.path("src/figure_pages.zig"), .target = b.graph.host });
     mod.addAnonymousImport("license", .{ .root_source_file = b.path("LICENSE") });
@@ -91,6 +94,7 @@ fn addPageSteps(b: *std.Build) void {
     b.getInstallStep().dependOn(&b.addInstallFile(page, "docs/constellations.html").step);
     const update = b.addUpdateSourceFiles();
     update.addCopyFileToSource(page, "docs/constellations.html");
+    b.getInstallStep().dependOn(&update.step);
     b.step("constellations", "Write docs/constellations.html again").dependOn(&update.step);
 
     const output = b.option([]const u8, "figure-editor", "Where figure-editor writes the page (default: figure-editor.html)") orelse "figure-editor.html";

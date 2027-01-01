@@ -14,7 +14,7 @@ zig-out/bin/phosphor
 
 The tests need no files from a real Digistar. The scripts in `tools/` regenerate the built-in data; they need Python with the packages in `pixi.toml` (`pixi install`).
 
-`docs/constellations.html` is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`, and installs it. It is also checked in, and a test fails when the checked-in page differs from what the build makes. Then write it again with `zig build constellations`.
+`docs/constellations.html` is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`, and installs it. It is also checked in: `zig build` writes the checked-in page again, and a test fails when it differs from what the build makes. `zig build constellations` writes only the page, and `zig build program` builds only the program, with the page and the pictures as they are.
 
 ### The pictures of these pages
 
