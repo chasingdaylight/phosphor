@@ -12,7 +12,7 @@ const calendar_days = 1e9;
 /// `November 20, 1981 06:20:49 UTC-6`, or the Julian date where a calendar
 /// is of no use.
 pub fn text(buffer: *Buffer, jd: f64, zone: Zone) []const u8 {
-    if (!(@abs(jd - physical.j2000) < calendar_days)) return std.mem.print(buffer, "JD {e:.6}", .{jd}) catch "";
+    if (!(@abs(jd - physical.jdj2k) < calendar_days)) return std.mem.print(buffer, "JD {e:.6}", .{jd}) catch "";
     const offset = zone.offsetAt((jd - physical.unix_epoch) * physical.seconds_per_day);
     return formatWithOffset(buffer, jd, offset);
 }

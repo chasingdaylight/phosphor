@@ -19,12 +19,12 @@ const Column = union(enum) { number: Number, parent, notes };
 const columns = [_]struct { column: Column, title: []const u8, width: i32 }{
     .{ .column = .{ .number = .epoch }, .title = "Julian date\n", .width = 112 },
     .{ .column = .{ .number = .inclination }, .title = "Inclination\n(deg)", .width = 88 },
-    .{ .column = .{ .number = .node }, .title = "Ascending\nnode (deg)", .width = 88 },
-    .{ .column = .{ .number = .perihelion }, .title = "Longitude of\nperihelion (deg)", .width = 96 },
-    .{ .column = .{ .number = .axis }, .title = "Semi-major\naxis (AU)", .width = 104 },
-    .{ .column = .{ .number = .year }, .title = "Body year\n(tropical years)", .width = 96 },
-    .{ .column = .{ .number = .eccentricity }, .title = "Eccentricity\n", .width = 104 },
-    .{ .column = .{ .number = .longitude }, .title = "Mean longitude at\nthat date (deg)", .width = 104 },
+    .{ .column = .{ .number = .lan }, .title = "Ascending\nnode (deg)", .width = 88 },
+    .{ .column = .{ .number = .lop }, .title = "Longitude of\nperiapsis (deg)", .width = 96 },
+    .{ .column = .{ .number = .sma }, .title = "Semi-major\naxis (AU)", .width = 104 },
+    .{ .column = .{ .number = .period }, .title = "Period\n(tropical years, 365.2422 days)", .width = 96 },
+    .{ .column = .{ .number = .ecc }, .title = "Eccentricity\n", .width = 104 },
+    .{ .column = .{ .number = .mean_lon }, .title = "Mean longitude at\nthat date (deg)", .width = 104 },
     .{ .column = .parent, .title = "Parent body\n", .width = 92 },
     .{ .column = .{ .number = .radius }, .title = "Radius\n(m)", .width = 76 },
     .{ .column = .notes, .title = "Notes\n", .width = 170 },
@@ -124,27 +124,33 @@ pub fn readInput(editor: *PlanetEditor, arena: std.mem.Allocator, slots: *SmallB
     for (SmallBodies.names, &edited.list, &editor.boxes) |name, *slot, *line| {
         for (columns, line) |it, box| switch (it.column) {
             .number => |number| {
-                const text = try Form.textOf(arena, box);
+                const text = try form.entered(arena, box) orelse return false;
                 const value = std.fmt.parseFloat(f64, text) catch std.math.nan(f64);
                 if (!std.math.isFinite(value)) return form.rejectInput(box, try arena.printSentinel("{t}: \"{s}\" is not a number.", .{ name, text }, 0));
-                const problem: ?[]const u8 = switch (number) {
-                    .axis, .year => if (value > 0) null else "The semi-major axis and the body year must be more than 0.",
-                    .eccentricity => if (value >= 0 and value < 1) null else "The eccentricity must be at least 0 and less than 1.",
-                    .radius => if (value >= 0) null else "The radius cannot be less than 0.",
-                    else => null,
-                };
-                if (problem) |message| return form.rejectInput(box, try arena.printSentinel("{t}: {s}", .{ name, message }, 0));
-                number.fieldPtr(slot).* = value;
+                if (problemOf(number, value)) |message| return form.rejectInput(box, try arena.printSentinel("{t}: {s}", .{ name, message }, 0));
+                number.set(slot, value);
             },
             .parent => {
                 const chosen = std.math.cast(usize, w.SendMessageW(box, w.CB_GETCURSEL, 0, 0)) orelse 0;
                 slot.orbit.parent = parents[@min(chosen, parents.len - 1)];
             },
-            .notes => slot.notes = try Form.textOf(arena, box),
+            .notes => slot.notes = try form.entered(arena, box) orelse return false,
         };
     }
     slots.* = edited;
     return true;
+}
+
+/// What is wrong with a value, if anything.
+fn problemOf(number: Number, value: f64) ?[]const u8 {
+    switch (number) {
+        .sma => if (!(value > 0)) return "The semi-major axis must be > 0.",
+        .period => if (!(value > 0)) return "The period must be > 0.",
+        .ecc => if (!(value >= 0 and value < 1)) return "The eccentricity must be 0 <= value < 1.",
+        .radius => if (!(value >= 0)) return "The radius must be >= 0.",
+        else => {},
+    }
+    return null;
 }
 
 fn onButton(form: *Form, button: usize) void {

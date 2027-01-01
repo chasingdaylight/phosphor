@@ -35,9 +35,9 @@ pub fn fromParent(name: Name, ticks: f64) ?Ellipse {
         .a = (moon.axis_km + perturbations.get(.axis)) * 1000,
         .e = std.math.clamp(moon.eccentricity + perturbations.get(.eccentricity), 0, moons_constants.max_eccentricity),
         .i = radians(moon.inclination + perturbations.get(.inclination)),
-        .node = moon.node.at(days) + radians(perturbations.get(.node)),
-        .periapsis = periapsis,
-        .anomaly = longitude - periapsis,
+        .lan = moon.node.at(days) + radians(perturbations.get(.node)),
+        .lop = periapsis,
+        .M = longitude - periapsis,
     });
     const ra, const dec = .{ radians(moon.pole_ra), radians(moon.pole_dec) };
     const zero: vec.Vec = .{ -@sin(ra), @cos(ra), 0 };

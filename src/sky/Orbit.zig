@@ -11,38 +11,44 @@ const Name = @import("Name.zig").Name;
 
 const Orbit = @This();
 
-/// The Julian date of the mean longitude.
-epoch: f64,
+/// When the mean longitude holds, in days since J2000 (the JPL modified
+/// Julian date): the Julian date less 2451545.
+epoch_mjd_jpl: f64,
 inclination: f64,
 /// Longitude of the ascending node.
-node: f64,
-/// Longitude of the perihelion.
-perihelion: f64,
-/// Half the long axis, in astronomical units.
-axis: f64,
-/// Period, in years of 365.2422 days.
-year: f64,
-eccentricity: f64,
+lan: f64,
+/// Longitude of the periapsis.
+lop: f64,
+/// Semi-major axis, in astronomical units.
+sma: f64,
+/// In tropical years (365.2422 days).
+period: f64,
+ecc: f64,
 /// Mean longitude at the epoch.
-longitude: f64,
+mean_lon: f64,
 parent: Name = .sun,
+
+/// The epoch for a Julian date, as the files and the editor have it.
+pub fn mjdJplOf(jd: f64) f64 {
+    return jd - physical.jdj2k;
+}
 
 /// False if nothing can move this way.
 pub fn isValid(orbit: Orbit) bool {
-    return orbit.axis > 0 and orbit.year > 0 and orbit.eccentricity >= 0 and orbit.eccentricity < 1;
+    return orbit.sma > 0 and orbit.period > 0 and orbit.ecc >= 0 and orbit.ecc < 1;
 }
 
 /// Meters from the parent, on the equator of J2000.
 pub fn ellipse(orbit: Orbit, ticks: f64) Ellipse {
     const radians = std.math.degreesToRadians;
-    const period = orbit.year * physical.days_per_tropical_year * clock.ticks_per_day;
-    const turns = (ticks - clock.fromJed(orbit.epoch)) / period;
+    const period = orbit.period * physical.days_per_tropical_year * clock.ticks_per_day;
+    const turns = (ticks - clock.fromMjdJpl(orbit.epoch_mjd_jpl)) / period;
     return kepler.ellipse(.{
-        .a = orbit.axis * physical.astronomical_unit,
-        .e = orbit.eccentricity,
+        .a = orbit.sma * physical.astronomical_unit,
+        .e = orbit.ecc,
         .i = radians(orbit.inclination),
-        .node = radians(orbit.node),
-        .periapsis = radians(orbit.perihelion),
-        .anomaly = radians(orbit.longitude - orbit.perihelion) + std.math.tau * turns,
+        .lan = radians(orbit.lan),
+        .lop = radians(orbit.lop),
+        .M = radians(orbit.mean_lon - orbit.lop) + std.math.tau * turns,
     }).rotated(ecliptic.to_equator);
 }

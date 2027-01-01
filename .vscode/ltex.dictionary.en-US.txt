@@ -113,6 +113,7 @@ Ancha
 Anchat
 Angetenar
 Ankaa
+Anom
 anqa
 Anser
 Antecanis
@@ -987,6 +988,7 @@ Uridim
 Urinnu
 Urquchillay
 USGS
+USNO
 uvby
 uvby-beta
 uxtheme

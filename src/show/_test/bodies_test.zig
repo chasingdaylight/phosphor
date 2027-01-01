@@ -219,7 +219,7 @@ test "bodies: those of the operator, changed while they are gone to" {
     var sky: Sky = .{};
     const eye = &it.player.stage.bodies.items[Stage.observer];
     try expectAt(sky.position(.comet1, start), eye.values.get(.position));
-    sky.slots.list[Sky.SmallBodies.indexOf(.comet1).?].orbit.axis = 3;
+    sky.slots.list[Sky.SmallBodies.indexOf(.comet1).?].orbit.sma = 3;
     it.player.stage.setSky(sky);
     try it.player.advance(2);
     try testing.expect(vec.length(vec.sub(sky.position(.comet1, start), eye.values.get(.position))) < 1e-9 * vec.length(eye.values.get(.position)));

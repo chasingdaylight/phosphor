@@ -23,9 +23,10 @@ pub const light_year_parallax = astronomical_unit / light_year / arc_second;
 // Time, in days.
 
 /// The Julian date of the epoch J2000: 2000-01-01, noon.
-pub const j2000 = 2451545.0;
-/// The Julian date of the start of the year 2000: 2000-01-01, midnight.
-pub const year_2000 = 2451544.5;
+pub const jdj2k = 2451545.0;
+/// The Julian date at which the modified Julian date is 0. This is the
+/// USNO convention, which SOFA and the IERS use.
+pub const mjd_epoch_usno = 2400000.5;
 /// The year of the places of our own stars, and of most catalogs.
 pub const star_epoch = 2000.0;
 /// The years of the star places in the catalogs of Hipparcos and Gaia (its

@@ -24,7 +24,7 @@ Halley's comet is right only around its return of 1986. Show dates are used as t
 File, Planet editor changes `asteroid1` to `asteroid5` and `comet1` to `comet5`, which shows can use like any other body. At first, `asteroid1` is Eris, `asteroid2` Sedna, and `comet2` Hyakutake. Each has:
 
 - the Julian date of its numbers;
-- inclination, ascending node, and longitude of perihelion in degrees, on the ecliptic of J2000;
+- inclination, ascending node, and longitude of periapsis in degrees, on the ecliptic of J2000;
 - semi-major axis in AU, orbital period in tropical years (365.2422 days), and eccentricity;
 - mean longitude at that date, in degrees;
 - the parent body, usually the Sun;

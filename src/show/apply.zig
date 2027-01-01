@@ -15,7 +15,7 @@ const Stage = @import("Stage.zig");
 
 /// Greenwich mean sidereal time in degrees.
 fn siderealDegrees(jed: f64) f64 {
-    return @mod(physical.sidereal_at_j2000 + physical.sidereal_per_day * (jed - physical.j2000), 360);
+    return @mod(physical.sidereal_at_j2000 + physical.sidereal_per_day * (jed - physical.jdj2k), 360);
 }
 
 /// Carries out one command of the show file with number `index`.

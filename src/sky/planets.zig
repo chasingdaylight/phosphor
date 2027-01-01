@@ -38,8 +38,8 @@ fn ellipseAt(elements: Elements, time: f64, waves: []const PeriodicTerm) Ellipse
         .a = (elements.axis.at(clamped_time) + perturbations.get(.axis)) * physical.astronomical_unit,
         .e = elements.eccentricity.at(clamped_time) + perturbations.get(.eccentricity),
         .i = radians(elements.inclination.at(clamped_time) + perturbations.get(.inclination)),
-        .node = radians(elements.node.at(clamped_time) + perturbations.get(.node)),
-        .periapsis = radians(perihelion),
-        .anomaly = radians(anomaly),
+        .lan = radians(elements.node.at(clamped_time) + perturbations.get(.node)),
+        .lop = radians(perihelion),
+        .M = radians(anomaly),
     }).rotated(ecliptic.to_equator);
 }

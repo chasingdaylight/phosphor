@@ -49,7 +49,7 @@ pub const Tween = struct {
 };
 
 /// J2000.0.
-pub const default_date = physical.j2000;
+pub const default_date = physical.jdj2k;
 pub const observer = 0;
 
 arena: std.mem.Allocator,
