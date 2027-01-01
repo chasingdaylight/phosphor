@@ -74,7 +74,9 @@ test "bodies: the date moves them, and the observer with the one gone to" {
     const trail = &(try it.body("mars")).trail.?;
     try testing.expect(trail.count >= 2);
     const seen = trail.at(trail.count - 1);
-    try testing.expect(vec.length(vec.sub(seen, vec.sub(mars, earth))) < 1e-9 * vec.length(mars));
+    // Its newest point is less than a piece behind.
+    const from_earth = vec.sub(mars, earth);
+    try testing.expect(vec.length(vec.sub(seen, from_earth)) < 0.02 * vec.length(from_earth));
 }
 
 test "bodies: a changed solar system takes the observer along" {

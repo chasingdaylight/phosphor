@@ -110,7 +110,7 @@ Neither the vendor guides nor old show files settle these. Each is marked in the
 - `dials 1 adjust vectors` is about the size of a vector model along its axes.
 - An observer or object that goes to a body moves along with it.
 - A body rendered as `dot` uses its orbit as its space, as on the Digistar. A circle with a radius of one meter around the origin, such as `orrery` in the library, becomes the orbit around the parent, and a dot at one meter on +x is the body itself.
-- A trail is drawn where the observer saw the body pass, at half its brightness unless `set brightness trails` says otherwise.
+- A trail is drawn where the observer saw the body pass, at half its brightness unless `set brightness trails` says otherwise. It gets a point when the body has gone 0.02 radians as the observer sees it, or after half a second, so its end can be a little behind the body.
 
 ### Time and files
 

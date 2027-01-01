@@ -73,8 +73,9 @@ const rules = struct {
 
 const copies = deep_copy.Deep(rules);
 
-/// The points of the trail of a body, from the oldest.
-const Trace = struct { body: u32, points: []vec.Vec };
+/// The points of the trail of a body, from the oldest, and the show time of
+/// the last.
+const Trace = struct { body: u32, points: []vec.Vec, newest: f64 };
 
 /// The copied fields of the player; the others are not valid.
 state: Player,
@@ -92,7 +93,7 @@ pub fn take(gpa: std.mem.Allocator, player: *const Player) error{OutOfMemory}!Sn
         try snapshot.trails.ensureUnusedCapacity(gpa, 1);
         const points = try gpa.alloc(vec.Vec, trail.count);
         for (points, 0..) |*point, i| point.* = trail.at(i);
-        snapshot.trails.appendAssumeCapacity(.{ .body = @intCast(index), .points = points });
+        snapshot.trails.appendAssumeCapacity(.{ .body = @intCast(index), .points = points, .newest = trail.newest });
     }
     return snapshot;
 }
@@ -161,7 +162,7 @@ pub fn restore(snapshot: *const Snapshot, player: *Player, restore_buffer: *Play
             continue;
         }
         if (body.trail == null) body.trail = try .init(player.arena);
-        body.trail.?.refill(traces[next].points);
+        body.trail.?.refill(traces[next].points, traces[next].newest);
         next += 1;
     }
     exchange(Player, player, restore_buffer);

@@ -16,7 +16,7 @@ test "sources: every row is whole, and its notes are there" {
     while (csv.next()) : (rows += 1) {
         errdefer std.debug.print("sources.csv, line {d}\n", .{csv.line});
         for (sources.columns) |name| try testing.expect(csv.text(name).len > 0);
-        const ours = for ([_][]const u8{ "Phosphor", "Randy Eckman", "As a Digistar" }) |it| {
+        const ours = for ([_][]const u8{ "Phosphor", "Randy Eckman", "As a Digistar", "Additional older names" }) |it| {
             if (std.mem.startsWith(u8, csv.text("source"), it)) break true;
         } else false;
         try testing.expectEqual(!ours, std.mem.startsWith(u8, csv.text("url"), "https://"));

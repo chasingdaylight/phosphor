@@ -26,6 +26,7 @@ test {
     _ = @import("show/_test/change_test.zig");
     _ = @import("show/_test/bezier_test.zig");
     _ = @import("show/_test/bodies_test.zig");
+    _ = @import("show/_test/trail_test.zig");
     _ = @import("show/_test/theater_test.zig");
     _ = @import("show/_test/time_test.zig");
     _ = @import("show/_test/pace_test.zig");

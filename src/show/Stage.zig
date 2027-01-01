@@ -416,7 +416,7 @@ fn moveAttached(stage: *Stage, carrier: u32, offset: vec.Vec) void {
 fn extendTrails(stage: *Stage) void {
     const eye = stage.bodies.items[observer].values.get(.position);
     for (stage.bodies.items) |*body| {
-        if (body.trail) |*trail| trail.add(vec.sub(body.values.get(.position), eye));
+        if (body.trail) |*trail| trail.add(vec.sub(body.values.get(.position), eye), stage.now);
     }
 }
 
