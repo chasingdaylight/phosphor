@@ -388,7 +388,7 @@ fn checkBeamAndCover(player: *Player, name: []const u8, script: Script) error{Ou
 pub fn playText(player: *Player, name: []const u8, bytes: []const u8) error{OutOfMemory}!void {
     const script = Script.parse(player.arena, bytes, null) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
-        error.IsBinary => return,
+        error.IsBinary => return player.addMessage(.problem, try player.arena.print("{s} is not the text of a show: it has binary data.", .{name})),
     };
     try player.runners.append(player.arena, .{
         .name = name,
