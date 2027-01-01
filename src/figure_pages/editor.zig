@@ -8,6 +8,7 @@ const credits = @import("credits.zig");
 const html = @import("html.zig");
 const json = @import("json.zig");
 const external_sets = @import("external_sets.zig");
+const font_face = @import("font_face.zig");
 const sets = @import("sets.zig");
 const StarTable = @import("StarTable.zig");
 const templates = @import("templates.zig");
@@ -78,7 +79,7 @@ pub fn page(arena: std.mem.Allocator, cache: Cache, user_sets: []const UserSet) 
     try html.escape(&license.writer, std.mem.trim(u8, try viewer.stripCarriageReturns(arena, terms), " \t\n"), true);
     const text = try viewer.fillMarks(arena, page_template, &.{
         .{ license_mark, license.written() },
-        .{ viewer.marks.style, style },
+        .{ viewer.marks.style, try std.mem.concat(arena, u8, &.{ try font_face.rule(arena), style }) },
         .{ viewer.marks.script, scripts.written() },
     });
     return .{ .text = try viewer.stripCarriageReturns(arena, text), .figures = page_content.figures.len, .sets = list };

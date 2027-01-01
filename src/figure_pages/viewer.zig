@@ -3,6 +3,7 @@
 //! `tools/figures`.
 const std = @import("std");
 const content = @import("content.zig");
+const font_face = @import("font_face.zig");
 const json = @import("json.zig");
 const templates = @import("templates.zig");
 
@@ -25,7 +26,7 @@ pub fn template(arena: std.mem.Allocator, credits_html: []const u8, header_comme
     return fillMarks(arena, page_template, &.{
         .{ marks.made, try arena.print("<!--\n{s}\n-->", .{header_comment}) },
         .{ marks.sources, credits_html },
-        .{ marks.style, style },
+        .{ marks.style, try std.mem.concat(arena, u8, &.{ try font_face.rule(arena), style }) },
         .{ marks.script, script },
     });
 }

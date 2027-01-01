@@ -1,11 +1,18 @@
 // The labels of the stars, in the drawings and in lists.
 
-const FONT = "'Segoe UI', system-ui, sans-serif";
+const FONT = "Arimo, Arial, Helvetica, sans-serif";
 const RAISED = [..."\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079"];
 
 const letterOf = (letter, index) => letter + (RAISED[index] ?? "");
 
 const widths = new Map();
+
+/** Resolves when a canvas can draw the font of the page; what was measured
+ * before is of another font. */
+const fontLoaded = () =>
+  Promise.all(["400", "600", "italic 400"].map((it) => document.fonts.load(`${it} 16px Arimo`)))
+    .catch(() => {})
+    .then(() => widths.clear());
 
 /** Of the text in the font `g` has; measuring is slow, so only once. */
 function widthOf(g, text) {

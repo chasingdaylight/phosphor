@@ -169,3 +169,4 @@ onresize = () => {
 
 recall();
 show();
+fontLoaded().then(() => ($("show").hidden ? show() : showGallery()));

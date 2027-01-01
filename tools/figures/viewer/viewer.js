@@ -271,3 +271,4 @@ new ResizeObserver(paint).observe(document.body);
 
 setLimits(limits.gallery);
 arrive();
+fontLoaded().then(paint);

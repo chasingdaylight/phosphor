@@ -15,8 +15,9 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    15px/1.4 "Segoe UI",
-    system-ui,
+    15px/1.4 Arimo,
+    Arial,
+    Helvetica,
     sans-serif;
 }
 header {

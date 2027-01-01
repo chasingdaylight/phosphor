@@ -110,6 +110,8 @@ fn addTemplates(b: *std.Build, mod: *std.Build.Module) void {
     inline for (templates.files) |file| {
         mod.addAnonymousImport(templates.importName(file), .{ .root_source_file = b.path(templates.importName(file)) });
     }
+    // The font inside the pages.
+    mod.addAnonymousImport("arimo.woff2", .{ .root_source_file = b.dependency("arimo", .{}).path("text-fonts/arimo/fonts/webfonts/Arimo[wght].woff2") });
 }
 
 /// What the program and its tests import by name.
