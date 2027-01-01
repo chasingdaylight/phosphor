@@ -1,6 +1,6 @@
 .{
     .name = .phosphor_renderer,
-    .version = "1.0.0",
+    .version = "1.0.1",
     .fingerprint = 0xfbdb9c9d296fe666,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
