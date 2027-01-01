@@ -14,7 +14,7 @@ zig-out/bin/phosphor
 
 The tests need no files from a real Digistar. The scripts in `tools/` regenerate the built-in data; they need Python with the packages in `pixi.toml` (`pixi install`).
 
-`docs/constellations.html` is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`, and installs it. It is also checked in: `zig build` writes the checked-in page again, and a test fails when it differs from what the build makes. `zig build constellations` writes only the page, and `zig build program` builds only the program, with the page and the pictures as they are.
+`docs/constellations.html` is generated too: the build makes it from the data, the sources, the licenses, and the scripts in `tools/figures/`. It is checked in, and the program has it in it, as it has the other pages: `zig build` writes the checked-in page again, and a test fails when it differs from what the build makes. `zig build constellations` writes only the page, and `zig build program` builds only the program, with the page and the pictures as they are.
 
 ### The pictures of these pages
 
@@ -29,7 +29,7 @@ On Windows, `zig build` also makes the pictures in `docs/images/` that `src/cons
 
 ## Branches and releases
 
-Send pull requests to `dev`. CI does not run there, so run the tests yourself and say so in the pull request. `main` only takes releases, through a pull request from `dev`. When a merge into `main` brings a version (`build.zig.zon`) that has no tag, `.github/workflows/ci.yml` tags it, publishes the program for each platform, and begins the next version on `dev`.
+Send pull requests to `dev`. CI does not run there, so run the tests yourself and say so in the pull request. `main` only takes releases, through a pull request from `dev`. When a merge into `main` brings a version (`build.zig.zon`) that has no tag, `.github/workflows/ci.yml` tags it, publishes it, and begins the next version on `dev`. A release has the program for each platform as one file, the page of the constellations, the documentation as a zip, and the Blender add-on. If the pull request that was merged already built and tested exactly these files, the release publishes those and does not build or test again.
 
 ## Layout
 

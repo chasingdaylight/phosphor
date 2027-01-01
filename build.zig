@@ -20,15 +20,16 @@ pub fn build(b: *std.Build) void {
     // Left out where programs have no resources.
     mod.addWin32ResourceFile(.{ .file = b.path("src/gui/phosphor.rc") });
     const exe = addProgram(b, mod);
+    // The program has the checked-in page of the constellations in it.
+    exe.step.dependOn(addPageSteps(b));
     const skip_pictures = b.option(bool, "no-doc-pictures", "Leave the pictures of the documentation as they are") orelse false;
     if (!skip_pictures and target.result.os.tag == .windows and b.graph.host.result.os.tag == .windows and target.result.cpu.arch == b.graph.host.result.cpu.arch) {
         exe.step.dependOn(addPictureStep(b, mod));
     }
     b.installArtifact(exe);
     // Without the pictures and the pages, which the plain build makes too.
-    const program_only = if (skip_pictures) exe else addProgram(b, mod);
+    const program_only = addProgram(b, mod);
     b.step("program", "Build the program only, with the pictures and pages as they are").dependOn(&b.addInstallArtifact(program_only, .{}).step);
-    addPageSteps(b);
     // For other programs that build on this one.
     const library = b.addModule("phosphor", .{ .root_source_file = b.path("src/library.zig"), .target = target, .optimize = optimize });
     addImports(b, library, shaders, vulkan);
@@ -79,9 +80,10 @@ fn addPictureStep(b: *std.Build, mod: *std.Build.Module) *std.Build.Step {
 }
 
 /// The pages with the constellation figures, which a program for this
-/// computer writes. The gallery page is installed, and is checked in too:
-/// the build writes that copy again, and so does `constellations` alone.
-fn addPageSteps(b: *std.Build) void {
+/// computer writes. The gallery page is checked in, and the program has that
+/// copy in it: the build writes it again, and so does `constellations` alone.
+/// Returns the step that writes the checked-in page.
+fn addPageSteps(b: *std.Build) *std.Build.Step {
     const mod = b.createModule(.{ .root_source_file = b.path("src/figure_pages.zig"), .target = b.graph.host });
     mod.addAnonymousImport("license", .{ .root_source_file = b.path("LICENSE") });
     addTemplates(b, mod);
@@ -90,11 +92,8 @@ fn addPageSteps(b: *std.Build) void {
     const gallery = b.addRunArtifact(tool);
     gallery.addArg("gallery");
     const page = gallery.addOutputFileArg2("constellations.html", .{});
-    // The window opens it from the Help menu.
-    b.getInstallStep().dependOn(&b.addInstallFile(page, "docs/constellations.html").step);
     const update = b.addUpdateSourceFiles();
     update.addCopyFileToSource(page, "docs/constellations.html");
-    b.getInstallStep().dependOn(&update.step);
     b.step("constellations", "Write docs/constellations.html again").dependOn(&update.step);
 
     const output = b.option([]const u8, "figure-editor", "Where figure-editor writes the page (default: figure-editor.html)") orelse "figure-editor.html";
@@ -107,6 +106,7 @@ fn addPageSteps(b: *std.Build) void {
     editor.addArgs(&.{ "editor", cache, output, "figure-sets" });
     editor.addArgs(sets);
     b.step("figure-editor", "Write the figure editor page; the first time, it fetches the other sets").dependOn(&editor.step);
+    return &update.step;
 }
 
 /// The pages without their data, by the names that `templates.zig` has.

@@ -9,8 +9,13 @@ name: CI
 # A push to main of a version (build.zig.zon) that has no tag yet is released,
 # when something the program is made of has changed since the last release
 # (not-shipped.txt): the commit is tagged, a GitHub release gets the program
-# for each platform and the Blender add-on, and the next version is begun on
-# dev.
+# for each platform, the page of the constellations, the documentation, and
+# the Blender add-on, and the next version is begun on dev.
+#
+# Reuse, as in zfls: every run records the git tree it built (`tested-tree`).
+# A release from main publishes the files of a passed pull request run that
+# built exactly the same tree, with the same version, instead of building and
+# testing them again; without one, it builds and tests them itself.
 #
 # Only Windows (x86_64) is supported for now; the other platforms are commented
 # out in the jobs test, package and release.
@@ -54,6 +59,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
+      tree: ${{ steps.version.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,14 +84,77 @@ jobs:
               echo "Nothing the program is made of has changed since $last: no release." | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           fi
+          tree=$(git rev-parse "HEAD^{tree}")
           {
             echo "version=$version"
             echo "release=$release"
+            echo "tree=$tree"
           } >> "$GITHUB_OUTPUT"
-          echo "v$version, release: $release" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$tree $version" > tested-tree.txt
+          echo "v$version (tree $tree), release: $release" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # What this run builds, for a release to find (see the top)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree
+          path: tested-tree.txt
+
+  reuse:
+    name: Find tested release files
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run_id: ${{ steps.find.outputs.run_id }}
+    steps:
+      - name: Look for a passed pull request run of this tree
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANT: ${{ needs.version.outputs.tree }} ${{ needs.version.outputs.version }}
+          # the test matrix (1), Lint, Package, and the packaged program
+          JOBS: 4
+        run: |
+          # only runs of this repository's own branches, of a pull request
+          # this commit merged, by the head commit the pull request ended on
+          heads=" $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.merged_at != null) | .head.sha] | join(" ")') "
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&per_page=50" --jq ".workflow_runs[] | select(.head_repository.full_name == \"$GITHUB_REPOSITORY\") | \"\(.id) \(.head_sha)\"")
+          while read -r id head; do
+            [ -n "$id" ] || continue
+            if [ "${heads#* "$head" }" = "$heads" ]; then
+              echo "run $id: not of a pull request this commit merged; not reusing it"
+              continue
+            fi
+            names=" $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
+            case "$names" in *" tested-tree "*) ;; *) continue ;; esac
+            case "$names" in *" dist "*) ;; *) continue ;; esac
+            # the tests, the linters, the packaging, and the packaged
+            # program must have run and passed there, not been skipped
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq '[.jobs[] | select(.name | startswith("Test ") or . == "Lint" or . == "Package" or startswith("The packaged program runs")) | select(.conclusion == "success")] | length')
+            if [ "$passed" != "$JOBS" ]; then
+              echo "run $id: $passed of $JOBS jobs passed; not reusing it"
+              continue
+            fi
+            rm -rf marker
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n tested-tree -D marker || continue
+            if [ "$(cat marker/tested-tree.txt)" = "$WANT" ]; then
+              echo "run_id=$id" >> "$GITHUB_OUTPUT"
+              echo "Releasing the files of run $id, which built and tested this tree." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done <<< "$runs"
+          echo "No passed pull request run built this tree; building and testing it here." | tee -a "$GITHUB_STEP_SUMMARY"
 
   test:
     name: Test ${{ matrix.os }}
+    needs: [version, reuse]
+    # reuse is skipped unless releasing; a release that found tested files
+    # skips the tests, the linters, and the packaging
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -183,6 +252,8 @@ jobs:
 
   lint:
     name: Lint
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -200,7 +271,8 @@ jobs:
 
   package:
     name: Package
-    needs: version
+    needs: [version, reuse]
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.run_id == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -227,18 +299,26 @@ jobs:
           for target in "${targets[@]}"; do
             name="phosphor-v$VERSION-${target%-musl}"
             zig build -Dtarget="$target" -Doptimize=fast --prefix "out/$name"
-            rm -f "out/$name/bin/"*.pdb
-            cp LICENSE readme.md "out/$name/"
-            # where the links of the readme and the docs lead
-            mkdir -p "out/$name/src/data"
-            cp src/data/sources.csv src/data/sources.md src/data/licenses.md src/data/stars.csv "out/$name/src/data/"
-            cp -r docs "out/$name/"
+            # The program is one file, with its pages and data in it.
             case "$target" in
-              *windows) (cd out && zip -q -r "../dist/$name.zip" "$name") ;;
-              *) tar -C out -czf "dist/$name.tar.gz" "$name" ;;
+              *windows) cp "out/$name/bin/phosphor.exe" "dist/$name.exe" ;;
+              *) cp "out/$name/bin/phosphor" "dist/$name" ;;
             esac
           done
           ls -l dist
+
+      # The pages as files, for reading without the program: the page of the
+      # constellations alone, and all of them with what their links lead to.
+      - name: The documentation
+        run: |
+          cp docs/constellations.html "dist/phosphor-constellations-v$VERSION.html"
+          name="phosphor-docs-v$VERSION"
+          mkdir -p "out/$name/src/data"
+          cp LICENSE readme.md "out/$name/"
+          cp src/data/sources.csv src/data/sources.md src/data/licenses.md src/data/stars.csv "out/$name/src/data/"
+          cp -r docs "out/$name/"
+          rm "out/$name/docs/pages.zig"
+          (cd out && zip -q -r "../dist/$name.zip" "$name")
 
       # An extension's package is a zip with the manifest at its root.
       - name: The Blender add-on
@@ -266,6 +346,7 @@ jobs:
   packaged:
     name: The packaged program runs on Windows
     needs: [version, package]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
     runs-on: windows-2025
     timeout-minutes: 10
     env:
@@ -276,35 +357,42 @@ jobs:
           name: dist
           path: dist
 
-      - name: Unpack and run it
+      - name: Run it
         run: |
-          name="phosphor-v$VERSION-x86_64-windows"
-          # Git Bash has no unzip; Windows' own tar reads zips
-          "$SYSTEMROOT/System32/tar.exe" -xf "dist/$name.zip"
-          test "$("./$name/bin/phosphor.exe" --version)" = "phosphor $VERSION"
+          test "$("./dist/phosphor-v$VERSION-x86_64-windows.exe" --version)" = "phosphor $VERSION"
 
   ci:
     name: CI
     # the one check main's ruleset requires
     if: always()
-    needs: [version, test, lint, package, packaged]
+    needs: [version, reuse, test, lint, package, packaged]
     runs-on: ubuntu-24.04
     steps:
       - name: Check the jobs
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          VERSION_RESULT: ${{ needs.version.result }}
+          RESULTS: ${{ needs.test.result }} ${{ needs.lint.result }} ${{ needs.package.result }} ${{ needs.packaged.result }}
+          REUSED: ${{ needs.reuse.outputs.run_id }}
         run: |
+          [ "$VERSION_RESULT" = success ] || { echo "::error::the version job ended as $VERSION_RESULT"; exit 1; }
           for r in $RESULTS; do
+            # skipped when a release reuses the files of a tested run
+            if [ -n "$REUSED" ] && [ "$r" = skipped ]; then continue; fi
             [ "$r" = success ] || { echo "::error::a job ended as $r"; exit 1; }
           done
 
   release:
     name: Release v${{ needs.version.outputs.version }}
-    needs: [version, test, lint, package, packaged]
-    if: needs.version.outputs.release == 'true'
+    needs: [version, reuse, test, lint, package, packaged]
+    if: >-
+      ${{ !cancelled() && needs.version.outputs.release == 'true'
+      && (needs.reuse.outputs.run_id != ''
+      || (needs.test.result == 'success' && needs.lint.result == 'success'
+      && needs.package.result == 'success' && needs.packaged.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -317,16 +405,21 @@ jobs:
         with:
           name: dist
           path: dist
+          # of the tested run, if the release reuses one
+          run-id: ${{ needs.reuse.outputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Check the packages and sum them
         run: |
           packages=(
-            "phosphor-v$VERSION-x86_64-windows.zip"
-            # "phosphor-v$VERSION-aarch64-windows.zip"
-            # "phosphor-v$VERSION-x86_64-linux.tar.gz"
-            # "phosphor-v$VERSION-aarch64-linux.tar.gz"
-            # "phosphor-v$VERSION-x86_64-macos.tar.gz"
-            # "phosphor-v$VERSION-aarch64-macos.tar.gz"
+            "phosphor-v$VERSION-x86_64-windows.exe"
+            # "phosphor-v$VERSION-aarch64-windows.exe"
+            # "phosphor-v$VERSION-x86_64-linux"
+            # "phosphor-v$VERSION-aarch64-linux"
+            # "phosphor-v$VERSION-x86_64-macos"
+            # "phosphor-v$VERSION-aarch64-macos"
+            "phosphor-constellations-v$VERSION.html"
+            "phosphor-docs-v$VERSION.zip"
             "phosphor-blender-v$VERSION.zip"
           )
           for f in "${packages[@]}"; do
@@ -347,7 +440,7 @@ jobs:
           tag_name: v${{ needs.version.outputs.version }}
           name: phosphor v${{ needs.version.outputs.version }}
           files: dist/*
-          body: For Windows (x86_64) only for now. The program is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; docs/blender.md says how to install it.
+          body: For Windows (x86_64) only for now. The program is one file, with its help pages in it; it is not signed, so Windows may warn about it. The Blender add-on (phosphor-blender) needs the program too; docs/blender.md, in phosphor-docs and in the help window, says how to install it.
           generate_release_notes: true
           make_latest: true
 
@@ -356,6 +449,8 @@ jobs:
   begin-next-version:
     name: Merge v${{ needs.version.outputs.version }} into dev and begin the next version
     needs: [version, release]
+    # a status function, since jobs before the release may have been skipped
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

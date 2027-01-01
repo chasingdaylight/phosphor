@@ -124,7 +124,7 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
                     .step_back, .step_forward => try frames.handle(.{ .step = .{ .forward = command == .step_forward } }),
                     .documentation => try help.open(gpa, window.handle, window.scale(), help_pages.start),
                     .reference => try help.open(gpa, window.handle, window.scale(), help_pages.reference),
-                    .constellations => try constellation_page.open(arena, io, &app, window.handle),
+                    .constellations => try constellation_page.open(arena, io, init.environ_map, &app, window.handle),
                     .statistics => try statistics.open(window.handle, window.scale(), &.{
                         .stars = try library.starTable(),
                         .source = library.star_choice.source,
@@ -143,9 +143,9 @@ pub fn run(init: std.process.Init, out: *std.Io.Writer, options: cli.Options, fi
         try about.update(arena);
         try statistics.update();
         if (try help.update(arena)) |file| {
-            // The page of the constellations comes with the program.
-            if (std.mem.endsWith(u8, web_pages.constellations, file)) {
-                try constellation_page.open(arena, io, &app, window.handle);
+            // The page of the constellations is in the program.
+            if (std.mem.endsWith(u8, file, web_pages.constellations)) {
+                try constellation_page.open(arena, io, init.environ_map, &app, window.handle);
             } else try Form.browse(arena, window.handle, try help_pages.addressOf(arena, file));
         }
         if ((app.full != .none) != (window.full_screen != null)) window.toggleFull();

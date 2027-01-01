@@ -6,9 +6,9 @@ The add-on plays shows on the Blender timeline, imports models, and renders them
 
 ## Install
 
-1. From the [release](https://github.com/chasingdaylight/phosphor/releases), download and unpack the program, `phosphor-vVERSION-x86_64-windows.zip`. Download `phosphor-blender-vVERSION.zip` too, but leave it zipped. Take both from the same release.
+1. From the [release](https://github.com/chasingdaylight/phosphor/releases), download the program, `phosphor-vVERSION-x86_64-windows.exe`. Download `phosphor-blender-vVERSION.zip` too, and leave it zipped. Take both from the same release.
 2. In Blender, open Edit, Preferences, Get Extensions. In the menu at the top right, choose Install from Disk and the zip, or drop the zip on the window.
-3. Open Phosphor in Preferences, Add-ons, and set Phosphor program to the unpacked one, or to its folder. If it is empty, the add-on looks for `phosphor` on the `PATH`.
+3. Open Phosphor in Preferences, Add-ons, and set Phosphor program to the downloaded file, or to a folder with a `phosphor.exe`. If it is empty, the add-on looks for `phosphor` on the `PATH`.
 4. Set User files to your copy of `/dsuser` and Object library to the folder of the standard objects (`ad:`). Leave either empty to use [the settings](settings.md) beside the program.
 
 ## Play a show
