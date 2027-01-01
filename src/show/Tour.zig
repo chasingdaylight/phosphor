@@ -1,6 +1,7 @@
-//! The path of a body through the places of a `tour`: a cubic spline without
-//! corners, shaped by the distances between the places, not their times, so
-//! that it is the same at any speed. That the Digistar did this is a guess.
+//! The path of a body through the places of a `tour`: a cubic spline by
+//! time, without corners or jerks, as a Digistar II has it as far as is known.
+//! Other shapes are kept for comparison; the distances between the places
+//! shape them, not the times.
 const std = @import("std");
 const tour_constants = @import("../constants/tour.zig");
 const vec = @import("../render/vec.zig");
@@ -37,13 +38,15 @@ start_speed: f64,
 /// Other numbers are for programs that try other shapes.
 tuning: Tuning = .{},
 
-/// `spline` is the cubic spline. `bezier` has the same directions at the
+/// `by_time` is the cubic spline of the places by time. `by_distance` is the
+/// cubic spline by the distances between the places, with the speed along it
+/// a spline by time. `bezier` has the directions of `by_distance` at the
 /// stops, with handles of the lengths in `Tuning`.
-pub const Shape = enum { spline, bezier };
+pub const Shape = enum { by_time, by_distance, bezier };
 
 /// What shapes the path; see `../constants/tour.zig`.
 pub const Tuning = struct {
-    shape: Shape = .spline,
+    shape: Shape = .by_time,
     handle: f64 = tour_constants.handle,
     max_handle: f64 = tour_constants.max_handle,
     max_speed: f64 = tour_constants.max_speed,
@@ -85,9 +88,10 @@ pub fn at(tour: *const Tour, time: f64) vec.Vec {
     var i: usize = 0;
     while (stops[i + 1].time <= time) i += 1;
     const a, const b = .{ stops[i], stops[i + 1] };
-    if (a.length == 0) return a.place;
+    if (a.length == 0 and tour.tuning.shape != .by_time) return a.place;
     const span = b.time - a.time;
     const t = std.math.clamp((time - a.time) / span, 0, 1);
+    if (tour.tuning.shape == .by_time) return between(a, b).at(t);
     const distance = a.length * t * t * (3 - 2 * t) + span * (a.speed * t * (1 - t) * (1 - t) - b.speed * t * t * (1 - t));
     return between(a, b).atDistance(distance, a.length);
 }
@@ -114,6 +118,7 @@ fn fit(tour: *Tour) void {
         if (a.straight == 0) a.straight = tour_constants.no_length * total;
         a.length = a.straight;
     }
+    if (tour.tuning.shape == .by_time) return tour.fitByTime();
     if (total == 0) return;
     // The slopes of a cubic spline through the stops, by distance.
     cubic_spline.solve(Stop, stops, tour.heading, null, struct {
@@ -124,12 +129,32 @@ fn fit(tour: *Tour) void {
     tour.setHandles(null);
 }
 
+/// The cubic spline of the places by time: it starts at the velocity the body
+/// had, and its end is free, so it arrives at speed.
+fn fitByTime(tour: *Tour) void {
+    const stops = tour.stops.items;
+    const moving: vec.Vec = if (tour.heading) |heading| vec.scale(heading, tour.start_speed) else @splat(0);
+    cubic_spline.solve(Stop, stops, moving, null, struct {
+        fn piece(a: Stop, b: Stop) Piece {
+            const span = b.time - a.time;
+            return .{ .span = span, .slope = vec.scale(vec.sub(b.place, a.place), 1 / span) };
+        }
+    }.piece);
+    for (stops[0 .. stops.len - 1], stops[1..]) |*a, *b| {
+        const third = (b.time - a.time) / 3;
+        a.ahead = vec.scale(a.slope, third);
+        b.back = vec.scale(b.slope, -third);
+        a.length = between(a.*, b.*).length();
+    }
+}
+
 /// Shapes the path anew: at each stop it goes along `directions`, with handles as
 /// long as `reaches` says, or as long as the tour makes them itself. For
 /// programs that try other shapes; Phosphor does not call it.
 pub fn reshape(tour: *Tour, directions: []const vec.Vec, reaches: ?[]const HandleLengths) void {
     const stops = tour.stops.items;
     if (stops.len < 2 or stops[0].length == 0) return;
+    if (tour.tuning.shape == .by_time) tour.tuning.shape = .by_distance;
     for (stops, directions) |*stop, direction| stop.slope = direction;
     tour.setHandles(reaches);
 }
@@ -138,7 +163,7 @@ pub fn reshape(tour: *Tour, directions: []const vec.Vec, reaches: ?[]const Handl
 fn setHandles(tour: *Tour, reaches: ?[]const HandleLengths) void {
     const stops = tour.stops.items;
     const end = stops.len - 1;
-    const spline = reaches == null and tour.tuning.shape == .spline;
+    const spline = reaches == null and tour.tuning.shape == .by_distance;
     for (stops, 0..) |*stop, i| {
         const direction = vec.normalize(stop.slope) orelse @as(vec.Vec, @splat(0));
         const before = if (i > 0) stops[i - 1].straight else std.math.inf(f64);

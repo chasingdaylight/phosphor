@@ -60,7 +60,7 @@ test "tour: a long straight piece beside short ones bulges as a cubic spline doe
         stage.advance(@as(f64, @floatFromInt(i)) / 60);
         max_offset = @max(max_offset, @abs(stage.bodies.items[Stage.observer].values.get(.position)[1]));
     }
-    try testing.expectApproxEqAbs(42.54, max_offset, 0.01);
+    try testing.expectApproxEqAbs(28.97, max_offset, 0.01);
 }
 
 test "tour: a goto ends it, and the next tour goes on from there" {
