@@ -67,8 +67,8 @@ pub const time_zone = "US/Eastern";
 /// The labels on the pictures: a color that the window does not use, the
 /// text on it, and the sizes in pixels.
 pub const label = struct {
-    pub const fill = 0xffd84a;
-    pub const ink = 0x141414;
+    pub const fill = 0xc49bff;
+    pub const ink = 0x120a24;
     /// Of the letters, without the room between lines.
     pub const font_size = 15;
     /// How many times larger the outlines of the letters are read.
