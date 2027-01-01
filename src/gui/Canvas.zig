@@ -67,8 +67,17 @@ pub fn deinit(canvas: *Canvas) void {
 
 /// A font whose lines are `height` pixels tall.
 pub fn newFont(canvas: *Canvas, height: i32, bold: bool) Error!Font {
+    return canvas.createFont(height, if (bold) w.FW_BOLD else w.FW_NORMAL, false);
+}
+
+/// The same in italic.
+pub fn newItalicFont(canvas: *Canvas, height: i32) Error!Font {
+    return canvas.createFont(height, w.FW_NORMAL, true);
+}
+
+fn createFont(canvas: *Canvas, height: i32, weight: w.FONT_WEIGHT, italic: bool) Error!Font {
     font_files.load();
-    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(if (bold) w.FW_BOLD else w.FW_NORMAL)), 0, 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), font_files.mono) orelse return error.WindowSystem;
+    const handle = w.CreateFontA(@max(height, 6), 0, 0, 0, @intCast(@backingInt(weight)), @intFromBool(italic), 0, 0, 0, 0, 0, @backingInt(w.CLEARTYPE_QUALITY), @backingInt(w.FIXED_PITCH), font_files.mono) orelse return error.WindowSystem;
     const previous_font = w.SelectObject(canvas.context, handle);
     defer _ = w.SelectObject(canvas.context, previous_font);
     var size: w.SIZE = std.mem.zeroes(w.SIZE);

@@ -26,6 +26,8 @@ box: Box,
 dome: Box,
 /// Of the words as last drawn.
 font: Canvas.Font,
+/// The same in italic, for the Julian date; null until the clock is drawn.
+italic: ?Canvas.Font = null,
 gap: i32,
 /// Of the time code that the show follows.
 rate: Rate = .render,
@@ -76,8 +78,11 @@ pub fn write(clock: *const DomeClock, canvas: *Canvas) void {
     const words = clock.lines();
     for (words, clock.rows(clock.font), 0..) |line, row, i| {
         if (line.len == 0) continue;
-        const faint = if (clock.kind == .sky) i == 0 else i + 1 < words.len;
-        canvas.text(clock.font, row.x, row.y, clock.box, if (faint) theme.faint else theme.text, line);
+        // Under a calendar date, the Julian date is a note.
+        const julian = clock.kind == .sky and i == 3;
+        const faint = if (clock.kind == .sky) i == 0 or julian else i + 1 < words.len;
+        const font = if (julian) clock.italic orelse clock.font else clock.font;
+        canvas.text(font, row.x, row.y, clock.box, if (faint) theme.faint else theme.text, line);
     }
 }
 
@@ -103,6 +108,7 @@ fn fit(clock: *DomeClock, canvas: *Canvas, fonts: *ClockFonts) void {
     while (true) : (height -= 1) {
         const font = fonts.get(canvas, height) orelse return;
         clock.font = font;
+        clock.italic = fonts.getItalic(canvas, height);
         if (height <= layout_constants.clock_font_min_height or clock.clearOfDome(font)) return;
     }
 }

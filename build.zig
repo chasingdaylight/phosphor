@@ -180,6 +180,7 @@ fn addImports(b: *std.Build, mod: *std.Build.Module, shaders: Shaders, vulkan: *
     const mono = b.dependency("rhcm", .{});
     mod.addAnonymousImport("mono_regular.ttf", .{ .root_source_file = mono.path("RHyperCommitMono-Regular.ttf") });
     mod.addAnonymousImport("mono_bold.ttf", .{ .root_source_file = mono.path("RHyperCommitMono-Bold.ttf") });
+    mod.addAnonymousImport("mono_italic.ttf", .{ .root_source_file = mono.path("RHyperCommitMono-Italic.ttf") });
     // The pages of the help window.
     mod.addImport("docs", b.createModule(.{ .root_source_file = b.path("docs/pages.zig") }));
 }

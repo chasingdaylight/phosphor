@@ -363,7 +363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## RHyperCommitMono (SIL OFL 1.1)
 
-RHyperCommitMono, of the release `rhcnm-1.143-r2` of <https://github.com/chasingdaylight/fonts>, is the monospace font of the window, the editor, and the code in the help. The program carries `RHyperCommitMono-Regular.ttf` and `RHyperCommitMono-Bold.ttf` unchanged, from `rhcm-1.143-r2.zip` at <https://github.com/chasingdaylight/fonts/releases/tag/rhcnm-1.143-r2>. That archive has the license files of both parts.
+RHyperCommitMono, of the release `rhcnm-1.143-r2` of <https://github.com/chasingdaylight/fonts>, is the monospace font of the window, the editor, and the code in the help. The program carries `RHyperCommitMono-Regular.ttf`, `RHyperCommitMono-Bold.ttf`, and `RHyperCommitMono-Italic.ttf` unchanged, from `rhcm-1.143-r2.zip` at <https://github.com/chasingdaylight/fonts/releases/tag/rhcnm-1.143-r2>. That archive has the license files of both parts.
 
 The font is a Modified Version, in the words of the license below, of Commit Mono 1.143, <https://github.com/eigilnikolajsen/commit-mono>, and of Atkinson Hyperlegible Mono 2.001, <https://github.com/googlefonts/atkinson-hyperlegible-next-mono>, which gives the glyphs `q`, `2`, `8`, and `9`. Neither reserves a font name.
 
