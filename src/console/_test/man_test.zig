@@ -72,7 +72,7 @@ test "man: an unknown name and one that is too short" {
     try testing.expectEqualStrings("there is no command or topic xyzzy; man alone lists them", unknown.lines[0]);
     const short = try man.lookup(arena.allocator(), "p");
     try testing.expect(!short.found);
-    try testing.expectEqualStrings("'p' is too short; it could be pause, play, pmoon, projector, or psun", short.lines[0]);
+    try testing.expectEqualStrings("`p` is too short; it could be `pause`, `play`, `pmoon`, `projector`, or `psun`", short.lines[0]);
 }
 
 test "man: alone, it lists every command and topic" {

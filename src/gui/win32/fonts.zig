@@ -1,6 +1,7 @@
 //! The two fonts of the window, the dialogs, and the labels: change a
 //! font here and nowhere else. Both are carried in the program, in regular
-//! and bold, so that it looks the same on every computer.
+//! and bold, and Arimo in italic too, so that it looks the same on every
+//! computer.
 //!
 //! The font files are from the releases of
 //! <https://github.com/chasingdaylight/fonts>, unchanged; `build.zig` takes
@@ -18,7 +19,13 @@ const w = @import("win32").everything;
 pub const sans = "Arimo";
 pub const mono = "RHyperCommitMono";
 
-const files = [_][]const u8{ @embedFile("arimo_regular.ttf"), @embedFile("arimo_bold.ttf"), @embedFile("mono_regular.ttf"), @embedFile("mono_bold.ttf") };
+const files = [_][]const u8{
+    @embedFile("arimo_regular.ttf"),
+    @embedFile("arimo_bold.ttf"),
+    @embedFile("arimo_italic.ttf"),
+    @embedFile("mono_regular.ttf"),
+    @embedFile("mono_bold.ttf"),
+};
 
 var loaded = false;
 

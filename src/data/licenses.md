@@ -263,7 +263,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ## Arimo (SIL OFL 1.1)
 
-Arimo, <https://github.com/googlefonts/Arimo>, is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The program carries `Arimo-Regular.ttf` and `Arimo-Bold.ttf` (version 1.33) unchanged, and the constellation page `Arimo[wght].woff2`, from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the labeled pictures in `docs/images/` have outlines of its letters.
+Arimo, <https://github.com/googlefonts/Arimo>, is the font of the dialogs, the lists, and the labels on the pictures of the documentation. The program carries `Arimo-Regular.ttf`, `Arimo-Bold.ttf`, and `Arimo-Italic.ttf` (version 1.33) unchanged, and the constellation page `Arimo[wght].woff2`, from `arimo.tar.gz` of the release `v0.1.1` of <https://github.com/chasingdaylight/fonts>, and the labeled pictures in `docs/images/` have outlines of its letters.
 
 ```text
 Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/Arimo)

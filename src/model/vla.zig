@@ -36,9 +36,20 @@ pub const Report = struct {
     unreadable: std.ArrayList(usize) = .empty,
     /// The text states its coordinate system.
     has_coordsys: bool = false,
+    /// The points come in pairs, and the last readable one has no partner.
+    unpaired: bool = false,
 };
 
 pub const Line = union(enum) { set: []const u8, data: []const u8 };
+
+/// Any line of a text: as it is, without its blanks, and what it is.
+/// `garbled` is a line before the first point that is neither a setting
+/// nor a point.
+pub const AnyLine = struct {
+    raw: []const u8,
+    text: []const u8,
+    kind: enum { blank, comment, set, garbled, data },
+};
 
 /// The lines of a text that carry data or settings.
 pub const LineReader = struct {
@@ -50,23 +61,37 @@ pub const LineReader = struct {
     }
 
     pub fn next(lines: *LineReader) ?Line {
-        while (lines.split.next()) |full_line| {
-            const line = std.mem.trim(u8, full_line, " \t\r");
-            if (line.len == 0 or line[0] == ';') continue;
-            if (lines.in_header) {
-                if (std.ascii.startsWithIgnoreCase(line, "set")) return .{ .set = line };
-                // A garbled setting; the compiler skips it.
-                if (!startsData(line)) continue;
-            }
-            lines.in_header = false;
-            return .{ .data = line };
-        }
+        while (lines.nextAny()) |each| switch (each.kind) {
+            // The compiler skips a garbled setting.
+            .blank, .comment, .garbled => {},
+            .set => return .{ .set = each.text },
+            .data => return .{ .data = each.text },
+        };
         return null;
+    }
+
+    /// Every line in turn, also those that carry nothing.
+    pub fn nextAny(lines: *LineReader) ?AnyLine {
+        const raw = lines.split.next() orelse return null;
+        const line = std.mem.trim(u8, raw, " \t\r");
+        if (line.len == 0) return .{ .raw = raw, .text = line, .kind = .blank };
+        if (line[0] == ';') return .{ .raw = raw, .text = line, .kind = .comment };
+        if (lines.in_header) {
+            if (std.ascii.startsWithIgnoreCase(line, "set")) return .{ .raw = raw, .text = line, .kind = .set };
+            if (!startsData(line)) return .{ .raw = raw, .text = line, .kind = .garbled };
+        }
+        lines.in_header = false;
+        return .{ .raw = raw, .text = line, .kind = .data };
     }
 };
 
 fn startsData(line: []const u8) bool {
     if (std.ascii.isDigit(line[0]) or std.mem.findScalar(u8, "+-.", line[0]) != null) return true;
+    return designator(line) != null;
+}
+
+/// Whether a line begins with the letter of a kind of point.
+pub fn hasDesignator(line: []const u8) bool {
     return designator(line) != null;
 }
 
@@ -108,11 +133,11 @@ pub fn parseWith(gpa: std.mem.Allocator, text: []const u8, options: Options, rep
     if (report) |to| {
         to.lines = count;
         to.has_coordsys = header.left != null;
+        to.unpaired = (header.paired or header.trails or hasChangeLine(raw.items)) and raw.items.len % 2 == 1;
     }
     if (header.left == null) header.left = options.left;
     model.comments = try comments.toOwnedSlice(arena);
-    // The letter alone means that every second line is a change.
-    for (raw.items) |record| header.paired = header.paired or record.code == 'V';
+    header.paired = header.paired or hasChangeLine(raw.items);
     model.parametric = header.paired;
     model.records = try assemble(arena, &model, header, raw.items);
     // No line leads to the first point.
@@ -127,14 +152,9 @@ fn setDirective(
     arena: std.mem.Allocator,
     rest: []const u8,
 ) error{OutOfMemory}!void {
-    const body = std.mem.trim(u8, rest, " \t");
-    const split = std.mem.findAny(u8, body, " \t") orelse body.len;
-    const word = body[0..split];
-    const value = std.mem.trim(u8, body[split..], " \t");
-    const key = for (vla_constants.keys) |entry| {
-        if (std.ascii.findIgnoreCase(word, entry[0]) != null) break entry[1];
-    } else return;
-    switch (key) {
+    const setting = settingOf(rest) orelse return;
+    const value = setting.value;
+    switch (setting.key) {
         .intensity => header.full_intensity = containsIgnoreCase(value, "f") and !containsIgnoreCase(value, "e"),
         .parametric => {
             header.paired = !containsIgnoreCase(value, "n") and (containsIgnoreCase(value, "p") or containsIgnoreCase(value, "s"));
@@ -161,6 +181,25 @@ fn setDirective(
         .filetype => header.old = containsIgnoreCase(value, "old"),
         .content => header.lines = containsIgnoreCase(value, "line"),
     }
+}
+
+pub const Setting = struct { key: Key, value: []const u8 };
+
+/// The setting that follows `set`; null if its word names none.
+pub fn settingOf(rest: []const u8) ?Setting {
+    const body = std.mem.trim(u8, rest, " \t");
+    const split = std.mem.findAny(u8, body, " \t") orelse body.len;
+    const word = body[0..split];
+    for (vla_constants.keys) |entry| {
+        if (std.ascii.findIgnoreCase(word, entry[0]) != null) return .{ .key = entry[1], .value = std.mem.trim(u8, body[split..], " \t") };
+    }
+    return null;
+}
+
+/// The letter `V` alone means that every second line is a change.
+fn hasChangeLine(raw: []const Raw) bool {
+    for (raw) |record| if (record.code == 'V') return true;
+    return false;
 }
 
 fn containsIgnoreCase(haystack: []const u8, needle: []const u8) bool {

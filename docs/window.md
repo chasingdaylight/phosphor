@@ -212,7 +212,7 @@ Changes are saved when it closes, and `phosphor play` uses the saved beam too. F
 
 `edit NAME` opens a show (`.sfa`), an include (`.inc`), a model (`.vla`), or an animation list (`.afa`) in its own window while the show continues. Without an extension, it opens the first of these that exists. With one, it can start a new file.
 
-- In shows, errors are found by the same rules as `phosphor check`. They are underlined, and listed under Problems below the text; click one to go to its line.
+- Errors are underlined, and listed under Problems below the text; click a line number there to go to that line. In shows, they are found by the same rules as `phosphor check`. In models and animation lists, they are the lines that Phosphor skips: a setting that it does not know, a point that it cannot read, and a last point without its pair.
 - Ctrl+S saves. Closing with unsaved changes asks first.
 
 ## Help

@@ -5,8 +5,8 @@ name: CI
 # packages. Pushes to dev and pull requests into it are not run: dev is
 # checked as a whole by the pull request that releases it (to main). Start the
 # workflow by hand to check a branch alone (`gh workflow run CI --ref BRANCH`).
-# A draft pull request is not built or tested: only the check `CI` runs, and
-# fails, so that a draft never counts as tested. Marking it as ready starts
+# A draft pull request is not built or tested: every job is skipped, so no
+# machine runs. GitHub does not merge a draft, and marking it as ready starts
 # the run.
 #
 # A push to main of a version (build.zig.zon) that has no tag yet is released,
@@ -19,8 +19,9 @@ name: CI
 # and the Blender add-on. The next version is then begun on dev. A version
 # with a qualifier of its own (`1.2.0-rc.1`) is published as a prerelease.
 #
-# That commit passes the ruleset of main by a deploy key (the secret
-# RELEASE_DEPLOY_KEY), which is on the bypass list of the ruleset.
+# That commit passes the ruleset of main as the Chasing Daylight Agent app,
+# which is on the bypass list of the ruleset. It needs the secret
+# CHASING_DAYLIGHT_AGENT_PRIVATE_KEY: a private key of that app.
 #
 # Reuse, as in zfls: every run records the git tree it built (`tested-tree`).
 # A release from main does not run the tests and the linters again if a
@@ -61,7 +62,7 @@ env:
 jobs:
   version:
     name: Version
-    # every other job but the check `CI` needs this one
+    # every other job needs this one, so a draft skips them all
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     outputs:
@@ -362,8 +363,8 @@ jobs:
 
   ci:
     name: CI
-    # the one check main's ruleset requires
-    if: always()
+    # the one check main's ruleset requires; skipped for a draft, like the rest
+    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     needs: [version, reuse, test, lint, package]
     runs-on: ubuntu-24.04
     steps:
@@ -373,12 +374,7 @@ jobs:
           TESTED: ${{ needs.test.result }} ${{ needs.lint.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
           REUSED: ${{ needs.reuse.outputs.run_id }}
-          DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
         run: |
-          if [ "$DRAFT" = true ]; then
-            echo "::error::A draft is not built or tested. Mark the pull request as ready to run CI."
-            exit 1
-          fi
           [ "$VERSION_RESULT" = success ] || { echo "::error::the version job ended as $VERSION_RESULT"; exit 1; }
           [ "$PACKAGE_RESULT" = success ] || { echo "::error::the package job ended as $PACKAGE_RESULT"; exit 1; }
           for r in $TESTED; do
@@ -402,11 +398,18 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      # By the deploy key, which may push to main (see the top).
+      # As the app that may push to main (see the top).
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23li8tDmXvCS2yIwN3
+          private-key: ${{ secrets.CHASING_DAYLIGHT_AGENT_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          token: ${{ steps.app.outputs.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -441,8 +444,8 @@ jobs:
       # show them. Without any, the tested commit is the release.
       - name: Commit the pictures and tag the release
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name 'chasing-daylight-agent[bot]'
+          git config user.email '359672339+chasing-daylight-agent[bot]@users.noreply.github.com'
           if [ -n "$(git status --porcelain -- docs/images)" ]; then
             git add docs/images
             git commit -qm "Release v$VERSION [skip ci]"

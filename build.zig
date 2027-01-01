@@ -175,6 +175,7 @@ fn addImports(b: *std.Build, mod: *std.Build.Module, shaders: Shaders, vulkan: *
     const arimo = b.dependency("arimo", .{});
     mod.addAnonymousImport("arimo_regular.ttf", .{ .root_source_file = arimo.path("text-fonts/arimo/fonts/ttf/Arimo-Regular.ttf") });
     mod.addAnonymousImport("arimo_bold.ttf", .{ .root_source_file = arimo.path("text-fonts/arimo/fonts/ttf/Arimo-Bold.ttf") });
+    mod.addAnonymousImport("arimo_italic.ttf", .{ .root_source_file = arimo.path("text-fonts/arimo/fonts/ttf/Arimo-Italic.ttf") });
     // The monospace font of the window.
     const mono = b.dependency("rhcm", .{});
     mod.addAnonymousImport("mono_regular.ttf", .{ .root_source_file = mono.path("RHyperCommitMono-Regular.ttf") });

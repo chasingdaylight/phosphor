@@ -55,11 +55,6 @@ pub const style = struct {
     pub const choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_DROPDOWNLIST;
     /// The same, but any text can be typed.
     pub const editable_choice = tab_stop | bits(w.WS_VSCROLL) | w.CBS_AUTOHSCROLL | w.CBS_DROPDOWN;
-    /// A list that reports the choice and may show partial lines.
-    pub const list = bits(w.WS_VSCROLL) | w.LBS_NOINTEGRALHEIGHT | w.LBS_NOTIFY;
-    /// A list whose rows are drawn by its window, each as high as its text
-    /// needs; it still keeps their texts.
-    pub const owner_drawn_list: u32 = w.LBS_OWNERDRAWVARIABLE | w.LBS_HASSTRINGS;
     /// Text that reports clicks.
     pub const notify: u32 = @backingInt(w.SS_NOTIFY);
     /// An icon instead of text.
@@ -109,6 +104,16 @@ pub fn registerStyled(comptime Char: type, name: [*:0]const Char, procedure: w.W
 
 /// A font for the text in dialogs and lists, `height` pixels tall.
 pub fn newFont(height: i32, face: [*:0]const u8, weight: w.FONT_WEIGHT) ?w.HFONT {
+    return createFont(height, face, weight, false);
+}
+
+/// In italic. A face without an italic file, as the monospace one, is
+/// slanted by the system.
+pub fn newItalicFont(height: i32, face: [*:0]const u8, weight: w.FONT_WEIGHT) ?w.HFONT {
+    return createFont(height, face, weight, true);
+}
+
+fn createFont(height: i32, face: [*:0]const u8, weight: w.FONT_WEIGHT, italic: bool) ?w.HFONT {
     font_files.load();
-    return w.CreateFontA(-height, 0, 0, 0, @intCast(@backingInt(weight)), 0, 0, 0, @backingInt(w.DEFAULT_CHARSET), 0, 0, @backingInt(w.CLEARTYPE_QUALITY), 0, face);
+    return w.CreateFontA(-height, 0, 0, 0, @intCast(@backingInt(weight)), @intFromBool(italic), 0, 0, @backingInt(w.DEFAULT_CHARSET), 0, 0, @backingInt(w.CLEARTYPE_QUALITY), 0, face);
 }

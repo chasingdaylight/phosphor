@@ -41,7 +41,7 @@ Each frame carries its SMPTE time code in the lower left corner, outside the dom
 
 ## Check a show
 
-`phosphor check SHOW.sfa...` lists the lines that Phosphor refuses, each with its line, column, and reason, such as `'s' is too short; it could be scale or sharp`. It also tells how a show and its `.sf` go together.
+`phosphor check SHOW.sfa...` lists the lines that Phosphor refuses, each with its line, column, and reason, such as that `s` is too short and could be `scale` or `sharp`. The reasons mark words of the show and keywords with backticks. It also tells how a show and its `.sf` go together.
 
 It also lists lines that Phosphor accepts, but the Digistar compiler did not:
 
