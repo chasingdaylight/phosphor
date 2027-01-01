@@ -3,8 +3,9 @@ fetched once into the cache folder:
 
 - the IAU Catalog of Star Names: the names that the International
   Astronomical Union has approved
-- the remarks of the Bright Star Catalogue (V/50 at VizieR): older names
-  and other spellings
+- two tables in src/data/star_table, written by hand: the other names from
+  Allen's book of 1899, whose meanings the program shows (other_meanings.csv),
+  and a few older names and spellings (older_names.csv)
 - Wikidata: the names in Chinese, Japanese, and Korean, of a star or of the
   double star that it is a part of. Of its English names, which anyone may
   add, only those listed here (ALSO)
@@ -24,16 +25,12 @@ import urllib.request
 from . import sources
 
 APPROVED = "https://exopla.net/star-names/modern-iau-star-names/"
-REMARKS = "ftp/cats/V/50/notes.gz"
 
-# A few words with capitals; between them the Arabic article, after them a
-# Roman number.
-NAME = re.compile(r"[A-Z][A-Za-z'-]+(?: (?:[A-Z][A-Za-z'-]+|al|el|I|II))*")
-ROMAN = re.compile("[IVX]+")
 # Which of several stars with the same letter.
 INDEX = re.compile("[0-9¹²³⁴⁵⁶⁷⁸⁹]+")
-# Remarks that are no names.
-NO_NAME = {"Fl", "In Virgo"}
+# Mark: a table of names written by hand.
+BY_HAND = {"allen": sources.TABLES / "other_meanings.csv",
+           "older": sources.TABLES / "older_names.csv"}
 # A short form in common use.
 ALSO = {"Rigel Kent"}
 
@@ -139,23 +136,6 @@ def approved(cache, stars, letters, magnitude):
                 yield plain, hd
 
 
-def remarked(cache, by_hr):
-    """Name and HD number, from the remarks on names."""
-    lines = sources.lines_of(cache / "bright-notes.txt", REMARKS, {}, b"  ")
-    remarks = collections.defaultdict(str)
-    for line in lines:
-        if line[7:11].strip() == "N:" and int(line[:5]) in by_hr:
-            remarks[int(line[:5])] += " " + line[12:].strip()
-    for hr, text in remarks.items():
-        for piece in (it.strip() for it in re.split(r"[;.]", text)):
-            if NAME.fullmatch(piece) and piece not in NO_NAME:
-                # The first is in capitals.
-                yield " ".join(
-                    word.capitalize() if word.isupper()
-                    and not ROMAN.fullmatch(word) else word
-                    for word in piece.split()), by_hr[hr]
-
-
 def is_name(text, language):
     if language == "en":
         return text in ALSO
@@ -197,7 +177,9 @@ def names(cache, stars, letters, magnitude):
     known = {hd for _, _, hd in by_union}
     proper, labels = told(cache, by_hr)
     lists = {"iau": by_union,
-             "bright": [("en", *it) for it in remarked(cache, by_hr)],
+             **{mark: [("en", row["name"], by_hr[int(row["hr"])])
+                       for row in sources.rows_of(table)]
+                for mark, table in BY_HAND.items()},
              "wikidata": proper}
     found = collections.defaultdict(lambda: collections.defaultdict(list))
     source = collections.defaultdict(list)

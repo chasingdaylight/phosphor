@@ -34,7 +34,7 @@ OK saves them in `planets.csv` next to the program. `phosphor play` and the Blen
 
 ## The stars
 
-The 9,096 stars of the Bright Star Catalogue are built in, with names for some 2,000 of them. A show can draw them all with `stars`, and go to or face a single star by:
+The 9,096 stars with an HR number, those correlating to the Bright Star Catalogue, are built in, with names for some 2,000 of them. A show can draw them all with `stars`, and go to or face a single star by:
 
 - name: `goto object sirius`. A show file saved as UTF-8 can also use Chinese, Japanese, or Korean names; the command window takes plain letters only.
 - catalog number (`bs`, `hr`, `hd`, `sao`, `gc`): `goto object bs 4295` or `bs4295`.

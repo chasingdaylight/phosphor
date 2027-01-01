@@ -14,7 +14,7 @@ pub const Error = std.Io.Writer.Error || error{ OutOfMemory, UnknownNote, Unknow
 /// What the page does not show, of the data of the rows.
 const unused = [_][]const u8{ "Distances (parallax)", "Distances (spectral)", "motions", "Spectral types", "Radial velocities", "Names (CJK)" };
 /// The numbers and letters of all stars are from these two.
-const default_marks = [_][]const u8{ "bright", "wikidata" };
+const default_marks = [_][]const u8{ "numbers", "wikidata" };
 const categories = [_][]const u8{ "Stars", "Constellations" };
 /// What the terms say on other data: a paragraph that is this, with the list
 /// below it, and an item of a list that begins so.

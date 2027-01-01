@@ -1,0 +1,16 @@
+# Older names and spellings of stars that a Digistar II knows and the other
+# sources of the names lack, by HR number. Written by hand; see
+# src/data/sources.md.
+# cspell:disable
+name,hr
+Shedir,168
+Almaak,603
+Mirphak,1017
+Alnath,1791
+El Nath,1791
+Adara,2618
+Phad,4554
+Agena,5267
+Kocab,5563
+Alphekka,5793
+Etamin,6705

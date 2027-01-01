@@ -15,10 +15,10 @@ SERVERS = ("https://vizier.cds.unistra.fr", "https://vizier.cfa.harvard.edu",
 
 # File: catalog, and its columns.
 CATALOGS = {
-    "bright": ("V/50/catalog", "HR,HD"),
     "sao": ("I/131A/sao", "SAO,delFlag,HD,GC,Vmag,SpType,RA2000,pmRA2000,"
             "DE2000,pmDE2000"),
-    "draper": ("III/135A/catalog", "HD,_RA.icrs,_DE.icrs,Ptm,SpT"),
+    "draper": ("III/135A/catalog", "HD,DM,RAB1900,DEB1900,_RA.icrs,_DE.icrs,"
+               "Ptm,SpT"),
     "velocities": ("III/21/gcrv", "HD,RV,q_RV"),
     "boss": ("I/113A/catalog", "GC,HD,pmRA,pmDE,_RA.icrs,_DE.icrs"),
 }

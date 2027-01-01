@@ -2,7 +2,9 @@
 # `notes` those of sources.md, by their headings in small letters with hyphens for spaces. `mark`
 # stands for the source in the columns of stars.csv that end in _from.
 category,data,source,url,terms,license,notes,mark
-Stars,HR/HD mapping,"Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)",https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50,None stated; facts,other-data-no-terms-stated,star-table bright-star-catalogue,bright
+Stars,HR/HD mapping,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-table hr-and-hd-numbers wikidata,numbers
+Stars,HR/HD mapping,Revised Harvard Photometry (Pickering 1908),https://ui.adsabs.harvard.edu/abs/1908AnHar..50....1P,US public domain by age,older-works-us-public-domain,star-table hr-and-hd-numbers,numbers
+Stars,HR/HD mapping,Henry Draper Catalogue (Cannon and Pickering 1918 to 1924),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/135A,US public domain by age,older-works-us-public-domain,star-table hr-and-hd-numbers henry-draper-catalogue,numbers
 Stars,Magnitudes,"Photoelectric Catalogue, US Naval Observatory (Blanco, Demers, Douglass, and FitzGerald 1968)",https://cdsarc.cds.unistra.fr/viz-bin/cat/II/4,None stated (US Government),other-data-no-terms-stated,magnitudes,photoelectric
 Stars,"Angles, motions, magnitudes","SAO Star Catalog (1966), J2000 edition (1990)",https://cdsarc.cds.unistra.fr/viz-bin/cat/I/131A,Public use permitted,nasa-and-usgs-public-use,star-table sao-catalog,sao
 Stars,"Angles, magnitudes",Henry Draper Catalogue (Cannon and Pickering 1918 to 1924),https://cdsarc.cds.unistra.fr/viz-bin/cat/III/135A,US public domain by age,older-works-us-public-domain,star-table henry-draper-catalogue,draper
@@ -17,7 +19,8 @@ Stars,Magnitudes,Revised Harvard Photometry (Pickering 1908),https://ui.adsabs.h
 Stars,Magnitudes,Second Catalogue of Variable Stars (Cannon 1907),https://ui.adsabs.harvard.edu/abs/1907AnHar..55....1C,US public domain by age,older-works-us-public-domain,star-table harvard-magnitudes,harvard
 Stars,"Angles, motions",General Catalogue of 33342 Stars (Boss 1937),https://cdsarc.cds.unistra.fr/viz-bin/cat/I/113A,US public domain; not renewed,older-works-us-public-domain,star-table general-catalogue,boss
 Stars,Names,IAU Catalog of Star Names,https://exopla.net/star-names/modern-iau-star-names/,Public domain; its texts CC BY,iau-catalog-of-star-names-cc-by,star-names,iau
-Stars,Names,"Bright Star Catalogue, remarks",https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50,None stated,other-data-no-terms-stated,star-names,bright
+Stars,Names,Star-Names and Their Meanings (Allen 1899),https://archive.org/details/starnamesandthe00allegoog,US public domain by age,older-works-us-public-domain,star-names,allen
+Stars,Names,"Additional older names",,None stated,other-data-no-terms-stated,star-names,older
 Stars,Names,Wikidata,https://www.wikidata.org/,CC0,wikidata-cc0,star-names wikidata,wikidata
 Stars,Name meanings,"IAU Catalog of Star Names, origins",https://exopla.net/star-names/modern-iau-star-names/,CC BY,iau-catalog-of-star-names-cc-by,meanings,
 Stars,Name meanings,Star-Names and Their Meanings (Allen 1899),https://archive.org/details/starnamesandthe00allegoog,US public domain by age,older-works-us-public-domain,meanings,

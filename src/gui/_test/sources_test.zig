@@ -40,15 +40,15 @@ test "sources: the marks and the notes they lead to" {
     defer arena.deinit();
     const table = try sources.buildTable(arena.allocator());
     const notes = try sources.toNotes(arena.allocator());
-    try testing.expect(std.mem.startsWith(u8, table.text, "Category\tData\tSource\tTerms\tNotes\r\rStars\tHR/HD mapping\tBright Star Catalogue"));
+    try testing.expect(std.mem.startsWith(u8, table.text, "Category\tData\tSource\tTerms\tNotes\r\rStars\tHR/HD mapping\tWikidata"));
     try testing.expect(std.unicode.utf8ValidateSlice(table.text));
     try testing.expect(std.unicode.utf8ValidateSlice(notes.text));
     const source = table.links[0];
-    try testing.expectEqualStrings("Bright Star Catalogue, 5th edition (Hoffleit and Warren 1991)", notes_of.spanText(table.text, source.span));
-    try testing.expectEqualStrings("https://cdsarc.cds.unistra.fr/viz-bin/cat/V/50", source.target.address);
+    try testing.expectEqualStrings("Wikidata", notes_of.spanText(table.text, source.span));
+    try testing.expectEqualStrings("https://www.wikidata.org/", source.target.address);
     const terms = table.links[1];
-    try testing.expectEqualStrings("None stated; facts", notes_of.spanText(table.text, terms.span));
-    try testing.expectEqual(licenses.find("other-data-no-terms-stated"), terms.target.license);
+    try testing.expectEqualStrings("CC0", notes_of.spanText(table.text, terms.span));
+    try testing.expectEqual(licenses.find("wikidata-cc0"), terms.target.license);
     const first = table.links[2];
     try testing.expectEqualStrings("[1]", notes_of.spanText(table.text, first.span));
     try testing.expectEqual(0, first.target.note);
@@ -62,10 +62,10 @@ test "sources: the marks and the notes they lead to" {
         const head = notes.headings[note];
         try testing.expect(std.mem.startsWith(u8, notes_of.spanText(notes.text, head), mark));
     }
-    const head = notes.headings[notes_of.find(sources.markdown, "bright-star-catalogue").?];
-    try testing.expectEqualStrings("[2] Bright Star Catalogue", notes_of.spanText(notes.text, head));
-    try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star"));
-    try testing.expectEqual(null, notes_of.find(sources.markdown, "bright-star-catalogues"));
+    const head = notes.headings[notes_of.find(sources.markdown, "hr-and-hd-numbers").?];
+    try testing.expectEqualStrings("[2] HR and HD numbers", notes_of.spanText(notes.text, head));
+    try testing.expectEqual(null, notes_of.find(sources.markdown, "hr-and-hd"));
+    try testing.expectEqual(null, notes_of.find(sources.markdown, "hr-and-hd-numbers-too"));
     // Markdown marks are gone.
     try testing.expect(std.mem.startsWith(u8, notes.text, "These are the notes that sources.csv names"));
     try testing.expect(std.mem.find(u8, notes.text, "`") == null);

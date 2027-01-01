@@ -5,16 +5,16 @@ usage: python tools/star_table.py CACHE_FOLDER src/data/stars.csv
 The table is made here and never edited by hand. All of it is from these,
 each fetched once into the cache folder:
 
-- the Bright Star Catalogue (V/50 at VizieR): which stars there are, by
-  their HR and HD numbers, and nothing else
+- Wikidata and the Revised Harvard Photometry of 1908: which stars there
+  are, by their HR and HD numbers (star_table/numbers.py)
 - the SAO Star Catalog J2000 (I/131A at VizieR): position, proper motion,
   and the SAO and GC numbers; the spectral type where Wikidata has none,
   and the magnitude where nothing better is known
 - the Photoelectric Catalogue of the US Naval Observatory (II/4 at
   VizieR): the magnitudes of two stars in three
 - the Henry Draper Catalogue (III/135A at VizieR): most other magnitudes,
-  corrected (star_table/photometry.py), and positions for the few stars that
-  the SAO catalog lacks
+  corrected (star_table/photometry.py), positions for the few stars that
+  the SAO catalog lacks, and the HD numbers of the typed Harvard rows
 - the General Catalogue of Trigonometric Stellar Parallaxes (I/10 at
   VizieR): the distances of the nearer stars
 - the General Catalogue of Stellar Radial Velocities (III/21 at VizieR): how
@@ -23,14 +23,15 @@ each fetched once into the cache folder:
   (ELSEWHERE)
 - Wikidata: Bayer's letters, Flamsteed's numbers and spectral types. No
   measured value is taken from there, as many are from Hipparcos and Gaia
-- the IAU Catalog of Star Names, the catalog's remarks and Wikidata: the
-  names, each in a column of its own (star_table/names.py)
+- the IAU Catalog of Star Names and Wikidata: the names, each in a column
+  of its own (star_table/names.py)
 
-Three of the tables in src/data/star_table are read too: what the first English
+Four of the tables in src/data/star_table are read too: what the first English
 names mean, shortened from the origins in the IAU's catalog
-(star_meanings.csv), and two typed in from scans, the magnitudes of a few
-stars, most of them variable (star_magnitudes.csv), and the mean absolute
-magnitudes of the spectral types (absolute_magnitudes.csv).
+(star_meanings.csv), and three typed in from scans, the Harvard rows of some
+stars (harvard_numbers.csv), the magnitudes of a few stars, most of them
+variable (star_magnitudes.csv), and the mean absolute magnitudes of the
+spectral types (absolute_magnitudes.csv).
 src/data/sources.csv and sources.md say where each of these is from,
 licenses.md why it may be used.
 
@@ -60,14 +61,14 @@ import sys
 from pathlib import Path
 
 from star_table import (
-    distances, errors, names, photometry, sources, spectra)
+    distances, errors, names, numbers, photometry, sources, spectra)
 
 HEADER = """\
-# The stars of the Bright Star Catalogue, from the SAO Star Catalog (J2000
-# edition), the Photoelectric Catalogue of the US Naval Observatory, the
-# Henry Draper Catalogue, Jenkins' catalog of parallaxes, Wilson's of radial
-# velocities and Wikidata; most distances are estimates. The names, the one to
-# show first, are from the IAU Catalog of Star Names, the catalog's remarks and
+# The stars with an HR number (Revised Harvard Photometry), from the SAO Star
+# Catalog (J2000 edition), the Photoelectric Catalogue of the US Naval
+# Observatory, the Henry Draper Catalogue, Jenkins' catalog of parallaxes,
+# Wilson's of radial velocities and Wikidata; most distances are estimates.
+# The names, the one to show first, are from the IAU Catalog of Star Names and
 # Wikidata.
 # The columns that end in _from have the source of the value, by its mark in
 # sources.csv: of the angles with the motion, the magnitude, the spectral
@@ -302,10 +303,7 @@ def main():
     cache, output = Path(sys.argv[1]), Path(sys.argv[2])
     cache.mkdir(parents=True, exist_ok=True)
     tables = {name: sources.fetch(cache, name) for name in sources.CATALOGS}
-    # Its entries without an HD number are no stars: old novae, clusters,
-    # and a galaxy.
-    stars = [(int(row["HR"]), int(row["HD"]))
-             for row in tables["bright"] if row["HD"]]
+    stars = numbers.pairs(cache, tables["draper"])
     wanted = {hd for _, hd in stars}
     parallax = measured(cache)
     known = {hd: 1000 * distances.LIGHT_YEARS_PER_PARSEC / size
