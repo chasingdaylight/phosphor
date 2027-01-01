@@ -520,7 +520,7 @@ The orbits of the planets, their moons, the asteroids, and the comets. JPL asks 
 ## Other data (no terms stated)
 
 - Strengths of three radio sources, which are measurements: Baars, Genzel, Pauliny-Toth, and Witzel 1977, A&A 61, 99.
-- Eleven older names and spellings of stars, which are as a Digistar II has them.
+- Eleven additional older names and spellings of stars.
 - Photoelectric Catalogue: magnitudes, which are measurements, in the Publications of the US Naval Observatory (US Government), second series, volume 21 (1968).
 - IAU abbreviations of the constellations and IAU precession of 2006: published standards.
 - The unnamed asteroids and comets, which are as a Digistar II has them.

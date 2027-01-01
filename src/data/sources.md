@@ -80,7 +80,7 @@ The last columns of `stars.csv`: about 640 English, 2,300 Chinese, 530 Japanese,
 
 - The IAU Catalog of Star Names: the approved names.
 - `star_table/other_meanings.csv`: the other names from "Star-Names and Their Meanings" (Allen 1899) whose meanings are shown.
-- `star_table/older_names.csv`: older names and spellings that a Digistar II knows.
+- `star_table/older_names.csv`: additional older names and spellings, which the other sources of the names lack.
 - Wikidata: the Chinese, Japanese, and Korean names of a star or of its double star, and one English name, Rigel Kent.
 
 A name goes only to the star that the first of these gives it to. Letters and catalog numbers do not count as names, except that a star with an English name but none in another language gets the Wikidata label in that language, whatever it is.

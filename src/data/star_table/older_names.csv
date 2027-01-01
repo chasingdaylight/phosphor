@@ -1,6 +1,5 @@
-# Older names and spellings of stars that a Digistar II knows and the other
-# sources of the names lack, by HR number. Written by hand; see
-# src/data/sources.md.
+# Additional older names and spellings of stars, which the other sources of
+# the names lack, by HR number. Written by hand; see src/data/sources.md.
 # cspell:disable
 name,hr
 Shedir,168
