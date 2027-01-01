@@ -205,16 +205,30 @@ fn startRenderer(gpa: std.mem.Allocator, io: std.Io, app: *App, size: u32) ?Rend
 }
 
 fn paste(gpa: std.mem.Allocator, window: *Window, app: *App) error{OutOfMemory}!void {
-    const text = try window.clipboard(gpa) orelse return;
+    const text = window.clipboard(gpa) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidUtf16, error.ClipboardBusy, error.Unsupported => return clipboardProblem(app, "Nothing was pasted", err),
+    } orelse return;
     defer gpa.free(text);
     try app.paste(text);
 }
 
+/// After a failed copy, a cut removes nothing.
 fn copy(gpa: std.mem.Allocator, window: *Window, app: *App, cut: bool) error{OutOfMemory}!void {
     const text = try app.copy(gpa) orelse return;
     defer gpa.free(text);
-    window.setClipboard(text);
+    window.setClipboard(gpa, text) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.InvalidUtf8, error.ClipboardBusy, error.SetFailed, error.Unsupported => return clipboardProblem(app, "Nothing was copied", err),
+    };
     if (cut) try app.cut();
+}
+
+/// Tells the operator why the clipboard did not work.
+fn clipboardProblem(app: *App, what: []const u8, err: anyerror) error{OutOfMemory}!void {
+    const message = try app.console.arena.allocator().print("{s}: the clipboard reports {t}.", .{ what, err });
+    try app.console.appendOutput(.problem, message);
+    app.panes_need_redraw = true;
 }
 
 /// Leaves a console window that was opened only for this program.

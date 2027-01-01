@@ -1,6 +1,7 @@
 //! `phosphor doc-pictures IMAGES WORK`: for developers. `zig build` runs
 //! it to make the pictures of the documentation again.
 const std = @import("std");
+const rstd = @import("rstd");
 const sysinfo = @import("builtin");
 const run_doc_pictures = if (sysinfo.target.os.tag == .windows) @import("../gui/doc_pictures/run.zig").run else unavailable;
 
@@ -16,7 +17,7 @@ pub const usage =
 
 pub fn run(init: std.process.Init, args: []const []const u8) !void {
     var buffer: [512]u8 = undefined;
-    var writer = std.Io.File.stderr().writerStreaming(init.io, &buffer);
+    var writer = rstd.io.stderr().writerStreaming(init.io, &buffer);
     const stderr = &writer.interface;
     defer stderr.flush() catch {};
     if (args.len != 2) {

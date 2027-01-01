@@ -1,5 +1,6 @@
 //! One maximized window: shows a canvas and collects input.
 const std = @import("std");
+const rstd = @import("rstd");
 const w = @import("win32").everything;
 const extra = @import("win32/extra.zig");
 const Box = @import("Box.zig");
@@ -191,34 +192,13 @@ fn blit(context: ?w.HDC, canvas: *Canvas, box: Box) void {
 }
 
 /// The text on the clipboard, copied to `gpa`; null if there is none.
-pub fn clipboard(window: *Window, gpa: std.mem.Allocator) error{OutOfMemory}!?[]u8 {
-    if (w.OpenClipboard(window.handle) == 0) return null;
-    defer _ = w.CloseClipboard();
-    const data = w.GetClipboardData(@backingInt(w.CF_TEXT)) orelse return null;
-    const memory: isize = @bitCast(@intFromPtr(data));
-    const text: [*:0]const u8 = @ptrCast(w.GlobalLock(memory) orelse return null);
-    defer _ = w.GlobalUnlock(memory);
-    return try gpa.dupe(u8, std.mem.span(text));
+pub fn clipboard(window: *Window, gpa: std.mem.Allocator) rstd.clipboard.GetError!?[]u8 {
+    return rstd.clipboard.getText(gpa, .{ .owner = window.handle });
 }
 
-/// Puts text on the clipboard; if the system refuses, nothing changes.
-pub fn setClipboard(window: *Window, text: []const u8) void {
-    const memory = w.GlobalAlloc(w.GMEM_MOVEABLE, text.len + 1);
-    if (memory == 0) return;
-    const buffer: [*]u8 = @ptrCast(w.GlobalLock(memory) orelse {
-        _ = w.GlobalFree(memory);
-        return;
-    });
-    @memcpy(buffer[0..text.len], text);
-    buffer[text.len] = 0;
-    _ = w.GlobalUnlock(memory);
-    if (w.OpenClipboard(window.handle) != 0) {
-        defer _ = w.CloseClipboard();
-        _ = w.EmptyClipboard();
-        // From here on the system owns it.
-        if (w.SetClipboardData(@backingInt(w.CF_TEXT), @ptrFromInt(@as(usize, @bitCast(memory)))) != null) return;
-    }
-    _ = w.GlobalFree(memory);
+/// Puts text on the clipboard; after an error, nothing has changed.
+pub fn setClipboard(window: *Window, gpa: std.mem.Allocator, text: []const u8) rstd.clipboard.SetError!void {
+    return rstd.clipboard.setText(gpa, text, .{ .owner = window.handle });
 }
 
 /// Shows the Edit menu at a point; the choice arrives as an event.
